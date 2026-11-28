@@ -298,19 +298,17 @@ describe("TravTrack ingest", () => {
       await expect(ingest("empty2", [])).rejects.toMatchObject({ statusCode: 400 });
     });
 
-    it("a gap that ends before it starts, or lies outside 2000 … tomorrow, is 400", async () => {
-      await expect(
-        ingest("bad1", [], { gaps: [gap("2026-10-12T02:00:00Z", "2026-10-12T01:00:00Z")] })
-      ).rejects.toMatchObject({ statusCode: 400 });
-      await expect(
-        ingest("bad2", [], { gaps: [gap("1999-01-01T00:00:00Z", "1999-01-02T00:00:00Z")] })
-      ).rejects.toMatchObject({ statusCode: 400 });
-      await expect(
-        ingest("bad3", [], { gaps: [gap("2026-10-12T01:00:00", "2026-10-12T02:00:00Z")] })
-      ).rejects.toMatchObject({ statusCode: 400 });
-      await expect(
-        ingest("bad4", [], { gaps: [gap("2026-10-12T01:00:00Z", "2026-10-12T02:00:00Z", "zone")] })
-      ).rejects.toMatchObject({ statusCode: 400 });
+    it("an unreadable gap is listed in gapsRejected, never a refusal of the upload", async () => {
+      const cases: Array<[string, ReturnType<typeof gap>, string]> = [
+        ["bad1", gap("2026-10-12T02:00:00Z", "2026-10-12T01:00:00Z"), "GAP_RANGE_INVERTED"],
+        ["bad2", gap("1999-01-01T00:00:00Z", "1999-01-02T00:00:00Z"), "GAP_INSTANT_INVALID"],
+        ["bad3", gap("2026-10-12T01:00:00", "2026-10-12T02:00:00Z"), "GAP_INSTANT_INVALID"],
+        ["bad4", gap("2026-10-12T01:00:00Z", "2026-10-12T02:00:00Z", "zone"), "GAP_REASON_UNKNOWN"],
+      ];
+      for (const [id, g, code] of cases) {
+        const { result } = await ingest(id, [], { gaps: [g] });
+        expect(result).toMatchObject({ gapsStored: 0, gapsRejected: [{ index: 0, code }] });
+      }
       expect(await prisma.travTrackGap.count({ where: { userId } })).toBe(0);
     });
   });

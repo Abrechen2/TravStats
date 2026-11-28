@@ -16,7 +16,7 @@ import {
   type ParsedPoint,
 } from "./classify";
 import { deletedPointDigest, deletedPointDigests } from "./deletedPoints";
-import { clipSpan, parseGaps, type ParsedGap } from "./gaps";
+import { clipSpan, parseGaps, type ParsedGap, type RejectedGap } from "./gaps";
 import { addLinks, entryKey, resolveEntries } from "./links";
 import { markTravTrackDaysDirty, neighbourDaysOf, utcDaysOf } from "./dirtyDays";
 import { takeTravTrackLock } from "./lock";
@@ -62,6 +62,11 @@ export type IngestResult = {
   unlinked: number;
   /** Gap pieces stored after clipping against deleted spans. */
   gapsStored: number;
+  /**
+   * Gaps that could not be read (index in the request + code), final for the
+   * client like a dropped point. Absent on a receipt stored before this field.
+   */
+  gapsRejected: RejectedGap[];
   outcomes: PointOutcome[];
 };
 
@@ -84,7 +89,8 @@ async function receiptFor(tx: Tx, userId: string, uploadId: string, hash: string
       "RECORDING_UPLOAD_ID_REUSED"
     );
   }
-  return receipt.result as unknown as IngestResult;
+  const stored = receipt.result as unknown as IngestResult;
+  return { ...stored, gapsRejected: stored.gapsRejected ?? [] };
 }
 
 /** The stored points this upload names again — by the origin's id or by position — and their ids. */
@@ -263,6 +269,7 @@ async function ingestIn(
   tx: Tx,
   input: IngestInput,
   gaps: readonly ParsedGap[],
+  gapsRejected: readonly RejectedGap[],
   hash: string | null
 ): Promise<{ result: IngestResult; replayed: boolean }> {
   const { userId, origin, deviceId, uploadId } = input;
@@ -359,10 +366,17 @@ async function ingestIn(
     linked,
     unlinked,
     gapsStored,
+    gapsRejected: [...gapsRejected],
     outcomes,
   };
   if (unlinked > 0) {
     logger.warn({ operation: "travtrack.points.unlinked", origin, uploadId, unlinked });
+  }
+  if (gapsRejected.length > 0) {
+    // Counts per reason only: never the instants, which place a person in time.
+    const byReason: Record<string, number> = {};
+    for (const g of gapsRejected) byReason[g.code] = (byReason[g.code] ?? 0) + 1;
+    logger.warn({ operation: "travtrack.points.gapsRejected", origin, uploadId, byReason });
   }
   if (uploadId !== null && hash !== null) {
     await tx.travTrackUpload.create({
@@ -417,10 +431,10 @@ export async function ingestPoints(
   if (input.points.length === 0 && rawGaps.length === 0) {
     throw new AppError("An upload carries at least one point or one gap", 400, "VALIDATION_FAILED");
   }
-  const gaps = parseGaps(rawGaps);
+  const { valid: gaps, rejected: gapsRejected } = parseGaps(rawGaps);
   const hash = input.uploadId === null ? null : payloadHash(input.points, rawGaps);
-  if (input.outer) return ingestIn(input.outer, input, gaps, hash);
-  return prisma.$transaction((tx) => ingestIn(tx, input, gaps, hash), {
+  if (input.outer) return ingestIn(input.outer, input, gaps, gapsRejected, hash);
+  return prisma.$transaction((tx) => ingestIn(tx, input, gaps, gapsRejected, hash), {
     timeout: input.timeoutMs ?? 60_000,
   });
 }

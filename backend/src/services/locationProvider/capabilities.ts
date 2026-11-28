@@ -52,6 +52,8 @@ export interface LocationCapabilities {
   uploads: {
     /** `POST /flights/:id/track` takes `segments` (pieces never joined) in place of `points`. */
     flightTrackSegments: true;
+    /** `POST /travtrack/points` stores the readable gaps and lists the others in `gapsRejected`. */
+    travTrackPartialGaps: true;
   };
 }
 
@@ -79,6 +81,6 @@ export async function locationCapabilities(userId: string): Promise<LocationCapa
       sink: flight || trip || travTrackOn ? sink : null,
     },
     travTrack: { offered, enabled: travTrackOn, capture: travTrackOn, upload },
-    uploads: { flightTrackSegments: true },
+    uploads: { flightTrackSegments: true, travTrackPartialGaps: true },
   };
 }

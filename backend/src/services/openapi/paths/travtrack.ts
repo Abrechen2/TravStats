@@ -157,6 +157,24 @@ const uploadAnswer = z.object({
   linked: z.number().int().describe("Links to flights and trips this upload added"),
   unlinked: z.number().int().describe("Entries named that this account does not own"),
   gapsStored: z.number().int().describe("Gap pieces stored after clipping to deleted spans"),
+  gapsRejected: z
+    .array(
+      z.object({
+        index: z.number().int().describe("Position of the gap in the request"),
+        code: z
+          .enum([
+            "GAP_INSTANT_INVALID",
+            "GAP_RANGE_INVERTED",
+            "GAP_REASON_UNKNOWN",
+            "GAP_NOT_AN_OBJECT",
+          ])
+          .describe("Why this gap was not stored. Final: the client removes it"),
+      })
+    )
+    .describe(
+      "Gaps that could not be read; the rest of the upload is stored. Absent in an answer " +
+        "replayed from before this field (treat as empty)"
+    ),
   outcomes: z.array(outcome).describe("One per point of the request, in request order"),
   replayed: z.boolean().describe("True when this uploadId was answered before; nothing written"),
 });
@@ -178,7 +196,11 @@ registry.registerPath({
       content: { "application/json": { schema: uploadAnswer } },
     },
     201: { description: "Stored", content: { "application/json": { schema: uploadAnswer } } },
-    400: { description: "VALIDATION_FAILED (the envelope, or a gap)", content: errorContent },
+    400: {
+      description:
+        "VALIDATION_FAILED (the envelope: shape, empty, too many items). A single unreadable point or gap is NOT a 400: see `outcomes` and `gapsRejected`",
+      content: errorContent,
+    },
     403: {
       description:
         "TRAVTRACK_DISABLED, TRAVTRACK_DEVICE_REQUIRED, a read-only token, or the demo account",

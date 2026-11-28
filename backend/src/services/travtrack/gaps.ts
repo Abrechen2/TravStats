@@ -17,29 +17,43 @@ export { GAP_REASONS, MAX_GAPS, type GapReason };
 export type Span = { fromMs: number; toMs: number };
 export type ParsedGap = Span & { reason: GapReason };
 
-const invalid = (index: number, why: string): AppError =>
-  new AppError(`gaps[${index}]: ${why}`, 400, "VALIDATION_FAILED");
+/** Why one gap was refused: a stable code the client maps to its own copy. */
+export const GAP_REJECT_CODES = [
+  "GAP_INSTANT_INVALID",
+  "GAP_RANGE_INVERTED",
+  "GAP_REASON_UNKNOWN",
+  "GAP_NOT_AN_OBJECT",
+] as const;
+export type GapRejectCode = (typeof GAP_REJECT_CODES)[number];
+export type RejectedGap = { index: number; code: GapRejectCode };
 
 /**
- * Reads every gap or refuses the upload (400): unlike a point, a gap has no
- * outcome of its own to carry a refusal, and storing half of what the phone
- * reported would make the rest look recorded.
+ * Reads every gap on its own. A gap that cannot be read is listed in
+ * `rejected` (index in the request + code) and the rest are kept: refusing the
+ * whole upload for one bad gap made the phone retry the same batch forever and
+ * block every later one (head-of-line), so a trip's points went missing.
+ * Only an oversized list is still refused as a whole (an envelope fault).
  */
-export function parseGaps(raw: readonly Record<string, unknown>[]): ParsedGap[] {
+export function parseGaps(raw: readonly Record<string, unknown>[]): {
+  valid: ParsedGap[];
+  rejected: RejectedGap[];
+} {
   if (raw.length > MAX_GAPS)
     throw new AppError(`At most ${MAX_GAPS} gaps`, 400, "VALIDATION_FAILED");
-  return raw.map((g, index) => {
+  const valid: ParsedGap[] = [];
+  const rejected: RejectedGap[] = [];
+  raw.forEach((g, index) => {
+    const reject = (code: GapRejectCode) => rejected.push({ index, code });
+    if (g === null || typeof g !== "object") return reject("GAP_NOT_AN_OBJECT");
     const fromMs = instantMs(g.from);
     const toMs = instantMs(g.to);
-    if (fromMs === null || toMs === null) {
-      throw invalid(index, "from and to are instants with an offset, from 2000 to tomorrow");
-    }
-    if (toMs <= fromMs) throw invalid(index, "to must lie after from");
-    if (!(GAP_REASONS as readonly unknown[]).includes(g.reason)) {
-      throw invalid(index, `reason is one of ${GAP_REASONS.join(", ")}`);
-    }
-    return { fromMs, toMs, reason: g.reason as GapReason };
+    if (fromMs === null || toMs === null) return reject("GAP_INSTANT_INVALID");
+    if (toMs <= fromMs) return reject("GAP_RANGE_INVERTED");
+    if (!(GAP_REASONS as readonly unknown[]).includes(g.reason))
+      return reject("GAP_REASON_UNKNOWN");
+    valid.push({ fromMs, toMs, reason: g.reason as GapReason });
   });
+  return { valid, rejected };
 }
 
 /** What is left of a span once every deleted range (`toAt` exclusive) is cut out of it. */

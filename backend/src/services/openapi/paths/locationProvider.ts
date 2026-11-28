@@ -98,6 +98,12 @@ const capabilities = z.object({
           "POST /flights/:id/track takes `segments` (the recording in pieces, never joined " +
             "across a break) in place of `points`. Absent on an older server: send `points`."
         ),
+      travTrackPartialGaps: z
+        .literal(true)
+        .describe(
+          "POST /travtrack/points stores the readable gaps of an upload and lists the others " +
+            "in `gapsRejected` instead of answering 400. Absent on an older server."
+        ),
     })
     .describe("What the upload routes take, whatever the provider (additive; version stays 1)"),
 });
