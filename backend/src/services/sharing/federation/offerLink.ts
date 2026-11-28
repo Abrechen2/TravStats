@@ -1,3 +1,5 @@
+import { createHash } from "crypto";
+
 import { prisma, type DbTransaction } from "../../../db";
 import logger from "../../../utils/logger";
 import { Prisma } from "../../../prisma";
@@ -112,10 +114,20 @@ const entryId = (e: { entity: string; shareKey: string }): string => `${e.entity
 export function previewPage(entries: readonly WireEntry[], page: number): OfferPreviewReply {
   if (entries.some((e) => wireBytes(e) > ENTRIES_BYTES)) return TOO_LARGE;
   // One order for every page request: the adapters' reads carry none of their own.
-  const pages = chunkEntries([...entries].sort((x, y) => entryId(x).localeCompare(entryId(y))));
+  const sorted = [...entries].sort((x, y) => entryId(x).localeCompare(entryId(y)));
+  const pages = chunkEntries(sorted);
+  // Binds every page to one state of the trip: an edit between two requests changes it.
+  const revision = createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
   if (pages.length > MAX_OFFER_PREVIEW_PAGES) return TOO_LARGE;
   if (pages.length === 0 && page === 0)
-    return { kind: "offer-preview-reply", status: "ok", entries: [], next: null, total: 0 };
+    return {
+      kind: "offer-preview-reply",
+      status: "ok",
+      entries: [],
+      next: null,
+      total: 0,
+      revision,
+    };
   const chunk = pages[page];
   if (!chunk) return NOT_OFFERED;
   return {
@@ -124,6 +136,7 @@ export function previewPage(entries: readonly WireEntry[], page: number): OfferP
     entries: chunk,
     next: page + 1 < pages.length ? page + 1 : null,
     total: entries.length,
+    revision,
   };
 }
 
@@ -174,11 +187,15 @@ export async function collectPages(
   let total: number | undefined;
   let pages = 0;
   const seen = new Set<string>();
+  let revision: string | undefined;
   while (page !== null) {
     pages += 1;
     if (pages > MAX_OFFER_PREVIEW_PAGES) throw protocolError();
     const reply = await ask(page);
-    if (reply.total === undefined || reply.next === undefined) throw protocolError();
+    if (reply.total === undefined || reply.next === undefined || reply.revision === undefined)
+      throw protocolError();
+    if (revision !== undefined && reply.revision !== revision) return null;
+    revision = reply.revision;
     entries.push(...reply.entries);
     if (entries.length > MAX_ENTRIES_PER_TRIP) throw protocolError();
     if (total !== undefined && reply.total !== total) return null;

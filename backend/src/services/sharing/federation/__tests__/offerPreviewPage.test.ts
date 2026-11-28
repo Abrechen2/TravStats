@@ -10,6 +10,7 @@ import { ENTRIES_BYTES } from "../entries";
 import type { WireEntry } from "../wire/shapes";
 
 /** The paged dry run (link 2026-11-28): pages of one `entries` message, a bounded budget. */
+const REV = "a".repeat(64);
 let serial = 0;
 const entry = (bytes: number) =>
   ({
@@ -49,13 +50,19 @@ describe("previewPage", () => {
 
 describe("collectPages holds a peer to the paged protocol (security review)", () => {
   type Reply = Extract<OfferPreviewReply, { status: "ok" }>;
-  const ok = (n: number, next: number | null | undefined, total: number | undefined): Reply =>
+  const ok = (
+    n: number,
+    next: number | null | undefined,
+    total: number | undefined,
+    revision: string | null = REV
+  ): Reply =>
     ({
       kind: "offer-preview-reply",
       status: "ok",
       entries: Array.from({ length: n }, () => entry(10)),
       ...(next === undefined ? {} : { next }),
       ...(total === undefined ? {} : { total }),
+      ...(revision === null ? {} : { revision }),
     }) as Reply;
   const protocol = () => new Error("protocol");
 
@@ -92,6 +99,17 @@ describe("collectPages holds a peer to the paged protocol (security review)", ()
     await expect(collectPages(async () => ok(1, 0, 5), protocol)).rejects.toThrow("protocol");
   });
 
+  it("rejects a paged reply without its revision", async () => {
+    await expect(collectPages(async () => ok(5, null, 5, null), protocol)).rejects.toThrow(
+      "protocol"
+    );
+  });
+
+  it("a revision that moves between pages asks for a fresh read (null)", async () => {
+    const pages = [ok(50, 1, 70), ok(20, null, 70, "c".repeat(64))];
+    await expect(collectPages(async (p) => pages[p] as Reply, protocol)).resolves.toBeNull();
+  });
+
   it("a total that moves between pages asks for a fresh read (null)", async () => {
     const pages = [ok(50, 1, 70), ok(20, null, 71)];
     await expect(collectPages(async (p) => pages[p] as Reply, protocol)).resolves.toBeNull();
@@ -117,6 +135,7 @@ describe("paging stays one picture of the trip (Codex review)", () => {
         entries: keys.map(keyed),
         next,
         total: 3,
+        revision: "b".repeat(64),
       }) as Reply;
     const pages = [page(["a", "b"], 1), page(["b"], null)];
     await expect(

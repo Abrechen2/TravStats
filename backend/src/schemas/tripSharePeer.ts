@@ -381,6 +381,11 @@ export const offerPreviewReplySchema = z.union([
       .optional(),
     /** A paged reply: how many entries all pages carry together, to check the pages add up. */
     total: z.number().int().min(0).max(MAX_ENTRIES_PER_TRIP).optional(),
+    /** A paged reply: a digest of every entry of the trip, the same on all pages of one read. */
+    revision: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
   }),
 ]);
 
