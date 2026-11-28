@@ -23,7 +23,7 @@
  */
 import type { DbTransaction } from "../../../db";
 import logger from "../../../utils/logger";
-import { ADAPTERS, type ShareEntity } from "../adapters";
+import { ADAPTERS, type ShareEntity, type SharedRow } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
 import { DERIVE } from "../deriveCopy";
 import { filledHouse, isHouseFact, sameHouse } from "../houseEquivalence";
@@ -48,6 +48,14 @@ import type {
   TripShareAck,
 } from "../../../schemas/tripSharePeer";
 import { recordConflict, settleConflicts } from "./conflicts";
+import { holdsChanges } from "../pending/mode";
+import {
+  cancelPendingCreates,
+  holdCreate,
+  holdRemoval,
+  holdUpdate,
+  patchPendingCreate,
+} from "../pending/record";
 import { heldIdentity, namedReference, nameToWrite, sentIdentity } from "./refIdentity";
 import type { ChangeAuthor, Spread } from "./outbound";
 import { lockCopy } from "./rowLock";
@@ -181,7 +189,21 @@ async function applyFactUpdate(
   const adapter = ADAPTERS[entity];
   // Their copy is gone (deleted, or moved out): nothing to write, nobody to tell.
   const found = await ownCopy(tx, s, entity, shareKey);
-  if (!found) return [];
+  if (!found) {
+    // Held as a create still (rc.52): the create takes the new values.
+    if (entity === "cruise") await ensureWirePorts(tx, [rawSide(message, "after")], s.origin);
+    const { local } = await sideOf(tx, message, "after");
+    await patchPendingCreate(
+      tx,
+      s.recipient,
+      s.groupId,
+      entity,
+      shareKey,
+      local,
+      Object.keys(local)
+    );
+    return [];
+  }
   // The rows are held from the check to the write — the entry's own and those its facts live in
   // (port calls, a house): a local save committed in between would otherwise be overwritten
   // without a conflict (F-S4d review). Read again under the lock, so
@@ -245,6 +267,11 @@ async function applyFactUpdate(
     } else if (isHouseFact(entity, key) && sameHouse(copy.facts[key], before[key])) apply.push(key);
     else conflicts.push({ field, key });
   }
+  if (await holdsChanges(tx, s.recipient.userId)) {
+    await holdFactUpdate(tx, s, { message, copy, values, before, apply, settled, conflicts });
+    // Received, not applied: the person here decides, so the sender is told of no conflict.
+    return [];
+  }
   // Held already, or written now: a conflict an open notice showed on those facts is decided.
   await settleConflicts(tx, s.recipient.userId, s.groupId, shareKey, [...settled, ...apply]);
   if (apply.length > 0) {
@@ -288,6 +315,52 @@ async function applyFactUpdate(
   }));
 }
 
+/**
+ * A received fact change held for the person's confirmation (owner, 2026-11-28): the facts it
+ * would write and those in conflict wait in their item; the change still travels on to the other
+ * members here and the other servers, who decide for themselves.
+ */
+async function holdFactUpdate(
+  tx: DbTransaction,
+  s: Admitted,
+  h: {
+    message: FactUpdateMessage;
+    copy: SharedRow;
+    values: Record<string, unknown>;
+    before: Record<string, unknown>;
+    apply: string[];
+    settled: string[];
+    conflicts: { field: string; key: string }[];
+  }
+): Promise<void> {
+  const { entity, shareKey } = h.message;
+  const conflictKeys = h.conflicts.map((c) => c.key);
+  await settleConflicts(tx, s.recipient.userId, s.groupId, shareKey, h.settled);
+  await holdUpdate(tx, {
+    recipient: s.recipient,
+    groupId: s.groupId,
+    author: s.author,
+    entity,
+    shareKey,
+    label: h.copy.label,
+    copy: h.copy,
+    values: h.values,
+    keys: [...h.apply, ...conflictKeys],
+    senderBefore: h.before,
+    conflicts: conflictKeys,
+    settled: h.settled,
+  });
+  if (h.apply.length === 0) return;
+  const sent = Object.fromEntries(h.apply.map((k) => [k, h.values[k]]));
+  await spreadUpdate(
+    tx,
+    ADAPTERS[entity],
+    onward(s),
+    { ...h.copy, facts: { ...h.copy.facts, ...sent } },
+    h.copy.facts
+  );
+}
+
 /** One entry new to the recipient's trip (also an `entries-up` entry the home never knew, Q5). */
 export async function applyEntryCreate(
   tx: DbTransaction,
@@ -301,6 +374,19 @@ export async function applyEntryCreate(
   const key = row.shareKey as string;
   const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
   if (held.has(key)) return;
+  if (await holdsChanges(tx, s.recipient.userId)) {
+    await holdCreate(tx, {
+      recipient: s.recipient,
+      groupId: s.groupId,
+      author: s.author,
+      entity,
+      shareKey: key,
+      label: null,
+      source: row,
+    });
+    await spreadCreate(tx, ADAPTERS[entity], onward(s), row);
+    return;
+  }
   const copy = await copyInto(tx, entity, row, {
     userId: s.recipient.userId,
     tripId: s.recipient.id,
@@ -322,7 +408,25 @@ export async function applyEntryCreate(
 
 async function applyEntryRemoved(tx: DbTransaction, s: Admitted, message: EntryRemovedMessage) {
   const copy = await ownCopy(tx, s, message.entity, message.shareKey);
-  if (!copy) return;
+  if (!copy) {
+    // Only pending as a create: a create followed by a delete cancels out.
+    await cancelPendingCreates(tx, s.recipient, s.groupId, message.entity, message.shareKey);
+    return;
+  }
+  if (await holdsChanges(tx, s.recipient.userId)) {
+    await holdRemoval(tx, {
+      recipient: s.recipient,
+      groupId: s.groupId,
+      author: s.author,
+      entity: message.entity,
+      shareKey: message.shareKey,
+      label: copy.label,
+      reason: message.reason,
+      hasCopy: true,
+    });
+    await spreadRemoval(tx, ADAPTERS[message.entity], onward(s), copy, message.reason);
+    return;
+  }
   await recordEntryNotice(tx, {
     recipient: s.recipient,
     groupId: s.groupId,

@@ -152,7 +152,7 @@ function zonesFor(facts: FactRecord, rowZones: Record<string, string | null>) {
 }
 
 /** One side of a differing group, formatted in the place's zone (ADR 0002). */
-function groupValue(
+export function groupValue(
   group: FactGroup,
   facts: FactRecord,
   zones: Record<string, string | null>

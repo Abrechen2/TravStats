@@ -440,6 +440,10 @@ registry.registerPath({
         remoteOffers: z.number().int(),
         connectionRequests: z.number().int(),
         planInvites: z.number().int(),
+        pendingItems: z
+          .number()
+          .int()
+          .describe("Open held-change items (GET /sharing/pending), one per trip and sender"),
       })
     ),
   },

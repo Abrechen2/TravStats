@@ -48,6 +48,8 @@ import * as shareTripModule from "../../shareTrip";
 import * as propagateModule from "../../propagate";
 import * as undoModule from "../../undo";
 import * as noticesModule from "../../notices";
+import * as pendingViewModule from "../../pending/view";
+import * as pendingDecideModule from "../../pending/decide";
 import * as remoteCompanionModule from "../../remoteCompanion";
 import * as receivedTripsModule from "../../receivedTrips";
 import * as adaptersModule from "../../adapters";
@@ -102,6 +104,8 @@ export interface Server {
   propagate: typeof propagateModule;
   undo: typeof undoModule;
   notices: typeof noticesModule;
+  pendingView: typeof pendingViewModule;
+  pendingDecide: typeof pendingDecideModule;
   remoteCompanion: typeof remoteCompanionModule;
   receivedTrips: typeof receivedTripsModule;
   adapters: typeof adaptersModule;
@@ -165,6 +169,8 @@ const serverA = (): Server => ({
   propagate: propagateModule,
   undo: undoModule,
   notices: noticesModule,
+  pendingView: pendingViewModule,
+  pendingDecide: pendingDecideModule,
   remoteCompanion: remoteCompanionModule,
   receivedTrips: receivedTripsModule,
   adapters: adaptersModule,
@@ -222,6 +228,8 @@ function isolatedServer(origin: string, databaseUrl: string): Server {
         propagate: require("../../propagate"),
         undo: require("../../undo"),
         notices: require("../../notices"),
+        pendingView: require("../../pending/view"),
+        pendingDecide: require("../../pending/decide"),
         remoteCompanion: require("../../remoteCompanion"),
         receivedTrips: require("../../receivedTrips"),
         adapters: require("../../adapters"),

@@ -204,6 +204,7 @@ model User {
   shareGroupsCreated              TripShareGroup[]
   shareNotices                    ShareNotice[]                @relation("ShareNoticeRecipient")
   shareNoticesActed               ShareNotice[]                @relation("ShareNoticeActor")
+  sharePendingItems               SharePendingItem[]
   photoJourneys                   PhotoJourney[]
   tripSuggestionAnswers           TripSuggestionDecision[]
   documentLinkSuggestions         DocumentLinkSuggestion[]
@@ -1072,6 +1073,10 @@ model UserSettings {
   /// 2026-11-26-trip-photo-links.md decision 4): off by default; a trip with no album link
   /// then gets a period link the first time its photo sources are read.
   photoPeriodAutoLink Boolean @default(false) @map("photo_period_auto_link")
+  /// "Änderungen geteilter Reisen" (owner, 2026-11-28): `confirm` holds another member's changes
+  /// as pending until the account confirms them, `auto` applies them at once (the behaviour before
+  /// rc.52). Null is the instance default (services/sharing/pending/mode.ts), which is `confirm`.
+  shareChangesMode    String? @map("share_changes_mode")
 
   /// How many photos the automatic linker keeps per visit or entry, 5–10 (owner,
   /// 2026-11-21). The user's own picks count toward it.
@@ -5908,6 +5913,7 @@ model TripShareGroup {
   createdBy     User?                    @relation(fields: [createdById], references: [id], onDelete: SetNull)
   trips         Trip[]
   notices       ShareNotice[]
+  pendingItems  SharePendingItem[]
   remoteMembers TripShareRemoteMember[]
   streams       TripSharePeerStream[]
   outbox        TripShareOutbox[]
@@ -6134,6 +6140,66 @@ model ShareNotice {
   @@index([actorId])
   @@index([remoteActorId])
   @@map("share_notices")
+}
+
+/// Changes another member of a linked trip made, held until the recipient confirms them (owner,
+/// 2026-11-28): ONE item per recipient, trip group and sender, growing as more changes arrive.
+/// Only one item per sender is open at a time (partial unique on `handled_at IS NULL`); a
+/// handled item stays as history for the inbox's "Erledigt" box. services/sharing/pending/.
+model SharePendingItem {
+  id        String    @id @default(uuid())
+  /// The recipient.
+  userId    String    @map("user_id")
+  groupId   String    @map("group_id")
+  /// The recipient's own trip of the group.
+  tripId    String    @map("trip_id")
+  /// `user:<id>` or `remote:<origin>:<ref|pairing>` — who sent the changes.
+  senderKey String    @map("sender_key")
+  /// The sender as the notices name them: `{kind:"user",id}` or `{kind:"remote",displayName,origin,via?}`.
+  author    Json
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  handledAt DateTime? @map("handled_at")
+  applied   Int       @default(0)
+  rejected  Int       @default(0)
+
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group   TripShareGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  changes SharePendingChange[]
+
+  @@unique([userId, groupId, senderKey], map: "share_pending_items_open_key", where: raw("handled_at IS NULL"))
+  @@index([userId, handledAt])
+  @@index([groupId])
+  @@map("share_pending_items")
+}
+
+/// One entry's pending change inside an item: `update` (facts not yet written onto the
+/// recipient's copy), `create` (an entry the recipient does not hold yet) or `delete` (the sender
+/// removed it — never applied on its own). One row per entry and item; a later change merges in.
+model SharePendingChange {
+  id           String   @id @default(uuid())
+  itemId       String   @map("item_id")
+  /// update | create | delete
+  kind         String
+  entityType   String   @map("entity_type")
+  entityKey    String   @map("entity_key")
+  /// update: the new values by fact. create: `{facts, label, zones}` of the entry to copy.
+  /// delete: `{reason}`.
+  after        Json
+  /// update: per fact, the value the sender held before its FIRST pending change.
+  senderBefore Json?    @map("sender_before")
+  /// update: per fact, the value the recipient's copy held when the change arrived.
+  held         Json?
+  /// update: facts that arrived as a conflict (both edited them).
+  conflicts    String[] @default([])
+  label        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  item SharePendingItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, entityType, entityKey])
+  @@map("share_pending_changes")
 }
 
 /// A standalone note (forgejo#137): a moment worth keeping that belongs to no

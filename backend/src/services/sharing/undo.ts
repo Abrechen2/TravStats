@@ -229,25 +229,8 @@ export async function deleteOwnCopy(
     return await prisma.$transaction(
       async (tx) => {
         const own = await ownCopy(tx, entity, notice, userId);
-        const original = await ownOriginalOf(tx, userId, entity, own, notice.groupId);
-        if (original) {
-          const tripId = original.backTripId ?? own.tripId;
-          // Not propagated: nothing was deleted, and the entry was only ever the caller's own.
-          await keyedDelegate(tx, entity).update({
-            where: { id: own.id },
-            data: { shareKey: null, ...(tripId ? { tripId } : {}) },
-          });
-          await tx.shareNotice.update({ where: { id: notice.id }, data: done() });
-          if (original.joinNoticeId)
-            await tx.shareNotice.update({ where: { id: original.joinNoticeId }, data: done() });
-          await restatusTrips([own.tripId, tripId], tx);
-          return { deleted: false as const, kept: true as const, entryId: own.id, tripId };
-        }
-        const snapshot = await shareSnapshot(tx, entity, own.id);
-        await ADAPTERS[entity].remove(tx, own.id);
         await tx.shareNotice.update({ where: { id: notice.id }, data: done() });
-        await propagateDelete(tx, userId, snapshot);
-        return { deleted: true as const };
+        return removeOwnCopy(tx, userId, entity, own, notice.groupId);
       },
       { timeout: SHARE_TX_TIMEOUT_MS }
     );
@@ -261,4 +244,44 @@ export async function deleteOwnCopy(
     }
     throw error;
   }
+}
+
+/**
+ * Remove the caller's own copy after the entry was deleted elsewhere — the action of a `deleted`
+ * notice and of a confirmed pending delete. A row the share created is deleted (and the delete
+ * propagates); the account's own entry that merely took the key is unkeyed and kept.
+ */
+export async function removeOwnCopy(
+  tx: DbTransaction,
+  userId: string,
+  entity: ShareEntity,
+  own: SharedRow,
+  groupId: string | null
+): Promise<DeleteOwnCopyResult> {
+  const original = await ownOriginalOf(tx, userId, entity, own, groupId);
+  if (original) {
+    const tripId = original.backTripId ?? own.tripId;
+    // Not propagated: nothing was deleted, and the entry was only ever the caller's own.
+    await keyedDelegate(tx, entity).update({
+      where: { id: own.id },
+      data: { shareKey: null, ...(tripId ? { tripId } : {}) },
+    });
+    if (original.joinNoticeId) {
+      const now = new Date();
+      await tx.shareNotice.updateMany({
+        where: { id: original.joinNoticeId },
+        data: { undoneAt: now },
+      });
+      await tx.shareNotice.updateMany({
+        where: { id: original.joinNoticeId, readAt: null },
+        data: { readAt: now },
+      });
+    }
+    await restatusTrips([own.tripId, tripId], tx);
+    return { deleted: false as const, kept: true as const, entryId: own.id, tripId };
+  }
+  const snapshot = await shareSnapshot(tx, entity, own.id);
+  await ADAPTERS[entity].remove(tx, own.id);
+  await propagateDelete(tx, userId, snapshot);
+  return { deleted: true as const };
 }

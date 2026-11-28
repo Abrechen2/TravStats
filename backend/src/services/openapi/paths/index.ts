@@ -107,6 +107,7 @@ import "./tripSuggestions";
 import "./sharing";
 import "./sharingCompanions";
 import "./sharingLink";
+import "./sharingPending";
 import "./comparison";
 import "./comparisonInviteLinks";
 import "./shareLinks";
