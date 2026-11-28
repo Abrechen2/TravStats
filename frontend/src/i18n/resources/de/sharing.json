@@ -798,7 +798,10 @@
       },
       "link": "Mit vorhandener Reise verknüpfen",
       "linked": "„{{trip}}“ ist mit deiner Reise verknüpft.",
-      "settleFailed": "Die Reisen sind verknüpft, aber die abweichenden Angaben konnten nicht angeglichen werden. Bitte prüfe sie in der Reise."
+      "settleFailed": "Die Reisen sind verknüpft, aber die abweichenden Angaben konnten nicht angeglichen werden. Bitte prüfe sie in der Reise.",
+      "likelyCopy": "Du hast diese Reise vermutlich schon: {{titles}}. Verknüpfen statt neu anlegen?",
+      "likelyCopyLink": "Verknüpfen",
+      "likelyCopyNew": "Trotzdem neu anlegen"
     },
     "connected": {
       "stats": {

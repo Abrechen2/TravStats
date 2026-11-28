@@ -58,6 +58,7 @@ import {
 import { decideRosterPerson } from "../services/sharing/federation/roster";
 import { requestAddition } from "../services/sharing/federation/addRequest";
 import {
+  acceptOfferBodySchema,
   addRequestBodySchema,
   remoteClaimBodySchema,
   remoteEntriesQuerySchema,
@@ -323,7 +324,8 @@ router.post(
   remoteInviteLimiter,
   handle(async (req, res) => {
     const id = remoteOfferIdSchema.parse(req.params.id);
-    res.json({ success: true, data: await acceptOffer(req.userId!, id) });
+    const { createNew } = acceptOfferBodySchema.parse(req.body ?? {});
+    res.json({ success: true, data: await acceptOffer(req.userId!, id, { createNew }) });
   })
 );
 

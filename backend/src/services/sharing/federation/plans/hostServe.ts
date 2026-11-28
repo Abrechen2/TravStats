@@ -184,7 +184,14 @@ function failureReply(error: unknown): PlanReply {
       message: error.message.slice(0, 500),
       ...(error.code ? { code: error.code } : {}),
       ...(error.field ? { field: error.field } : {}),
-      ...(error.extra ? { extra: { ...error.extra } } : {}),
+      // The wire carries scalars only; list-valued facts (offer candidates) are not plan facts.
+      ...(error.extra
+        ? {
+            extra: Object.fromEntries(
+              Object.entries(error.extra).filter(([, v]) => !Array.isArray(v))
+            ) as Record<string, string | number | boolean>,
+          }
+        : {}),
     };
   }
   throw error;

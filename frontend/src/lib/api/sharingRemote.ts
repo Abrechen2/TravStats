@@ -99,11 +99,12 @@ export const sharingRemoteApi = {
     ).data.data,
   listOffers: async (): Promise<ReceivedOffer[]> =>
     (await api.get<Envelope<ReceivedOffer[]>>(`${BASE}/offers`)).data.data,
-  acceptOffer: async (id: string): Promise<{ tripId: string }> =>
+  /** `createNew`: the person saw the likely-copy hint and wants a new trip anyway. */
+  acceptOffer: async (id: string, createNew = false): Promise<{ tripId: string }> =>
     (
       await api.post<Envelope<{ tripId: string }>>(
         `${BASE}/offers/${encodeURIComponent(id)}/accept`,
-        undefined,
+        createNew ? { createNew: true } : undefined,
         ACROSS
       )
     ).data.data,

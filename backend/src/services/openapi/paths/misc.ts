@@ -568,6 +568,12 @@ const versionInfo = registry.register(
               "TravPlan and the trip share one packing list (forgejo#398): a client stops copying " +
                 "the trip's list into the plan"
             ),
+          offerAcceptLikelyCopyGuard: z
+            .boolean()
+            .describe(
+              "Accepting a trip offer that matches a trip the caller already holds answers 409 " +
+                "`SHARE_OFFER_HAS_LIKELY_COPY` with candidates; `{createNew: true}` overrides"
+            ),
         })
         .describe("What this server does that a client may rely on; a missing key means false"),
     })

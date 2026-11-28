@@ -253,4 +253,7 @@ export const receivedOfferSchema = z.strictObject({
   counts,
   offeredAt: instant,
 });
+/** `createNew`: the person saw the likely-copy hint and wants a new trip anyway. */
+export const acceptOfferBodySchema = z.strictObject({ createNew: z.boolean().optional() });
+
 export const acceptedOfferSchema = z.strictObject({ tripId: z.string().uuid() });

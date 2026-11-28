@@ -14,6 +14,21 @@ import { remoteSharingError, type RemoteSharingError } from "./remoteSharingCopy
 import InlineError from "../ui/InlineError";
 
 const NS = "sharing:remote.offers";
+const LIKELY_COPY = "SHARE_OFFER_HAS_LIKELY_COPY";
+
+/** The trips the server found that this offer probably is (409 `SHARE_OFFER_HAS_LIKELY_COPY`). */
+function likelyCopyTitles(err: unknown): string[] | null {
+  const data = (
+    err as {
+      response?: { status?: number; data?: { code?: unknown; candidates?: unknown } };
+    } | null
+  )?.response?.data;
+  if (data?.code !== LIKELY_COPY) return null;
+  const list = Array.isArray(data.candidates) ? data.candidates : [];
+  return list
+    .map((c) => (c as { title?: unknown }).title)
+    .filter((x): x is string => typeof x === "string");
+}
 const COUNT_ORDER: readonly (keyof OfferCounts)[] = [
   "flights",
   "lodgingStays",
@@ -55,6 +70,8 @@ export default function ReceivedRemoteOffers({ refresh = 0, onCount }: Props): J
   const [declined, setDeclined] = useState(false);
   // forgejo#440: the offer whose trip the person links with one of their own instead.
   const [linkingId, setLinkingId] = useState<string | null>(null);
+  // The offer whose accept was held back because the person probably has the trip already.
+  const [likelyCopy, setLikelyCopy] = useState<{ id: string; titles: string[] } | null>(null);
   // UAT 2026-11-27: every offer at once, paired with the person's own trips.
   const [bulk, setBulk] = useState(false);
 
@@ -74,14 +91,19 @@ export default function ReceivedRemoteOffers({ refresh = 0, onCount }: Props): J
     void load();
   }, [load, refresh]);
 
-  const answer = async (offer: ReceivedOffer, accept: boolean): Promise<void> => {
+  const answer = async (
+    offer: ReceivedOffer,
+    accept: boolean,
+    createNew = false
+  ): Promise<void> => {
     setBusy(true);
+    setLikelyCopy(null);
     setFailure(null);
     setAccepted(null);
     setDeclined(false);
     try {
       if (accept) {
-        const { tripId } = await sharingRemoteApi.acceptOffer(offer.id);
+        const { tripId } = await sharingRemoteApi.acceptOffer(offer.id, createNew);
         setAccepted({ name: offer.trip.name, tripId });
       } else {
         await sharingRemoteApi.declineOffer(offer.id);
@@ -89,6 +111,11 @@ export default function ReceivedRemoteOffers({ refresh = 0, onCount }: Props): J
       }
       await load();
     } catch (error) {
+      const titles = accept ? likelyCopyTitles(error) : null;
+      if (titles) {
+        setLikelyCopy({ id: offer.id, titles });
+        return;
+      }
       logger.error("Answering a trip offer failed:", error);
       setFailure(
         remoteSharingError(
@@ -164,6 +191,28 @@ export default function ReceivedRemoteOffers({ refresh = 0, onCount }: Props): J
                   {t(`${NS}.link`)}
                 </Button>
               </span>
+              {likelyCopy?.id === offer.id && (
+                <div className="flex flex-col gap-2" data-testid="likely-copy">
+                  <InlineError tone="warning">
+                    {t(`${NS}.likelyCopy`, { titles: likelyCopy.titles.join(", ") })}
+                  </InlineError>
+                  <span className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => {
+                        setLikelyCopy(null);
+                        setLinkingId(offer.id);
+                      }}
+                    >
+                      {t(`${NS}.likelyCopyLink`)}
+                    </Button>
+                    <Button disabled={busy} onClick={() => void answer(offer, true, true)}>
+                      {t(`${NS}.likelyCopyNew`)}
+                    </Button>
+                  </span>
+                </div>
+              )}
               {linkingId === offer.id && (
                 <LinkExistingPanel
                   otherName={`${offer.from.displayName} (${offer.from.origin})`}

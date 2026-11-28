@@ -32,6 +32,7 @@ import { rejectWith, sendOnStream, serveOnce, takeSeq } from "./streams";
 import { TRIP_SHARE_TRANSPORT, messageHeader } from "./transport";
 import { TRIP_SHAPE, wireTripSchema } from "./wire/shapes";
 import { encodeShape } from "./wire/codec";
+import { refuseWhenLikelyCopy } from "./acceptGuard";
 import { acceptOfferedRoster, storeRoster } from "./roster";
 import { reacceptAfterRestore } from "./lifecycle";
 import { requireAdmitted } from "./peerCheck";
@@ -250,7 +251,11 @@ async function holdsEntries(tx: DbTransaction, tripId: string): Promise<boolean>
 }
 
 /** Accept: the caller's own trip is created now and filled by the entries that follow. */
-export async function acceptOffer(userId: string, id: string): Promise<{ tripId: string }> {
+export async function acceptOffer(
+  userId: string,
+  id: string,
+  options: { createNew?: boolean } = {}
+): Promise<{ tripId: string }> {
   await requireTripFederation(userId);
   const row = await openOffer(userId, id);
   // Held since a restore: taking the trip confirms the pairing again, once its server is
@@ -270,6 +275,13 @@ export async function acceptOffer(userId: string, id: string): Promise<{ tripId:
       { userId, origin: row.remote.origin },
       { origin: row.remote.origin }
     );
+  // A copy the person already holds is linked, not made again, unless they said "new" after
+  // seeing it (the 2026-11-28 duplicate incident).
+  if (!options.createNew)
+    await refuseWhenLikelyCopy(userId, row.remote.origin, {
+      id: row.id,
+      trip: storedOfferSchema.parse(row.offer).trip,
+    });
   const facts = wireTripSchema.parse(storedOfferSchema.parse(row.offer).trip) as Parameters<
     typeof tripFacts
   >[0];

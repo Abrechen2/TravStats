@@ -84,7 +84,7 @@ describe("ReceivedRemoteOffers", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "sharing:remote.offers.accept" })
     );
-    expect(api.acceptOffer).toHaveBeenCalledWith("o1");
+    expect(api.acceptOffer).toHaveBeenCalledWith("o1", false);
     expect(await screen.findByRole("status")).toHaveTextContent(/sharing:remote.offers.accepted/);
     expect(screen.getByRole("link", { name: "sharing:remote.offers.open" })).toHaveAttribute(
       "href",
@@ -100,6 +100,36 @@ describe("ReceivedRemoteOffers", () => {
       await screen.findByRole("button", { name: "sharing:remote.offers.decline" })
     );
     expect(await screen.findByRole("status")).toHaveTextContent("sharing:remote.offers.declined");
+  });
+
+  it("an accept held back for a likely copy offers linking and a deliberate new trip", async () => {
+    const error = new AxiosError("copy");
+    error.response = {
+      status: 409,
+      data: {
+        error: "x",
+        code: "SHARE_OFFER_HAS_LIKELY_COPY",
+        hint: "link",
+        candidates: [{ id: "t1", title: "Portugal", startDay: null, endDay: null, reason: "name" }],
+      },
+      statusText: "",
+      headers: {},
+      config: { headers: {} } as never,
+    };
+    api.acceptOffer.mockRejectedValueOnce(error).mockResolvedValueOnce({ tripId: "t-new" });
+    draw();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "sharing:remote.offers.accept" })
+    );
+    expect(await screen.findByTestId("likely-copy")).toHaveTextContent(/Portugal/);
+    expect(
+      screen.getByRole("button", { name: "sharing:remote.offers.likelyCopyLink" })
+    ).toBeEnabled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "sharing:remote.offers.likelyCopyNew" })
+    );
+    expect(api.acceptOffer).toHaveBeenLastCalledWith("o1", true);
+    expect(await screen.findByRole("status")).toHaveTextContent(/sharing:remote.offers.accepted/);
   });
 
   it("an answer the other server did not take is its own sentence, naming that server", async () => {

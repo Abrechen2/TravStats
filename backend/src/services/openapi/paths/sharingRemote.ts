@@ -9,6 +9,7 @@ import { registry } from "../registry";
 import { errorContent } from "./shared";
 import {
   acceptedOfferSchema,
+  acceptOfferBodySchema,
   addRequestBodySchema,
   addRequestedSchema,
   rosterDecisionBodySchema,
@@ -299,12 +300,15 @@ registry.registerPath({
   description:
     "Creates the caller's own trip now; its entries follow from the other server, resolved against this server's catalogues, with each status derived here.",
   tags,
-  request: { params: offerParams },
+  request: {
+    params: offerParams,
+    body: { content: { "application/json": { schema: acceptOfferBodySchema } }, required: false },
+  },
   responses: {
     200: ok("The caller's new trip", acceptedOfferSchema),
     404: err("`SHARE_REMOTE_OFFER_NOT_FOUND`, or `SHARE_REMOTE_DISABLED`"),
     409: err(
-      "`SHARE_REMOTE_CONSENT_MISSING`, `SHARE_REMOTE_PEER_DISABLED`, `SHARE_REMOTE_REFUSED`"
+      '`SHARE_REMOTE_CONSENT_MISSING`, `SHARE_REMOTE_PEER_DISABLED`, `SHARE_REMOTE_REFUSED`, `SHARE_OFFER_HAS_LIKELY_COPY` (the caller already holds a trip that looks like this one: `extra.hint = "link"`, `candidates[]` with `id`, `title`, `startDay`, `endDay`, `reason`; link via `/offers/{id}/link-*` or send `{ "createNew": true }` to create a new trip anyway; nothing was created)'
     ),
     ...peerFailures,
   },

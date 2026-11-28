@@ -13,6 +13,17 @@ export interface ApiError extends Error {
 
 export type { ApiErrorCode };
 
+/** Extra facts beside an error code: scalars, or a list of flat records (offer candidates). */
+export type ExtraFields = Readonly<
+  Record<
+    string,
+    | string
+    | number
+    | boolean
+    | ReadonlyArray<Readonly<Record<string, string | number | boolean | null>>>
+  >
+>;
+
 interface AuthRequest extends Request {
   user?: {
     id: string;
@@ -281,14 +292,14 @@ export class AppError extends Error {
    * filed at these stations; move them anyway?" (forgejo#139). Sent beside
    * `error`/`code`, which it can never overwrite. Only with a `code`.
    */
-  extra?: Readonly<Record<string, string | number | boolean>>;
+  extra?: ExtraFields;
 
   constructor(
     message: string,
     statusCode: number = 500,
     code?: ApiErrorCode,
     field?: string,
-    extra?: Readonly<Record<string, string | number | boolean>>
+    extra?: ExtraFields
   ) {
     super(message);
     this.statusCode = statusCode;

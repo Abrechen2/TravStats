@@ -39,7 +39,7 @@ router.get("/version", async (_req, res, next) => {
       tzdata: process.versions.tz ?? null,
       // What this server can do that a client may rely on (forgejo#398). A client that
       // does not find a key treats it as false: an older server.
-      capabilities: { packingSingleStore: true },
+      capabilities: { packingSingleStore: true, offerAcceptLikelyCopyGuard: true },
     });
   } catch (error) {
     next(error);

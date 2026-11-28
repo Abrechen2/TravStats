@@ -798,7 +798,10 @@
       },
       "link": "Link with an existing trip",
       "linked": "“{{trip}}” is linked with your trip.",
-      "settleFailed": "The trips are linked, but the differing details could not be settled. Please check them on the trip."
+      "settleFailed": "The trips are linked, but the differing details could not be settled. Please check them on the trip.",
+      "likelyCopy": "You probably already have this trip: {{titles}}. Link it instead of creating a new one?",
+      "likelyCopyLink": "Link",
+      "likelyCopyNew": "Create new anyway"
     },
     "connected": {
       "stats": {

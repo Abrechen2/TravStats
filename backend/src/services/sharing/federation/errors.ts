@@ -1,5 +1,5 @@
 import logger from "../../../utils/logger";
-import { AppError, type ApiErrorCode } from "../../../middleware/errorHandler";
+import { AppError, type ApiErrorCode, type ExtraFields } from "../../../middleware/errorHandler";
 
 export type RemoteShareErrorCode = Extract<ApiErrorCode, `SHARE_REMOTE_${string}`>;
 
@@ -13,7 +13,7 @@ export function remoteShareError(
   status: number,
   message: string,
   context: { userId?: string; origin?: string; kind?: string } = {},
-  extra?: Readonly<Record<string, string>>
+  extra?: ExtraFields
 ): AppError {
   logger.info({ operation: "share_remote_refused", code, ...context }, message);
   return new AppError(message, status, code, undefined, extra);
