@@ -130,6 +130,46 @@ describe("Travel plan transactions against an isolated PostgreSQL database", () 
       });
     }
   });
+  it("round-trips PlanState.tripType through create and a settings mutation, null by default", async () => {
+    const plain = await create();
+    expect(plain.state.tripType).toBeNull();
+    const typed = await post("/travplan/plans", {
+      name: "Typed trip",
+      clientRef: randomUUID(),
+      settings: { tripType: "motorhome" },
+    });
+    expect(typed.status).toBe(201);
+    expect(typed.body.state.tripType).toBe("motorhome");
+    const changed = await write(plain, { type: "settings", values: { tripType: "cruise" } });
+    expect(changed.status).toBe(200);
+    expect(changed.body.state.tripType).toBe("cruise");
+    expect((await get("/trips/" + plain.tripId + "/plan")).body.state.tripType).toBe("cruise");
+    const other = await write(changed.body, { type: "settings", values: { pace: "busy" } });
+    expect(other.body.state.tripType).toBe("cruise");
+    const cleared = await write(other.body, { type: "settings", values: { tripType: null } });
+    expect(cleared.body.state.tripType).toBeNull();
+  });
+  it("reads a plan stored before tripType existed as null", async () => {
+    const plain = await create();
+    const row = await prisma.travelPlan.findUniqueOrThrow({ where: { tripId: plain.tripId } });
+    const { tripType: _dropped, ...old } = row.state as Record<string, unknown>;
+    await prisma.travelPlan.update({ where: { id: row.id }, data: { state: old as never } });
+    const read = await get("/trips/" + plain.tripId + "/plan");
+    expect(read.status).toBe(200);
+    expect(read.body.state.tripType).toBeNull();
+  });
+  it("answers 400 for an unknown tripType, on create and on a settings mutation", async () => {
+    const plain = await create();
+    expect(
+      (await write(plain, { type: "settings", values: { tripType: "teleport" } })).status
+    ).toBe(400);
+    const bad = await post("/travplan/plans", {
+      name: "Bad",
+      clientRef: randomUUID(),
+      settings: { tripType: "teleport" },
+    });
+    expect(bad.status).toBe(400);
+  });
   it("hides a stranger’s plan on both reads and writes", async () => {
     const p = await create();
     expect((await get("/trips/" + p.tripId + "/plan", other)).status).toBe(404);

@@ -190,6 +190,7 @@ describe("plan state v2 upgrade", () => {
       roadtripId: null,
       stationLinks: [],
       stationWeather: [],
+      tripType: null,
       // Members (forgejo#404): a v1 plan has none, and its packing and costs belong to no one.
       memberNotes: [],
       packing: v1.packing.map((p) => ({ ...p, ownerMemberId: null })),
