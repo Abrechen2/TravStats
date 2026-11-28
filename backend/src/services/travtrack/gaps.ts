@@ -34,7 +34,7 @@ export type RejectedGap = { index: number; code: GapRejectCode };
  * block every later one (head-of-line), so a trip's points went missing.
  * Only an oversized list is still refused as a whole (an envelope fault).
  */
-export function parseGaps(raw: readonly Record<string, unknown>[]): {
+export function parseGaps(raw: readonly unknown[]): {
   valid: ParsedGap[];
   rejected: RejectedGap[];
 } {
@@ -44,14 +44,15 @@ export function parseGaps(raw: readonly Record<string, unknown>[]): {
   const rejected: RejectedGap[] = [];
   raw.forEach((g, index) => {
     const reject = (code: GapRejectCode) => rejected.push({ index, code });
-    if (g === null || typeof g !== "object") return reject("GAP_NOT_AN_OBJECT");
-    const fromMs = instantMs(g.from);
-    const toMs = instantMs(g.to);
+    if (g === null || typeof g !== "object" || Array.isArray(g)) return reject("GAP_NOT_AN_OBJECT");
+    const gap = g as Record<string, unknown>;
+    const fromMs = instantMs(gap.from);
+    const toMs = instantMs(gap.to);
     if (fromMs === null || toMs === null) return reject("GAP_INSTANT_INVALID");
     if (toMs <= fromMs) return reject("GAP_RANGE_INVERTED");
-    if (!(GAP_REASONS as readonly unknown[]).includes(g.reason))
+    if (!(GAP_REASONS as readonly unknown[]).includes(gap.reason))
       return reject("GAP_REASON_UNKNOWN");
-    valid.push({ fromMs, toMs, reason: g.reason as GapReason });
+    valid.push({ fromMs, toMs, reason: gap.reason as GapReason });
   });
   return { valid, rejected };
 }

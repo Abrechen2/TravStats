@@ -407,7 +407,7 @@ export type IngestInput = {
    */
   uploadId: string | null;
   points: readonly Record<string, unknown>[];
-  gaps?: readonly Record<string, unknown>[];
+  gaps?: readonly unknown[];
   /** Run inside this transaction instead of an own one (the caller holds it open). */
   outer?: DbTransaction;
   /** Runs first, under the lock; a throw aborts the upload and stores nothing. */
@@ -445,7 +445,7 @@ export function ingestTravTrackPoints(input: {
   deviceId: string;
   uploadId: string;
   points: readonly Record<string, unknown>[];
-  gaps?: readonly Record<string, unknown>[];
+  gaps?: readonly unknown[];
 }): Promise<{ result: IngestResult; replayed: boolean }> {
   return ingestPoints({ ...input, origin: `companion:${input.deviceId}` });
 }

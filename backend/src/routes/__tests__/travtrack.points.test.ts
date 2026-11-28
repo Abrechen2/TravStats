@@ -152,6 +152,23 @@ describe("TravTrack — /travtrack/points", () => {
     expect(await prisma.travTrackGap.count({ where: { userId } })).toBe(1);
   });
 
+  it("a gap that is not even an object is listed, not a 400 for the batch", async () => {
+    const res = await post({
+      uploadId: "partial-3",
+      points: [pt("a", "2026-10-12T01:00:00Z")],
+      gaps: [null, 42, []],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      stored: 1,
+      gapsRejected: [
+        { index: 0, code: "GAP_NOT_AN_OBJECT" },
+        { index: 1, code: "GAP_NOT_AN_OBJECT" },
+        { index: 2, code: "GAP_NOT_AN_OBJECT" },
+      ],
+    });
+  });
+
   it("a gap-only upload whose only gap is invalid answers 201 with the gap listed", async () => {
     const res = await post({
       uploadId: "partial-2",
