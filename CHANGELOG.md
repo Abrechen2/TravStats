@@ -6,6 +6,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.52.** One new migration, additive: pending changes for shared trips and a per-account setting for them. Nothing is deleted.
+
+### Changed
+
+- **Changes to a shared trip wait for your confirmation.** What the other member changes collects in one inbox item per trip that grows with every change; take all, pick single changes, or reject them. Downgrades and deletions are never taken by "Alle übernehmen", and deletions are only reported. Settings → Freunde & Teilen switches back to taking changes at once.
+
+### Added
+
+- **"Fehlende Einträge nachholen"** on a shared trip brings over entries the other copy is missing, after a duplicate check; entries that look like the same booking are offered for merging instead of copied.
+- **Move a place visit to another place** without losing its photos, documents or costs.
+- **The globe's time axis filters every dated layer:** places, roadtrips, stays, rail, bus, ferry and rentals, with a count of undated entries hidden.
+- **TravPlan plans carry a trip type** (motorhome, flight & hotel, cruise, other).
+
+### Fixed
+
+- **Long roadtrips can be compared for linking;** an entry larger than one page no longer blocks the whole trip.
+- **Sharing notices name the other person** instead of showing "{{name}}", the same hotel geocoded a few metres apart is no longer a conflict, a conflict that changed meanwhile refreshes instead of failing, and handled notices fold into a compact "Erledigt" list.
+- **A requested resend counts once,** and entries linked to an existing trip no longer stay one-sided forever.
+
 **Upgrading to 2.8.0-rc.51.** No new migration.
 
 ### Fixed
