@@ -56,8 +56,8 @@
       "linked_one": "Mit deiner eigenen Reise verknüpft: {{count}} Eintrag gehört jetzt zusammen, nichts wurde kopiert.",
       "linked_other": "Mit deiner eigenen Reise verknüpft: {{count}} Einträge gehören jetzt zusammen, nichts wurde kopiert.",
       "possibleDuplicate": "Möglicherweise doppelt: „{{entry}}“ steht auch in „{{trip}}“.",
-      "duplicateLink": "Verknüpfen",
-      "duplicateKeep": "Behalten",
+      "duplicateLink": "Zusammenführen",
+      "duplicateKeep": "Beide behalten",
       "duplicateLinked": "Mit deinem Eintrag aus „{{trip}}“ verknüpft.",
       "duplicateKept": "Beide behalten, auch der in „{{trip}}“."
     },
