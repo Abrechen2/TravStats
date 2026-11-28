@@ -20,6 +20,7 @@ import { useIsDemoAccount } from "../../hooks/useIsDemoAccount";
 import { SectionCard, SectionTitle } from "./SettingsShared";
 import { useDialogCopy, useRowCopy } from "./rowCopy";
 import { reportPageError } from "../../store/pageErrorStore";
+import { ShareChangesModeRow } from "./ShareChangesModeRow";
 
 const NS = "sharing:settings";
 
@@ -174,6 +175,7 @@ export default function SharingSection(): JSX.Element {
               </ul>
             ))}
         </SettingItem>
+        <ShareChangesModeRow locked={lock} />
         <SettingItem title={linkCopy.title} sub={linkCopy.sub} locked={lock}>
           {companions && (
             <>

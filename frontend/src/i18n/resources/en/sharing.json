@@ -97,6 +97,35 @@
       "undone": "Undone",
       "copyDeleted": "Copy deleted",
       "linked": "Linked"
+    },
+    "pending": {
+      "title": "Changes to confirm",
+      "head_one": "{{name}} made {{count}} change to “{{trip}}”.",
+      "head_other": "{{name}} made {{count}} changes to “{{trip}}”.",
+      "created": "New: “{{entry}}”",
+      "deleted": "“{{entry}}” deleted",
+      "movedOut": "“{{entry}}” taken out of the trip",
+      "mine": "Yours: {{value}}",
+      "theirs": "{{name}}: {{value}}",
+      "conflict": "Both changed",
+      "downgrade": "Worse",
+      "apply": "Accept",
+      "reject": "Decline",
+      "takeTheirs": "Take theirs",
+      "keepMineValue": "Keep mine",
+      "deleteMine": "Delete mine",
+      "keepMine": "Keep",
+      "applyAll": "Accept all",
+      "applyChosen": "Accept {{count}}",
+      "rejectAll": "Decline all",
+      "applied_one": "{{count}} change accepted.",
+      "applied_other": "{{count}} changes accepted.",
+      "rejected_one": "{{count}} change declined.",
+      "rejected_other": "{{count}} changes declined.",
+      "decideFailed": "The decision could not be saved.",
+      "loadFailed": "Changes to shared trips could not be loaded.",
+      "doneTitle": "Done · {{count}}",
+      "doneLine": "{{applied}} accepted · {{rejected}} declined"
     }
   },
   "settings": {
@@ -136,6 +165,12 @@
       "requestFailed": "The request could not be sent.",
       "withdrawFailed": "The consent could not be withdrawn.",
       "linkFailed": "The link could not be saved."
+    },
+    "changesMode": {
+      "confirm": "Confirm first",
+      "auto": "Apply at once",
+      "loadFailed": "The setting could not be loaded.",
+      "saveFailed": "The setting could not be saved."
     }
   },
   "people": {
@@ -203,7 +238,8 @@
     "conflictStale": "Your entry has changed since this conflict.",
     "conflictStaleFields": "Changed since this conflict: {{fields}}. Check the entry and decide again.",
     "notHomeLocal": "This trip comes from another server. Further people are invited from there – ask the person you share it with, on the trip page.",
-    "tripInOtherGroup": "That trip of the other person is already shared with someone else."
+    "tripInOtherGroup": "That trip of the other person is already shared with someone else.",
+    "pendingNotFound": "This change no longer exists."
   },
   "shareDialog": {
     "title": "Share trip with {{name}}",

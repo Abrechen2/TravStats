@@ -36,6 +36,7 @@ vi.mock("@/lib/api/sharing", () => ({
     listConsents: vi.fn().mockResolvedValue({ incoming: [], outgoing: [] }),
     listCompanions: vi.fn().mockResolvedValue({ companions: [], linkableUsers: [] }),
     listNotices: vi.fn().mockResolvedValue([]),
+    listPending: vi.fn().mockResolvedValue([]),
     inboxCount: vi.fn().mockResolvedValue(0),
   },
 }));

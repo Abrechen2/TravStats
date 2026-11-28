@@ -76,6 +76,10 @@
       "h": "Zurückziehen beendet das Abgleichen. Schon Geteiltes bleibt als eigene Kopie.",
       "btn": "Anfragen"
     },
+    "aenderungen": {
+      "t": "Änderungen geteilter Reisen",
+      "s": "Was andere ändern, wartet im Posteingang"
+    },
     "verkn": {
       "t": "Person mit Konto verknüpfen",
       "s": "Nötig, bevor ihr teilt"

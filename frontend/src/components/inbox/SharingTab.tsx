@@ -15,6 +15,7 @@ import { ShareNoticeDoneBox } from "./ShareNoticeDoneBox";
 import { isNoticeOpen } from "./noticeDone";
 import ReceivedRemoteOffers from "../sharing/ReceivedRemoteOffers";
 import ReceivedLinkProposals from "../sharing/ReceivedLinkProposals";
+import PendingChangesSection from "./PendingChangesSection";
 import { reportPageError } from "../../store/pageErrorStore";
 
 const NS = "sharing:inbox";
@@ -45,11 +46,13 @@ export default function SharingTab({
   const [offerCount, setOfferCount] = useState(0);
   // Local link proposals count like offers (Codex P1, 2026-11-27).
   const [proposalCount, setProposalCount] = useState(0);
+  // Held changes of linked trips (owner, 2026-11-28): one per trip and sender, at the top.
+  const [pendingCount, setPendingCount] = useState(0);
 
   const loaded = requests !== null;
   useEffect(() => {
-    if (loaded) onCount?.(localCount + offerCount + proposalCount);
-  }, [onCount, loaded, localCount, offerCount, proposalCount]);
+    if (loaded) onCount?.(localCount + offerCount + proposalCount + pendingCount);
+  }, [onCount, loaded, localCount, offerCount, proposalCount, pendingCount]);
 
   useEffect(() => {
     let cancelled = false;
@@ -226,6 +229,7 @@ export default function SharingTab({
 
   const offers = (
     <>
+      <PendingChangesSection onCount={setPendingCount} />
       <ReceivedLinkProposals onCount={setProposalCount} />
       {remoteOn && <ReceivedRemoteOffers onCount={setOfferCount} />}
     </>
@@ -251,7 +255,7 @@ export default function SharingTab({
     return (
       <>
         {offers}
-        {offerCount === 0 && proposalCount === 0 && (
+        {offerCount === 0 && proposalCount === 0 && pendingCount === 0 && (
           <EmptyState
             kind="nothing"
             title={t(`${NS}.empty.title`)}

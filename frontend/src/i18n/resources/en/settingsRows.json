@@ -76,6 +76,10 @@
       "h": "Withdrawing stops syncing. What's shared stays as an own copy.",
       "btn": "Ask"
     },
+    "aenderungen": {
+      "t": "Changes to shared trips",
+      "s": "What others change waits in the inbox"
+    },
     "verkn": {
       "t": "Link person to account",
       "s": "Needed before you share"
