@@ -12,8 +12,11 @@ import { sameFact, type FactRecord } from "./factValues";
 export const HOUSE_NEAR_M = 100;
 
 const isEmpty = (v: unknown): boolean => v === null || v === undefined || v === "";
+// A Date is an object too, but no house: spread, it would become `{}` and be written as a time.
 const asObject = (v: unknown): FactRecord | null =>
-  v && typeof v === "object" && !Array.isArray(v) ? (v as FactRecord) : null;
+  v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Date)
+    ? (v as FactRecord)
+    : null;
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 function nearEnough(a: FactRecord, b: FactRecord): boolean {

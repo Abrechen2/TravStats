@@ -180,6 +180,8 @@ describe("ping", () => {
         "offer-preview",
         "ferry-manual-scope",
         "offer-preview-paged",
+        "offer-preview-lines-omitted",
+        "share-resync",
       ],
     });
   });

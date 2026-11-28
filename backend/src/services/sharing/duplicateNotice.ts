@@ -7,6 +7,7 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS } from "./adapters";
 import { DERIVE } from "./deriveCopy";
 import { keyedDelegate } from "./keyOps";
+import { resolveTwin } from "./resyncTwins";
 import { SHARE_TX_TIMEOUT_MS } from "./propagate";
 
 /**
@@ -27,6 +28,8 @@ const duplicateSchema = z.object({
     tripId: z.string(),
     tripName: z.string(),
     resolved: z.enum(["linked", "kept"]).optional(),
+    /** A resync's twin (`resyncTwins.ts`): no copy exists yet, `twinSource` is what "keep" copies. */
+    twin: z.literal(true).optional(),
   }),
 });
 
@@ -56,6 +59,11 @@ export async function resolveDuplicate(
             after: { ...after, ...extra, possibleDuplicate: { ...dup, resolved } },
           },
         });
+      if (dup.twin) {
+        const done = await resolveTwin(tx, userId, notice, entity.data, choice, dup);
+        await answered(done.resolved, { entryId: done.entryId });
+        return done;
+      }
       if (choice === "keep") {
         await answered("kept");
         return { resolved: "kept" as const, entryId: parsed.data.entryId };

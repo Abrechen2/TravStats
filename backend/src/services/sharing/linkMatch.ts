@@ -193,6 +193,10 @@ const SAME: Record<ShareEntity, (a: FactRecord, b: FactRecord) => boolean> = {
   stop: sameStop,
 };
 
+/** Whether two entries of one type are the same journey or stay, by the link's identity rules. */
+export const isSameEntry = (entity: ShareEntity, a: FactRecord, b: FactRecord): boolean =>
+  SAME[entity](a, b);
+
 /** The fact an entry's time is read from, by type — for the pairing order and the dry run. */
 const TIME_FACT: Record<ShareEntity, string> = {
   flight: "departureTime",

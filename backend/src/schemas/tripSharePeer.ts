@@ -19,6 +19,7 @@
 import { z } from "./zod";
 import { connectionSwitchesSchema, type ConnectionSwitches } from "./connectionSwitches";
 import { PLAN_PACKETS } from "./tripSharePlans";
+import { RESYNC_PACKETS } from "./tripSharePeerResync";
 import { origin as peerOrigin } from "../services/federation/envelope";
 import { SHARE_ENTITIES, SHARE_TYPES } from "../services/sharing/shareTypes";
 import {
@@ -32,16 +33,14 @@ export const TRIP_SHARE_PURPOSE = "trip-share/1" as const;
 /** Trip-share protocol versions this server serves; the ping answers with them. */
 export const TRIP_SHARE_VERSIONS = [1] as const;
 /**
- * Messages added to version 1 after rc.18, named in the ping answer (Q4–Q6, 2026-10-21). A peer
- * from before them answers an unknown kind with the uniform 403, so a sender asks first
- * (`peerFeatures.ts`) and does not send what the other side does not name.
+ * Messages added to version 1 after rc.18, named in the ping answer (Q4–Q6, 2026-10-21). A peer from
+ * before them answers an unknown kind with the uniform 403, so a sender asks first (`peerFeatures.ts`).
  */
 export const TRIP_SHARE_FEATURES = [
   "resync",
   "entries-up",
   "nudge",
-  // Simplified setup (2026-11-02, forgejo#301): finding a person on a connected server and reading
-  // the statistics they chose to show.
+  // Simplified setup (2026-11-02, forgejo#301): find a person on a connected server, read their shown stats.
   "directory",
   "stats",
   // User connections (2026-11-02): connect-request / -accept / -decline / -revoke / -settings.
@@ -56,11 +55,11 @@ export const TRIP_SHARE_FEATURES = [
   "offer-preview",
   // A ferry's `manualScope` as a fact (rc.46): whether a hand-drawn line is the pair's or the crossing's.
   "ferry-manual-scope",
-  // A paged `offer-preview` (link 2026-11-28): the offered entries in pages of an `entries`
-  // message each, so a trip with long lines can be compared.
+  // A paged `offer-preview` (2026-11-28): one `entries`-sized page each, so long lines can be compared.
   "offer-preview-paged",
-  // rc.52: a preview entry larger than a page may travel without its lines (`omitLines`).
-  "offer-preview-lines-omitted",
+  "offer-preview-lines-omitted", // rc.52: an entry larger than a page travels without its lines
+
+  "share-resync", // rc.52: `share-keys`, `share-resend`, `resend` on an entry-create
 ] as const;
 export type TripShareFeature = (typeof TRIP_SHARE_FEATURES)[number];
 
@@ -534,6 +533,7 @@ export const entryCreateSchema = z.strictObject({
   kind: z.literal("entry-create"),
   ...pairingHeader,
   entry: wireEntrySchema,
+  resend: z.literal(true).optional(), // rc.52 resync: a twin is proposed, not copied
 });
 
 /** An entry was deleted or moved out of the trip: a notice only, a copy is never removed. */
@@ -601,6 +601,7 @@ export const tripSharePacket = z.discriminatedUnion("kind", [
   inviteClaimSchema,
   offerSchema,
   offerPreviewSchema,
+  ...RESYNC_PACKETS,
   offerAnswerSchema,
   entriesSchema,
   factUpdateSchema,

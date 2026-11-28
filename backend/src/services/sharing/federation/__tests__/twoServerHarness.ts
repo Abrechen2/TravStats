@@ -54,6 +54,8 @@ import * as adaptersModule from "../../adapters";
 import * as securityModule from "../../../federation/security";
 import * as transportModule from "../transport";
 import * as resyncModule from "../resync";
+import * as resyncMissingModule from "../../resyncMissing";
+import * as duplicateNoticeModule from "../../duplicateNotice";
 import * as entriesUpModule from "../entriesUp";
 import * as nudgeModule from "../nudge";
 import * as peerFeaturesModule from "../peerFeatures";
@@ -108,6 +110,8 @@ export interface Server {
   security: typeof securityModule;
   transport: typeof transportModule;
   resync: typeof resyncModule;
+  resyncMissing: typeof resyncMissingModule;
+  duplicateNotice: typeof duplicateNoticeModule;
   entriesUp: typeof entriesUpModule;
   nudge: typeof nudgeModule;
   peerFeatures: typeof peerFeaturesModule;
@@ -171,6 +175,8 @@ const serverA = (): Server => ({
   security: securityModule,
   transport: transportModule,
   resync: resyncModule,
+  resyncMissing: resyncMissingModule,
+  duplicateNotice: duplicateNoticeModule,
   entriesUp: entriesUpModule,
   nudge: nudgeModule,
   peerFeatures: peerFeaturesModule,
@@ -228,6 +234,8 @@ function isolatedServer(origin: string, databaseUrl: string): Server {
         security: require("../../../federation/security"),
         transport: require("../transport"),
         resync: require("../resync"),
+        resyncMissing: require("../../resyncMissing"),
+        duplicateNotice: require("../../duplicateNotice"),
         entriesUp: require("../entriesUp"),
         nudge: require("../nudge"),
         peerFeatures: require("../peerFeatures"),

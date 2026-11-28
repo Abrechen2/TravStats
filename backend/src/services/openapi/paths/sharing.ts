@@ -393,7 +393,8 @@ registry.registerPath({
     200: ok("Answered", z.object({ resolved: z.enum(["linked", "kept"]), entryId: z.string() })),
     404: err("`SHARE_NOTICE_NOT_FOUND`"),
     409: err(
-      "`SHARE_UNDO_UNAVAILABLE` (no duplicate, or already answered) or `SHARE_COPY_NOT_FOUND`"
+      "`SHARE_UNDO_UNAVAILABLE` (no duplicate, or already answered), `SHARE_COPY_NOT_FOUND`, " +
+        "or `SHARE_TWIN_KEY_TAKEN` (a resync twin whose key another entry of the trip holds)"
     ),
   },
 });

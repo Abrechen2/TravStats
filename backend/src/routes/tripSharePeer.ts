@@ -45,6 +45,7 @@ import { serveNudge } from "../services/sharing/federation/nudge";
 import { serveDirectoryPair } from "../services/sharing/federation/directory";
 import { serveStatsRead } from "../services/sharing/federation/remoteStats";
 import { serveOfferPreview } from "../services/sharing/federation/offerLink";
+import { serveShareKeys, serveShareResend } from "../services/sharing/federation/resyncKeys";
 import { serveAchievementsRead } from "../services/sharing/federation/remoteAchievements";
 import {
   serveConnectAccept,
@@ -99,6 +100,10 @@ function serve(
       return serveOffer(origin, body);
     case "offer-preview":
       return serveOfferPreview(origin, body);
+    case "share-keys":
+      return serveShareKeys(origin, body);
+    case "share-resend":
+      return serveShareResend(origin, body);
     case "offer-answer":
       return serveOfferAnswer(origin, body);
     case "entries":

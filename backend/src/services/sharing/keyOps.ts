@@ -44,7 +44,7 @@ export interface KeyedDelegate {
   }): Promise<unknown>;
   updateMany(args: {
     where: Where;
-    data: { shareKey?: null; tripId?: string };
+    data: { shareKey?: string | null; tripId?: string };
   }): Promise<{ count: number }>;
 }
 
@@ -166,6 +166,16 @@ export async function keyedIdsOnTrip(
   ownerId: string,
   tripId: string
 ): Promise<string[]> {
+  return (await keyedRowsOnTrip(c, entity, ownerId, tripId)).map((r) => r.id);
+}
+
+/** The keyed rows of one type on the owner's trip with their keys, oldest id first. */
+export async function keyedRowsOnTrip(
+  c: DbTransaction,
+  entity: ShareEntity,
+  ownerId: string,
+  tripId: string
+): Promise<{ id: string; shareKey: string }[]> {
   const rows = await keyedDelegate(c, entity).findMany({
     where: {
       ...ownedOnTrip(entity, ownerId, tripId),
@@ -175,7 +185,7 @@ export async function keyedIdsOnTrip(
     select: { id: true, shareKey: true },
     orderBy: { id: "asc" },
   });
-  return rows.map((r) => r.id);
+  return rows.flatMap((r) => (r.shareKey ? [{ id: r.id, shareKey: r.shareKey }] : []));
 }
 
 /**

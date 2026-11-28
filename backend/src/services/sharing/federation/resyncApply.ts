@@ -22,7 +22,7 @@ import { ADAPTERS, type SharedRow } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
 import { DERIVE } from "../deriveCopy";
 import { jsonSubset, sameFact } from "../factValues";
-import { equivalentFact, filledHouse } from "../houseEquivalence";
+import { equivalentFact, filledHouse, isHouseFact } from "../houseEquivalence";
 import { heldKeys } from "../keyOps";
 import type { MemberTrip } from "../members";
 import { supersedeSatisfied } from "../pendingSupersede";
@@ -199,7 +199,9 @@ async function refreshHeld(
   const equal = keys.filter((k) => !differing.includes(k));
   // Absent against present takes the present (Codex review): a house fact only the home has.
   const fills = equal.filter(
-    (k) => !sameFact(filledHouse(copy.facts[k], incoming.facts[k]), copy.facts[k])
+    (k) =>
+      isHouseFact(entity, k) &&
+      !sameFact(filledHouse(copy.facts[k], incoming.facts[k]), copy.facts[k])
   );
   if (fills.length > 0)
     await adapter.apply(

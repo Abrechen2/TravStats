@@ -58,4 +58,9 @@ describe("the same house geocoded on two servers", () => {
   it("applies only to the house: another fact is compared as before", () => {
     expect(equivalentFact("flight", "lodging", house(), geocodedThere)).toBe(false);
   });
+
+  it("a date is no house: filling leaves it as it is instead of turning it into {} (catch-up wrote {} as a departure time)", () => {
+    const at = new Date("2030-06-01T08:00:00.000Z");
+    expect(filledHouse(at, new Date("2030-06-01T08:30:00.000Z"))).toBe(at);
+  });
 });

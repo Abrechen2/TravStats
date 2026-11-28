@@ -28,6 +28,7 @@ import {
   linkResultSchema,
   offerLinkBodySchema,
   offerLinkPreviewBodySchema,
+  resyncResultSchema,
 } from "../../../schemas/sharingLink";
 
 const tags = ["Sharing"];
@@ -254,3 +255,33 @@ proposalPath(
   z.object({ declined: z.literal(true) }),
   { params: proposalParams }
 );
+
+registry.registerPath({
+  method: "post",
+  path: "/sharing/trips/{tripId}/resync",
+  summary: "Fetch the missing entries of a linked trip",
+  description:
+    '"Fehlende Einträge nachholen" (rc.52): every keyed entry of the trip\'s share group whose copy is ' +
+    "missing on one side is sent again — on this server through the copy path, across servers as a " +
+    "resend the other side receives once. A held key is skipped; a twin held under another key is " +
+    "proposed for linking (a `created` notice with `possibleDuplicate.twin`), never copied.",
+  tags,
+  request: { params: tripParams },
+  responses: {
+    200: ok("What was copied, proposed and sent", resyncResultSchema),
+    404: err("`TRIP_NOT_FOUND`"),
+    409: err("`SHARE_TRIP_NOT_SHARED`"),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/sharing/resync",
+  summary: "Fetch the missing entries of every linked trip of the caller",
+  description:
+    "The resync of `/sharing/trips/{tripId}/resync` for each of the caller's shared trips.",
+  tags,
+  responses: {
+    200: ok("One result per trip", z.object({ trips: z.array(resyncResultSchema) })),
+  },
+});

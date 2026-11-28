@@ -22,6 +22,7 @@ import { inboxCount, listNotices, markNoticeRead } from "../services/sharing/not
 import { leaveGroup, shareTrip, tripSharingView } from "../services/sharing/shareTrip";
 import { linkCandidates, linkTrip, previewLink } from "../services/sharing/linkExisting";
 import { localBulkPairs } from "../services/sharing/bulkLink";
+import { resyncAllLinkedTrips, resyncLinkedTrip } from "../services/sharing/resyncMissing";
 import {
   declineProposal,
   linkProposal,
@@ -266,6 +267,25 @@ router.post(
         body.add
       ),
     });
+  })
+);
+
+/** "Fehlende Einträge nachholen" (rc.52): send again what one side of a linked trip lacks. */
+router.post(
+  "/trips/:tripId/resync",
+  shareLinkLimiter,
+  handle(async (req, res) => {
+    const tripId = idSchema.parse(req.params.tripId);
+    res.json({ success: true, data: await resyncLinkedTrip(req.userId!, tripId) });
+  })
+);
+
+/** The same for every shared trip of the caller (the bulk repair after a bulk link). */
+router.post(
+  "/resync",
+  shareLinkLimiter,
+  handle(async (req, res) => {
+    res.json({ success: true, data: { trips: await resyncAllLinkedTrips(req.userId!) } });
   })
 );
 
