@@ -52,7 +52,7 @@ import { acceptOfferedRoster } from "./roster";
 import { OFFER_PREVIEW_TRANSPORT, messageHeader, wireBytes } from "./transport";
 import { ensureWirePorts, fromWireEntries, unknownCarriedPorts } from "./wire/decode";
 import type { WireEntry } from "./wire/shapes";
-import { omittedLineFacts, withoutLines } from "./previewLines";
+import { compareWithoutLines, withoutLines } from "./previewLines";
 
 /**
  * Linking an existing copy across servers (forgejo#440). The person holds a trip of their own
@@ -404,8 +404,13 @@ export function withoutOmittedLines(plan: LinkPlan, offered: Pick<Offered, "line
     ...plan,
     pairs: plan.pairs.map((p) => {
       if (!offered.linesOmitted.has(`${p.entity}:${p.there.shareKey}`)) return p;
-      const lines = omittedLineFacts(p.entity);
-      return { ...p, conflicts: p.conflicts.filter((c) => !lines.includes(c)) };
+      const { conflicts, there } = compareWithoutLines(
+        p.entity,
+        p.conflicts,
+        p.here.facts,
+        p.there.facts
+      );
+      return { ...p, conflicts, there: { ...p.there, facts: there } };
     }),
   };
 }

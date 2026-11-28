@@ -40,6 +40,42 @@ export function withoutLines(entry: WireEntry): WireEntry {
   return { ...entry, facts };
 }
 
-/** The line facts a pair must not compare when the home sent the entry without its lines. */
-export const omittedLineFacts = (entity: WireEntry["entity"]): readonly string[] =>
-  LINE_FACTS[entity] ?? [];
+/** Facts that ARE a line: without the line nothing is left to compare. */
+const WHOLE_LINE = new Set(["actualRoute", "geometry", "tracks", "legRoutes"]);
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * A pair whose offered entry came without its lines (Codex review): a fact that is only a line is
+ * not compared; a fact that carries lines beside other facts (a road trip's legs: distance, mode,
+ * duration) is compared without the lines, and where it still differs the offered legs take this
+ * side's lines by position, so "theirs" never writes a leg without its line over one with it.
+ */
+export function compareWithoutLines(
+  entity: WireEntry["entity"],
+  conflicts: readonly string[],
+  here: Record<string, unknown>,
+  there: Record<string, unknown>
+): { conflicts: string[]; there: Record<string, unknown> } {
+  const lines = LINE_FACTS[entity] ?? [];
+  const facts = { ...there };
+  const kept = conflicts.filter((c) => {
+    if (!lines.includes(c)) return true;
+    if (WHOLE_LINE.has(c)) return false;
+    if (sameJson(stripLines(here[c]), stripLines(there[c]))) return false;
+    facts[c] = withLinesOf(here[c], there[c]);
+    return true;
+  });
+  return { conflicts: kept, there: facts };
+}
+
+/** `there`'s legs with `here`'s lines by position, where `there` has none (same leg count only). */
+function withLinesOf(here: unknown, there: unknown): unknown {
+  if (!Array.isArray(here) || !Array.isArray(there) || here.length !== there.length) return there;
+  return there.map((leg, i) => {
+    const own = here[i] as Record<string, unknown> | undefined;
+    if (!leg || typeof leg !== "object" || !own) return leg;
+    const l = leg as Record<string, unknown>;
+    return l.waypoints === null && own.waypoints != null ? { ...l, waypoints: own.waypoints } : l;
+  });
+}

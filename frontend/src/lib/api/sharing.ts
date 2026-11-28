@@ -125,13 +125,12 @@ export const sharingApi = {
     id: string,
     choice: "mine" | "theirs"
   ): Promise<{ alreadySettled?: boolean }> => {
-    const res = await api.post<{ alreadySettled?: boolean }>(
+    // The sharing router speaks the `{success, data}` envelope (ADR 0001).
+    const res = await api.post<{ data?: { alreadySettled?: boolean } }>(
       `/sharing/notices/${enc(id)}/resolve`,
-      {
-        choice,
-      }
+      { choice }
     );
-    return res.data ?? {};
+    return res.data?.data ?? {};
   },
 
   /**

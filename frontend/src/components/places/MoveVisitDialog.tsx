@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { JSX } from "react";
 
 import { useTranslation } from "../../hooks/useTranslation";
@@ -28,12 +28,16 @@ export function MoveVisitDialog({
   const { t } = useTranslation(["places", "common"]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // One move at a time: a second pick while the first saves would race it (Codex review).
+  const saving = useRef(false);
 
   const pick = async (place: Place): Promise<void> => {
+    if (saving.current) return;
     if (place.id === visit.placeId) {
       setError(t("places:visitList.moveSamePlace"));
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -43,6 +47,7 @@ export function MoveVisitDialog({
       logger.error({ err }, "MoveVisitDialog: moving the visit failed");
       setError(t(saveErrorKey(err, "places:visitList.moveFailed")));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };

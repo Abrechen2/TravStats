@@ -235,15 +235,40 @@ describe("a camper trip with long road legs is compared (rc.52, Portugal link)",
   });
 
   it("the spoke compares no line for an entry sent without its lines", () => {
-    const pair = {
+    const leg = (km: number, waypoints: unknown) => ({
+      fromKey: "a",
+      toKey: "b",
+      distanceKm: km,
+      waypoints,
+    });
+    const line = {
+      type: "LineString",
+      coordinates: [
+        [-9.1, 38.7],
+        [-8.6, 41.1],
+      ],
+    };
+    const pair = (thereKm: number) => ({
       entity: "roadtrip" as const,
-      here: { shareKey: null },
-      there: { shareKey: uuid(1) },
+      here: { shareKey: null, facts: { name: "Hier", routeLegs: [leg(120, line)] } },
+      there: { shareKey: uuid(1), facts: { name: "Dort", routeLegs: [leg(thereKm, null)] } },
       conflicts: ["routeLegs", "name"],
       linked: false,
-    };
-    const plan = { pairs: [pair], onlyHere: [], onlyThere: [] } as never;
-    const out = withoutOmittedLines(plan, { linesOmitted: new Set([`roadtrip:${uuid(1)}`]) });
-    expect(out.pairs[0]?.conflicts).toEqual(["name"]);
+    });
+    const omitted = { linesOmitted: new Set([`roadtrip:${uuid(1)}`]) };
+    const same = withoutOmittedLines(
+      { pairs: [pair(120)], onlyHere: [], onlyThere: [] } as never,
+      omitted
+    );
+    expect(same.pairs[0]?.conflicts).toEqual(["name"]);
+
+    // Codex review: a leg that differs beside its line is still a difference, and "theirs" then
+    // carries this side's line, never a leg without one.
+    const other = withoutOmittedLines(
+      { pairs: [pair(150)], onlyHere: [], onlyThere: [] } as never,
+      omitted
+    );
+    expect(other.pairs[0]?.conflicts).toEqual(["routeLegs", "name"]);
+    expect(other.pairs[0]?.there.facts.routeLegs).toEqual([leg(150, line)]);
   });
 });
