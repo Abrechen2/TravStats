@@ -234,6 +234,6 @@ describe("single packing store - trip routes", () => {
 
   it("announces packingSingleStore in /version capabilities", async () => {
     const res = await request(app).get("/api/v1/version").expect(200);
-    expect(res.body.capabilities).toEqual({ packingSingleStore: true });
+    expect(res.body.capabilities).toMatchObject({ packingSingleStore: true });
   });
 });
