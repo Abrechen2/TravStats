@@ -49,7 +49,7 @@ import type {
 } from "../../../schemas/tripSharePeer";
 import { recordConflict, settleConflicts } from "./conflicts";
 import { holdsChanges } from "../pending/mode";
-import { takeRequested } from "./resendRequests";
+import { wasRequested } from "./resendRequests";
 import {
   cancelPendingCreates,
   holdCreate,
@@ -405,9 +405,10 @@ export async function applyEntryCreate(
   // Another member sent it, a resync they triggered included: in confirm mode the missing entry
   // waits as a pending create like any other incoming create. Only a resend this server asked for
   // on the recipient's behalf skips the wait — known here, never taken from the wire.
-  const asked = options.resend === true && takeRequested(s.origin, s.recipient.userId, entity, key);
-  if (asked) await cancelPendingCreates(tx, s.recipient, s.groupId, entity, key);
-  else if (await holdsChanges(tx, s.recipient.userId)) {
+  const asked =
+    options.resend === true &&
+    wasRequested(s.origin, s.recipient.userId, s.recipient.id, entity, key);
+  if (!asked && (await holdsChanges(tx, s.recipient.userId))) {
     await holdCreate(tx, {
       recipient: s.recipient,
       groupId: s.groupId,
@@ -425,6 +426,8 @@ export async function applyEntryCreate(
     tripId: s.recipient.id,
   });
   if (!copy) return;
+  // Applied directly (asked for, or auto mode): a create of it still waiting is settled by this copy.
+  await cancelPendingCreates(tx, s.recipient, s.groupId, entity, key);
   await restatusTrips([s.recipient.id], tx);
   const [loaded] = await ADAPTERS[entity].load(tx, [copy.id]);
   await recordEntryNotice(tx, {

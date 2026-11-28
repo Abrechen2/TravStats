@@ -2,8 +2,9 @@
  * Which resends this server asked for (rc.52 resync, `share-resend`). A resend the person here
  * asked for is applied directly even in confirm mode — they asked. The other server cannot say so
  * itself: a flag on the wire would let any admitted peer skip the person's confirmation. So the
- * asking side remembers each key it requested, per peer and person, and a resend counts as asked
- * only when it matches one of them; each match is used once.
+ * asking side remembers each key it requested, per peer, person and trip, and a resend counts as
+ * asked only when it matches one of them. A match is not consumed: a delivery that rolls back and
+ * is retried still counts as asked, and a second copy is stopped by the held-key check anyway.
  *
  * Kept in memory on purpose: a restart or an expiry only means the entry waits as a pending create
  * (fail closed), never that something unasked lands.
@@ -17,8 +18,13 @@ const MAX_REQUESTS = 50_000;
 
 const requests = new Map<string, number>();
 
-const keyOf = (origin: string, userId: string, entity: ShareEntity, shareKey: string) =>
-  `${origin}\u0000${userId}\u0000${entity}\u0000${shareKey}`;
+const keyOf = (
+  origin: string,
+  userId: string,
+  tripId: string,
+  entity: ShareEntity,
+  shareKey: string
+) => [origin, userId, tripId, entity, shareKey].join("\u0000");
 
 function prune(now: number): void {
   for (const [k, at] of requests) if (now - at > REQUEST_TTL_MS) requests.delete(k);
@@ -29,31 +35,30 @@ function prune(now: number): void {
   }
 }
 
-/** Remember the keys `userId` here is asking `origin` to send again. */
+/** Remember the keys `userId` here is asking `origin` to send again into their trip `tripId`. */
 export function rememberRequested(
   origin: string,
   userId: string,
+  tripId: string,
   refs: readonly { entity: ShareEntity; shareKey: string }[]
 ): void {
   const now = Date.now();
   for (const r of refs) {
-    const k = keyOf(origin, userId, r.entity, r.shareKey);
+    const k = keyOf(origin, userId, tripId, r.entity, r.shareKey);
     requests.delete(k);
     requests.set(k, now);
   }
   prune(now);
 }
 
-/** Whether `userId` here asked `origin` for this entry; a match is consumed. */
-export function takeRequested(
+/** Whether `userId` here asked `origin` for this entry of their trip `tripId`. */
+export function wasRequested(
   origin: string,
   userId: string,
+  tripId: string,
   entity: ShareEntity,
   shareKey: string
 ): boolean {
-  const k = keyOf(origin, userId, entity, shareKey);
-  const at = requests.get(k);
-  if (at === undefined) return false;
-  requests.delete(k);
-  return Date.now() - at <= REQUEST_TTL_MS;
+  const at = requests.get(keyOf(origin, userId, tripId, entity, shareKey));
+  return at !== undefined && Date.now() - at <= REQUEST_TTL_MS;
 }

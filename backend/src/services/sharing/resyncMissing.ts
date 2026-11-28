@@ -133,10 +133,10 @@ async function copyMissingInto(
         tally.held += 1;
         continue;
       }
-      // Applied directly: a create of it still waiting for `to` is settled by this copy.
-      await cancelPendingCreates(tx, to, groupId, entity, source.shareKey as string);
       const copy = await copyInto(tx, entity, source, { userId: to.userId, tripId: to.id });
       if (!copy) continue;
+      // Applied directly: a create of it still waiting for `to` is settled by this copy.
+      await cancelPendingCreates(tx, to, groupId, entity, source.shareKey as string);
       await recordEntryNotice(tx, {
         recipient: to,
         groupId,
@@ -241,7 +241,7 @@ async function resyncRemote(
     const pull = await lackingHere(userId, tripId, theirs);
     if (pull.length > 0) {
       // Asked by the person here: what comes back is applied, not held (`resendRequests.ts`).
-      rememberRequested(member.origin, userId, pull);
+      rememberRequested(member.origin, userId, tripId, pull);
       const asked = await requestResend(peer, pull);
       if (!asked) return { ...out, status: "notMember" };
       out.requested = asked.queued;
