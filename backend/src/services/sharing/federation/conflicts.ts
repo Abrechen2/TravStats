@@ -146,16 +146,21 @@ export async function resolveConflict(
       const own = (await adapter.copiesOf(tx, entityKey, groupId)).find((r) => r.userId === userId);
       if (!own)
         throw new AppError("Your copy of this entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
-      const close = () =>
+      // The answer is kept on the notice, so the inbox's done line can say which (rc.52).
+      const close = (resolution: "mine" | "theirs" | "settled" = choice) =>
         tx.shareNotice.update({
           where: { id: notice.id },
-          data: { undoneAt: new Date(), readAt: notice.readAt ?? new Date() },
+          data: {
+            undoneAt: new Date(),
+            readAt: notice.readAt ?? new Date(),
+            after: { ...asObject(notice.after), resolution },
+          },
         });
       // Facts the copy holds the other value of by now (their answer, or a link that merged them,
       // rc.52) are no longer in conflict; with none left the notice only closes.
       const open = keys.filter((k) => !equivalentFact(entity, k, own.facts[k], theirs[k]));
       if (open.length === 0) {
-        await close();
+        await close("settled");
         return { kind: "done", result: { resolved: true, entryId: own.id, alreadySettled: true } };
       }
       const moved = open.filter((k) => !equivalentFact(entity, k, own.facts[k], mine[k]));

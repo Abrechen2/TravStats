@@ -86,6 +86,17 @@
       "deleteCopyFailed": "Deine Kopie konnte nicht gelöscht werden.",
       "resolveFailed": "Der Konflikt konnte nicht entschieden werden.",
       "duplicateFailed": "Die Antwort zum Doppelten konnte nicht gespeichert werden."
+    },
+    "done": {
+      "title": "Erledigt · {{count}}",
+      "conflictMine": "Konflikt entschieden: deins",
+      "conflictTheirs": "Konflikt entschieden: ihres",
+      "conflictSettled": "Konflikt erledigt",
+      "merged": "Zusammengeführt",
+      "keptBoth": "Beide behalten",
+      "undone": "Rückgängig gemacht",
+      "copyDeleted": "Kopie gelöscht",
+      "linked": "Verknüpft"
     }
   },
   "settings": {

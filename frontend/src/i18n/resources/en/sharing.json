@@ -86,6 +86,17 @@
       "deleteCopyFailed": "Your copy could not be deleted.",
       "resolveFailed": "The conflict could not be decided.",
       "duplicateFailed": "Your answer about the duplicate could not be saved."
+    },
+    "done": {
+      "title": "Done · {{count}}",
+      "conflictMine": "Conflict decided: yours",
+      "conflictTheirs": "Conflict decided: theirs",
+      "conflictSettled": "Conflict settled",
+      "merged": "Merged",
+      "keptBoth": "Kept both",
+      "undone": "Undone",
+      "copyDeleted": "Copy deleted",
+      "linked": "Linked"
     }
   },
   "settings": {

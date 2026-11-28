@@ -231,6 +231,9 @@ describe("changed at the same time on both servers", () => {
     expect(await gateOf(a, flight.id)).toBe("B2");
     const settled = await noticesOf(a, anna, "conflict");
     expect(settled[0].undoneAt).not.toBeNull();
+    // The answer stays on the notice for the inbox's done line (rc.52).
+    const [answered] = await noticesOf(b, ben, "conflict");
+    expect(answered.after).toMatchObject({ resolution: "theirs" });
   });
 
   it("keeping one's own value sends it again, and the other side takes it", async () => {

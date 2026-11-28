@@ -259,4 +259,50 @@ describe("SharingTab — change notices (S2)", () => {
     ).toBeNull();
     expect(within(del).getByText("sharing:inbox.notices.copyGone")).toBeInTheDocument();
   });
+
+  describe("done notices collapse into the Erledigt box (owner, rc.52)", () => {
+    const decided: ShareNotice = {
+      ...updated,
+      id: "n-decided",
+      kind: "conflict",
+      readAt: "2026-11-28T09:00:00.000Z",
+      undoneAt: "2026-11-28T09:00:00.000Z",
+      after: { ...updated.after, tripName: "Portugal", resolution: "mine" },
+    };
+
+    it("an open notice keeps its full card; a decided one is one line in the closed box", async () => {
+      api.listNotices.mockResolvedValue([updated, decided]);
+      renderTab();
+      const cards = await screen.findAllByTestId("share-notice");
+      expect(cards).toHaveLength(1);
+      const box = screen.getByTestId("share-notices-done");
+      const toggle = within(box).getByRole("button", { name: /sharing:inbox.done.title/ });
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(within(box).queryByTestId("share-notice-done-line")).toBeNull();
+
+      await userEvent.click(toggle);
+      const [line] = within(box).getAllByTestId("share-notice-done-line");
+      expect(line.textContent).toContain("Portugal");
+      expect(line.textContent).toContain("sharing:inbox.done.conflictMine");
+      expect(within(line).queryByTestId("share-notice")).toBeNull();
+
+      // The full card only on expand.
+      await userEvent.click(within(line).getByRole("button"));
+      expect(within(line).getByTestId("share-notice")).toBeTruthy();
+    });
+
+    it("an undecided conflict stays open even once read", async () => {
+      api.listNotices.mockResolvedValue([
+        {
+          ...decided,
+          id: "n-open",
+          undoneAt: null,
+          after: { ...decided.after, resolution: undefined },
+        },
+      ]);
+      renderTab();
+      expect(await screen.findAllByTestId("share-notice")).toHaveLength(1);
+      expect(screen.queryByTestId("share-notices-done")).toBeNull();
+    });
+  });
 });

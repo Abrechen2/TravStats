@@ -76,6 +76,12 @@ const notice = z.object({
         .describe(
           "On a `created` notice: a copy arrived that may be an entry the caller already holds"
         ),
+      resolution: z
+        .enum(["mine", "theirs", "settled"])
+        .optional()
+        .describe(
+          "On a `conflict` notice the caller answered: which value; `settled` when the copy already held the other one"
+        ),
     })
     .passthrough()
     .nullable()
