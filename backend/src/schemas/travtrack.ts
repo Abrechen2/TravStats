@@ -26,7 +26,7 @@ export const travTrackUploadSchema = z
      */
     points: z.array(z.record(z.string(), z.unknown())).max(LOCATION_MAX_POINTS),
     /** What the phone could not record: `{ from, to, reason }`, read in `gaps.ts`. */
-    gaps: z.array(z.record(z.string(), z.unknown())).max(MAX_GAPS).optional(),
+    gaps: z.array(z.unknown()).max(MAX_GAPS).optional(),
   })
   .refine(
     (b) => b.points.length > 0 || (b.gaps?.length ?? 0) > 0,

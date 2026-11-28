@@ -114,13 +114,72 @@ describe("TravTrack — /travtrack/points", () => {
     expect((await post({ uploadId: "e2", points: [], gaps: [] })).status).toBe(400);
     const many = Array.from({ length: 5001 }, (_, i) => pt(`p${i}`, "2026-10-12T01:00:00Z"));
     expect((await post({ uploadId: "m", points: many })).status).toBeGreaterThanOrEqual(400);
-    const bad = await post({
-      uploadId: "g",
+    const wrongShape = await post({ uploadId: "g", points: "nope" });
+    expect(wrongShape.status).toBe(400);
+    expect(wrongShape.body.code).toBe("VALIDATION_FAILED");
+  });
+
+  it("one invalid gap no longer 400s the batch: the rest is stored and the gap is listed", async () => {
+    const body = {
+      uploadId: "partial-1",
+      points: [pt("a", "2026-10-12T01:00:00Z")],
+      gaps: [
+        { from: "2026-10-12T02:00:00Z", to: "2026-10-12T01:00:00Z", reason: "permission" },
+        { from: "2026-10-12T03:00:00Z", to: "2026-10-12T04:00:00Z", reason: "recorderSilent" },
+        { from: "garbage", to: "2026-10-12T04:00:00Z", reason: "permission" },
+        { from: "2026-10-12T05:00:00Z", to: "2026-10-12T06:00:00Z", reason: "nope" },
+      ],
+    };
+    const res = await post(body);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      stored: 1,
+      gapsStored: 1,
+      gapsRejected: [
+        { index: 0, code: "GAP_RANGE_INVERTED" },
+        { index: 2, code: "GAP_INSTANT_INVALID" },
+        { index: 3, code: "GAP_REASON_UNKNOWN" },
+      ],
+    });
+    expect(await prisma.travTrackPoint.count({ where: { userId } })).toBe(1);
+    expect(await prisma.travTrackGap.count({ where: { userId } })).toBe(1);
+
+    const again = await post(body);
+    expect(again.status).toBe(200);
+    expect(again.body).toMatchObject({ replayed: true, gapsStored: 1 });
+    expect(again.body.gapsRejected).toHaveLength(3);
+    expect(await prisma.travTrackPoint.count({ where: { userId } })).toBe(1);
+    expect(await prisma.travTrackGap.count({ where: { userId } })).toBe(1);
+  });
+
+  it("a gap that is not even an object is listed, not a 400 for the batch", async () => {
+    const res = await post({
+      uploadId: "partial-3",
+      points: [pt("a", "2026-10-12T01:00:00Z")],
+      gaps: [null, 42, []],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      stored: 1,
+      gapsRejected: [
+        { index: 0, code: "GAP_NOT_AN_OBJECT" },
+        { index: 1, code: "GAP_NOT_AN_OBJECT" },
+        { index: 2, code: "GAP_NOT_AN_OBJECT" },
+      ],
+    });
+  });
+
+  it("a gap-only upload whose only gap is invalid answers 201 with the gap listed", async () => {
+    const res = await post({
+      uploadId: "partial-2",
       points: [],
       gaps: [{ from: "2026-10-12T02:00:00Z", to: "2026-10-12T01:00:00Z", reason: "permission" }],
     });
-    expect(bad.status).toBe(400);
-    expect(bad.body.code).toBe("VALIDATION_FAILED");
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      gapsStored: 0,
+      gapsRejected: [{ index: 0, code: "GAP_RANGE_INVERTED" }],
+    });
   });
 
   it("accepts a gap-only envelope", async () => {

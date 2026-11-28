@@ -177,7 +177,7 @@ function canonical(v: unknown): unknown {
  */
 export function payloadHash(
   points: readonly Record<string, unknown>[],
-  gaps: readonly Record<string, unknown>[]
+  gaps: readonly unknown[]
 ): string {
   return createHash("sha256")
     .update(JSON.stringify([canonical(points), canonical(gaps)]))

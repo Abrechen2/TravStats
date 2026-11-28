@@ -49,7 +49,9 @@ function route(fn: (req: AuthRequest, res: Response) => Promise<void>) {
  *   - only a paired device may send (403 TRAVTRACK_DEVICE_REQUIRED)
  *   - the same uploadId with the same content → 200, the stored answer, `replayed: true`
  *   - the same uploadId with other content → 409 RECORDING_UPLOAD_ID_REUSED
- *   - otherwise 201: every point has an outcome, all of them final for the client
+ *   - otherwise 201: every point has an outcome, all of them final for the client;
+ *     a gap that cannot be read is listed in `gapsRejected` (the rest is stored) —
+ *     never a 400 for one bad part of a well-formed envelope
  */
 router.post(
   "/travtrack/points",
@@ -89,6 +91,7 @@ router.post(
         linked: result.linked,
         unlinked: result.unlinked,
         gapsStored: result.gapsStored,
+        gapsRejected: result.gapsRejected.length,
       });
     }
     res.status(replayed ? 200 : 201).json({ ...result, replayed });

@@ -127,7 +127,7 @@ describe("location capabilities", () => {
         provider: { kind: "none", rev: 0, status: "ok" },
         capture: { flight: true, trip: true, everyday: false, modes: [], sink: "entries" },
         travTrack: { offered: false, enabled: false, capture: false, upload: false },
-        uploads: { flightTrackSegments: true },
+        uploads: { flightTrackSegments: true, travTrackPartialGaps: true },
       });
     });
 
@@ -149,7 +149,7 @@ describe("location capabilities", () => {
         provider: { kind: "dawarich", rev: 3, status: "ok" },
         capture: { flight: false, trip: false, everyday: false, modes: [], sink: null },
         travTrack: { offered: false, enabled: false, capture: false, upload: false },
-        uploads: { flightTrackSegments: true },
+        uploads: { flightTrackSegments: true, travTrackPartialGaps: true },
       });
     });
 
@@ -169,7 +169,7 @@ describe("location capabilities", () => {
         provider: { kind: "travtrack", rev: 2, status: "unavailable" },
         capture: { flight: false, trip: false, everyday: false, modes: [], sink: null },
         travTrack: { offered: false, enabled: false, capture: false, upload: false },
-        uploads: { flightTrackSegments: true },
+        uploads: { flightTrackSegments: true, travTrackPartialGaps: true },
       });
     });
   });
@@ -198,10 +198,13 @@ describe("location capabilities", () => {
     // privacy zone sends it as pieces only where this is true.
     expect((await caps()).body).toMatchObject({
       version: 1,
-      uploads: { flightTrackSegments: true },
+      uploads: { flightTrackSegments: true, travTrackPartialGaps: true },
     });
     await settings({ ...ownDawarich, locationProvider: "dawarich", locationProviderRev: 1 });
-    expect((await caps()).body.uploads).toEqual({ flightTrackSegments: true });
+    expect((await caps()).body.uploads).toEqual({
+      flightTrackSegments: true,
+      travTrackPartialGaps: true,
+    });
   });
 
   it("answers 401 without a session", async () => {
