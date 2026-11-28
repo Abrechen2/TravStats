@@ -257,6 +257,63 @@ describe("sharing — changes held for confirmation", () => {
     expect(settings.body.data).toEqual({ mode: "auto", explicit: true });
   });
 
+  it("an unknown change id is refused, never answered as a decision of nothing", async () => {
+    await put(anna, pair.full.flight.id, { gate: "B12" });
+    const [item] = await pending(ben);
+    const rowId = item.changes[0].id.split(".")[0];
+    await request(app)
+      .post(`/api/v1/sharing/pending/${item.id}/changes/${rowId}.nosuchfield/apply`)
+      .set("Cookie", ben.cookie)
+      .expect(404);
+    expect((await bensFlight()).gate).toBeNull();
+    // A bare row id names every fact of the entry.
+    await request(app)
+      .post(`/api/v1/sharing/pending/${item.id}/changes/${rowId}/apply`)
+      .set("Cookie", ben.cookie)
+      .expect(200);
+    expect((await bensFlight()).gate).toBe("B12");
+  });
+
+  it("leaving the trip drops the open items there, both ways", async () => {
+    await put(anna, pair.full.flight.id, { gate: "B12" });
+    await put(ben, (await bensFlight()).id, { terminal: "5" });
+    expect(await pending(ben)).toHaveLength(1);
+    expect(await pending(anna)).toHaveLength(1);
+    await request(app)
+      .post(`/api/v1/sharing/trips/${pair.memberTrip.id}/leave`)
+      .set("Cookie", ben.cookie)
+      .expect(200);
+    expect(await prisma.sharePendingItem.count({ where: { handledAt: null } })).toBe(0);
+  });
+
+  it("apply after the trip left the group is refused and writes nothing", async () => {
+    await put(anna, pair.full.flight.id, { gate: "B12" });
+    const [item] = await pending(ben);
+    // The trip leaves the group without the departure path (a stale item, however it survived).
+    await prisma.trip.update({ where: { id: pair.memberTrip.id }, data: { shareGroupId: null } });
+    await request(app)
+      .post(`/api/v1/sharing/pending/${item.id}/apply-all`)
+      .set("Cookie", ben.cookie)
+      .send({})
+      .expect(404);
+    expect((await bensFlight()).gate).toBeNull();
+  });
+
+  it("apply after the consent was withdrawn is refused", async () => {
+    await put(anna, pair.full.flight.id, { gate: "B12" });
+    const [item] = await pending(ben);
+    await prisma.shareConsent.updateMany({
+      where: { OR: [{ requesterId: anna.id }, { targetId: anna.id }] },
+      data: { status: "withdrawn" },
+    });
+    await request(app)
+      .post(`/api/v1/sharing/pending/${item.id}/apply-all`)
+      .set("Cookie", ben.cookie)
+      .send({})
+      .expect(404);
+    expect((await bensFlight()).gate).toBeNull();
+  });
+
   it("another account cannot decide someone's item", async () => {
     await put(anna, pair.full.flight.id, { gate: "B12" });
     const [item] = await pending(ben);

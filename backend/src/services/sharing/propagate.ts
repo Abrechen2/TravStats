@@ -345,8 +345,10 @@ export async function spreadRemoval(
   for (const member of await reachedHere(c, spread)) {
     const copy = copyOf(copies, member);
     if (!copy) {
-      // Only pending as a create: a create followed by a delete cancels out.
-      await cancelPendingCreates(c, member, spread.groupId, adapter.entity, key);
+      // Only pending as a create: a create followed by a delete cancels out. Their pairings
+      // still carry the delete on.
+      const held = await cancelPendingCreates(c, member, spread.groupId, adapter.entity, key);
+      if (held.length > 0) reached.push(member.userId);
       continue;
     }
     reached.push(member.userId);
@@ -415,8 +417,10 @@ export async function spreadUpdate(
   for (const member of await reachedHere(c, spread)) {
     const copy = copyOf(copies, member);
     if (!copy) {
-      // Held as a create still: confirming it later copies the entry as it is now.
-      await patchPendingCreate(c, member, groupId, adapter.entity, key, row.facts, changed);
+      // Held as a create still: confirming it later copies the entry as it is now. Their
+      // pairings carry the change on all the same.
+      if (await patchPendingCreate(c, member, groupId, adapter.entity, key, row.facts, changed))
+        reached.push(member.userId);
       continue;
     }
     // Reached even when its copy already agrees: its pairings carry the change on all the same.

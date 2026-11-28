@@ -190,18 +190,7 @@ async function applyFactUpdate(
   // Their copy is gone (deleted, or moved out): nothing to write, nobody to tell.
   const found = await ownCopy(tx, s, entity, shareKey);
   if (!found) {
-    // Held as a create still (rc.52): the create takes the new values.
-    if (entity === "cruise") await ensureWirePorts(tx, [rawSide(message, "after")], s.origin);
-    const { local } = await sideOf(tx, message, "after");
-    await patchPendingCreate(
-      tx,
-      s.recipient,
-      s.groupId,
-      entity,
-      shareKey,
-      local,
-      Object.keys(local)
-    );
+    await patchHeldCreate(tx, s, message);
     return [];
   }
   // The rows are held from the check to the write — the entry's own and those its facts live in
@@ -316,6 +305,32 @@ async function applyFactUpdate(
 }
 
 /**
+ * A change to an entry the recipient holds only as a pending create (rc.52): the create takes the
+ * new values, and the change travels on, since the others may hold the entry already.
+ */
+async function patchHeldCreate(tx: DbTransaction, s: Admitted, message: FactUpdateMessage) {
+  const { entity, shareKey } = message;
+  if (entity === "cruise") await ensureWirePorts(tx, [rawSide(message, "after")], s.origin);
+  const [sent, wanted] = await Promise.all([
+    sideOf(tx, message, "before"),
+    sideOf(tx, message, "after"),
+  ]);
+  const keys = Object.keys(wanted.local);
+  if (!(await patchPendingCreate(tx, s.recipient, s.groupId, entity, shareKey, wanted.local, keys)))
+    return;
+  const row: SharedRow = {
+    id: `wire:${shareKey}`,
+    userId: s.recipient.userId,
+    tripId: s.recipient.id,
+    shareKey,
+    facts: { ...sent.local, ...wanted.local },
+    label: "",
+    zones: {},
+  };
+  await spreadUpdate(tx, ADAPTERS[entity], onward(s), row, sent.local);
+}
+
+/**
  * A received fact change held for the person's confirmation (owner, 2026-11-28): the facts it
  * would write and those in conflict wait in their item; the change still travels on to the other
  * members here and the other servers, who decide for themselves.
@@ -409,8 +424,15 @@ export async function applyEntryCreate(
 async function applyEntryRemoved(tx: DbTransaction, s: Admitted, message: EntryRemovedMessage) {
   const copy = await ownCopy(tx, s, message.entity, message.shareKey);
   if (!copy) {
-    // Only pending as a create: a create followed by a delete cancels out.
-    await cancelPendingCreates(tx, s.recipient, s.groupId, message.entity, message.shareKey);
+    // Only pending as a create: a create followed by a delete cancels out; the others may hold it.
+    const [held] = await cancelPendingCreates(
+      tx,
+      s.recipient,
+      s.groupId,
+      message.entity,
+      message.shareKey
+    );
+    if (held) await spreadRemoval(tx, ADAPTERS[message.entity], onward(s), held, message.reason);
     return;
   }
   if (await holdsChanges(tx, s.recipient.userId)) {

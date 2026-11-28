@@ -43,7 +43,23 @@ function authorJson(author: ChangeAuthor): Prisma.InputJsonObject {
     displayName: author.displayName,
     origin: author.origin,
     ...(author.via ? { via: author.via } : {}),
+    ...(author.pairingId ? { pairingId: author.pairingId } : {}),
   };
+}
+
+/**
+ * A member's trip left the group (leave, a deleted trip, a withdrawn consent — `detach.ts`):
+ * the open items it holds there go, and so do the items its changes opened for the others.
+ * Handled items stay as history.
+ */
+export async function dropOpenItemsOnDeparture(
+  c: DbTransaction,
+  userId: string,
+  groupId: string
+): Promise<void> {
+  await c.sharePendingItem.deleteMany({
+    where: { groupId, handledAt: null, OR: [{ userId }, { senderKey: `user:${userId}` }] },
+  });
 }
 
 async function openItem(c: DbTransaction, t: HoldTarget): Promise<string> {
@@ -53,9 +69,14 @@ async function openItem(c: DbTransaction, t: HoldTarget): Promise<string> {
     select: { id: true },
   });
   if (found) {
-    // Touched, so the item moves to the top of the inbox as it grows.
-    await c.sharePendingItem.update({ where: { id: found.id }, data: { updatedAt: new Date() } });
-    return found.id;
+    // Touched, so the item moves to the top of the inbox as it grows. The update also takes the
+    // row's lock: a decision holding it (decide.ts) finishes first, and an item it closed meanwhile
+    // matches no longer, so the change opens a new item instead of joining a handled one.
+    const touched = await c.sharePendingItem.updateMany({
+      where: { id: found.id, handledAt: null },
+      data: { updatedAt: new Date() },
+    });
+    if (touched.count === 1) return found.id;
   }
   const created = await c.sharePendingItem.create({
     data: {
@@ -272,18 +293,21 @@ export async function holdRemoval(
   });
 }
 
-/** A create followed by a delete cancels out: the pending creates of the entry are dropped. */
+/**
+ * A create followed by a delete cancels out: the pending creates of the entry are dropped. The
+ * dropped entries are returned, so the delete can still travel on to those who hold a copy.
+ */
 export async function cancelPendingCreates(
   c: DbTransaction,
   recipient: MemberTrip,
   groupId: string,
   entity: ShareEntity,
   shareKey: string
-): Promise<boolean> {
+): Promise<SharedRow[]> {
   const rows = await pendingCreates(c, recipient.userId, groupId, entity, shareKey);
   for (const row of rows) {
     await c.sharePendingChange.delete({ where: { id: row.id } });
     await closeIfEmpty(c, row.itemId);
   }
-  return rows.length > 0;
+  return rows.map(pendingSource);
 }

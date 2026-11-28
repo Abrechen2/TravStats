@@ -182,9 +182,15 @@ export async function pendingItemView(
   return (await viewsOf(c, [item]))[0] ?? null;
 }
 
-/** The inbox badge's share: open items, one per trip and sender however many changes they hold. */
+/**
+ * The inbox badge's share: open items, one per trip and sender however many changes they hold —
+ * counted as the list shows them, so an item whose changes all became moot is not counted.
+ */
 export async function pendingItemCount(userId: string): Promise<number> {
-  return prisma.sharePendingItem.count({
+  const open = await prisma.sharePendingItem.findMany({
     where: { userId, handledAt: null, changes: { some: {} } },
+    include: { changes: true },
   });
+  if (open.length === 0) return 0;
+  return (await viewsOf(prisma as unknown as DbTransaction, open)).length;
 }

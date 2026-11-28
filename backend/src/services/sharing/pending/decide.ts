@@ -9,6 +9,7 @@ import { revivedRecord } from "../factValues";
 import { noticeMeta, recordEntryNotice, SHARE_TX_TIMEOUT_MS } from "../propagate";
 import { asPropagation } from "../propagationGuard";
 import { removeOwnCopy } from "../undo";
+import { acceptedParties } from "../members";
 import { ownCopyOf, readUpdate } from "./changes";
 import { closeIfEmpty, pendingSource } from "./record";
 import { pendingItemView, type PendingItemView } from "./view";
@@ -59,8 +60,9 @@ async function decideUpdate(
     return { decided: 0, skipped: 0 };
   }
   const read = readUpdate(row, copy);
+  // A bare row id names every group of the row.
   const chosen = read.groups.filter((g) =>
-    pick ? pick.has(g.id) : !(how === "apply" && g.downgrade)
+    pick ? pick.has(g.id) || pick.has(row.id) : !(how === "apply" && g.downgrade)
   );
   const skipped = pick ? 0 : read.groups.length - chosen.length;
   const left = read.groups.filter((g) => !chosen.includes(g));
@@ -104,19 +106,23 @@ async function applyCreate(tx: DbTransaction, item: Item, row: Row): Promise<voi
     copyInto(tx, entity, source, { userId: item.userId, tripId: item.tripId })
   );
   if (!copy) return;
-  // A copy that may duplicate an own entry still asks, through the notice that offers the link.
-  if (copy.duplicateOf) {
-    const [loaded] = await ADAPTERS[entity].load(tx, [copy.id]);
-    await recordEntryNotice(tx, {
-      recipient,
-      groupId: item.groupId,
-      actorId: null,
-      kind: "created",
-      entity,
-      shareKey: row.entityKey,
-      after: { ...noticeMeta(loaded ?? source, recipient, copy.id), ...joinedMeta(copy) },
-    });
-  }
+  // A joined own entry and a possible duplicate keep the notice the copy path always wrote: the
+  // join's notice is how a later delete tells the person's original from a copy (ownOriginal.ts),
+  // and the duplicate's is where they link the two. A plain join is history, read at once.
+  const meta = joinedMeta(copy);
+  if (Object.keys(meta).length === 0) return;
+  const [loaded] = await ADAPTERS[entity].load(tx, [copy.id]);
+  const noticeId = await recordEntryNotice(tx, {
+    recipient,
+    groupId: item.groupId,
+    actorId: null,
+    kind: "created",
+    entity,
+    shareKey: row.entityKey,
+    after: { ...noticeMeta(loaded ?? source, recipient, copy.id), ...meta },
+  });
+  if (!copy.duplicateOf)
+    await tx.shareNotice.update({ where: { id: noticeId }, data: { readAt: new Date() } });
 }
 
 async function decideRow(
@@ -140,6 +146,55 @@ async function decideRow(
   return { decided: 1, skipped: 0 };
 }
 
+/**
+ * A confirmation writes only while the sharing still stands: the person's trip is still in the
+ * item's group, and a consent with the sender is still accepted. After a leave, a detach or a
+ * withdrawn consent the item is gone for them (404), never a write into a trip that left.
+ */
+async function requireStillShared(tx: DbTransaction, item: Item): Promise<void> {
+  const trip = await tx.trip.findFirst({
+    where: { id: item.tripId, userId: item.userId, shareGroupId: item.groupId },
+    select: { id: true },
+  });
+  if (!trip) throw notFound();
+  const author = asObject(item.author);
+  const me = { kind: "user" as const, id: item.userId };
+  let others: { kind: "user" | "remote"; id: string }[] = [];
+  if (author.kind === "user" && typeof author.id === "string")
+    others = [{ kind: "user", id: author.id }];
+  else if (author.kind === "remote") {
+    // The pairing it came through; a relayed change came through the pairing with the home.
+    const origin = typeof author.via === "string" ? author.via : author.origin;
+    const pairings =
+      typeof author.pairingId === "string"
+        ? [{ id: author.pairingId }]
+        : await tx.remoteShareAccount.findMany({
+            where: { userId: item.userId, origin: String(origin) },
+            select: { id: true },
+          });
+    others = pairings.map((p) => ({ kind: "remote" as const, id: p.id }));
+  }
+  if (others.length === 0 || (await acceptedParties(tx, me, others)).size === 0) throw notFound();
+}
+
+/** Every id the item answers to now; a named id it does not know is a 404, never a silent no-op. */
+async function requireKnown(tx: DbTransaction, item: Item, pick: ReadonlySet<string>) {
+  const known = new Set<string>();
+  for (const row of item.changes) {
+    known.add(row.id);
+    if (row.kind !== "update") continue;
+    const copy = await ownCopyOf(
+      tx,
+      item.userId,
+      item.groupId,
+      row.entityType as ShareEntity,
+      row.entityKey
+    );
+    if (copy) for (const g of readUpdate(row, copy).groups) known.add(g.id);
+  }
+  if ([...pick].some((id) => !known.has(id))) throw notFound();
+}
+
 /** Decide the changes of one open item: `changeIds` names them, or all (apply: all but downgrades). */
 export async function decidePending(
   userId: string,
@@ -149,18 +204,20 @@ export async function decidePending(
 ): Promise<PendingDecisionResult> {
   return prisma.$transaction(
     async (tx) => {
+      // The item's row lock: a change arriving meanwhile waits for this decision (record.ts).
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM share_pending_items
+        WHERE id = ${itemId} AND user_id = ${userId} AND handled_at IS NULL
+        FOR UPDATE`;
+      if (locked.length === 0) throw notFound();
       const item = await tx.sharePendingItem.findFirst({
         where: { id: itemId, userId, handledAt: null },
         include: { changes: { orderBy: { createdAt: "asc" } } },
       });
       if (!item) throw notFound();
+      if (how === "apply") await requireStillShared(tx, item);
       const pick = changeIds ? new Set(changeIds) : null;
-      if (pick) {
-        const known = new Set(item.changes.map((r) => r.id));
-        // A group id is `<row id>.<group>`: the row must be this item's.
-        const missing = [...pick].filter((id) => !known.has(id.split(".")[0]));
-        if (missing.length > 0) throw notFound();
-      }
+      if (pick) await requireKnown(tx, item, pick);
       let decided = 0;
       let skipped = 0;
       for (const row of item.changes) {
