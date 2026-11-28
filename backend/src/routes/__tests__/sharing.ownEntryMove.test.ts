@@ -1,9 +1,12 @@
 import { afterAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import request from "supertest";
 
+import app from "../../index";
 import { prisma } from "../../db";
+import type { Prisma } from "../../prisma";
 import { backfillSharedFerries } from "../../services/sharing/backfillFerries";
 import { propagateWrite, shareSnapshot } from "../../services/sharing/propagate";
-import { shareTrip } from "../../services/sharing/shareTrip";
+import { leaveGroup, shareTrip } from "../../services/sharing/shareTrip";
 import { undoNotice } from "../../services/sharing/undo";
 import {
   linkWithConsent,
@@ -15,14 +18,14 @@ import {
 } from "./sharingFixtures";
 
 /**
- * Owner decision 2026-10-16: a recipient's own entry that IS the shared one
- * but sits on ANOTHER of their trips is moved into their trip of the group
- * and stays linked. Before, it took the key where it was: no copy lookup found
- * it (copies are looked for on group trips only), the shared trip never showed
- * it, and the recipient's next own edit cleared the key again. The notice says
- * where it came from, and undoing it puts it back.
+ * 2026-11-28 incident: accepting a trip MOVED the recipient's own flights and crossings from their
+ * other trips into the new one (owner decision 2026-10-16), and a later delete of that trip's
+ * "copies" deleted 25 originals. An own entry on another trip now stays where it is and the
+ * shared trip gets a copy; an unfiled one is still joined. Entries an older version moved in are
+ * returned to their trip when the shared trip is left or deleted, and their notice's undo still
+ * works.
  */
-describe("sharing — the recipient's own entry on another trip is moved in", () => {
+describe("sharing — the recipient's own entry on another trip is never moved", () => {
   jest.setTimeout(30_000);
   let anna: TestAccount;
   let ben: TestAccount;
@@ -56,13 +59,40 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
     });
 
   /** Ben's TP576 on his own "Lissabon allein" trip, Anna's on the shared one, propagated. */
-  async function bensFlightJoinedFromOtherTrip() {
+  async function bensFlightOnOtherTrip() {
     const pair = await sharedPair(anna, ben);
     const other = await prisma.trip.create({ data: { userId: ben.id, name: "Lissabon allein" } });
     const bens = await tp576(ben.id, other.id, "BEN-SEAT");
     const annas = await tp576(anna.id, pair.full.trip.id);
     await propagateWrite(prisma, anna.id, "flight", annas.id);
     return { ...pair, other, bens, annas };
+  }
+
+  /**
+   * The state a version before 2026-11-28 left behind: Ben's own flight moved onto the shared
+   * trip, keyed, and a `created` notice naming the trip it came from.
+   */
+  async function bensFlightMovedInByOldVersion() {
+    const setup = await bensFlightOnOtherTrip();
+    const key = (await prisma.flight.findUniqueOrThrow({ where: { id: setup.annas.id } }))
+      .shareKey as string;
+    await prisma.flight.deleteMany({ where: { userId: ben.id, shareKey: key } });
+    await prisma.flight.update({
+      where: { id: setup.bens.id },
+      data: { tripId: setup.memberTrip.id, shareKey: key },
+    });
+    const notice = await createdNotice();
+    await prisma.shareNotice.update({
+      where: { id: notice.id },
+      data: {
+        after: {
+          ...(notice.after as Record<string, unknown>),
+          joined: true,
+          movedFrom: { tripId: setup.other.id, tripName: setup.other.name },
+        } as Prisma.InputJsonValue,
+      },
+    });
+    return setup;
   }
 
   const crossingFor = (userId: string, tripId: string) =>
@@ -89,27 +119,33 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
       where: { userId: ben.id, kind: "created", entityType: "flight" },
     });
 
-  it("moves it onto the shared trip, keyed, and a later change of Anna's reaches it", async () => {
-    const { memberTrip, other, bens, annas } = await bensFlightJoinedFromOtherTrip();
+  it("leaves Ben's flight on his other trip and gives the shared trip a copy that Anna's change reaches", async () => {
+    const { memberTrip, other, bens, annas } = await bensFlightOnOtherTrip();
 
-    const joined = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
-    const keyed = await prisma.flight.findUniqueOrThrow({ where: { id: annas.id } });
-    expect(joined.tripId).toBe(memberTrip.id);
-    expect(joined.shareKey).toBe(keyed.shareKey);
-    expect(joined.seatNumber).toBe("BEN-SEAT");
+    const untouched = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(untouched.tripId).toBe(other.id);
+    expect(untouched.shareKey).toBeNull();
+    expect(untouched.seatNumber).toBe("BEN-SEAT");
+    const key = (await prisma.flight.findUniqueOrThrow({ where: { id: annas.id } })).shareKey;
+    const copy = await prisma.flight.findFirstOrThrow({
+      where: { userId: ben.id, tripId: memberTrip.id, flightNumber: "TP576" },
+    });
+    expect(copy.id).not.toBe(bens.id);
+    expect(copy.shareKey).toBe(key);
     const after = (await createdNotice()).after as Record<string, unknown>;
-    expect(after.joined).toBe(true);
-    expect(after.movedFrom).toEqual({ tripId: other.id, tripName: "Lissabon allein" });
-    expect(after.via).toBeUndefined();
+    expect(after.joined).toBeUndefined();
+    expect(after.movedFrom).toBeUndefined();
 
     const before = await shareSnapshot(prisma, "flight", annas.id);
     await prisma.flight.update({ where: { id: annas.id }, data: { aircraft: "A321neo" } });
     await propagateWrite(prisma, anna.id, "flight", annas.id, before);
-    const reached = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    const reached = await prisma.flight.findUniqueOrThrow({ where: { id: copy.id } });
     expect(reached.aircraft).toBe("A321neo");
+    const own = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(own.aircraft).toBeNull();
   });
 
-  it("moves it in on a share too, with a notice naming the trip it came from", async () => {
+  it("leaves it on its trip on a share too, with a copy and no moved-in notice", async () => {
     const full = await makeFullTrip(anna);
     const other = await prisma.trip.create({ data: { userId: ben.id, name: "Portugal 2025" } });
     const bens = await prisma.flight.create({
@@ -133,17 +169,58 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
     const bensTrip = await prisma.trip.findFirstOrThrow({
       where: { userId: ben.id, shareGroupId: { not: null } },
     });
-    const moved = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
-    expect(moved.tripId).toBe(bensTrip.id);
-    expect(moved.shareKey).not.toBeNull();
-    const after = (await createdNotice()).after as Record<string, unknown>;
-    expect(after.movedFrom).toEqual({ tripId: other.id, tripName: "Portugal 2025" });
-    // Moved by the share itself, not by a later addition of Anna's.
-    expect(after.via).toBe("share");
+    const stayed = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(stayed.tripId).toBe(other.id);
+    expect(stayed.shareKey).toBeNull();
+    const copies = await prisma.flight.count({
+      where: { userId: ben.id, tripId: bensTrip.id, shareKey: { not: null } },
+    });
+    expect(copies).toBeGreaterThan(0);
+    const notices = await prisma.shareNotice.count({
+      where: { userId: ben.id, kind: "created", entityType: "flight" },
+    });
+    expect(notices).toBe(0);
+  });
+
+  it("deleting the shared trip after the copy leaves Ben's original flight on its own trip", async () => {
+    const { memberTrip, other, bens } = await bensFlightOnOtherTrip();
+
+    await request(app)
+      .delete(`/api/v1/trips/${memberTrip.id}`)
+      .set("Cookie", ben.cookie)
+      .expect(204);
+
+    const original = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(original.tripId).toBe(other.id);
+    expect(original.seatNumber).toBe("BEN-SEAT");
+  });
+
+  it("deleting the shared trip returns a flight an older version moved in to the trip it came from", async () => {
+    const { memberTrip, other, bens } = await bensFlightMovedInByOldVersion();
+
+    await request(app)
+      .delete(`/api/v1/trips/${memberTrip.id}`)
+      .set("Cookie", ben.cookie)
+      .expect(204);
+
+    const back = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(back.tripId).toBe(other.id);
+    expect(back.shareKey).toBeNull();
+    expect((await createdNotice()).undoneAt).not.toBeNull();
+  });
+
+  it("leaving the group returns a flight an older version moved in to the trip it came from", async () => {
+    const { memberTrip, other, bens } = await bensFlightMovedInByOldVersion();
+
+    await leaveGroup(ben.id, memberTrip.id);
+
+    const back = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(back.tripId).toBe(other.id);
+    expect(back.shareKey).toBeNull();
   });
 
   it("undoing the notice moves it back and unlinks it", async () => {
-    const { other, bens } = await bensFlightJoinedFromOtherTrip();
+    const { other, bens } = await bensFlightMovedInByOldVersion();
     const notice = await createdNotice();
 
     await undoNotice(ben.id, notice.id);
@@ -157,7 +234,7 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
   });
 
   it("undoes silently towards the others: Anna gets no notice and her original is untouched", async () => {
-    const { annas } = await bensFlightJoinedFromOtherTrip();
+    const { annas } = await bensFlightMovedInByOldVersion();
     const notice = await createdNotice();
     const before = await prisma.flight.findUniqueOrThrow({ where: { id: annas.id } });
     const annasNotices = await prisma.shareNotice.count({ where: { userId: anna.id } });
@@ -170,7 +247,7 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
   });
 
   it("puts it back unkeyed on a trip of another share group, with no copies made there", async () => {
-    const { other, bens } = await bensFlightJoinedFromOtherTrip();
+    const { other, bens } = await bensFlightMovedInByOldVersion();
     // Ben's previous trip has since been shared with Carl.
     const carl = await makeAccount("carl-move");
     const otherGroup = await prisma.tripShareGroup.create({ data: { createdById: ben.id } });
@@ -273,7 +350,7 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
   });
 
   it("answers a second undo of the move-in with 'already undone'", async () => {
-    await bensFlightJoinedFromOtherTrip();
+    await bensFlightMovedInByOldVersion();
     const notice = await createdNotice();
     await undoNotice(ben.id, notice.id);
     await expect(undoNotice(ben.id, notice.id)).rejects.toMatchObject({
@@ -284,7 +361,7 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
   });
 
   it("refuses the undo cleanly when the trip it came from is gone, and keeps the entry", async () => {
-    const { other, bens, memberTrip } = await bensFlightJoinedFromOtherTrip();
+    const { other, bens, memberTrip } = await bensFlightMovedInByOldVersion();
     const notice = await createdNotice();
     const keyed = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
     await prisma.trip.delete({ where: { id: other.id } });
@@ -302,7 +379,7 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
   });
 
   it("keeps the key through Ben's next own edit", async () => {
-    const { bens, annas } = await bensFlightJoinedFromOtherTrip();
+    const { bens, annas } = await bensFlightMovedInByOldVersion();
     const key = (await prisma.flight.findUniqueOrThrow({ where: { id: annas.id } })).shareKey;
 
     const before = await shareSnapshot(prisma, "flight", bens.id);
@@ -313,7 +390,7 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
     expect(edited.shareKey).toBe(key);
   });
 
-  it("counts a crossing moved in by the ferry backfill apart from plain joins", async () => {
+  it("leaves Ben's crossing on his other trip during the ferry backfill, copies it, and a delete of the shared trip keeps it", async () => {
     const annasTrip = await prisma.trip.create({ data: { userId: anna.id, name: "Fjorde" } });
     const companion = await linkWithConsent(anna, ben);
     await shareTrip(anna.id, annasTrip.id, companion.id);
@@ -321,9 +398,55 @@ describe("sharing — the recipient's own entry on another trip is moved in", ()
     await crossingFor(anna.id, annasTrip.id);
     const bens = await crossingFor(ben.id, bensOther.id);
 
-    const result = await backfillSharedFerries({ apply: false });
-    expect(result).toMatchObject({ keyed: 1, joined: 0, moved: 1, copied: 0 });
+    const result = await backfillSharedFerries({ apply: true });
+    expect(result).toMatchObject({ keyed: 1, joined: 0, moved: 0, copied: 1 });
     const untouched = await prisma.ferryJourney.findUniqueOrThrow({ where: { id: bens.id } });
     expect(untouched.tripId).toBe(bensOther.id);
+    expect(untouched.shareKey).toBeNull();
+    const bensShared = await prisma.trip.findFirstOrThrow({
+      where: { userId: ben.id, shareGroupId: { not: null } },
+    });
+    const copy = await prisma.ferryJourney.findFirstOrThrow({
+      where: { userId: ben.id, tripId: bensShared.id },
+    });
+    expect(copy.id).not.toBe(bens.id);
+
+    await request(app)
+      .delete(`/api/v1/trips/${bensShared.id}`)
+      .set("Cookie", ben.cookie)
+      .expect(204);
+    const kept = await prisma.ferryJourney.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(kept.tripId).toBe(bensOther.id);
+  });
+
+  it("deleting the shared trip after an unfiled flight was joined keeps that flight, unfiled again", async () => {
+    const pair = await sharedPair(anna, ben);
+    const unfiled = await prisma.flight.create({
+      data: {
+        userId: ben.id,
+        flightNumber: "TP576",
+        depIata: "LIS",
+        arrIata: "FRA",
+        depLat: 38.7742,
+        depLon: -9.1342,
+        arrLat: 50.0379,
+        arrLon: 8.5622,
+        departureTime: new Date("2025-05-08T18:00:00.000Z"),
+        depTimezone: "Europe/Lisbon",
+      },
+    });
+    const annas = await tp576(anna.id, pair.full.trip.id);
+    await propagateWrite(prisma, anna.id, "flight", annas.id);
+    const joined = await prisma.flight.findUniqueOrThrow({ where: { id: unfiled.id } });
+    expect(joined.tripId).toBe(pair.memberTrip.id);
+
+    await request(app)
+      .delete(`/api/v1/trips/${pair.memberTrip.id}`)
+      .set("Cookie", ben.cookie)
+      .expect(204);
+
+    const kept = await prisma.flight.findUniqueOrThrow({ where: { id: unfiled.id } });
+    expect(kept.tripId).toBeNull();
+    expect(kept.shareKey).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import type { DbTransaction } from "../../db";
 import { clearTripKeys } from "./keyOps";
+import { returnMovedIn } from "./returnMovedIn";
 import { departLocally, rosterAfterDeparture } from "./federation/lifecycle";
 
 /**
@@ -20,6 +21,8 @@ export async function detachTrip(
   // before the entries are touched: a received change takes the membership, then the entry, and
   // the same order here keeps the two from deadlocking (F-S4e review, round 2).
   await departLocally(tx, userId, groupId);
+  // An own entry an older share moved in goes home first, while its key still finds it.
+  await returnMovedIn(tx, userId, trip.id, groupId);
   await clearTripKeys(tx, userId, trip.id);
   await tx.trip.update({ where: { id: trip.id }, data: { shareGroupId: null } });
   await rosterAfterDeparture(tx, groupId);

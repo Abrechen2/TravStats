@@ -1,6 +1,5 @@
 import type { DbTransaction } from "../../db";
 import { ADAPTERS, type SharedRow } from "./adapters";
-import { restatusTrips } from "../trip/restatusTrips";
 import { DERIVE } from "./deriveCopy";
 import { heldKeys, keyedDelegate, keyedIdsOnTrip } from "./keyOps";
 import type { ShareEntity } from "./shareTypes";
@@ -12,18 +11,20 @@ import { loadVisibleDomains } from "../domainVisibility";
  * account through here:
  *
  * 1. the recipient's own unkeyed row that IS this entry (`adapter.ownMatches`)
- *    takes the key and is filed on their trip of the group — moved there from
- *    another of their trips if need be (owner decision 2026-10-16: left where
- *    it was, no copy lookup found it, the shared trip never showed it and
- *    their next own edit cleared the key again). The trip it came from is
- *    returned, for the notice and its undo. Its private fields (their seat,
- *    their notes) stay as they are;
- *    An own entry on a trip of ANOTHER share group is never taken (that group
- *    would silently lose it); the first match that may be taken wins. When
- *    every match sits in another group, nothing is copied either (a
- *    duplicate): `null`, and the caller records nothing (controller ruling
- *    2026-10-16);
- * 2. otherwise the adapter creates a copy from the facts.
+ *    takes the key when it is unfiled or already on their trip of the group;
+ *    an unfiled one is filed there. Its private fields (their seat, their
+ *    notes) stay as they are. A trip delete sets an entry's trip to null, so
+ *    such an entry goes back to unfiled — where it came from — and survives;
+ * 2. an own match on ANOTHER of the recipient's trips is never taken and
+ *    never moved (2026-11-28 incident: an accept moved 25 of a person's
+ *    flights into the new trip, and deleting that trip's "copies" deleted
+ *    their originals). The owner decision of 2026-10-16 that moved them is
+ *    reversed: the entry stays where it is and a copy is created; an accept
+ *    that would hit this asks first (409 `SHARE_OFFER_HAS_LIKELY_COPY`).
+ *    When every match sits on a trip of another share group, nothing is
+ *    copied (a duplicate in that group): `null`, and the caller records
+ *    nothing (controller ruling 2026-10-16);
+ * 3. otherwise the adapter creates a copy from the facts.
  *
  * Before the rework the share path joined own flights and propagation did
  * not, and each had its own house-reuse code.
@@ -42,7 +43,10 @@ export interface MovedFrom {
 export interface CopyResult {
   id: string;
   joined: boolean;
-  /** Set when the joined entry was moved here from another of the recipient's trips. */
+  /**
+   * Never set since 2026-11-28 — an own entry on another trip is no longer moved. Notices
+   * written before still carry it, and their undo still moves the entry back.
+   */
   movedFrom?: MovedFrom;
 }
 
@@ -51,32 +55,25 @@ interface OwnMatch {
   tripId: string | null;
 }
 
+type Decision = { kind: "join"; own: OwnMatch } | { kind: "copy" } | { kind: "skip" };
+
 /**
- * The first match that may be taken: unfiled, on the recipient's group trip,
- * or on a trip of theirs outside any share group (`from`, the trip it leaves).
+ * What to do with the recipient's own matches: join one that is unfiled or already on the
+ * group trip; skip when every match sits on a trip of another share group; copy otherwise —
+ * a match on another trip of theirs stays where it is.
  */
-async function firstTakeable(
+async function decide(
   c: DbTransaction,
   matches: readonly OwnMatch[],
   groupTripId: string
-): Promise<{ own: OwnMatch; from: { id: string; name: string } | null } | null> {
-  const elsewhere = [
-    ...new Set(matches.flatMap((m) => (m.tripId && m.tripId !== groupTripId ? [m.tripId] : []))),
-  ];
-  const trips = new Map(
-    (
-      await c.trip.findMany({
-        where: { id: { in: elsewhere } },
-        select: { id: true, name: true, shareGroupId: true },
-      })
-    ).map((t) => [t.id, t])
-  );
-  for (const own of matches) {
-    if (!own.tripId || own.tripId === groupTripId) return { own, from: null };
-    const trip = trips.get(own.tripId);
-    if (trip && !trip.shareGroupId) return { own, from: { id: trip.id, name: trip.name } };
-  }
-  return null;
+): Promise<Decision> {
+  const own = matches.find((m) => !m.tripId || m.tripId === groupTripId);
+  if (own) return { kind: "join", own };
+  const elsewhere = [...new Set(matches.map((m) => m.tripId as string))];
+  const inOtherGroup = await c.trip.count({
+    where: { id: { in: elsewhere }, shareGroupId: { not: null } },
+  });
+  return inOtherGroup === elsewhere.length ? { kind: "skip" } : { kind: "copy" };
 }
 
 export async function copyInto(
@@ -93,18 +90,14 @@ export async function copyInto(
   }
   const adapter = ADAPTERS[entity];
   const matches = adapter.ownMatches ? await adapter.ownMatches(c, source, recipient.userId) : [];
-  if (matches.length > 0) {
-    const pick = await firstTakeable(c, matches, recipient.tripId);
-    if (!pick) return null;
-    const { own, from } = pick;
+  const pick = matches.length > 0 ? await decide(c, matches, recipient.tripId) : null;
+  if (pick?.kind === "skip") return null;
+  if (pick?.kind === "join") {
     await keyedDelegate(c, entity).update({
-      where: { id: own.id },
+      where: { id: pick.own.id },
       data: { shareKey: source.shareKey, tripId: recipient.tripId },
     });
-    if (!from) return { id: own.id, joined: true };
-    // The trip it left loses an entry, so its span and status are re-derived too.
-    await restatusTrips([from.id, recipient.tripId], c);
-    return { id: own.id, joined: true, movedFrom: { tripId: from.id, tripName: from.name } };
+    return { id: pick.own.id, joined: true };
   }
   const id = await adapter.createCopy(c, source, recipient.userId, recipient.tripId);
   await DERIVE[entity](c, id, recipient.userId);

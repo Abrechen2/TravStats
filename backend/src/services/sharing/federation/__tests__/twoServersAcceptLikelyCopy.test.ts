@@ -4,7 +4,7 @@
  * answers 409 `SHARE_OFFER_HAS_LIKELY_COPY` with the candidates and creates nothing; `createNew`
  * overrides; no match creates as before; a trip already in a share group is not a candidate.
  */
-import { offerAndAccept, pairAcross } from "./sharedTripFixtures";
+import { addFlight, offerAndAccept, pairAcross } from "./sharedTripFixtures";
 import { servers, user as harnessUser, useTwoServers, type Server } from "./twoServerHarness";
 
 useTwoServers();
@@ -102,5 +102,24 @@ describe("accepting an offer that matches a trip the receiver holds", () => {
     const offer = (await b.offerInbox.listReceivedOffers(ben))[0];
     await b.offerInbox.acceptOffer(ben, offer.id);
     expect(await tripsOf(ben)).toHaveLength(2);
+  });
+
+  it("leaves the receiver's matching flight on its own trip and copies it into the accepted trip (2026-11-28: accept moved 25 flights)", async () => {
+    const { anna, ben, offerId } = await setup({ name: "Lissabon" });
+    const annasTrip = await a.prisma.trip.findFirstOrThrow({ where: { userId: anna } });
+    await addFlight(a, anna, annasTrip.id);
+    // The flight was added after the offer; the offer carries the trip, the entries follow it.
+    const bensTrip = await b.prisma.trip.create({ data: { userId: ben, name: "Portugal" } });
+    const bens = await addFlight(b, ben, bensTrip.id);
+
+    const { tripId } = await b.offerInbox.acceptOffer(ben, offerId, { createNew: true });
+    await a.outbox.runDeliveries();
+
+    const untouched = await b.prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(untouched.tripId).toBe(bensTrip.id);
+    expect(untouched.shareKey).toBeNull();
+    const copies = await b.prisma.flight.findMany({ where: { tripId } });
+    expect(copies).toHaveLength(1);
+    expect(copies[0].id).not.toBe(bens.id);
   });
 });

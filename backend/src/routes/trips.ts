@@ -1,3 +1,4 @@
+import { warnOlderEntriesOnDelete } from "../services/trip/warnOlderEntriesOnDelete";
 import { Router, Response, NextFunction } from "express";
 import { z } from "zod";
 import { prisma } from "../db";
@@ -658,6 +659,7 @@ router.delete(
           // share-exempt: detachTrip above already cleared the keys and told the members
           await tx.tripRoute.updateMany({ where: { id: { in: ids } }, data: { tripId: null } });
         }
+        await warnOlderEntriesOnDelete(tx, existing);
         await tx.trip.delete({ where: { id: existing.id } });
       });
       logger.info({ tripId: req.params.id, userId }, "[Trips] Deleted trip");
