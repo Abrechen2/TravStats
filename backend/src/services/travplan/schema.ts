@@ -284,6 +284,8 @@ export const stationWeatherSchema = z
       .max(366),
   })
   .strict();
+/** How the trip is travelled; null = not chosen. Additive: a stored plan without it reads null. */
+export const tripTypeSchema = z.enum(["motorhome", "flight_hotel", "cruise", "other"]).nullable();
 const MAX_STATE_BYTES = 1024 * 1024;
 export const settingsSchema = z
   .object({
@@ -304,6 +306,7 @@ export const settingsSchema = z
       washing: z.enum(["unknown", "yes", "no"]),
       luggage: z.enum(["unknown", "cabin", "checked"]),
     }),
+    tripType: tripTypeSchema,
   })
   .strict();
 /**
@@ -333,6 +336,7 @@ export const stationLinkSchema = z
 export const stateSchema = settingsSchema
   .extend({
     version: z.literal(2),
+    tripType: tripTypeSchema.default(null),
     shape: z.enum(["stay", "route"]),
     creationHash: z
       .string()
@@ -585,6 +589,7 @@ export function emptyState(): PlanState {
     handoverRevision: null,
     ai: { enabled: false, policy: "local_only" },
     packingProfile: { washing: "unknown", luggage: "unknown" },
+    tripType: null,
     items: [],
     ideas: [],
     bookings: [],
