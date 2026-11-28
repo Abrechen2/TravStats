@@ -7,6 +7,7 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS, type ShareEntity, type SharedRow } from "./adapters";
 import { revivedRecord, sameFact } from "./factValues";
 import { keyedDelegate } from "./keyOps";
+import { ownOriginalOf } from "./ownOriginal";
 import { reopenSuperseded } from "./pendingSupersede";
 import { propagateDelete, propagateWrite, shareSnapshot, SHARE_TX_TIMEOUT_MS } from "./propagate";
 import { undoTripPeriod } from "./tripPeriod";
@@ -206,8 +207,18 @@ async function undoMoveIn(
  * without it every client kept offering the action, and a second press only
  * met 409 `SHARE_COPY_NOT_FOUND`. A copy that vanished some other way is
  * marked the same on the press that finds it missing.
+ *
+ * Only a row the share created here is deleted. The account's own entry that merely took the key
+ * (joined, or moved in by a version before 2026-11-28 — whose delete here cost a person 25
+ * flights) is unkeyed instead and goes back to the trip it came from: `{deleted: false, kept}`.
  */
-export async function deleteOwnCopy(userId: string, noticeId: string): Promise<{ deleted: true }> {
+export type DeleteOwnCopyResult =
+  { deleted: true } | { deleted: false; kept: true; entryId: string; tripId: string | null };
+
+export async function deleteOwnCopy(
+  userId: string,
+  noticeId: string
+): Promise<DeleteOwnCopyResult> {
   const notice = await ownNotice(userId, noticeId);
   if (notice.kind !== "deleted") {
     throw new AppError("Only after a delete", 409, "SHARE_UNDO_UNAVAILABLE");
@@ -218,6 +229,20 @@ export async function deleteOwnCopy(userId: string, noticeId: string): Promise<{
     return await prisma.$transaction(
       async (tx) => {
         const own = await ownCopy(tx, entity, notice, userId);
+        const original = await ownOriginalOf(tx, userId, entity, own, notice.groupId);
+        if (original) {
+          const tripId = original.backTripId ?? own.tripId;
+          // Not propagated: nothing was deleted, and the entry was only ever the caller's own.
+          await keyedDelegate(tx, entity).update({
+            where: { id: own.id },
+            data: { shareKey: null, ...(tripId ? { tripId } : {}) },
+          });
+          await tx.shareNotice.update({ where: { id: notice.id }, data: done() });
+          if (original.joinNoticeId)
+            await tx.shareNotice.update({ where: { id: original.joinNoticeId }, data: done() });
+          await restatusTrips([own.tripId, tripId], tx);
+          return { deleted: false as const, kept: true as const, entryId: own.id, tripId };
+        }
         const snapshot = await shareSnapshot(tx, entity, own.id);
         await ADAPTERS[entity].remove(tx, own.id);
         await tx.shareNotice.update({ where: { id: notice.id }, data: done() });

@@ -22,7 +22,8 @@
 import { prisma, type DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import { ADAPTERS } from "../adapters";
-import { copyInto } from "../copyInto";
+import { copyInto, joinedMeta, type CopyResult } from "../copyInto";
+import { noticeMeta } from "../propagate";
 import { assignShareKeys, heldKeys, keyedIdsOnTrip } from "../keyOps";
 import { receivingRemotes } from "../members";
 import { SHARE_ENTITIES, type ShareEntity } from "../shareTypes";
@@ -355,10 +356,39 @@ export function serveEntries(origin: string, message: EntriesMessage): Promise<T
           recipient.tripId,
           ofType.map((r) => r.row.shareKey as string)
         );
-        for (const { row } of ofType)
-          if (!held.has(row.shareKey as string)) await copyInto(tx, entity, row, recipient);
+        for (const { row } of ofType) {
+          if (held.has(row.shareKey as string)) continue;
+          const copy = await copyInto(tx, entity, row, recipient);
+          // A copy of something the recipient holds on another trip is told, never silent.
+          if (copy?.duplicateOf)
+            await noticePossibleDuplicate(tx, group.id, entity as ShareEntity, recipient, copy);
+        }
       }
       await restatusTrips([recipient.tripId], tx);
     }
+  });
+}
+
+/** The "possibly a duplicate" notice for a copy delivered with an accepted trip. */
+async function noticePossibleDuplicate(
+  tx: DbTransaction,
+  groupId: string,
+  entity: ShareEntity,
+  recipient: { userId: string; tripId: string },
+  copy: CopyResult
+): Promise<void> {
+  const [loaded] = await ADAPTERS[entity].load(tx, [copy.id]);
+  await tx.shareNotice.create({
+    data: {
+      userId: recipient.userId,
+      groupId,
+      kind: "created",
+      entityType: entity,
+      entityKey: loaded.shareKey,
+      after: {
+        ...noticeMeta(loaded, { userId: recipient.userId, id: recipient.tripId }, copy.id),
+        ...joinedMeta(copy),
+      } as Prisma.InputJsonValue,
+    },
   });
 }

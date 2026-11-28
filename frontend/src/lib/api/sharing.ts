@@ -124,9 +124,20 @@ export const sharingApi = {
     await api.post(`/sharing/notices/${enc(id)}/resolve`, { choice });
   },
 
-  /** After another member deleted an entry: delete the reader's own copy too. */
-  deleteOwnCopy: async (id: string): Promise<void> => {
-    await api.post(`/sharing/notices/${enc(id)}/delete-copy`);
+  /**
+   * After another member deleted an entry: delete the reader's own copy too. `kept` when the row
+   * was the reader's own entry (joined or moved in): it is unlinked and returned, never deleted.
+   */
+  deleteOwnCopy: async (id: string): Promise<{ kept: boolean }> => {
+    const { data } = await api.post<Envelope<{ deleted: boolean; kept?: boolean }>>(
+      `/sharing/notices/${enc(id)}/delete-copy`
+    );
+    return { kept: data.data.kept === true };
+  },
+
+  /** "Possibly a duplicate": link the copy with the reader's own entry, or keep both. */
+  resolveDuplicate: async (id: string, choice: "link" | "keep"): Promise<void> => {
+    await api.post(`/sharing/notices/${enc(id)}/duplicate`, { choice });
   },
 
   inboxCount: async (): Promise<number> => {

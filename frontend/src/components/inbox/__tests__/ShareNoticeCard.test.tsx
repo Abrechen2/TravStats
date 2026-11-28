@@ -253,4 +253,61 @@ describe("ShareNoticeCard", () => {
     );
     expect(screen.getByRole("alert").textContent).toBe("stale");
   });
+
+  it("asks about a possible duplicate with Link and Keep, and hides both once answered", async () => {
+    const onDuplicate = vi.fn();
+    const dup = notice({
+      kind: "created",
+      changes: [],
+      after: {
+        label: "TP576 LIS → FRA",
+        tripId: "t1",
+        entryId: "f-copy",
+        possibleDuplicate: { entryId: "f-own", tripId: "t-old", tripName: "Lissabon allein" },
+      },
+    });
+    const { unmount } = render(
+      <MemoryRouter>
+        <ShareNoticeCard
+          notice={dup}
+          busy={false}
+          error={null}
+          onRead={vi.fn()}
+          onUndo={vi.fn()}
+          onDeleteCopy={vi.fn()}
+          onDuplicate={onDuplicate}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("sharing:inbox.notices.possibleDuplicate")).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("button", { name: "sharing:inbox.notices.duplicateLink" })
+    );
+    expect(onDuplicate).toHaveBeenCalledWith("link");
+    await userEvent.click(
+      screen.getByRole("button", { name: "sharing:inbox.notices.duplicateKeep" })
+    );
+    expect(onDuplicate).toHaveBeenCalledWith("keep");
+    unmount();
+
+    renderCard(
+      notice({
+        kind: "created",
+        changes: [],
+        after: {
+          ...dup.after,
+          possibleDuplicate: {
+            entryId: "f-own",
+            tripId: "t-old",
+            tripName: "Lissabon allein",
+            resolved: "kept",
+          },
+        },
+      })
+    );
+    expect(screen.getByText("sharing:inbox.notices.duplicateKept")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "sharing:inbox.notices.duplicateLink" })
+    ).toBeNull();
+  });
 });

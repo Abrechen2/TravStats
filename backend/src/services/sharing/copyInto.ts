@@ -48,6 +48,19 @@ export interface CopyResult {
    * written before still carry it, and their undo still moves the entry back.
    */
   movedFrom?: MovedFrom;
+  /**
+   * Set when the copy was made although the recipient holds the same entry on another trip of
+   * theirs: the notice asks "possibly a duplicate" and offers to link the two (or keep both),
+   * so the journey is never counted twice without them being told.
+   */
+  duplicateOf?: DuplicateOf;
+}
+
+/** The recipient's own entry on another trip that a fresh copy may duplicate. */
+export interface DuplicateOf {
+  entryId: string;
+  tripId: string;
+  tripName: string;
 }
 
 interface OwnMatch {
@@ -55,7 +68,10 @@ interface OwnMatch {
   tripId: string | null;
 }
 
-type Decision = { kind: "join"; own: OwnMatch } | { kind: "copy" } | { kind: "skip" };
+type Decision =
+  | { kind: "join"; own: OwnMatch }
+  | { kind: "copy"; duplicateOf: DuplicateOf | null }
+  | { kind: "skip" };
 
 /**
  * What to do with the recipient's own matches: join one that is unfiled or already on the
@@ -70,10 +86,17 @@ async function decide(
   const own = matches.find((m) => !m.tripId || m.tripId === groupTripId);
   if (own) return { kind: "join", own };
   const elsewhere = [...new Set(matches.map((m) => m.tripId as string))];
-  const inOtherGroup = await c.trip.count({
-    where: { id: { in: elsewhere }, shareGroupId: { not: null } },
+  const ungrouped = await c.trip.findMany({
+    where: { id: { in: elsewhere }, shareGroupId: null },
+    select: { id: true, name: true },
   });
-  return inOtherGroup === elsewhere.length ? { kind: "skip" } : { kind: "copy" };
+  if (ungrouped.length === 0) return { kind: "skip" };
+  const trip = ungrouped[0];
+  const match = matches.find((m) => m.tripId === trip.id) as OwnMatch;
+  return {
+    kind: "copy",
+    duplicateOf: { entryId: match.id, tripId: trip.id, tripName: trip.name },
+  };
 }
 
 export async function copyInto(
@@ -101,13 +124,15 @@ export async function copyInto(
   }
   const id = await adapter.createCopy(c, source, recipient.userId, recipient.tripId);
   await DERIVE[entity](c, id, recipient.userId);
-  return { id, joined: false };
+  const duplicateOf = pick?.kind === "copy" ? pick.duplicateOf : null;
+  return duplicateOf ? { id, joined: false, duplicateOf } : { id, joined: false };
 }
 
-/** The notice fields that say the entry was joined, and moved from where. */
+/** The notice fields that say the entry was joined, moved from where, or may be a duplicate. */
 export const joinedMeta = (copy: CopyResult) => ({
   ...(copy.joined ? { joined: true } : {}),
   ...(copy.movedFrom ? { movedFrom: { ...copy.movedFrom } } : {}),
+  ...(copy.duplicateOf ? { possibleDuplicate: { ...copy.duplicateOf } } : {}),
 });
 
 export interface CopiedEntry extends CopyResult {

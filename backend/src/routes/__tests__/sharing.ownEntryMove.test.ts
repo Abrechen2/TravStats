@@ -5,9 +5,10 @@ import app from "../../index";
 import { prisma } from "../../db";
 import type { Prisma } from "../../prisma";
 import { backfillSharedFerries } from "../../services/sharing/backfillFerries";
-import { propagateWrite, shareSnapshot } from "../../services/sharing/propagate";
+import { propagateDelete, propagateWrite, shareSnapshot } from "../../services/sharing/propagate";
+import { resolveDuplicate } from "../../services/sharing/duplicateNotice";
 import { leaveGroup, shareTrip } from "../../services/sharing/shareTrip";
-import { undoNotice } from "../../services/sharing/undo";
+import { deleteOwnCopy, undoNotice } from "../../services/sharing/undo";
 import {
   linkWithConsent,
   makeAccount,
@@ -55,6 +56,22 @@ describe("sharing — the recipient's own entry on another trip is never moved",
         departureTime: new Date("2025-05-08T18:00:00.000Z"),
         depTimezone: "Europe/Lisbon",
         ...(seatNumber ? { seatNumber } : {}),
+      },
+    });
+
+  const tp576Unfiled = (userId: string) =>
+    prisma.flight.create({
+      data: {
+        userId,
+        flightNumber: "TP576",
+        depIata: "LIS",
+        arrIata: "FRA",
+        depLat: 38.7742,
+        depLon: -9.1342,
+        arrLat: 50.0379,
+        arrLon: 8.5622,
+        departureTime: new Date("2025-05-08T18:00:00.000Z"),
+        depTimezone: "Europe/Lisbon",
       },
     });
 
@@ -146,7 +163,7 @@ describe("sharing — the recipient's own entry on another trip is never moved",
     expect(own.aircraft).toBeNull();
   });
 
-  it("leaves it on its trip on a share too, with a copy and no moved-in notice", async () => {
+  it("leaves it on its trip on a share too, with a copy and a possible-duplicate notice", async () => {
     const full = await makeFullTrip(anna);
     const other = await prisma.trip.create({ data: { userId: ben.id, name: "Portugal 2025" } });
     const bens = await prisma.flight.create({
@@ -177,10 +194,13 @@ describe("sharing — the recipient's own entry on another trip is never moved",
       where: { userId: ben.id, tripId: bensTrip.id, shareKey: { not: null } },
     });
     expect(copies).toBeGreaterThan(0);
-    const notices = await prisma.shareNotice.count({
+    // The copy is told as possibly a duplicate of the flight on "Portugal 2025".
+    const notices = await prisma.shareNotice.findMany({
       where: { userId: ben.id, kind: "created", entityType: "flight" },
     });
-    expect(notices).toBe(0);
+    expect(notices.map((n) => (n.after as Record<string, unknown>).possibleDuplicate)).toEqual([
+      expect.objectContaining({ entryId: bens.id, tripId: other.id, tripName: "Portugal 2025" }),
+    ]);
   });
 
   it("deleting the shared trip after the copy leaves Ben's original flight on its own trip", async () => {
@@ -449,5 +469,115 @@ describe("sharing — the recipient's own entry on another trip is never moved",
     const kept = await prisma.flight.findUniqueOrThrow({ where: { id: unfiled.id } });
     expect(kept.tripId).toBeNull();
     expect(kept.shareKey).toBeNull();
+  });
+
+  /** Anna deletes her TP576; Ben receives the `deleted` notice that offers "delete yours too". */
+  async function annaDeletes(annasId: string) {
+    await prisma.$transaction(async (tx) => {
+      const snapshot = await shareSnapshot(tx, "flight", annasId);
+      await tx.flight.delete({ where: { id: annasId } });
+      await propagateDelete(tx, anna.id, snapshot);
+    });
+    return prisma.shareNotice.findFirstOrThrow({
+      where: { userId: ben.id, kind: "deleted", entityType: "flight" },
+    });
+  }
+
+  it("replays the incident: 'delete yours too' on a flight an old-version accept moved in keeps it, back on its own trip", async () => {
+    const { other, bens, annas } = await bensFlightMovedInByOldVersion();
+    const deleted = await annaDeletes(annas.id);
+
+    const result = await deleteOwnCopy(ben.id, deleted.id);
+
+    expect(result).toMatchObject({ deleted: false, kept: true, entryId: bens.id });
+    const kept = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(kept.tripId).toBe(other.id);
+    expect(kept.shareKey).toBeNull();
+    expect(kept.seatNumber).toBe("BEN-SEAT");
+    const done = await prisma.shareNotice.findUniqueOrThrow({ where: { id: deleted.id } });
+    expect(done.undoneAt).not.toBeNull();
+  });
+
+  it("'delete yours too' keeps an unfiled own flight that was joined, and unlinks it", async () => {
+    const pair = await sharedPair(anna, ben);
+    const unfiled = await tp576Unfiled(ben.id);
+    const annas = await tp576(anna.id, pair.full.trip.id);
+    await propagateWrite(prisma, anna.id, "flight", annas.id);
+    const deleted = await annaDeletes(annas.id);
+
+    await deleteOwnCopy(ben.id, deleted.id);
+
+    const kept = await prisma.flight.findUniqueOrThrow({ where: { id: unfiled.id } });
+    expect(kept.shareKey).toBeNull();
+  });
+
+  it("'delete yours too' still deletes a copy the share created", async () => {
+    const { memberTrip, other, bens, annas } = await bensFlightOnOtherTrip();
+    const copy = await prisma.flight.findFirstOrThrow({
+      where: { userId: ben.id, tripId: memberTrip.id, flightNumber: "TP576" },
+    });
+    const deleted = await annaDeletes(annas.id);
+
+    expect(await deleteOwnCopy(ben.id, deleted.id)).toEqual({ deleted: true });
+
+    expect(await prisma.flight.findUnique({ where: { id: copy.id } })).toBeNull();
+    const own = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(own.tripId).toBe(other.id);
+  });
+
+  it("tells Ben the copy is possibly a duplicate of his flight on another trip", async () => {
+    const { other, bens } = await bensFlightOnOtherTrip();
+    const after = (await createdNotice()).after as Record<string, unknown>;
+    expect(after.possibleDuplicate).toEqual({
+      entryId: bens.id,
+      tripId: other.id,
+      tripName: "Lissabon allein",
+    });
+  });
+
+  it("linking a possible duplicate leaves one keyed row, Ben's own, and a delete of the shared trip sends it back", async () => {
+    const { memberTrip, other, bens, annas } = await bensFlightOnOtherTrip();
+    const notice = await createdNotice();
+    const key = (await prisma.flight.findUniqueOrThrow({ where: { id: annas.id } })).shareKey;
+
+    expect(await resolveDuplicate(ben.id, notice.id, "link")).toEqual({
+      resolved: "linked",
+      entryId: bens.id,
+    });
+
+    const benTp576 = await prisma.flight.findMany({
+      where: { userId: ben.id, flightNumber: "TP576" },
+    });
+    expect(benTp576.map((f) => f.id)).toEqual([bens.id]);
+    expect(benTp576[0]).toMatchObject({ tripId: memberTrip.id, shareKey: key });
+    await expect(resolveDuplicate(ben.id, notice.id, "keep")).rejects.toMatchObject({
+      statusCode: 409,
+    });
+
+    await request(app)
+      .delete(`/api/v1/trips/${memberTrip.id}`)
+      .set("Cookie", ben.cookie)
+      .expect(204);
+    const back = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
+    expect(back).toMatchObject({ tripId: other.id, shareKey: null });
+  });
+
+  it("keeping a possible duplicate keeps both rows and records the answer", async () => {
+    const { bens } = await bensFlightOnOtherTrip();
+    const notice = await createdNotice();
+
+    await request(app)
+      .post(`/api/v1/sharing/notices/${notice.id}/duplicate`)
+      .set("Cookie", ben.cookie)
+      .send({ choice: "keep" })
+      .expect(200);
+
+    expect(await prisma.flight.count({ where: { userId: ben.id, flightNumber: "TP576" } })).toBe(2);
+    expect(await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } })).toMatchObject({
+      shareKey: null,
+    });
+    const after = (await prisma.shareNotice.findUniqueOrThrow({ where: { id: notice.id } }))
+      .after as { possibleDuplicate: { resolved: string } };
+    expect(after.possibleDuplicate.resolved).toBe("kept");
   });
 });

@@ -45,6 +45,7 @@ import {
   linkPreviewBodySchema,
 } from "../schemas/sharingLink";
 import { deleteOwnCopy, undoNotice } from "../services/sharing/undo";
+import { resolveDuplicate } from "../services/sharing/duplicateNotice";
 import { resolveConflict } from "../services/sharing/federation/conflicts";
 import {
   linkRemoteCompanion,
@@ -82,6 +83,8 @@ export const companionRemoteSchema = z.object({ remoteId: idSchema }).strict();
 export const companionNotSameSchema = z.union([companionRemoteSchema, companionLinkSchema]);
 /** F-S4d: a conflict is answered with the other side's value or one's own. */
 export const resolveConflictSchema = z.object({ choice: z.enum(["mine", "theirs"]) }).strict();
+/** "Possibly a duplicate": link the copy with the reader's own entry, or keep both. */
+export const resolveDuplicateSchema = z.object({ choice: z.enum(["link", "keep"]) }).strict();
 
 type Handler = (req: AuthRequest, res: Response) => Promise<void>;
 const handle =
@@ -396,6 +399,15 @@ router.post(
     const id = idSchema.parse(req.params.id);
     const { choice } = resolveConflictSchema.parse(req.body ?? {});
     res.json({ success: true, data: await resolveConflict(req.userId!, id, choice) });
+  })
+);
+
+router.post(
+  "/notices/:id/duplicate",
+  handle(async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const { choice } = resolveDuplicateSchema.parse(req.body ?? {});
+    res.json({ success: true, data: await resolveDuplicate(req.userId!, id, choice) });
   })
 );
 

@@ -127,9 +127,10 @@ export default function SharingTab({
     setBusy(notice.id);
     setRowErrors(({ [notice.id]: _gone, ...rest }) => rest);
     try {
+      let message = "undone";
       if (action === "undo") await sharingApi.undoNotice(notice.id);
-      else await sharingApi.deleteOwnCopy(notice.id);
-      addToast("success", t(`${NS}.messages.${action === "undo" ? "undone" : "copyDeleted"}`));
+      else message = (await sharingApi.deleteOwnCopy(notice.id)).kept ? "ownKept" : "copyDeleted";
+      addToast("success", t(`${NS}.messages.${message}`));
       await load();
     } catch (error) {
       logger.error(`Failed to ${action} share notice:`, error);
@@ -170,6 +171,27 @@ export default function SharingTab({
         fields.length > 0
           ? t("sharing:errors.conflictStaleFields", { fields: fields.join(", ") })
           : t(sharingErrorKey(error, `${NS}.errors.resolveFailed`));
+      setRowErrors((prev) => ({ ...prev, [notice.id]: message }));
+      reportPageError(message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Answer "possibly a duplicate": link the two entries, or keep both. */
+  const answerDuplicate = async (notice: ShareNotice, choice: "link" | "keep"): Promise<void> => {
+    setBusy(notice.id);
+    setRowErrors(({ [notice.id]: _gone, ...rest }) => rest);
+    try {
+      await sharingApi.resolveDuplicate(notice.id, choice);
+      addToast(
+        "success",
+        t(`${NS}.messages.${choice === "link" ? "duplicateLinked" : "duplicateKept"}`)
+      );
+      await load();
+    } catch (error) {
+      logger.error("Failed to answer a possible duplicate:", error);
+      const message = t(sharingErrorKey(error, `${NS}.errors.duplicateFailed`));
       setRowErrors((prev) => ({ ...prev, [notice.id]: message }));
       reportPageError(message);
     } finally {
@@ -262,6 +284,7 @@ export default function SharingTab({
               onUndo={() => void act(notice, "undo")}
               onDeleteCopy={() => void act(notice, "deleteCopy")}
               onResolve={(choice) => void resolve(notice, choice)}
+              onDuplicate={(choice) => void answerDuplicate(notice, choice)}
             />
           ))}
         </section>

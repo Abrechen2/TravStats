@@ -121,5 +121,13 @@ describe("accepting an offer that matches a trip the receiver holds", () => {
     const copies = await b.prisma.flight.findMany({ where: { tripId } });
     expect(copies).toHaveLength(1);
     expect(copies[0].id).not.toBe(bens.id);
+    // Never silent: the copy is told as possibly a duplicate of the flight on "Portugal".
+    const notice = await b.prisma.shareNotice.findFirstOrThrow({
+      where: { userId: ben, kind: "created", entityType: "flight" },
+    });
+    expect((notice.after as Record<string, unknown>).possibleDuplicate).toMatchObject({
+      entryId: bens.id,
+      tripId: bensTrip.id,
+    });
   });
 });

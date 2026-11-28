@@ -11,6 +11,7 @@ import {
   companionLinkSchema,
   consentRequestSchema,
   resolveConflictSchema,
+  resolveDuplicateSchema,
   shareTripSchema,
 } from "../../../routes/sharing";
 import { CONSENT_STATUSES, SHARE_ENTITY_TYPES, SHARE_NOTICE_KINDS } from "../../../schemas/sharing";
@@ -353,12 +354,49 @@ registry.registerPath({
 
 registry.registerPath({
   method: "post",
+  path: "/sharing/notices/{id}/duplicate",
+  summary: "Answer a possible duplicate: link the copy with one's own entry, or keep both",
+  description:
+    "A `created` notice with `after.possibleDuplicate` ({entryId, tripId, tripName}) says a copy " +
+    "was made although the caller holds the same entry on another trip of theirs. `link` makes " +
+    "the caller's own row the keyed one, filed on the shared trip, and deletes the fresh copy; " +
+    "the notice then carries `movedFrom`, so undo, leaving and deleting the trip send it back. " +
+    "`keep` keeps both. Either sets `possibleDuplicate.resolved` (`linked` | `kept`).",
+  tags,
+  request: { params: idParam, body: json(resolveDuplicateSchema) },
+  responses: {
+    200: ok("Answered", z.object({ resolved: z.enum(["linked", "kept"]), entryId: z.string() })),
+    404: err("`SHARE_NOTICE_NOT_FOUND`"),
+    409: err(
+      "`SHARE_UNDO_UNAVAILABLE` (no duplicate, or already answered) or `SHARE_COPY_NOT_FOUND`"
+    ),
+  },
+});
+
+registry.registerPath({
+  method: "post",
   path: "/sharing/notices/{id}/delete-copy",
   summary: "After another member deleted an entry, delete the caller's own copy too",
+  description:
+    "Deletes only a row the share created in the caller's account. The caller's own entry that " +
+    "only took the key (joined, linked, or moved in by a version before 2026-11-28) is never " +
+    "deleted: it is unlinked and goes back to the trip it came from, answered as " +
+    "`{deleted: false, kept: true, entryId, tripId}`.",
   tags,
   request: { params: idParam },
   responses: {
-    200: ok("Deleted", z.object({ deleted: z.literal(true) })),
+    200: ok(
+      "Deleted, or kept as the caller's own entry",
+      z.union([
+        z.object({ deleted: z.literal(true) }),
+        z.object({
+          deleted: z.literal(false),
+          kept: z.literal(true),
+          entryId: z.string(),
+          tripId: z.string().nullable(),
+        }),
+      ])
+    ),
     404: err("`SHARE_NOTICE_NOT_FOUND`"),
     409: err("`SHARE_UNDO_UNAVAILABLE` or `SHARE_COPY_NOT_FOUND`"),
   },

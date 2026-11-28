@@ -97,9 +97,9 @@ async function requireGroupConsent(
 }
 
 /**
- * The share's one `shared` notice counts what was created. An own entry moved
- * in from another of the recipient's trips gets a notice of its own: it says
- * where it came from, and undoing it puts the entry back there.
+ * The share's one `shared` notice counts what was created. A copy of an entry the
+ * recipient also holds on another trip gets a notice of its own ("possibly a
+ * duplicate", with link/keep); so did an own entry an older version moved in.
  */
 async function noticeMovedIn(
   tx: DbTransaction,
@@ -110,7 +110,7 @@ async function noticeMovedIn(
   copied: readonly CopiedEntry[]
 ): Promise<void> {
   for (const entry of copied) {
-    if (!entry.movedFrom) continue;
+    if (!entry.movedFrom && !entry.duplicateOf) continue;
     await recordEntryNotice(tx, {
       recipient,
       groupId,

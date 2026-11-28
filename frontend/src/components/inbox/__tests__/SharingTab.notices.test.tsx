@@ -219,7 +219,7 @@ describe("SharingTab — change notices (S2)", () => {
   });
 
   it("offers deleting the own copy after a delete — and no undo there", async () => {
-    api.deleteOwnCopy.mockResolvedValue(undefined);
+    api.deleteOwnCopy.mockResolvedValue({ kept: false });
     renderTab();
     const rows = await screen.findAllByTestId("share-notice");
     const del = rows[1];

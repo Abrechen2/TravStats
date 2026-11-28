@@ -166,6 +166,16 @@ export interface ShareNoticeAfter {
   joined?: boolean;
   /** `created`, joined: the reader's own entry was moved here from this trip of theirs. */
   movedFrom?: { tripId: string; tripName: string };
+  /**
+   * `created`: a copy was made although the reader holds the same entry on another trip of
+   * theirs. `resolved` once they linked the two or kept both (POST …/duplicate).
+   */
+  possibleDuplicate?: {
+    entryId: string;
+    tripId: string;
+    tripName: string;
+    resolved?: "linked" | "kept";
+  };
   /** `created`, moved: "share" when sharing the trip moved it, absent for a later addition. */
   via?: "share";
   /** `left` across servers: the consent was withdrawn, not just the trip left (F-S4e). */

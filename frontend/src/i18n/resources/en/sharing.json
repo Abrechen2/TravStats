@@ -54,7 +54,12 @@
       "autoAccepted": "Accepted automatically (consent).",
       "autoAcceptedSetting": "Review consent",
       "linked_one": "Linked with your own trip: {{count}} entry now belongs together, nothing was copied.",
-      "linked_other": "Linked with your own trip: {{count}} entries now belong together, nothing was copied."
+      "linked_other": "Linked with your own trip: {{count}} entries now belong together, nothing was copied.",
+      "possibleDuplicate": "Possibly a duplicate: “{{entry}}” is also in “{{trip}}”.",
+      "duplicateLink": "Link",
+      "duplicateKeep": "Keep",
+      "duplicateLinked": "Linked with your entry from “{{trip}}”.",
+      "duplicateKept": "Both kept, including the one in “{{trip}}”."
     },
     "empty": {
       "title": "Nothing new",
@@ -65,7 +70,10 @@
       "declined": "Declined.",
       "undone": "Undone — the others see it as your change.",
       "copyDeleted": "Your copy has been deleted.",
-      "resolved": "Decided – the others get the value as your change."
+      "resolved": "Decided – the others get the value as your change.",
+      "ownKept": "That was your own entry – it stays and is no longer linked.",
+      "duplicateLinked": "Linked – one entry remains.",
+      "duplicateKept": "Both entries stay."
     },
     "errors": {
       "loadFailed": "Shared trips could not be loaded.",
@@ -75,7 +83,8 @@
       "markReadFailed": "The notice could not be marked as read.",
       "undoFailed": "The change could not be undone.",
       "deleteCopyFailed": "Your copy could not be deleted.",
-      "resolveFailed": "The conflict could not be decided."
+      "resolveFailed": "The conflict could not be decided.",
+      "duplicateFailed": "Your answer about the duplicate could not be saved."
     }
   },
   "settings": {

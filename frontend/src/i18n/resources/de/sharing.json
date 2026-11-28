@@ -54,7 +54,12 @@
       "autoAccepted": "Automatisch angenommen (Einwilligung).",
       "autoAcceptedSetting": "Einwilligung ansehen",
       "linked_one": "Mit deiner eigenen Reise verknüpft: {{count}} Eintrag gehört jetzt zusammen, nichts wurde kopiert.",
-      "linked_other": "Mit deiner eigenen Reise verknüpft: {{count}} Einträge gehören jetzt zusammen, nichts wurde kopiert."
+      "linked_other": "Mit deiner eigenen Reise verknüpft: {{count}} Einträge gehören jetzt zusammen, nichts wurde kopiert.",
+      "possibleDuplicate": "Möglicherweise doppelt: „{{entry}}“ steht auch in „{{trip}}“.",
+      "duplicateLink": "Verknüpfen",
+      "duplicateKeep": "Behalten",
+      "duplicateLinked": "Mit deinem Eintrag aus „{{trip}}“ verknüpft.",
+      "duplicateKept": "Beide behalten, auch der in „{{trip}}“."
     },
     "empty": {
       "title": "Nichts Neues",
@@ -65,7 +70,10 @@
       "declined": "Abgelehnt.",
       "undone": "Rückgängig gemacht — die anderen sehen es als deine Änderung.",
       "copyDeleted": "Deine Kopie ist gelöscht.",
-      "resolved": "Entschieden – die anderen bekommen den Wert als deine Änderung."
+      "resolved": "Entschieden – die anderen bekommen den Wert als deine Änderung.",
+      "ownKept": "Das war dein eigener Eintrag – er bleibt erhalten und ist nicht mehr verknüpft.",
+      "duplicateLinked": "Verknüpft – es bleibt ein Eintrag.",
+      "duplicateKept": "Beide Einträge bleiben."
     },
     "errors": {
       "loadFailed": "Geteilte Reisen konnten nicht geladen werden.",
@@ -75,7 +83,8 @@
       "markReadFailed": "Die Mitteilung konnte nicht als gelesen markiert werden.",
       "undoFailed": "Die Änderung konnte nicht rückgängig gemacht werden.",
       "deleteCopyFailed": "Deine Kopie konnte nicht gelöscht werden.",
-      "resolveFailed": "Der Konflikt konnte nicht entschieden werden."
+      "resolveFailed": "Der Konflikt konnte nicht entschieden werden.",
+      "duplicateFailed": "Die Antwort zum Doppelten konnte nicht gespeichert werden."
     }
   },
   "settings": {

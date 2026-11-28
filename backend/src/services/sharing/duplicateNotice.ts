@@ -1,0 +1,94 @@
+import { z } from "zod";
+import { prisma } from "../../db";
+import { AppError } from "../../middleware/errorHandler";
+import type { Prisma } from "../../prisma";
+import { shareEntityTypeSchema } from "../../schemas/sharing";
+import { restatusTrips } from "../trip/restatusTrips";
+import { ADAPTERS } from "./adapters";
+import { keyedDelegate } from "./keyOps";
+import { SHARE_TX_TIMEOUT_MS } from "./propagate";
+
+/**
+ * "Possibly a duplicate" (2026-11-28): a share copied an entry the reader also holds on another
+ * trip of theirs, because an own entry on another trip is no longer moved. The notice offers:
+ * - `link`: the two become one keyed row. The reader's own row (their seat, their notes) takes
+ *   the key and is filed on the shared trip; the fresh copy goes. The notice then reads like a
+ *   move-in (`movedFrom`), so undo, leaving and deleting the trip send it back to where it was,
+ *   and "delete your copy too" never deletes it;
+ * - `keep`: both stay; the notice only records the answer.
+ */
+export type DuplicateChoice = "link" | "keep";
+
+const duplicateSchema = z.object({
+  entryId: z.string(),
+  possibleDuplicate: z.object({
+    entryId: z.string(),
+    tripId: z.string(),
+    tripName: z.string(),
+    resolved: z.enum(["linked", "kept"]).optional(),
+  }),
+});
+
+const unavailable = (message: string) => new AppError(message, 409, "SHARE_UNDO_UNAVAILABLE");
+
+export async function resolveDuplicate(
+  userId: string,
+  noticeId: string,
+  choice: DuplicateChoice
+): Promise<{ resolved: "linked" | "kept"; entryId: string }> {
+  return prisma.$transaction(
+    async (tx) => {
+      const notice = await tx.shareNotice.findFirst({ where: { id: noticeId, userId } });
+      if (!notice) throw new AppError("Notice not found", 404, "SHARE_NOTICE_NOT_FOUND");
+      const parsed = duplicateSchema.safeParse(notice.after);
+      const entity = shareEntityTypeSchema.safeParse(notice.entityType);
+      if (notice.kind !== "created" || !parsed.success || !entity.success || entity.data === "trip")
+        throw unavailable("This notice names no possible duplicate");
+      const dup = parsed.data.possibleDuplicate;
+      if (dup.resolved || notice.undoneAt) throw unavailable("This duplicate was already answered");
+      const after = notice.after as Prisma.JsonObject;
+      const answered = (resolved: "linked" | "kept", extra: Prisma.JsonObject = {}) =>
+        tx.shareNotice.update({
+          where: { id: notice.id },
+          data: {
+            readAt: notice.readAt ?? new Date(),
+            after: { ...after, ...extra, possibleDuplicate: { ...dup, resolved } },
+          },
+        });
+      if (choice === "keep") {
+        await answered("kept");
+        return { resolved: "kept" as const, entryId: parsed.data.entryId };
+      }
+
+      const delegate = keyedDelegate(tx, entity.data);
+      const copy =
+        notice.entityKey && notice.groupId
+          ? (await ADAPTERS[entity.data].copiesOf(tx, notice.entityKey, notice.groupId)).find(
+              (r) => r.userId === userId && r.id === parsed.data.entryId
+            )
+          : undefined;
+      if (!copy || !copy.tripId)
+        throw new AppError("The copy no longer exists", 409, "SHARE_COPY_NOT_FOUND");
+      const own = await delegate.findFirst({
+        where: { id: dup.entryId, userId, shareKey: null },
+        select: { id: true },
+      });
+      if (!own) throw new AppError("Your own entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
+      // Not propagated: the shared facts stay what they were; only which of the reader's rows
+      // carries the key changes. The copy goes first, so the key is never held twice.
+      await ADAPTERS[entity.data].remove(tx, copy.id);
+      await delegate.update({
+        where: { id: own.id },
+        data: { shareKey: notice.entityKey, tripId: copy.tripId },
+      });
+      await answered("linked", {
+        entryId: own.id,
+        joined: true,
+        movedFrom: { tripId: dup.tripId, tripName: dup.tripName },
+      });
+      await restatusTrips([copy.tripId, dup.tripId], tx);
+      return { resolved: "linked" as const, entryId: own.id };
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
+}

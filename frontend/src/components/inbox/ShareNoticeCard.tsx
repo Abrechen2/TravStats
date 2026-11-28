@@ -48,6 +48,7 @@ export default function ShareNoticeCard({
   onUndo,
   onDeleteCopy,
   onResolve,
+  onDuplicate,
 }: {
   notice: ShareNotice;
   busy: boolean;
@@ -56,6 +57,7 @@ export default function ShareNoticeCard({
   onUndo: () => void;
   onDeleteCopy: () => void;
   onResolve?: (choice: "mine" | "theirs") => void;
+  onDuplicate?: (choice: "link" | "keep") => void;
 }): JSX.Element {
   const { t, i18n } = useTranslation(["sharing"]);
   const [details, setDetails] = useState(false);
@@ -98,6 +100,9 @@ export default function ShareNoticeCard({
   // A join that moved the reader's own entry in can be undone too: it goes back.
   const movedIn = notice.kind === "created" && !!after.movedFrom;
   const conflict = notice.kind === "conflict";
+  // A copy of something the reader also holds on another trip: never counted twice unasked.
+  const duplicate = notice.kind === "created" ? after.possibleDuplicate : undefined;
+  const openDuplicate = !!duplicate && !duplicate.resolved && notice.undoneAt === null;
   const canUndo = (notice.kind === "updated" || movedIn) && notice.undoneAt === null;
   const changes: ChangeEntry[] = notice.changes.map((c) => ({
     field: c.field,
@@ -135,6 +140,18 @@ export default function ShareNoticeCard({
         <p className="text-sm" style={{ fontWeight: unread ? 600 : 400 }}>
           {text}
         </p>
+        {duplicate && (
+          <p className="text-sm" data-testid="share-possible-duplicate">
+            {duplicate.resolved
+              ? t(`${NS}.duplicate${duplicate.resolved === "linked" ? "Linked" : "Kept"}`, {
+                  trip: duplicate.tripName,
+                })
+              : t(`${NS}.possibleDuplicate`, {
+                  entry: after.label || t(`${NS}.unknownEntry`),
+                  trip: duplicate.tripName,
+                })}
+          </p>
+        )}
         {notice.kind === "shared" && after.linked && (
           <p className="t-caption" data-testid="share-linked">
             {t(`${NS}.linked`, { count: after.linked.matched })}
@@ -202,6 +219,16 @@ export default function ShareNoticeCard({
               </Button>
               <Button disabled={busy} onClick={() => onResolve("mine")}>
                 {t(`${NS}.keepMine`)}
+              </Button>
+            </>
+          )}
+          {openDuplicate && onDuplicate && (
+            <>
+              <Button variant="primary" disabled={busy} onClick={() => onDuplicate("link")}>
+                {t(`${NS}.duplicateLink`)}
+              </Button>
+              <Button disabled={busy} onClick={() => onDuplicate("keep")}>
+                {t(`${NS}.duplicateKeep`)}
               </Button>
             </>
           )}
