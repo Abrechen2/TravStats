@@ -102,6 +102,8 @@ export async function serveOfferPreview(
   });
 }
 
+const entryId = (e: { entity: string; shareKey: string }): string => `${e.entity}:${e.shareKey}`;
+
 /**
  * One page of a paged preview (link 2026-11-28: a camper trip with long lines did not fit one
  * reply). The pages are `entries` messages' chunks; an entry larger than a page, or a trip that
@@ -109,7 +111,8 @@ export async function serveOfferPreview(
  */
 export function previewPage(entries: readonly WireEntry[], page: number): OfferPreviewReply {
   if (entries.some((e) => wireBytes(e) > ENTRIES_BYTES)) return TOO_LARGE;
-  const pages = chunkEntries(entries);
+  // One order for every page request: the adapters' reads carry none of their own.
+  const pages = chunkEntries([...entries].sort((x, y) => entryId(x).localeCompare(entryId(y))));
   if (pages.length > MAX_OFFER_PREVIEW_PAGES) return TOO_LARGE;
   if (pages.length === 0 && page === 0)
     return { kind: "offer-preview-reply", status: "ok", entries: [], next: null, total: 0 };
@@ -170,6 +173,7 @@ export async function collectPages(
   let page: number | null = 0;
   let total: number | undefined;
   let pages = 0;
+  const seen = new Set<string>();
   while (page !== null) {
     pages += 1;
     if (pages > MAX_OFFER_PREVIEW_PAGES) throw protocolError();
@@ -180,6 +184,12 @@ export async function collectPages(
     if (total !== undefined && reply.total !== total) return null;
     if (entries.length > reply.total) throw protocolError();
     total = reply.total;
+    // The same entry on two pages: the trip moved between them, read it again.
+    for (const e of reply.entries) {
+      const id = entryId(e as { entity: string; shareKey: string });
+      if (seen.has(id)) return null;
+      seen.add(id);
+    }
     // A page that does not move forward would never end: the home is not speaking the protocol.
     if (reply.next !== null && reply.next <= page) throw protocolError();
     page = reply.next;

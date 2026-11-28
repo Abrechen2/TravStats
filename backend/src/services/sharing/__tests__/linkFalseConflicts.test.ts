@@ -192,3 +192,19 @@ describe("the stay-zone report (link 2026-11-28)", () => {
     expect(stayZoneMismatch(row("Europe/London", 52.37, 4.9))?.sameOffset).toBe(false);
   });
 });
+
+describe("better legs never settle another leg's real difference (Codex review)", () => {
+  const leg = (from: number, to: number, km: number, method: string) => ({
+    fromPortId: from,
+    toPortId: to,
+    distanceKm: km,
+    method,
+  });
+
+  it("a routed leg here does not carry a different drawn leg there along with it", () => {
+    const here = { legs: [leg(1, 2, 300, "eurostat"), leg(2, 3, 800, "manual_polyline")] };
+    const there = { legs: [leg(1, 2, 290, "haversine"), leg(2, 3, 950, "manual_polyline")] };
+    const conflicts = conflictsOf("cruise", here, there);
+    expect(pairIsAutomatic("cruise", conflicts, here, there)).toBe(false);
+  });
+});

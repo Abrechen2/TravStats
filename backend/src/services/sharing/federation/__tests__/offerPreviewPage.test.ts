@@ -10,8 +10,13 @@ import { ENTRIES_BYTES } from "../entries";
 import type { WireEntry } from "../wire/shapes";
 
 /** The paged dry run (link 2026-11-28): pages of one `entries` message, a bounded budget. */
+let serial = 0;
 const entry = (bytes: number) =>
-  ({ entity: "rail", shareKey: "k", facts: { pad: "x".repeat(bytes) } }) as unknown as WireEntry;
+  ({
+    entity: "rail",
+    shareKey: `k${(serial += 1)}`,
+    facts: { pad: "x".repeat(bytes) },
+  }) as unknown as WireEntry;
 
 describe("previewPage", () => {
   it("serves a trip larger than one reply in pages that name the next one and the total", () => {
@@ -90,5 +95,35 @@ describe("collectPages holds a peer to the paged protocol (security review)", ()
   it("a total that moves between pages asks for a fresh read (null)", async () => {
     const pages = [ok(50, 1, 70), ok(20, null, 71)];
     await expect(collectPages(async (p) => pages[p] as Reply, protocol)).resolves.toBeNull();
+  });
+});
+
+describe("paging stays one picture of the trip (Codex review)", () => {
+  type Reply = Extract<OfferPreviewReply, { status: "ok" }>;
+  const keyed = (key: string) =>
+    ({ entity: "rail", shareKey: key, facts: {} }) as unknown as WireEntry;
+
+  it("serves the entries in one order whatever order they were read in", () => {
+    const a = Array.from({ length: 120 }, (_, i) => keyed(`k${String(i).padStart(3, "0")}`));
+    const b = [...a].reverse();
+    expect(previewPage(a, 1)).toEqual(previewPage(b, 1));
+  });
+
+  it("an entry seen on two pages asks for a fresh read (null)", async () => {
+    const page = (keys: string[], next: number | null): Reply =>
+      ({
+        kind: "offer-preview-reply",
+        status: "ok",
+        entries: keys.map(keyed),
+        next,
+        total: 3,
+      }) as Reply;
+    const pages = [page(["a", "b"], 1), page(["b"], null)];
+    await expect(
+      collectPages(
+        async (p) => pages[p] as Reply,
+        () => new Error("protocol")
+      )
+    ).resolves.toBeNull();
   });
 });

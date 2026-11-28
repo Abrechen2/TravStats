@@ -144,6 +144,8 @@ export function betterLegs(a: unknown, b: unknown): "here" | "there" | null {
     if (!sameFact(l.from, o.from) || !sameFact(l.to, o.to)) return null;
     if (LEG_RANK[l.cls] > LEG_RANK[o.cls]) here += 1;
     else if (LEG_RANK[l.cls] < LEG_RANK[o.cls]) there += 1;
+    // Equal rank, another distance: a real difference the better legs elsewhere must not settle.
+    else if (!closeKm(l.km, o.km)) return null;
   }
   if (here > 0 && there === 0) return "here";
   if (there > 0 && here === 0) return "there";
