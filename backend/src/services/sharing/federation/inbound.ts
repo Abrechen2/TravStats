@@ -26,6 +26,7 @@ import logger from "../../../utils/logger";
 import { ADAPTERS, type ShareEntity } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
 import { DERIVE } from "../deriveCopy";
+import { filledHouse, isHouseFact, sameHouse } from "../houseEquivalence";
 import { jsonSubset, sameFact } from "../factValues";
 import { heldKeys } from "../keyOps";
 import { acceptedParties, type MemberTrip } from "../members";
@@ -199,6 +200,8 @@ async function applyFactUpdate(
   const apply: string[] = [];
   const settled: string[] = [];
   const conflicts: { field: string; key: string }[] = [];
+  /** Facts written as this copy's own value with the gaps filled: their baseline is the copy. */
+  const filledKeys: string[] = [];
   const values = { ...after };
   const changed = new Set(message.changes.map((ch) => localKeyOf(entity, ch.field)));
   for (const { field } of message.changes) {
@@ -230,12 +233,23 @@ async function applyFactUpdate(
       if (values.status !== receivedStatus(entity, copy.facts.status)) apply.push(key);
     } else if (sameFact(copy.facts[key], after[key])) settled.push(key);
     else if (sameFact(copy.facts[key], before[key])) apply.push(key);
+    else if (isHouseFact(entity, key) && sameHouse(copy.facts[key], after[key])) {
+      // The same house geocoded twice (rc.52): no conflict; a fact only the sender has is taken.
+      const filled = filledHouse(copy.facts[key], after[key]);
+      if (sameFact(filled, copy.facts[key])) settled.push(key);
+      else {
+        values[key] = filled;
+        filledKeys.push(key);
+        apply.push(key);
+      }
+    } else if (isHouseFact(entity, key) && sameHouse(copy.facts[key], before[key])) apply.push(key);
     else conflicts.push({ field, key });
   }
   // Held already, or written now: a conflict an open notice showed on those facts is decided.
   await settleConflicts(tx, s.recipient.userId, s.groupId, shareKey, [...settled, ...apply]);
   if (apply.length > 0) {
-    await adapter.apply(tx, copy, values, apply, { ...copy.facts, ...before });
+    const own = Object.fromEntries(filledKeys.map((k) => [k, copy.facts[k]]));
+    await adapter.apply(tx, copy, values, apply, { ...copy.facts, ...before, ...own });
     await DERIVE[entity](tx, copy.id, s.recipient.userId);
     const [applied] = await adapter.load(tx, [copy.id]);
     await restatusTrips([s.recipient.id], tx);

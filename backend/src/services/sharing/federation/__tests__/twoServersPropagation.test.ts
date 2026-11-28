@@ -231,6 +231,9 @@ describe("changed at the same time on both servers", () => {
     expect(await gateOf(a, flight.id)).toBe("B2");
     const settled = await noticesOf(a, anna, "conflict");
     expect(settled[0].undoneAt).not.toBeNull();
+    // The answer stays on the notice for the inbox's done line (rc.52).
+    const [answered] = await noticesOf(b, ben, "conflict");
+    expect(answered.after).toMatchObject({ resolution: "theirs" });
   });
 
   it("keeping one's own value sends it again, and the other side takes it", async () => {
@@ -264,6 +267,43 @@ describe("changed at the same time on both servers", () => {
       extra: { fields: "gate" },
     });
     expect(await gateOf(b, benFlight.id)).toBe("D4");
+  });
+
+  it("a stale conflict refreshes to the current values, so the next answer works (rc.52)", async () => {
+    const { anna, ben, flight, benFlight } = await sharedFlight();
+    await setGate(a, anna, flight.id, "B2");
+    await setGate(b, ben, benFlight.id, "C3");
+    await a.outbox.runDeliveries();
+    await b.outbox.runDeliveries();
+    const [onB] = await noticesOf(b, ben, "conflict");
+    await setGate(b, ben, benFlight.id, "D4");
+    await expect(b.conflicts.resolveConflict(ben, onB.id, "theirs")).rejects.toMatchObject({
+      code: "SHARE_REMOTE_CONFLICT_STALE",
+    });
+    // The card now shows what Ben's copy holds, and the button answers instead of failing again.
+    const [refreshed] = await noticesOf(b, ben, "conflict");
+    expect(refreshed).toMatchObject({
+      undoneAt: null,
+      changes: [{ field: "gate", before: { value: "D4" }, after: { value: "B2" } }],
+    });
+    await b.conflicts.resolveConflict(ben, onB.id, "theirs");
+    expect(await gateOf(b, benFlight.id)).toBe("B2");
+  });
+
+  it("a conflict whose value the copy already took closes on any answer (rc.52)", async () => {
+    const { anna, ben, flight, benFlight } = await sharedFlight();
+    await setGate(a, anna, flight.id, "B2");
+    await setGate(b, ben, benFlight.id, "C3");
+    await a.outbox.runDeliveries();
+    await b.outbox.runDeliveries();
+    const [onB] = await noticesOf(b, ben, "conflict");
+    await setGate(b, ben, benFlight.id, "B2");
+    await expect(b.conflicts.resolveConflict(ben, onB.id, "mine")).resolves.toMatchObject({
+      resolved: true,
+      alreadySettled: true,
+    });
+    const [closed] = await noticesOf(b, ben, "conflict");
+    expect(closed.undoneAt).not.toBeNull();
   });
 });
 

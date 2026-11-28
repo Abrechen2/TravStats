@@ -9,6 +9,8 @@ import {
   type TerminalRideOverlaySpec,
 } from "./terminalRideMapOverlay";
 
+import type { TimeWindow } from "../../../lib/timeWindow";
+
 type Translate = (key: string) => string;
 
 /**
@@ -44,7 +46,8 @@ export function buildFerryLegendRows(
 export function useFerryOverlay(
   wanted: boolean,
   onGlobe: boolean,
-  t: Translate
+  t: Translate,
+  window: TimeWindow | null = null
 ): TerminalRideOverlay {
-  return useTerminalRideOverlay(FERRY_OVERLAY, wanted, onGlobe, t);
+  return useTerminalRideOverlay(FERRY_OVERLAY, wanted, onGlobe, t, window);
 }

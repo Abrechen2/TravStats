@@ -101,7 +101,13 @@ export const createVisitSchema = z.object({
   rating: ratingField,
 });
 
-export const updateVisitSchema = createVisitSchema.partial();
+export const updateVisitSchema = createVisitSchema.partial().extend({
+  /**
+   * Moves the visit to another of the account's places (rc.52: a visit on a wrongly merged
+   * place). The visit keeps its id, so its photos, documents and costs stay with it.
+   */
+  placeId: z.string().uuid().optional(),
+});
 
 /**
  * List query. `visited` is a tri-state on the wire — absent means "everything",

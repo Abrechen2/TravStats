@@ -131,6 +131,8 @@ export interface VisitInput {
    * (`builtin:…` | `custom:…`), which the server splits into kind + detail.
    */
   purpose?: string | null;
+  /** Edit only: moves the visit to another of the account's places, keeping its id. */
+  placeId?: string;
 }
 
 export type PlaceSortKey = "name" | "city" | "category" | "visitCount" | "lastVisit" | "createdAt";

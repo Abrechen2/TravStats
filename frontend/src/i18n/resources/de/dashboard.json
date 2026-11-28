@@ -352,6 +352,7 @@
     "focusUnplaced": "Dieser Eintrag hat keinen Ort und ist nicht auf der Karte."
   },
   "legend": {
+    "undatedHidden": "{{count}} ohne Datum ausgeblendet",
     "plannedMarker": "Hohler Ring: nur geplant, noch nicht besucht",
     "flightPast": "Flüge (geflogen)",
     "flightUpcoming": "Flüge (geplant)",

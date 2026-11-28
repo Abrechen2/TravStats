@@ -32,6 +32,8 @@ interface Props {
   onAdd: () => void;
   onEdit: (visit: PlaceVisit) => void;
   onDelete: (visit: PlaceVisit) => void;
+  /** The place's coordinates: "Ort ändern" offers the nearest places first. */
+  near?: { lat: number | null; lon: number | null };
   /**
    * A visit's photos or documents changed. The page re-reads the place, so the
    * row chips are right and a panel opened again starts from what is stored —
@@ -60,6 +62,7 @@ export function PlaceVisitList({
   onAdd,
   onEdit,
   onDelete,
+  near,
   onVisitChanged,
 }: Props): JSX.Element {
   const { t } = useTranslation(["places", "common"]);
@@ -221,6 +224,7 @@ export function PlaceVisitList({
                   onEdit={onEdit}
                   onDelete={onDelete}
                   onChanged={onVisitChanged}
+                  near={near}
                 />
               )}
               more={

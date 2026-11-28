@@ -59,6 +59,8 @@ export const TRIP_SHARE_FEATURES = [
   // A paged `offer-preview` (link 2026-11-28): the offered entries in pages of an `entries`
   // message each, so a trip with long lines can be compared.
   "offer-preview-paged",
+  // rc.52: a preview entry larger than a page may travel without its lines (`omitLines`).
+  "offer-preview-lines-omitted",
 ] as const;
 export type TripShareFeature = (typeof TRIP_SHARE_FEATURES)[number];
 
@@ -362,6 +364,8 @@ export const offerPreviewSchema = z.strictObject({
     .min(0)
     .max(MAX_OFFER_PREVIEW_PAGES - 1)
     .optional(),
+  /** An entry larger than a page may come without its lines (`offer-preview-lines-omitted`). */
+  omitLines: z.literal(true).optional(),
 });
 
 export const offerPreviewReplySchema = z.union([
@@ -385,6 +389,11 @@ export const offerPreviewReplySchema = z.union([
     revision: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    /** The entries of this page sent without their lines (asked with `omitLines`). */
+    linesOmitted: z
+      .array(z.strictObject({ entity: z.enum(SHARE_ENTITIES), shareKey: uuid }))
+      .max(MAX_ENTRIES_PER_TRIP)
       .optional(),
   }),
 ]);

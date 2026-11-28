@@ -176,6 +176,8 @@ export interface ShareNoticeAfter {
     tripName: string;
     resolved?: "linked" | "kept";
   };
+  /** `conflict`, answered here: which value; `settled` when the copy already held the other. */
+  resolution?: "mine" | "theirs" | "settled";
   /** `created`, moved: "share" when sharing the trip moved it, absent for a later addition. */
   via?: "share";
   /** `left` across servers: the consent was withdrawn, not just the trip left (F-S4e). */

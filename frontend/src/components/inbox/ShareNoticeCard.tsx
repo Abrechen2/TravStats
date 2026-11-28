@@ -7,7 +7,7 @@ import { formatDateTime } from "../../lib/format";
 import { dateLocaleForLanguage } from "../../lib/units";
 import type { ShareNotice } from "../../types/sharing";
 import ChangeDiffView, { type ChangeEntry } from "../ChangeDiffView";
-import { formatShareValue, shareFieldLabel } from "../sharing/noticeValues";
+import { distinctPair, formatShareValue, shareFieldLabel } from "../sharing/noticeValues";
 import { Button, Card, Pill } from "../ui";
 import InlineError from "../ui/InlineError";
 
@@ -82,8 +82,11 @@ export default function ShareNoticeCard({
   const name = notice.actor
     ? notice.actor.displayName
     : notice.remoteActor
-      ? t(`${NS}.${notice.remoteActor.via ? "remoteNameVia" : "remoteName"}`, {
-          ...notice.remoteActor,
+      ? // The copy names `{{name}}`; the actor carries `displayName` (rc.52: "{{name}} (https://…)").
+        t(`${NS}.${notice.remoteActor.via ? "remoteNameVia" : "remoteName"}`, {
+          name: notice.remoteActor.displayName,
+          origin: notice.remoteActor.origin,
+          via: notice.remoteActor.via,
         })
       : t(`${NS}.someone`);
   const text = t(`${NS}.${textKey}`, {
@@ -104,12 +107,12 @@ export default function ShareNoticeCard({
   const duplicate = notice.kind === "created" ? after.possibleDuplicate : undefined;
   const openDuplicate = !!duplicate && !duplicate.resolved && notice.undoneAt === null;
   const canUndo = (notice.kind === "updated" || movedIn) && notice.undoneAt === null;
-  const changes: ChangeEntry[] = notice.changes.map((c) => ({
-    field: c.field,
-    type: "changed",
-    oldValue: formatShareValue(c.before, locale, t),
-    newValue: formatShareValue(c.after, locale, t),
-  }));
+  const changes: ChangeEntry[] = notice.changes.map((c) => {
+    const [oldValue, newValue] = distinctPair(c.before, c.after, (v, exact) =>
+      formatShareValue(v, locale, t, exact)
+    );
+    return { field: c.field, type: "changed", oldValue, newValue };
+  });
 
   return (
     <Card

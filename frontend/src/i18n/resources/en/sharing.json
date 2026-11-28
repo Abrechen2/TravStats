@@ -56,8 +56,8 @@
       "linked_one": "Linked with your own trip: {{count}} entry now belongs together, nothing was copied.",
       "linked_other": "Linked with your own trip: {{count}} entries now belong together, nothing was copied.",
       "possibleDuplicate": "Possibly a duplicate: “{{entry}}” is also in “{{trip}}”.",
-      "duplicateLink": "Link",
-      "duplicateKeep": "Keep",
+      "duplicateLink": "Merge",
+      "duplicateKeep": "Keep both",
       "duplicateLinked": "Linked with your entry from “{{trip}}”.",
       "duplicateKept": "Both kept, including the one in “{{trip}}”."
     },
@@ -71,6 +71,7 @@
       "undone": "Undone — the others see it as your change.",
       "copyDeleted": "Your copy has been deleted.",
       "resolved": "Decided – the others get the value as your change.",
+      "alreadySettled": "Already settled – the values match by now.",
       "ownKept": "That was your own entry – it stays and is no longer linked.",
       "duplicateLinked": "Linked – one entry remains.",
       "duplicateKept": "Both entries stay."
@@ -85,6 +86,17 @@
       "deleteCopyFailed": "Your copy could not be deleted.",
       "resolveFailed": "The conflict could not be decided.",
       "duplicateFailed": "Your answer about the duplicate could not be saved."
+    },
+    "done": {
+      "title": "Done · {{count}}",
+      "conflictMine": "Conflict decided: yours",
+      "conflictTheirs": "Conflict decided: theirs",
+      "conflictSettled": "Conflict settled",
+      "merged": "Merged",
+      "keptBoth": "Kept both",
+      "undone": "Undone",
+      "copyDeleted": "Copy deleted",
+      "linked": "Linked"
     }
   },
   "settings": {

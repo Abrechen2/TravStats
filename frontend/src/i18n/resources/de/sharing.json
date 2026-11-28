@@ -56,8 +56,8 @@
       "linked_one": "Mit deiner eigenen Reise verknüpft: {{count}} Eintrag gehört jetzt zusammen, nichts wurde kopiert.",
       "linked_other": "Mit deiner eigenen Reise verknüpft: {{count}} Einträge gehören jetzt zusammen, nichts wurde kopiert.",
       "possibleDuplicate": "Möglicherweise doppelt: „{{entry}}“ steht auch in „{{trip}}“.",
-      "duplicateLink": "Verknüpfen",
-      "duplicateKeep": "Behalten",
+      "duplicateLink": "Zusammenführen",
+      "duplicateKeep": "Beide behalten",
       "duplicateLinked": "Mit deinem Eintrag aus „{{trip}}“ verknüpft.",
       "duplicateKept": "Beide behalten, auch der in „{{trip}}“."
     },
@@ -71,6 +71,7 @@
       "undone": "Rückgängig gemacht — die anderen sehen es als deine Änderung.",
       "copyDeleted": "Deine Kopie ist gelöscht.",
       "resolved": "Entschieden – die anderen bekommen den Wert als deine Änderung.",
+      "alreadySettled": "Schon erledigt – die Werte stimmen inzwischen überein.",
       "ownKept": "Das war dein eigener Eintrag – er bleibt erhalten und ist nicht mehr verknüpft.",
       "duplicateLinked": "Verknüpft – es bleibt ein Eintrag.",
       "duplicateKept": "Beide Einträge bleiben."
@@ -85,6 +86,17 @@
       "deleteCopyFailed": "Deine Kopie konnte nicht gelöscht werden.",
       "resolveFailed": "Der Konflikt konnte nicht entschieden werden.",
       "duplicateFailed": "Die Antwort zum Doppelten konnte nicht gespeichert werden."
+    },
+    "done": {
+      "title": "Erledigt · {{count}}",
+      "conflictMine": "Konflikt entschieden: deins",
+      "conflictTheirs": "Konflikt entschieden: ihres",
+      "conflictSettled": "Konflikt erledigt",
+      "merged": "Zusammengeführt",
+      "keptBoth": "Beide behalten",
+      "undone": "Rückgängig gemacht",
+      "copyDeleted": "Kopie gelöscht",
+      "linked": "Verknüpft"
     }
   },
   "settings": {

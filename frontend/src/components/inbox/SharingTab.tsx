@@ -11,6 +11,8 @@ import { sharingErrorKey, staleUndoFields } from "../sharing/sharingCopy";
 import { GlobeLoader } from "../GlobeLoader";
 import { Button, Card, EmptyState } from "../ui";
 import ShareNoticeCard from "./ShareNoticeCard";
+import { ShareNoticeDoneBox } from "./ShareNoticeDoneBox";
+import { isNoticeOpen } from "./noticeDone";
 import ReceivedRemoteOffers from "../sharing/ReceivedRemoteOffers";
 import ReceivedLinkProposals from "../sharing/ReceivedLinkProposals";
 import { reportPageError } from "../../store/pageErrorStore";
@@ -159,8 +161,11 @@ export default function SharingTab({
     setBusy(notice.id);
     setRowErrors(({ [notice.id]: _gone, ...rest }) => rest);
     try {
-      await sharingApi.resolveConflict(notice.id, choice);
-      addToast("success", t(`${NS}.messages.resolved`));
+      const answer = await sharingApi.resolveConflict(notice.id, choice);
+      addToast(
+        "success",
+        t(`${NS}.messages.${answer.alreadySettled ? "alreadySettled" : "resolved"}`)
+      );
       await load();
     } catch (error) {
       logger.error("Failed to resolve share conflict:", error);
@@ -171,6 +176,9 @@ export default function SharingTab({
         fields.length > 0
           ? t("sharing:errors.conflictStaleFields", { fields: fields.join(", ") })
           : t(sharingErrorKey(error, `${NS}.errors.resolveFailed`));
+      // A stale conflict was refreshed to the current values (rc.52): re-read it, so the card
+      // shows what is really there and its buttons answer, instead of failing again.
+      if (fields.length > 0) await load();
       setRowErrors((prev) => ({ ...prev, [notice.id]: message }));
       reportPageError(message);
     } finally {
@@ -198,6 +206,23 @@ export default function SharingTab({
       setBusy(null);
     }
   };
+
+  const card = (notice: ShareNotice) => (
+    <ShareNoticeCard
+      key={notice.id}
+      notice={notice}
+      busy={busy === notice.id}
+      error={rowErrors[notice.id] ?? null}
+      onRead={() => void markRead(notice)}
+      onUndo={() => void act(notice, "undo")}
+      onDeleteCopy={() => void act(notice, "deleteCopy")}
+      onResolve={(choice) => void resolve(notice, choice)}
+      onDuplicate={(choice) => void answerDuplicate(notice, choice)}
+    />
+  );
+  // Open notices keep their full card; done ones collapse into the "Erledigt" box (rc.52).
+  const openNotices = (notices ?? []).filter(isNoticeOpen);
+  const doneNotices = (notices ?? []).filter((n) => !isNoticeOpen(n));
 
   const offers = (
     <>
@@ -274,19 +299,8 @@ export default function SharingTab({
       {notices.length > 0 && (
         <section aria-label={t(`${NS}.notices.title`)} className="space-y-3">
           <h2 className="t-label-mono">{t(`${NS}.notices.title`)}</h2>
-          {notices.map((notice) => (
-            <ShareNoticeCard
-              key={notice.id}
-              notice={notice}
-              busy={busy === notice.id}
-              error={rowErrors[notice.id] ?? null}
-              onRead={() => void markRead(notice)}
-              onUndo={() => void act(notice, "undo")}
-              onDeleteCopy={() => void act(notice, "deleteCopy")}
-              onResolve={(choice) => void resolve(notice, choice)}
-              onDuplicate={(choice) => void answerDuplicate(notice, choice)}
-            />
-          ))}
+          {openNotices.map(card)}
+          <ShareNoticeDoneBox notices={doneNotices} renderCard={card} />
         </section>
       )}
     </div>

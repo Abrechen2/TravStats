@@ -54,7 +54,6 @@ import type { AllMode } from "../../../types/dashboard";
 import { ALL_MODES } from "../../../types/dashboard";
 import FlightEditModal from "../../FlightEditModal";
 import MapContainer3D, { type MapMode } from "../../MapContainer3D";
-import { classifyVisit } from "../../../shared/placeCounting";
 import { groupByTripId } from "../modes/buildJourneyLayers";
 import { useJourneyLayers } from "../modes/useJourneyLayers";
 import { ActivityFeedPanel } from "../sidebars/ActivityFeedPanel";
@@ -66,6 +65,13 @@ import { SidebarToggle } from "../SidebarToggle";
 import { Icon } from "../../ui/Icon";
 import { useDomainColors } from "../../../hooks/useDomainColors";
 import { useAllTabActivity } from "./allTabActivity";
+import {
+  filterLodgingsByRange,
+  filterPlacesByVisitRange,
+  undatedHiddenRows,
+  useWindowedMapData,
+} from "./allTabTimeWindow";
+import { useGlobeTimeWindow } from "../../../hooks/useGlobeTimeWindow";
 import { DomainFilterButton } from "./DomainFilterButton";
 import { DomainFilterEmptyOverlay } from "./DomainFilterEmptyOverlay";
 import { allTabAppearanceDomains, useAllTabDomainVisibility } from "./useAllTabDomainVisibility";
@@ -226,43 +232,19 @@ export function AllTab(): JSX.Element {
     );
   }, [cruises, visible.cruise, filterTime.from, filterTime.to]);
 
-  // Lodgings filtered by stay overlap (mirrors LodgingTab's visibleLodgings):
-  // a lodging stays visible if ANY of its stays overlaps the selected range.
-  // Hidden entirely when the domain chip is off or the domain is disabled.
-  const visibleLodgings = useMemo<Lodging[]>(() => {
-    if (!visible.lodging) return [];
-    if (!filterTime.from && !filterTime.to) return lodgings;
-    return lodgings.filter((lodging) =>
-      lodging.stays.some(
-        (stay) =>
-          // An undated stay overlaps no range: it is not known which days it
-          // occupied. It reappears the moment the time filter is cleared,
-          // rather than being shown under a range it may not belong to.
-          stay.checkIn !== null &&
-          stay.checkOut !== null &&
-          intervalOverlapsRange(stay.checkIn, stay.checkOut, filterTime.from, filterTime.to)
-      )
-    );
-  }, [lodgings, visible.lodging, filterTime.from, filterTime.to]);
-
-  // Places filtered by VISIT date. Same policy as an undated lodging stay: a
-  // place whose visits carry no date occupies no known day, so it steps aside
-  // while a range is set and returns the moment it is cleared — rather than
-  // being shown under a year it may not belong to.
+  // Lodgings by stay overlap, places by visit date (`./allTabTimeWindow`).
+  const visibleLodgings = useMemo<Lodging[]>(
+    () => (visible.lodging ? filterLodgingsByRange(lodgings, filterTime.from, filterTime.to) : []),
+    [lodgings, visible.lodging, filterTime.from, filterTime.to]
+  );
   const listed = useListedPlaces(places, placeLists, placesAllowed);
-  const visiblePlaces = useMemo<Place[]>(() => {
-    if (!visible.poi) return [];
-    const drawn = listed.drawn as Place[];
-    if (!filterTime.from && !filterTime.to) return drawn;
-    return drawn.filter((place) =>
-      place.visits.some(
-        (visit) =>
-          visit.visitedAt !== null &&
-          classifyVisit(visit) === "visited" &&
-          intervalOverlapsRange(visit.visitedAt, visit.visitedAt, filterTime.from, filterTime.to)
-      )
-    );
-  }, [listed.drawn, visible.poi, filterTime.from, filterTime.to]);
+  const visiblePlaces = useMemo<Place[]>(
+    () =>
+      visible.poi
+        ? filterPlacesByVisitRange(listed.drawn as Place[], filterTime.from, filterTime.to)
+        : [],
+    [listed.drawn, visible.poi, filterTime.from, filterTime.to]
+  );
 
   // Map click → selection store. DeckGLMap handles dim/highlight + tooltip.
   const handleFlightClick = useCallback(
@@ -437,17 +419,30 @@ export function AllTab(): JSX.Element {
   // `buildTourPaths` is the SAME builder `TripMap.tsx` uses; the deck.gl
   // layer itself comes from `useTourDeckLayers` (`./tourMapOverlay.tsx`,
   // which also carries the width/alpha rationale).
-  const tourPathData = useMemo<TourPathDatum[]>(
-    () => (showTours ? buildTourPaths(shownTours.geometries) : []),
-    [showTours, shownTours.geometries]
+  // The globe slider's window narrows what is DRAWN; `activity` below keeps the
+  // unwindowed lists so the slider's own range does not shrink to its window.
+  const timeWindow = useGlobeTimeWindow(visMode === "globe");
+  const windowed = useWindowedMapData(
+    timeWindow,
+    visibleLodgings,
+    visiblePlaces,
+    shownTours.tours,
+    shownTours.geometries
   );
-  // Lifted on the globe only, inside `useTourDeckLayers` — see the
-  // `TOUR_PATH_GLOBE_ALTITUDE_M` doc (tourMapOverlay.tsx): an unlifted path z-fights with the
-  // sphere mesh and draws zero pixels there (fix round 2, found in a real
-  // browser). `visMode` already resolves "globe" vs "routes"/"heatmap"/
-  // "journey" a few lines up.
+  const drawnTours = { ...shownTours, tours: windowed.tours, geometries: windowed.geometries };
+  const tourPathData = useMemo<TourPathDatum[]>(
+    () => (showTours ? buildTourPaths(windowed.geometries) : []),
+    [showTours, windowed.geometries]
+  );
+  // Tour paths are lifted on the globe only, in `useTourDeckLayers` (see its doc).
   // Rail, bus, ferry and rentals beside the tours, each behind its own gates and filter row.
-  const transport = useTransportOverlays(showTours, domainFilter.isVisible, visMode === "globe", t);
+  const transport = useTransportOverlays(
+    showTours,
+    domainFilter.isVisible,
+    visMode === "globe",
+    t,
+    timeWindow
+  );
   const activity = useAllTabActivity(
     transport.activity,
     visibleLodgings,
@@ -469,10 +464,7 @@ export function AllTab(): JSX.Element {
     />
   );
 
-  // `legendRow` (the swatch-JSX builder) lives in `./allTabLegendRows.tsx` with
-  // the five builders below — TourTab.tsx draws the same swatch, and had its own
-  // copy until the fix-round review (2026-08-30). Each builder is a pure function
-  // of its colour config, `t` and `legendRow`, split out for the 800-line limit.
+  // `legendRow` and the per-domain legend builders live in `./allTabLegendRows.tsx`.
   // Colours and labels per place list. The POI legend names the lists the
   // map is actually painting, so both read the same resolution.
   const placeListContext = useMemo(() => resolvePlaceListColors(placeLists), [placeLists]);
@@ -498,7 +490,7 @@ export function AllTab(): JSX.Element {
     label: t("roadtrips:kind.roadtrip"),
     mode: roadtripColorMode,
   };
-  const tourLegend = buildTourLegendRows(showTours, shownTours, t, legendRow, roadtripKey, lines);
+  const tourLegend = buildTourLegendRows(showTours, drawnTours, t, legendRow, roadtripKey, lines);
   const tourHasData = tourLegend.hasData;
 
   // Colour key as a compact table pinned bottom-right — out of the top band
@@ -518,11 +510,15 @@ export function AllTab(): JSX.Element {
     (visible.flight &&
       visibleFlights.some((f) => mapStatusClass(f.properties.status) === "planned")) ||
     (visible.cruise && visibleCruises.some((c) => mapStatusClass(c.status) === "planned")) ||
-    (visible.lodging && visibleLodgings.some((l) => lodgingPresence(l).class === "planned")) ||
+    (visible.lodging && windowed.lodgings.some((l) => lodgingPresence(l).class === "planned")) ||
     (visible.poi &&
-      visiblePlaces.some((p) => p.visited && p.visitCount === 0 && (p.plannedVisitCount ?? 0) > 0));
+      windowed.places.some(
+        (p) => p.visited && p.visitCount === 0 && (p.plannedVisitCount ?? 0) > 0
+      ));
   // The rail/bus/ferry/rental overlays add the same planned row for their own
   // markers; one key is enough, so repeats (same React key) are dropped.
+  // Hidden for want of a date while the window is active, over every layer it narrows.
+  const undatedLegendRows = undatedHiddenRows(windowed.undated + transport.undated, t, legendRow);
   const legendRows = dedupeByKey([
     ...(hasPlannedMarker ? [buildPlannedMarkerLegendRow(t)] : []),
     ...(visible.poi && listed.active
@@ -538,6 +534,7 @@ export function AllTab(): JSX.Element {
     // the key is shut — and be missing from the count on the button.
     ...(tourHasData ? tourLegend.rows : []),
     ...transport.legendRows,
+    ...undatedLegendRows,
   ]);
 
   // Collapsible, like the map options beside it. The key grew a row per LIST
@@ -704,7 +701,7 @@ export function AllTab(): JSX.Element {
           extraLayers={journeyLayers}
           showInternalCruises={false}
           appearanceDomains={["flight", "cruise", "lodging", "poi"]}
-          placesOverride={visiblePlaces}
+          placesOverride={windowed.places}
           placeListColors={placeListContext.byPlaceId}
           placeListLabels={placeListContext.labelsByPlaceId}
           onPlaceClick={handlePlaceOpen}
@@ -713,7 +710,7 @@ export function AllTab(): JSX.Element {
           onFlightOpen={handleFlightOpen}
           onCruiseOpen={handleCruiseOpen}
           cruisesOverride={visibleCruises}
-          lodgingsOverride={visibleLodgings}
+          lodgingsOverride={windowed.lodgings}
           onLodgingClick={handleLodgingClick}
           hideInfoPill
         />
@@ -763,7 +760,7 @@ export function AllTab(): JSX.Element {
         visMode={visMode}
         extraLayers={tourLayers}
         appearanceDomains={allTabAppearanceDomains(showTours)}
-        placesOverride={visiblePlaces}
+        placesOverride={windowed.places}
         placeListColors={placeListContext.byPlaceId}
         placeListLabels={placeListContext.labelsByPlaceId}
         onPlaceClick={handlePlaceOpen}
@@ -772,7 +769,7 @@ export function AllTab(): JSX.Element {
         onFlightOpen={handleFlightOpen}
         onCruiseOpen={handleCruiseOpen}
         cruisesOverride={visibleCruises}
-        lodgingsOverride={visibleLodgings}
+        lodgingsOverride={windowed.lodgings}
         activity={activity}
         onLodgingClick={handleLodgingClick}
         hideInfoPill
