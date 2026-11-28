@@ -3,9 +3,19 @@ import type { DbTransaction } from "../../db";
 import logger from "../../utils/logger";
 import { restatusTrips } from "../trip/restatusTrips";
 import { keyedDelegate } from "./keyOps";
+import { ADAPTERS } from "./adapters";
 import { SHARE_ENTITIES, type ShareEntity } from "./shareTypes";
 
+/**
+ * Only a type with `ownMatches` was ever joined, so only those were ever moved in (flight and
+ * ferry). Both keep their row when a trip is deleted (trip link set null), so an entry this
+ * cannot send home still survives a delete.
+ */
+const movable = (type: string | null): ShareEntity | undefined =>
+  SHARE_ENTITIES.find((e) => e === type && ADAPTERS[e].ownMatches);
+
 const movedInSchema = z.object({
+  entryId: z.string(),
   movedFrom: z.object({ tripId: z.string(), tripName: z.string() }),
 });
 
@@ -15,7 +25,8 @@ const movedInSchema = z.object({
  * When that trip leaves its group or is deleted, every such entry still on it goes back to the
  * trip it came from, unkeyed, and its notice counts as undone — so a later delete of the
  * accepted trip's "copies" can never reach an original. An entry whose former trip is gone
- * stays where it is; nothing is ever deleted here. Silent towards the others, like the undo.
+ * stays where it is; nothing is ever deleted here. The notice names the entry by id AND key, so
+ * a later row that took the same key is never mistaken for the moved one. Silent towards the others, like the undo.
  *
  * Runs before the trip's keys are cleared: the notice finds its entry by key.
  */
@@ -33,11 +44,11 @@ export async function returnMovedIn(
   let returned = 0;
   for (const notice of notices) {
     const moved = movedInSchema.safeParse(notice.after);
-    const entity = SHARE_ENTITIES.find((e) => e === notice.entityType) as ShareEntity | undefined;
+    const entity = movable(notice.entityType);
     if (!moved.success || !entity) continue;
     const delegate = keyedDelegate(tx, entity);
     const own = await delegate.findFirst({
-      where: { shareKey: notice.entityKey, tripId },
+      where: { id: moved.data.entryId, shareKey: notice.entityKey, tripId },
       select: { id: true },
     });
     if (!own) continue;

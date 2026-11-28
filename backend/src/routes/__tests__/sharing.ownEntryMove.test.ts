@@ -87,6 +87,7 @@ describe("sharing — the recipient's own entry on another trip is never moved",
       data: {
         after: {
           ...(notice.after as Record<string, unknown>),
+          entryId: setup.bens.id,
           joined: true,
           movedFrom: { tripId: setup.other.id, tripName: setup.other.name },
         } as Prisma.InputJsonValue,
