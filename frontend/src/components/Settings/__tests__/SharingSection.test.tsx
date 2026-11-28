@@ -18,8 +18,6 @@ vi.mock("../../../lib/api/sharing", () => ({
     answerConsent: vi.fn(),
     linkCompanion: vi.fn(),
     unlinkCompanion: vi.fn(),
-    getChangesMode: vi.fn(async () => ({ mode: "confirm", explicit: false })),
-    setChangesMode: vi.fn(async () => undefined),
   },
 }));
 let demo = false;

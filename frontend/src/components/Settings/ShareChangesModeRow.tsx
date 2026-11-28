@@ -7,7 +7,9 @@ import { logger } from "../../lib/logger";
 import { reportPageError } from "../../store/pageErrorStore";
 import type { ShareChangesMode } from "../../types/sharingPending";
 import { ChoiceControl, SettingItem, type LockReason } from "../ui/settings";
+import { SettingRows } from "../ui/SettingRow";
 import { useRowCopy } from "./rowCopy";
+import { SectionCard, SectionTitle } from "./SettingsShared";
 
 /**
  * "Änderungen geteilter Reisen: erst bestätigen (Standard) / sofort übernehmen" (owner,
@@ -74,5 +76,18 @@ export function ShareChangesModeRow({
         />
       )}
     </SettingItem>
+  );
+}
+
+/** The row in its own card, below the list of people (Settings -> Freunde & Teilen). */
+export function ShareChangesModeCard(): JSX.Element {
+  const { t } = useTranslation(["settingsRows"]);
+  return (
+    <SectionCard>
+      <SectionTitle title={t("settingsRows:sharing.sections.accounts")} />
+      <SettingRows>
+        <ShareChangesModeRow />
+      </SettingRows>
+    </SectionCard>
   );
 }

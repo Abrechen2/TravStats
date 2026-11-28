@@ -33,6 +33,7 @@ import InboxSuggestionsSection from "../../components/Settings/InboxSuggestionsS
 import ShareLinksSection from "../../components/Settings/ShareLinksSection";
 import CalendarFeedSection from "../../components/Settings/CalendarFeedSection";
 import PeopleSection from "../../components/Settings/people/PeopleSection";
+import { ShareChangesModeCard } from "../../components/Settings/ShareChangesModeRow";
 import FeaturesSection from "../../components/Settings/FeaturesSection";
 import CruisePreferencesSection from "../../components/Settings/CruisePreferencesSection";
 import LodgingRatingsSection from "../../components/Settings/LodgingRatingsSection";
@@ -116,7 +117,13 @@ export default function SettingsSectionSwitch({
     case "people":
       // One list of people (owner, 2026-11-20): companions, linked accounts, people on other
       // servers, and the per-person consents (trips, leaderboard totals, encrypted hand-over).
-      return <PeopleSection />;
+      return (
+        <>
+          <PeopleSection />
+          {/* "Änderungen geteilter Reisen" (owner, 2026-11-28). */}
+          <ShareChangesModeCard />
+        </>
+      );
     case "shareLinks":
       // Public share links (forgejo#281): own links and a pointer to administration.
       return <ShareLinksSection isAdmin={isAdmin} />;
