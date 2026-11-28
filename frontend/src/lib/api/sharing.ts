@@ -10,6 +10,7 @@ import type {
   ShareResult,
   TripSharing,
 } from "../../types/sharing";
+import type { PendingDecision, PendingItem, ShareChangesMode } from "../../types/sharingPending";
 
 /**
  * Shared trips (`/api/v1/sharing`). Enveloped (`{success, data}`), per
@@ -154,6 +155,39 @@ export const sharingApi = {
   /** "Possibly a duplicate": link the copy with the reader's own entry, or keep both. */
   resolveDuplicate: async (id: string, choice: "link" | "keep"): Promise<void> => {
     await api.post(`/sharing/notices/${enc(id)}/duplicate`, { choice });
+  },
+
+  /** Changes of linked trips held for confirmation: one item per trip and sender. */
+  listPending: async (): Promise<PendingItem[]> => {
+    const { data } = await api.get<Envelope<{ items: PendingItem[] }>>("/sharing/pending");
+    return data.data.items;
+  },
+
+  /**
+   * Decide an item's changes: `changeIds` names them; without, "apply" takes all but downgrades
+   * and deletes, "reject" refuses all.
+   */
+  decidePending: async (
+    itemId: string,
+    how: "apply" | "reject",
+    changeIds?: string[]
+  ): Promise<PendingDecision> => {
+    const { data } = await api.post<Envelope<PendingDecision>>(
+      `/sharing/pending/${enc(itemId)}/${how === "apply" ? "apply-all" : "reject-all"}`,
+      changeIds ? { changeIds } : {}
+    );
+    return data.data;
+  },
+
+  getChangesMode: async (): Promise<{ mode: ShareChangesMode; explicit: boolean }> => {
+    const { data } = await api.get<Envelope<{ mode: ShareChangesMode; explicit: boolean }>>(
+      "/sharing/pending/settings"
+    );
+    return data.data;
+  },
+
+  setChangesMode: async (mode: ShareChangesMode): Promise<void> => {
+    await api.put("/sharing/pending/settings", { mode });
   },
 
   inboxCount: async (): Promise<number> => {

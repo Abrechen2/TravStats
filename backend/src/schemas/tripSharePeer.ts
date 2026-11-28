@@ -534,6 +534,8 @@ export const entryCreateSchema = z.strictObject({
   ...pairingHeader,
   entry: wireEntrySchema,
   resend: z.literal(true).optional(), // rc.52 resync: a twin is proposed, not copied
+  /** rc.52: a resend the receiving person asked for (`share-resend`): applied, never held. */
+  requested: z.literal(true).optional(),
 });
 
 /** An entry was deleted or moved out of the trip: a notice only, a copy is never removed. */

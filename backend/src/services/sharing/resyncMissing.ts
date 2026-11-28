@@ -36,6 +36,8 @@ import { receivingRemotes, type MemberTrip } from "./members";
 import { mayReceive, recordedAuthor } from "./resyncAuthor";
 import { SHARE_TX_TIMEOUT_MS, noticeMeta, recordEntryNotice } from "./propagate";
 import { proposeTwin } from "./resyncTwins";
+import { holdsChanges } from "./pending/mode";
+import { holdCreate } from "./pending/record";
 import { SHARE_ENTITIES, type ShareEntity } from "./shareTypes";
 import type { ShareKeyRef } from "../../schemas/tripSharePeerResync";
 
@@ -61,6 +63,8 @@ export interface ResyncResult {
   proposed: number;
   /** Entries on this server not copied: no recorded author, or the author's consent does not reach. */
   withheld: number;
+  /** Entries held for another local member's confirmation (they did not ask for this resync). */
+  held: number;
   remote: RemoteResync[];
 }
 
@@ -68,20 +72,29 @@ interface LocalTally {
   copied: number;
   proposed: number;
   withheld: number;
+  /** Entries held as pending creates for a member in confirm mode who did not ask for the resync. */
+  held: number;
 }
 
 /**
  * Copy into `to` the keyed entries of `from` it lacks, in registry order (stops last: they resolve
  * what they wrap by key). Each entry goes only where its recorded author's consents reach
  * (`mayReceive`), named on the notice as that author; an entry nobody is recorded for is withheld.
+ *
+ * Who asked decides confirm mode (owner, 2026-11-28): the caller asked for their own trip, so what
+ * reaches `to` when `to` is the caller is copied directly. What reaches another member because the
+ * caller started a resync is an incoming create like any other — held as a pending change when
+ * that member confirms changes first (`holdsChanges`).
  */
 async function copyMissingInto(
   tx: DbTransaction,
   groupId: string,
   from: MemberTrip,
-  to: MemberTrip
+  to: MemberTrip,
+  callerId: string
 ): Promise<LocalTally> {
-  const tally: LocalTally = { copied: 0, proposed: 0, withheld: 0 };
+  const tally: LocalTally = { copied: 0, proposed: 0, withheld: 0, held: 0 };
+  const holds = to.userId !== callerId && (await holdsChanges(tx, to.userId));
   for (const entity of SHARE_ENTITIES) {
     const rows = await keyedRowsOnTrip(tx, entity, from.userId, from.id);
     if (rows.length === 0) continue;
@@ -106,6 +119,19 @@ async function copyMissingInto(
       const twin = await proposeTwin(tx, entity, source, to, groupId, author);
       if (twin.kind === "proposed") tally.proposed += 1;
       if (twin.kind !== "none") continue;
+      if (holds) {
+        await holdCreate(tx, {
+          recipient: to,
+          groupId,
+          author,
+          entity,
+          shareKey: source.shareKey as string,
+          label: source.label,
+          source,
+        });
+        tally.held += 1;
+        continue;
+      }
       const copy = await copyInto(tx, entity, source, { userId: to.userId, tripId: to.id });
       if (!copy) continue;
       await recordEntryNotice(tx, {
@@ -130,11 +156,12 @@ async function copyMissingInto(
  * holds it or who asked.
  */
 async function resyncLocal(tx: DbTransaction, userId: string, me: MemberTrip, groupId: string) {
-  const total: LocalTally = { copied: 0, proposed: 0, withheld: 0 };
+  const total: LocalTally = { copied: 0, proposed: 0, withheld: 0, held: 0 };
   const add = (t: LocalTally) => {
     total.copied += t.copied;
     total.proposed += t.proposed;
     total.withheld += t.withheld;
+    total.held += t.held;
   };
   const others = await tx.trip.findMany({
     where: { shareGroupId: groupId, NOT: { userId }, user: { isActive: true } },
@@ -142,8 +169,8 @@ async function resyncLocal(tx: DbTransaction, userId: string, me: MemberTrip, gr
     orderBy: { createdAt: "asc" },
   });
   for (const other of others) {
-    add(await copyMissingInto(tx, groupId, me, other));
-    add(await copyMissingInto(tx, groupId, other, me));
+    add(await copyMissingInto(tx, groupId, me, other, userId));
+    add(await copyMissingInto(tx, groupId, other, me, userId));
   }
   return total;
 }

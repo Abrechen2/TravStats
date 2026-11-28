@@ -118,7 +118,8 @@ export default function TripPeopleSection({
     setBusy(true);
     try {
       const result = await sharingApi.resyncTrip(tripId);
-      const sent = result.remote.reduce((n, r) => n + r.sent, 0);
+      // Entries held for another member's confirmation were sent all the same.
+      const sent = result.remote.reduce((n, r) => n + r.sent, result.held);
       const requested = result.remote.reduce((n, r) => n + r.requested, 0);
       const withheld = result.remote.reduce((n, r) => n + r.withheld, result.withheld);
       const moved = result.copied + result.proposed + sent + requested;

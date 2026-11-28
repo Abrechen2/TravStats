@@ -34,9 +34,16 @@ export function formatLinkValue(
 
 /** The label of a differing field or group. */
 export function linkFieldLabel(field: string, t: Translate): string {
-  const group = t(`${NS}.fieldGroups.${field}`, { defaultValue: "" });
-  return group !== "" ? group : shareFieldLabel(field, t);
+  // `returnEmptyString: false` (i18n/config.ts) turns an empty default into the key itself, so a
+  // plain fact showed as "link.fieldGroups.gate": a sentinel default tells a miss apart.
+  const key = `${NS}.fieldGroups.${field}`;
+  const group = t(key, { defaultValue: MISSING });
+  return group !== MISSING && !group.endsWith(`fieldGroups.${field}`)
+    ? group
+    : shareFieldLabel(field, t);
 }
+
+const MISSING = "\u0000";
 
 /**
  * What a field starts at: the better value ("genauer") whatever the trip-level decision — sharing

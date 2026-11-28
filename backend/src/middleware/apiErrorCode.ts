@@ -571,6 +571,8 @@ export type ApiErrorCode =
   | "SHARE_TRIP_NOT_SHARED"
   /** No share notice of this caller under that id (404). */
   | "SHARE_NOTICE_NOT_FOUND"
+  /** No open held-change item (or change) of this caller under that id (404). */
+  | "SHARE_PENDING_NOT_FOUND"
   /** Public share links (forgejo#281). Every public failure — unknown,
    *  malformed, expired, revoked, switch off, target gone — is this one 404,
    *  so a guesser cannot tell a dead link from one that never existed. Also

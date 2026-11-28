@@ -98,6 +98,35 @@
       "undone": "Rückgängig gemacht",
       "copyDeleted": "Kopie gelöscht",
       "linked": "Verknüpft"
+    },
+    "pending": {
+      "title": "Änderungen bestätigen",
+      "head_one": "{{name}} hat {{count}} Änderung an „{{trip}}“.",
+      "head_other": "{{name}} hat {{count}} Änderungen an „{{trip}}“.",
+      "created": "Neu: „{{entry}}“",
+      "deleted": "„{{entry}}“ gelöscht",
+      "movedOut": "„{{entry}}“ aus der Reise genommen",
+      "mine": "Deins: {{value}}",
+      "theirs": "{{name}}: {{value}}",
+      "conflict": "Beide geändert",
+      "downgrade": "Schlechter",
+      "apply": "Übernehmen",
+      "reject": "Ablehnen",
+      "takeTheirs": "Den anderen nehmen",
+      "keepMineValue": "Meinen behalten",
+      "deleteMine": "Meinen löschen",
+      "keepMine": "Behalten",
+      "applyAll": "Alle übernehmen",
+      "applyChosen": "{{count}} übernehmen",
+      "rejectAll": "Alle ablehnen",
+      "applied_one": "{{count}} Änderung übernommen.",
+      "applied_other": "{{count}} Änderungen übernommen.",
+      "rejected_one": "{{count}} Änderung abgelehnt.",
+      "rejected_other": "{{count}} Änderungen abgelehnt.",
+      "decideFailed": "Die Entscheidung konnte nicht gespeichert werden.",
+      "loadFailed": "Änderungen geteilter Reisen konnten nicht geladen werden.",
+      "doneTitle": "Erledigt · {{count}}",
+      "doneLine": "{{applied}} übernommen · {{rejected}} abgelehnt"
     }
   },
   "settings": {
@@ -137,6 +166,12 @@
       "requestFailed": "Die Anfrage konnte nicht gesendet werden.",
       "withdrawFailed": "Die Zustimmung konnte nicht zurückgezogen werden.",
       "linkFailed": "Die Verknüpfung konnte nicht gespeichert werden."
+    },
+    "changesMode": {
+      "confirm": "Erst bestätigen",
+      "auto": "Sofort übernehmen",
+      "loadFailed": "Die Einstellung konnte nicht geladen werden.",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
     }
   },
   "people": {
@@ -213,7 +248,8 @@
     "conflictStaleFields": "Seit diesem Konflikt geändert: {{fields}}. Prüfe den Eintrag und entscheide neu.",
     "notHomeLocal": "Diese Reise kommt von einem anderen Server. Weitere Personen lädt man dort ein – bitte die Person, mit der du sie teilst, auf der Reiseseite darum.",
     "tripInOtherGroup": "Diese Reise der anderen Person ist schon mit jemand anderem geteilt.",
-    "twinKeyTaken": "Nicht zusammengeführt: ein anderer Eintrag dieser Reise ist schon damit verknüpft."
+    "twinKeyTaken": "Nicht zusammengeführt: ein anderer Eintrag dieser Reise ist schon damit verknüpft.",
+    "pendingNotFound": "Diese Änderung gibt es nicht mehr."
   },
   "shareDialog": {
     "title": "Reise mit {{name}} teilen",

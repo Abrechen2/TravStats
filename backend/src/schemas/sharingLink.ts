@@ -191,6 +191,8 @@ export const resyncResultSchema = z.object({
   copied: z.number().int(),
   proposed: z.number().int(),
   withheld: z.number().int(),
+  /** Sent to another member here who confirms changes first: waiting as their pending creates. */
+  held: z.number().int(),
   remote: z.array(
     z.object({
       origin: z.string(),

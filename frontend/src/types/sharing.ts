@@ -97,6 +97,8 @@ export interface ResyncResult {
   proposed: number;
   /** Not copied on this server: no recorded author, or the author's consent does not reach. */
   withheld: number;
+  /** Sent to another member here who confirms changes first: waiting as their pending creates. */
+  held: number;
   remote: {
     origin: string;
     displayName: string;

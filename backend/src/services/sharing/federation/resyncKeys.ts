@@ -137,13 +137,16 @@ async function resendAuthor(
 /**
  * Queue `rows` (entries on the person's trip) again for ONE remote member, as `entry-create`
  * marked `resend`. Returns how many were queued and how many were held back for want of an author.
+ * `requested`: the receiving person asked for these (`share-resend`), so their server applies them
+ * even in confirm mode; a resync started on this side leaves it off and the entries wait there.
  */
 export async function queueResend(
   tx: DbTransaction,
   member: Pick<RemoteMemberRef, "id" | "origin" | "channel" | "localChannel">,
   groupId: string,
   personId: string,
-  refs: readonly { entity: ShareEntity; id: string }[]
+  refs: readonly { entity: ShareEntity; id: string }[],
+  options: { requested?: boolean } = {}
 ): Promise<{ queued: number; withheld: number }> {
   const group = await tx.tripShareGroup.findUnique({
     where: { id: groupId },
@@ -174,6 +177,7 @@ export async function queueResend(
           payload: {
             entry,
             resend: true,
+            ...(options.requested ? { requested: true } : {}),
             from: member.localChannel,
             to: member.channel,
             actor: await wireActor(tx, author, group),
@@ -215,7 +219,8 @@ export async function serveShareResend(
       { id: member.id, origin, channel: pairing.channel, localChannel: pairing.localChannel },
       group.id,
       pairing.userId,
-      refs
+      refs,
+      { requested: true }
     );
     return {
       kind: "share-resend-reply" as const,

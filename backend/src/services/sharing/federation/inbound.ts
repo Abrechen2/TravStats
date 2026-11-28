@@ -23,7 +23,7 @@
  */
 import type { DbTransaction } from "../../../db";
 import logger from "../../../utils/logger";
-import { ADAPTERS, type ShareEntity } from "../adapters";
+import { ADAPTERS, type ShareEntity, type SharedRow } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
 import { DERIVE } from "../deriveCopy";
 import { filledHouse, isHouseFact, sameHouse } from "../houseEquivalence";
@@ -48,6 +48,14 @@ import type {
   TripShareAck,
 } from "../../../schemas/tripSharePeer";
 import { recordConflict, settleConflicts } from "./conflicts";
+import { holdsChanges } from "../pending/mode";
+import {
+  cancelPendingCreates,
+  holdCreate,
+  holdRemoval,
+  holdUpdate,
+  patchPendingCreate,
+} from "../pending/record";
 import { heldIdentity, namedReference, nameToWrite, sentIdentity } from "./refIdentity";
 import type { ChangeAuthor, Spread } from "./outbound";
 import { lockCopy } from "./rowLock";
@@ -182,7 +190,10 @@ async function applyFactUpdate(
   const adapter = ADAPTERS[entity];
   // Their copy is gone (deleted, or moved out): nothing to write, nobody to tell.
   const found = await ownCopy(tx, s, entity, shareKey);
-  if (!found) return [];
+  if (!found) {
+    await patchHeldCreate(tx, s, message);
+    return [];
+  }
   // The rows are held from the check to the write — the entry's own and those its facts live in
   // (port calls, a house): a local save committed in between would otherwise be overwritten
   // without a conflict (F-S4d review). Read again under the lock, so
@@ -246,6 +257,11 @@ async function applyFactUpdate(
     } else if (isHouseFact(entity, key) && sameHouse(copy.facts[key], before[key])) apply.push(key);
     else conflicts.push({ field, key });
   }
+  if (await holdsChanges(tx, s.recipient.userId)) {
+    await holdFactUpdate(tx, s, { message, copy, values, before, apply, settled, conflicts });
+    // Received, not applied: the person here decides, so the sender is told of no conflict.
+    return [];
+  }
   // Held already, or written now: a conflict an open notice showed on those facts is decided.
   await settleConflicts(tx, s.recipient.userId, s.groupId, shareKey, [...settled, ...apply]);
   if (apply.length > 0) {
@@ -289,6 +305,78 @@ async function applyFactUpdate(
   }));
 }
 
+/**
+ * A change to an entry the recipient holds only as a pending create (rc.52): the create takes the
+ * new values, and the change travels on, since the others may hold the entry already.
+ */
+async function patchHeldCreate(tx: DbTransaction, s: Admitted, message: FactUpdateMessage) {
+  const { entity, shareKey } = message;
+  if (entity === "cruise") await ensureWirePorts(tx, [rawSide(message, "after")], s.origin);
+  const [sent, wanted] = await Promise.all([
+    sideOf(tx, message, "before"),
+    sideOf(tx, message, "after"),
+  ]);
+  const keys = Object.keys(wanted.local);
+  if (!(await patchPendingCreate(tx, s.recipient, s.groupId, entity, shareKey, wanted.local, keys)))
+    return;
+  const row: SharedRow = {
+    id: `wire:${shareKey}`,
+    userId: s.recipient.userId,
+    tripId: s.recipient.id,
+    shareKey,
+    facts: { ...sent.local, ...wanted.local },
+    label: "",
+    zones: {},
+  };
+  await spreadUpdate(tx, ADAPTERS[entity], onward(s), row, sent.local);
+}
+
+/**
+ * A received fact change held for the person's confirmation (owner, 2026-11-28): the facts it
+ * would write and those in conflict wait in their item; the change still travels on to the other
+ * members here and the other servers, who decide for themselves.
+ */
+async function holdFactUpdate(
+  tx: DbTransaction,
+  s: Admitted,
+  h: {
+    message: FactUpdateMessage;
+    copy: SharedRow;
+    values: Record<string, unknown>;
+    before: Record<string, unknown>;
+    apply: string[];
+    settled: string[];
+    conflicts: { field: string; key: string }[];
+  }
+): Promise<void> {
+  const { entity, shareKey } = h.message;
+  const conflictKeys = h.conflicts.map((c) => c.key);
+  await settleConflicts(tx, s.recipient.userId, s.groupId, shareKey, h.settled);
+  await holdUpdate(tx, {
+    recipient: s.recipient,
+    groupId: s.groupId,
+    author: s.author,
+    entity,
+    shareKey,
+    label: h.copy.label,
+    copy: h.copy,
+    values: h.values,
+    keys: [...h.apply, ...conflictKeys],
+    senderBefore: h.before,
+    conflicts: conflictKeys,
+    settled: h.settled,
+  });
+  if (h.apply.length === 0) return;
+  const sent = Object.fromEntries(h.apply.map((k) => [k, h.values[k]]));
+  await spreadUpdate(
+    tx,
+    ADAPTERS[entity],
+    onward(s),
+    { ...h.copy, facts: { ...h.copy.facts, ...sent } },
+    h.copy.facts
+  );
+}
+
 /** One entry new to the recipient's trip (also an `entries-up` entry the home never knew, Q5). */
 export async function applyEntryCreate(
   tx: DbTransaction,
@@ -296,8 +384,12 @@ export async function applyEntryCreate(
   entry: WireEntry,
   /** One budget for every entry of one message, so the port cap holds per message. */
   portBudget: PortBudget = newPortBudget(),
-  /** Sent again by a resync (`resyncKeys.ts`): a twin held under another key is proposed, not copied. */
-  options: { resend?: boolean } = {}
+  /**
+   * Sent again by a resync (`resyncKeys.ts`): a twin held under another key is proposed, not copied.
+   * `requested`: the recipient's own resync asked for it (`share-resend`), so it is applied even in
+   * confirm mode — they asked. Without it the other member started the resync and it is held.
+   */
+  options: { resend?: boolean; requested?: boolean } = {}
 ) {
   await ensureWirePorts(tx, [entry.facts], s.origin, portBudget);
   const [{ entity, row }] = await fromWireEntries(tx, [entry]);
@@ -305,8 +397,26 @@ export async function applyEntryCreate(
   const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
   if (held.has(key)) return;
   if (options.resend) {
+    // A resync the OTHER member started: a twin held under another key is proposed, not copied.
     const twin = await proposeTwin(tx, entity, row, s.recipient, s.groupId, s.author);
     if (twin.kind !== "none") return;
+  }
+  // Another member sent it, a resync they triggered included: in confirm mode the missing entry
+  // waits as a pending create like any other incoming create. Only a resend the recipient asked for
+  // (`requested`, honoured on a resend alone) skips the wait.
+  const asked = options.resend === true && options.requested === true;
+  if (!asked && (await holdsChanges(tx, s.recipient.userId))) {
+    await holdCreate(tx, {
+      recipient: s.recipient,
+      groupId: s.groupId,
+      author: s.author,
+      entity,
+      shareKey: key,
+      label: null,
+      source: row,
+    });
+    await spreadCreate(tx, ADAPTERS[entity], onward(s), row);
+    return;
   }
   const copy = await copyInto(tx, entity, row, {
     userId: s.recipient.userId,
@@ -329,7 +439,32 @@ export async function applyEntryCreate(
 
 async function applyEntryRemoved(tx: DbTransaction, s: Admitted, message: EntryRemovedMessage) {
   const copy = await ownCopy(tx, s, message.entity, message.shareKey);
-  if (!copy) return;
+  if (!copy) {
+    // Only pending as a create: a create followed by a delete cancels out; the others may hold it.
+    const [held] = await cancelPendingCreates(
+      tx,
+      s.recipient,
+      s.groupId,
+      message.entity,
+      message.shareKey
+    );
+    if (held) await spreadRemoval(tx, ADAPTERS[message.entity], onward(s), held, message.reason);
+    return;
+  }
+  if (await holdsChanges(tx, s.recipient.userId)) {
+    await holdRemoval(tx, {
+      recipient: s.recipient,
+      groupId: s.groupId,
+      author: s.author,
+      entity: message.entity,
+      shareKey: message.shareKey,
+      label: copy.label,
+      reason: message.reason,
+      hasCopy: true,
+    });
+    await spreadRemoval(tx, ADAPTERS[message.entity], onward(s), copy, message.reason);
+    return;
+  }
   await recordEntryNotice(tx, {
     recipient: s.recipient,
     groupId: s.groupId,
@@ -415,6 +550,7 @@ export function servePropagation(
         case "entry-create":
           await applyEntryCreate(tx, s, message.entry as WireEntry, undefined, {
             resend: message.resend === true,
+            requested: message.requested === true,
           });
           return undefined;
         case "entry-removed":
