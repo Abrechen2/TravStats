@@ -308,7 +308,7 @@ registry.registerPath({
     200: ok("The caller's new trip", acceptedOfferSchema),
     404: err("`SHARE_REMOTE_OFFER_NOT_FOUND`, or `SHARE_REMOTE_DISABLED`"),
     409: err(
-      '`SHARE_REMOTE_CONSENT_MISSING`, `SHARE_REMOTE_PEER_DISABLED`, `SHARE_REMOTE_REFUSED`, `SHARE_OFFER_HAS_LIKELY_COPY` (the caller already holds a trip that looks like this one: `extra.hint = "link"`, `candidates[]` with `id`, `title`, `startDay`, `endDay`, `reason`; link via `/offers/{id}/link-*` or send `{ "createNew": true }` to create a new trip anyway; nothing was created)'
+      '`SHARE_REMOTE_CONSENT_MISSING`, `SHARE_REMOTE_PEER_DISABLED`, `SHARE_REMOTE_REFUSED`, `SHARE_OFFER_HAS_LIKELY_COPY` (the caller already holds a trip that looks like this one: top-level `hint: "link"` and `candidates[]` with `id`, `title`, `startDay`, `endDay`, `reason`; link via `/offers/{id}/link-*` or send `{ "createNew": true }` to create a new trip anyway; nothing was created)'
     ),
     ...peerFailures,
   },
