@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.51.** No new migration.
+
+### Fixed
+
+- **Accepting a shared trip never takes entries out of your other trips.** Earlier versions moved a matching flight or ferry crossing you already had into the newly accepted trip; it now stays where it is, and entries moved by an older version return to their trip when you leave or delete the shared one.
+- **"Deine Kopie auch löschen" deletes only what the share created.** Your own entry is unlinked and returned to its trip instead, and the answer says so.
+- **Accepting an offer for a trip you already have** asks "Du hast diese Reise vermutlich schon" and offers to link it instead of creating a duplicate.
+- **A flight or crossing that ends up in two of your trips** shows in the inbox as "Möglicherweise doppelt", with merge or keep both.
+
 **Upgrading to 2.8.0-rc.50.** No new migration. The ship catalogue corrects the IMO numbers of Mein Schiff 2, 5, 6 and 7 once at start; ships you added yourself are never touched.
 
 ### Fixed
