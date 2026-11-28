@@ -3,8 +3,10 @@
  * asked for is applied directly even in confirm mode — they asked. The other server cannot say so
  * itself: a flag on the wire would let any admitted peer skip the person's confirmation. So the
  * asking side remembers each key it requested, per peer, person and trip, and a resend counts as
- * asked only when it matches one of them. A match is not consumed: a delivery that rolls back and
- * is retried still counts as asked, and a second copy is stopped by the held-key check anyway.
+ * asked only when it matches one of them. A match is consumed only once the receiving transaction
+ * commits (`consumeRequested` from serveOnce's `after`): a delivery that rolls back and is retried
+ * still counts as asked, and a later resend of the same key — after the person removed the entry —
+ * does not.
  *
  * Kept in memory on purpose: a restart or an expiry only means the entry waits as a pending create
  * (fail closed), never that something unasked lands.
@@ -61,4 +63,15 @@ export function wasRequested(
 ): boolean {
   const at = requests.get(keyOf(origin, userId, tripId, entity, shareKey));
   return at !== undefined && Date.now() - at <= REQUEST_TTL_MS;
+}
+
+/** The request is answered: a later resend of this key is an ordinary create again. */
+export function consumeRequested(
+  origin: string,
+  userId: string,
+  tripId: string,
+  entity: ShareEntity,
+  shareKey: string
+): void {
+  requests.delete(keyOf(origin, userId, tripId, entity, shareKey));
 }

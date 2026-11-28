@@ -275,4 +275,21 @@ describe("resync of a trip linked across servers", () => {
     expect(await countsOn(b, bensTrip.id)).toEqual({ rail: 1, stays: 1, stops: 1 });
     expect(await b.prisma.sharePendingChange.count({ where: { item: { userId: ben } } })).toBe(0);
   });
+  it("a key the receiver asked for and later removed waits as pending when it is resent", async () => {
+    const { anna, ben, annasTrip, bensTrip } = await linkedTrip();
+    await confirmMode(b, ben);
+    await b.resyncMissing.resyncLinkedTrip(ben, bensTrip.id);
+    await deliverAll();
+    expect(await countsOn(b, bensTrip.id)).toEqual({ rail: 1, stays: 1, stops: 1 });
+
+    // Ben removes the rail leg; the other server sends the same key again.
+    await b.prisma.railJourney.deleteMany({ where: { tripId: bensTrip.id } });
+    await a.resyncMissing.resyncLinkedTrip(anna, annasTrip.id);
+    await deliverAll();
+    expect(await b.prisma.railJourney.count({ where: { tripId: bensTrip.id } })).toBe(0);
+    const pending = await b.prisma.sharePendingChange.findMany({
+      where: { item: { userId: ben } },
+    });
+    expect(pending.map((p) => [p.kind, p.entityType])).toEqual([["create", "rail"]]);
+  });
 });

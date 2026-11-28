@@ -49,7 +49,7 @@ import type {
 } from "../../../schemas/tripSharePeer";
 import { recordConflict, settleConflicts } from "./conflicts";
 import { holdsChanges } from "../pending/mode";
-import { wasRequested } from "./resendRequests";
+import { consumeRequested, wasRequested } from "./resendRequests";
 import {
   cancelPendingCreates,
   holdCreate,
@@ -391,23 +391,29 @@ export async function applyEntryCreate(
    * mode — they asked. Otherwise the other member started the resync and it is held.
    */
   options: { resend?: boolean } = {}
-) {
+): Promise<(() => void) | undefined> {
   await ensureWirePorts(tx, [entry.facts], s.origin, portBudget);
   const [{ entity, row }] = await fromWireEntries(tx, [entry]);
   const key = row.shareKey as string;
-  const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
-  if (held.has(key)) return;
-  if (options.resend) {
-    // A resync the OTHER member started: a twin held under another key is proposed, not copied.
-    const twin = await proposeTwin(tx, entity, row, s.recipient, s.groupId, s.author);
-    if (twin.kind !== "none") return;
-  }
-  // Another member sent it, a resync they triggered included: in confirm mode the missing entry
-  // waits as a pending create like any other incoming create. Only a resend this server asked for
-  // on the recipient's behalf skips the wait — known here, never taken from the wire.
+  // Only a resend this server asked for on the recipient's behalf skips confirm mode — known here,
+  // never taken from the wire. Whatever becomes of it, the request is answered: it is consumed once
+  // the transaction commits (the returned callback), so a later resend of the same key — after the
+  // person removed the entry, say — waits like any other create. A rollback keeps it for the retry.
   const asked =
     options.resend === true &&
     wasRequested(s.origin, s.recipient.userId, s.recipient.id, entity, key);
+  const answered = asked
+    ? () => consumeRequested(s.origin, s.recipient.userId, s.recipient.id, entity, key)
+    : undefined;
+  const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
+  if (held.has(key)) return answered;
+  if (options.resend) {
+    // A twin held under another key is proposed, not copied.
+    const twin = await proposeTwin(tx, entity, row, s.recipient, s.groupId, s.author);
+    if (twin.kind !== "none") return answered;
+  }
+  // Another member sent it, a resync they triggered included: in confirm mode the missing entry
+  // waits as a pending create like any other incoming create.
   if (!asked && (await holdsChanges(tx, s.recipient.userId))) {
     await holdCreate(tx, {
       recipient: s.recipient,
@@ -419,13 +425,13 @@ export async function applyEntryCreate(
       source: row,
     });
     await spreadCreate(tx, ADAPTERS[entity], onward(s), row);
-    return;
+    return undefined;
   }
   const copy = await copyInto(tx, entity, row, {
     userId: s.recipient.userId,
     tripId: s.recipient.id,
   });
-  if (!copy) return;
+  if (!copy) return answered;
   // Applied directly (asked for, or auto mode): a create of it still waiting is settled by this copy.
   await cancelPendingCreates(tx, s.recipient, s.groupId, entity, key);
   await restatusTrips([s.recipient.id], tx);
@@ -440,6 +446,7 @@ export async function applyEntryCreate(
     after: { ...noticeMeta(loaded, s.recipient, copy.id), ...joinedMeta(copy) },
   });
   await spreadCreate(tx, ADAPTERS[entity], onward(s), loaded);
+  return answered;
 }
 
 async function applyEntryRemoved(tx: DbTransaction, s: Admitted, message: EntryRemovedMessage) {
@@ -552,11 +559,12 @@ export function servePropagation(
           const conflicts = await applyFactUpdate(tx, s, message);
           return conflicts.length > 0 ? { ack: { conflicts } } : undefined;
         }
-        case "entry-create":
-          await applyEntryCreate(tx, s, message.entry as WireEntry, undefined, {
+        case "entry-create": {
+          const answered = await applyEntryCreate(tx, s, message.entry as WireEntry, undefined, {
             resend: message.resend === true,
           });
-          return undefined;
+          return answered ? { after: answered } : undefined;
+        }
         case "entry-removed":
           await applyEntryRemoved(tx, s, message);
           return undefined;
