@@ -60,7 +60,26 @@ const notice = z.object({
     .string()
     .nullable()
     .describe("For `trip` notices the caller's own trip id; null for entry notices"),
-  after: z.unknown().nullable(),
+  after: z
+    .object({
+      possibleDuplicate: z
+        .object({
+          entryId: z.string().describe("The caller's own entry that may be the same one"),
+          tripId: z.string(),
+          tripName: z.string(),
+          resolved: z
+            .enum(["linked", "kept"])
+            .optional()
+            .describe("Set once answered through `/duplicate`; absent while open"),
+        })
+        .optional()
+        .describe(
+          "On a `created` notice: a copy arrived that may be an entry the caller already holds"
+        ),
+    })
+    .passthrough()
+    .nullable()
+    .describe("The notice's own record; its keys depend on `kind`"),
   createdAt: instant,
   readAt: instant.nullable(),
   undoneAt: instant
