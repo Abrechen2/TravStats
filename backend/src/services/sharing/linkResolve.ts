@@ -1,5 +1,6 @@
 import type { ShareEntity } from "./adapters";
 import type { FactRecord } from "./factValues";
+import { betterLegs, betterStayZone, sameOffsetDuringStay } from "./linkEquivalence";
 
 /**
  * How a link settles the facts two copies disagree in (UAT 2026-11-27). The dry run named only
@@ -28,7 +29,8 @@ export type SettleDecision = FieldChoice | "best";
 /** A pair's per-group choices, keyed by group id. */
 export type GroupChoices = Record<string, FieldChoice>;
 
-type GroupKind = "line" | "time" | "plain";
+/** `legs`: a cruise's computed legs; `zone`: a stay's zone (both `linkEquivalence.ts`). */
+type GroupKind = "line" | "time" | "plain" | "legs" | "zone";
 
 export interface FactGroup {
   id: string;
@@ -77,8 +79,12 @@ const GROUPS: Record<ShareEntity, readonly FactGroup[]> = {
   lodgingStay: [
     timeGroup("checkIn", ["checkInAt", "checkInDate", "checkInTime", "checkIn"]),
     timeGroup("checkOut", ["checkOutAt", "checkOutDate", "checkOutTime", "checkOut"]),
+    { id: "stayZone", kind: "zone", fields: ["stayZone"] },
   ],
-  cruise: [{ id: "legRoutes", kind: "line", fields: ["legRoutes"] }],
+  cruise: [
+    { id: "legRoutes", kind: "line", fields: ["legRoutes"] },
+    { id: "legs", kind: "legs", fields: ["legs"] },
+  ],
   roadtrip: [{ id: "routeLegs", kind: "line", fields: ["routeLegs"] }],
   tour: [
     { id: "routeLegs", kind: "line", fields: ["routeLegs"] },
@@ -229,6 +235,11 @@ export function betterSide(
   const a = qualityOf(group, here);
   const b = qualityOf(group, there);
   if (a !== b) return a > b ? "here" : "there";
+  if (a > 0 && group.kind === "legs") return betterLegs(here.legs, there.legs);
+  if (a > 0 && group.kind === "zone")
+    return sameOffsetDuringStay(here.stayZone, there.stayZone, here, there)
+      ? betterStayZone(here, there)
+      : null;
   return group.kind === "plain" && group.fields.length === 1
     ? fillsMore(here[group.fields[0] as string], there[group.fields[0] as string])
     : null;
@@ -275,7 +286,10 @@ export function defaultChoice(
  * values differ. An empty side, a better line or a more precise time is settled by the rule.
  */
 export const isRealConflict = (group: FactGroup, here: FactRecord, there: FactRecord): boolean =>
-  betterSide(group, here, there) === null && qualityOf(group, here) > 0;
+  betterSide(group, here, there) === null &&
+  qualityOf(group, here) > 0 &&
+  // Two zones with one offset over the stay are the same instants: kept both, nobody asked.
+  !(group.kind === "zone" && sameOffsetDuringStay(here.stayZone, there.stayZone, here, there));
 
 /** One differing group of a pair, as the settle step and the dry run read it. */
 export interface PairGroup {

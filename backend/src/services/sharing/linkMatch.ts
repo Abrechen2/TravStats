@@ -3,6 +3,7 @@ import { calculateDistance } from "../../utils/geo";
 import { ADAPTERS, type ShareEntity, type SharedRow } from "./adapters";
 import { changedKeys, type FactRecord } from "./factValues";
 import { isSameHouse, normalisedLodgingName, type HouseIdentity } from "./facts/lodgingStay";
+import { formOnlyDifferences } from "./linkEquivalence";
 import { sameFlight, type FlightIdentity } from "./ownFlightMatch";
 
 /**
@@ -250,7 +251,12 @@ const gap = (entity: ShareEntity, a: SharedRow, b: SharedRow): number => {
 
 /** The facts in which `here` and `there` disagree, the uncompared ones aside. */
 export function conflictsOf(entity: ShareEntity, here: FactRecord, there: FactRecord): string[] {
-  return changedKeys(here, there, ADAPTERS[entity].fields).filter((k) => !NOT_COMPARED.has(k));
+  const changed = changedKeys(here, there, ADAPTERS[entity].fields).filter(
+    (k) => !NOT_COMPARED.has(k)
+  );
+  // Same meaning, other bytes (a precision, recomputed legs, a re-encoded line): no difference.
+  const formOnly = formOnlyDifferences(entity, changed, here, there);
+  return changed.filter((k) => !formOnly.has(k));
 }
 
 function pairType(entity: ShareEntity, here: SharedRow[], there: SharedRow[]): LinkPlan {
