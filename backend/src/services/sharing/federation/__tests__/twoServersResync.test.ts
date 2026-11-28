@@ -100,6 +100,14 @@ async function linkedTrip() {
   return { anna, ben, annasTrip, bensTrip, annasStop };
 }
 
+/** The person confirms other members' changes first (owner, 2026-11-28). */
+const confirmMode = (s: Server, userId: string) =>
+  s.prisma.userSettings.upsert({
+    where: { userId },
+    update: { shareChangesMode: "confirm" },
+    create: { userId, data: {}, shareChangesMode: "confirm" },
+  });
+
 const countsOn = async (s: Server, tripId: string) => ({
   rail: await s.prisma.railJourney.count({ where: { tripId } }),
   stays: await s.prisma.lodgingStay.count({ where: { tripId } }),
@@ -242,5 +250,29 @@ describe("resync of a trip linked across servers", () => {
       (r) => r.shareKey
     );
     expect(keys).toEqual([own]);
+  });
+  it("entries the OTHER member resyncs across servers wait as pending creates in confirm mode", async () => {
+    const { anna, ben, annasTrip, bensTrip } = await linkedTrip();
+    await confirmMode(b, ben);
+
+    const result = await a.resyncMissing.resyncLinkedTrip(anna, annasTrip.id);
+    expect(result.remote).toEqual([expect.objectContaining({ status: "ok", sent: 3 })]);
+    await deliverAll();
+    expect(await countsOn(b, bensTrip.id)).toEqual({ rail: 0, stays: 0, stops: 0 });
+    const pending = await b.prisma.sharePendingChange.findMany({
+      where: { item: { userId: ben } },
+    });
+    expect(pending.map((p) => p.kind)).toEqual(["create", "create", "create"]);
+  });
+
+  it("entries the receiver asks for across servers apply directly, even in confirm mode", async () => {
+    const { ben, bensTrip } = await linkedTrip();
+    await confirmMode(b, ben);
+
+    const result = await b.resyncMissing.resyncLinkedTrip(ben, bensTrip.id);
+    expect(result.remote).toEqual([expect.objectContaining({ status: "ok", requested: 3 })]);
+    await deliverAll();
+    expect(await countsOn(b, bensTrip.id)).toEqual({ rail: 1, stays: 1, stops: 1 });
+    expect(await b.prisma.sharePendingChange.count({ where: { item: { userId: ben } } })).toBe(0);
   });
 });

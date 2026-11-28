@@ -14,6 +14,7 @@ import {
   type TestAccount,
 } from "../../../routes/__tests__/sharingFixtures";
 import { resolveDuplicate } from "../duplicateNotice";
+import { setShareChangesMode } from "../pending/mode";
 import { resyncLinkedTrip } from "../resyncMissing";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
@@ -295,5 +296,32 @@ describe("resync of a linked trip on one server", () => {
     expect((await prisma.lodgingStay.findUniqueOrThrow({ where: { id: own.id } })).shareKey).toBe(
       null
     );
+  });
+  it("a resync the OTHER member starts holds the missing entry as a pending create in confirm mode", async () => {
+    const { full, memberTrip } = await sharedPair(anna, ben);
+    await prisma.railJourney.deleteMany({ where: { tripId: memberTrip.id } });
+    await setShareChangesMode(ben.id, "confirm");
+
+    const result = await resyncLinkedTrip(anna.id, full.trip.id);
+    expect(result).toMatchObject({ copied: 0, held: 1 });
+    expect(await prisma.railJourney.count({ where: { tripId: memberTrip.id } })).toBe(0);
+    const pending = await prisma.sharePendingChange.findMany({
+      where: { item: { userId: ben.id } },
+    });
+    expect(pending).toEqual([expect.objectContaining({ kind: "create", entityType: "rail" })]);
+    // A second resync holds nothing twice.
+    await resyncLinkedTrip(anna.id, full.trip.id);
+    expect(await prisma.sharePendingChange.count({ where: { item: { userId: ben.id } } })).toBe(1);
+  });
+
+  it("a resync the receiver starts on their own trip applies directly, even in confirm mode", async () => {
+    const { memberTrip } = await sharedPair(anna, ben);
+    await prisma.railJourney.deleteMany({ where: { tripId: memberTrip.id } });
+    await setShareChangesMode(ben.id, "confirm");
+
+    const result = await resyncLinkedTrip(ben.id, memberTrip.id);
+    expect(result).toMatchObject({ copied: 1, held: 0 });
+    expect(await prisma.railJourney.count({ where: { tripId: memberTrip.id } })).toBe(1);
+    expect(await prisma.sharePendingChange.count({ where: { item: { userId: ben.id } } })).toBe(0);
   });
 });
