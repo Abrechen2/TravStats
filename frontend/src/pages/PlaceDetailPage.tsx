@@ -351,6 +351,7 @@ export default function PlaceDetailPage(): JSX.Element {
             onAdd={() => setVisitDialog({ visit: null })}
             onEdit={openVisitEditor}
             onDelete={setConfirmVisitDelete}
+            near={{ lat: place.lat, lon: place.lon }}
             onVisitChanged={() => void refreshQuietly()}
           />
 

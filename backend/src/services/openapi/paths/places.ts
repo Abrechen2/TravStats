@@ -31,6 +31,7 @@ import {
   createVisitSchema,
   placeQuerySchema,
   updatePlaceSchema,
+  updateVisitSchema,
 } from "../../../schemas/place";
 import { errorContent, timeRefused } from "./shared";
 import { photoFileQuerySchema } from "../../../schemas/photoVariant";
@@ -367,8 +368,14 @@ registry.registerPath({
   method: "patch",
   path: "/places/visits/{visitId}",
   summary: "Update a visit",
+  description:
+    "`placeId` moves the visit to another of the caller's own places; the visit keeps its id, " +
+    "photos, documents and costs. Another account's place answers 404.",
   tags: placesTag,
-  request: { params: z.object({ visitId: uuid }) },
+  request: {
+    params: z.object({ visitId: uuid }),
+    body: { content: { "application/json": { schema: updateVisitSchema } } },
+  },
   responses: {
     422: timeRefused,
     200: {

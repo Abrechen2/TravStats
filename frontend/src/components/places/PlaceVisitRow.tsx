@@ -13,7 +13,10 @@ import type { PlaceVisit } from "../../types/place";
 import type { VisitEntry } from "./placeVisitListModel";
 import { VisitExpenses } from "./VisitExpenses";
 import { VisitPhotoStrip } from "./VisitPhotoStrip";
-import ChangeHistoryMenuButton from "../changeHistory/ChangeHistoryMenuButton";
+import { useState } from "react";
+import OverflowMenu from "../ui/OverflowMenu";
+import { useChangeHistoryMenu } from "../changeHistory/useChangeHistoryMenu";
+import { MoveVisitDialog } from "./MoveVisitDialog";
 
 interface Props {
   entry: VisitEntry;
@@ -24,6 +27,8 @@ interface Props {
   onDelete: (visit: PlaceVisit) => void;
   /** A photo or document of this visit changed — the page re-reads the place. */
   onChanged: () => void;
+  /** The visit's place, so "Ort ändern" offers the nearest places first. */
+  near?: { lat: number | null; lon: number | null };
 }
 
 /**
@@ -40,8 +45,15 @@ export function PlaceVisitRow({
   onEdit,
   onDelete,
   onChanged,
+  near = { lat: null, lon: null },
 }: Props): JSX.Element {
   const { t } = useTranslation(["places", "common"]);
+  const history = useChangeHistoryMenu({
+    entityType: "placeVisit",
+    entityId: entry.visit.id,
+    onRestored: onChanged,
+  });
+  const [moving, setMoving] = useState(false);
   const fmt = useDisplayFormat();
   const { visit, state, day, clock, daysAhead } = entry;
   const panelId = `visit-panel-${visit.id}`;
@@ -160,11 +172,33 @@ export function PlaceVisitRow({
               }
               onClick={() => onDelete(visit)}
             />
-            <ChangeHistoryMenuButton
-              entityType="placeVisit"
-              entityId={visit.id}
-              onRestored={onChanged}
-            />
+            <OverflowMenu
+              entries={[
+                {
+                  key: "move",
+                  testId: "visit-move-open",
+                  label: t("places:visitList.move"),
+                  onSelect: () => setMoving(true),
+                },
+                history.entry,
+              ]}
+              label={t("common:buttons.moreActions")}
+              testId="visit-row-menu"
+              stopPropagation
+            >
+              {history.node}
+              {moving && (
+                <MoveVisitDialog
+                  visit={visit}
+                  near={near}
+                  onClose={() => setMoving(false)}
+                  onMoved={() => {
+                    setMoving(false);
+                    onChanged();
+                  }}
+                />
+              )}
+            </OverflowMenu>
           </RowActions>
         </div>
       </div>

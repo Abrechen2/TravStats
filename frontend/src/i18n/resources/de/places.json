@@ -991,6 +991,11 @@
     "delete": "Besuch vom {{date}} löschen",
     "editUndated": "Besuch ohne Datum bearbeiten",
     "deleteUndated": "Besuch ohne Datum löschen",
+    "move": "Ort ändern",
+    "moveTitle": "Besuch zu einem anderen Ort verschieben",
+    "moveHint": "Fotos, Dokumente und Kosten bleiben am Besuch.",
+    "moveFailed": "Der Besuch konnte nicht verschoben werden.",
+    "moveSamePlace": "Der Besuch ist schon an diesem Ort.",
     "showOlder": "Ältere Besuche laden",
     "emptyFilter": "Keine Besuche in dieser Auswahl."
   },

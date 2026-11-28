@@ -683,9 +683,16 @@ router.patch("/visits/:visitId", async (req: AuthRequest, res: Response, next: N
     if (input.tripId !== undefined) await assertTripOwned(input.tripId, userId);
 
     const data: Prisma.PlaceVisitUpdateInput = {};
+    const placeId = input.placeId ?? existing.placeId;
+    if (placeId !== existing.placeId) {
+      // Only one of the account's own places: another account's place is "not found".
+      const target = await prisma.place.findFirst({ where: { id: placeId, userId } });
+      if (!target) throw new AppError("Place not found", 404);
+      data.place = { connect: { id: target.id } };
+    }
     if (input.visitedAt !== undefined) {
       const place = await prisma.place.findUniqueOrThrow({
-        where: { id: existing.placeId },
+        where: { id: placeId },
         select: { id: true, lat: true, lon: true },
       });
       const { columns, writtenVia } = await visitTimeColumns(input.visitedAt, place, req);
