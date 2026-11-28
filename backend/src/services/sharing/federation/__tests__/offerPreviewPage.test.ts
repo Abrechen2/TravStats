@@ -1,7 +1,11 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { MAX_OFFER_PREVIEW_PAGES } from "../../../../schemas/tripSharePeer";
-import { previewPage } from "../offerLink";
+import {
+  MAX_ENTRIES_PER_TRIP,
+  MAX_OFFER_PREVIEW_PAGES,
+  type OfferPreviewReply,
+} from "../../../../schemas/tripSharePeer";
+import { collectPages, previewPage } from "../offerLink";
 import { ENTRIES_BYTES } from "../entries";
 import type { WireEntry } from "../wire/shapes";
 
@@ -35,5 +39,56 @@ describe("previewPage", () => {
       entry(Math.floor(ENTRIES_BYTES / 2) + 1)
     );
     expect(previewPage(huge, 0)).toMatchObject({ status: "tooLarge" });
+  });
+});
+
+describe("collectPages holds a peer to the paged protocol (security review)", () => {
+  type Reply = Extract<OfferPreviewReply, { status: "ok" }>;
+  const ok = (n: number, next: number | null | undefined, total: number | undefined): Reply =>
+    ({
+      kind: "offer-preview-reply",
+      status: "ok",
+      entries: Array.from({ length: n }, () => entry(10)),
+      ...(next === undefined ? {} : { next }),
+      ...(total === undefined ? {} : { total }),
+    }) as Reply;
+  const protocol = () => new Error("protocol");
+
+  it("reads every page of an honest peer", async () => {
+    const pages = [ok(50, 1, 70), ok(20, null, 70)];
+    await expect(collectPages(async (p) => pages[p] as Reply, protocol)).resolves.toHaveLength(70);
+  });
+
+  it("rejects a paged reply without its total", async () => {
+    await expect(collectPages(async () => ok(5, null, undefined), protocol)).rejects.toThrow(
+      "protocol"
+    );
+  });
+
+  it("rejects a paged reply without its next", async () => {
+    await expect(collectPages(async () => ok(5, undefined, 5), protocol)).rejects.toThrow(
+      "protocol"
+    );
+  });
+
+  it("cuts a peer that sends more entries than the cap, whatever total it claims", async () => {
+    let calls = 0;
+    await expect(
+      collectPages(async (p) => {
+        calls += 1;
+        return ok(MAX_ENTRIES_PER_TRIP, p + 1, MAX_ENTRIES_PER_TRIP);
+      }, protocol)
+    ).rejects.toThrow("protocol");
+    expect(calls).toBe(2);
+  });
+
+  it("rejects more entries than the total claims, and a page that does not move forward", async () => {
+    await expect(collectPages(async () => ok(10, null, 5), protocol)).rejects.toThrow("protocol");
+    await expect(collectPages(async () => ok(1, 0, 5), protocol)).rejects.toThrow("protocol");
+  });
+
+  it("a total that moves between pages asks for a fresh read (null)", async () => {
+    const pages = [ok(50, 1, 70), ok(20, null, 71)];
+    await expect(collectPages(async (p) => pages[p] as Reply, protocol)).resolves.toBeNull();
   });
 });

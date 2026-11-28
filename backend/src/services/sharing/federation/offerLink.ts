@@ -148,20 +148,43 @@ async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]
 /** Every page of a paged preview; null when the pages do not add up to one picture of the trip. */
 async function fetchAllPages(userId: string, row: OpenOffer): Promise<unknown[] | null> {
   const origin = row.remote.origin;
+  return collectPages(
+    async (page) => okEntries(userId, origin, await askPreview(userId, row, page)),
+    () => unreachable(userId, origin, "protocol")
+  );
+}
+
+/**
+ * The pages of a paged preview, read until the last one, held to the protocol: every reply names
+ * its `next` and the `total`, the total never moves, a page always moves forward (so the page
+ * count stays within `MAX_OFFER_PREVIEW_PAGES`, which the schema bounds `next` to), and no more
+ * than `MAX_ENTRIES_PER_TRIP` entries are ever held — a peer cannot grow the dry run past its cap.
+ * Each page is bounded in bytes by the reply budget of `OFFER_PREVIEW_TRANSPORT`. Null when the
+ * total changed between two pages (the trip moved); the protocol error for anything else.
+ */
+export async function collectPages(
+  ask: (page: number) => Promise<OkReply>,
+  protocolError: () => Error
+): Promise<unknown[] | null> {
   const entries: unknown[] = [];
   let page: number | null = 0;
   let total: number | undefined;
+  let pages = 0;
   while (page !== null) {
-    const reply = okEntries(userId, origin, await askPreview(userId, row, page));
+    pages += 1;
+    if (pages > MAX_OFFER_PREVIEW_PAGES) throw protocolError();
+    const reply = await ask(page);
+    if (reply.total === undefined || reply.next === undefined) throw protocolError();
     entries.push(...reply.entries);
+    if (entries.length > MAX_ENTRIES_PER_TRIP) throw protocolError();
     if (total !== undefined && reply.total !== total) return null;
+    if (entries.length > reply.total) throw protocolError();
     total = reply.total;
-    const next: number | null = reply.next ?? null;
     // A page that does not move forward would never end: the home is not speaking the protocol.
-    if (next !== null && next <= page) throw unreachable(userId, origin, "protocol");
-    page = next;
+    if (reply.next !== null && reply.next <= page) throw protocolError();
+    page = reply.next;
   }
-  return total === undefined || total === entries.length ? entries : null;
+  return total === entries.length ? entries : null;
 }
 
 function refuseChanged(userId: string, origin: string): never {
