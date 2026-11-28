@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.50.** No new migration. The ship catalogue corrects the IMO numbers of Mein Schiff 2, 5, 6 and 7 once at start; ships you added yourself are never touched.
+
+### Fixed
+
+- **Linking trips no longer reports differences that are none:** the same flight time stored with or without minute precision, a cruise itinerary identical in ports, days and coordinates, and stay time zones with the same offset (Amsterdam vs. Berlin). "genauer" picks the zone that matches the lodging's location.
+- **Long trips can be compared for linking:** a camper trip with hundreds of entries is sent in pages, each checked against the whole trip.
+- **A phone's track upload is no longer refused as a whole** because of one unreadable gap: the rest is stored and the gap is reported back, so later uploads are never stuck behind it.
+- **Mein Schiff 2, 5, 6 and 7 carry their correct IMO numbers,** so live AIS positions find the right ship.
+
 **Upgrading to 2.8.0-rc.49.** One new migration, additive: a carried port records the server it came from. Nothing is deleted.
 
 ### Security
