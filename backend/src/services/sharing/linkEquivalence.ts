@@ -156,7 +156,7 @@ export function betterLegs(a: unknown, b: unknown): "here" | "there" | null {
 const sameLines = (a: unknown, b: unknown): boolean => sameFact(rounded(a), rounded(b));
 
 /** Line facts compared by rounded content rather than bytes, per type. */
-const LINE_FACTS: Partial<Record<ShareEntity, readonly string[]>> = {
+export const LINE_FACTS: Partial<Record<ShareEntity, readonly string[]>> = {
   flight: ["actualRoute"],
   rail: ["geometry"],
   bus: ["geometry"],

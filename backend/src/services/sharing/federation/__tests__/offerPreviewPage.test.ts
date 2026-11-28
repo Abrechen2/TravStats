@@ -5,9 +5,9 @@ import {
   MAX_OFFER_PREVIEW_PAGES,
   type OfferPreviewReply,
 } from "../../../../schemas/tripSharePeer";
-import { collectPages, previewPage } from "../offerLink";
+import { collectPages, previewPage, withoutOmittedLines } from "../offerLink";
 import { ENTRIES_BYTES } from "../entries";
-import type { WireEntry } from "../wire/shapes";
+import { wireEntrySchema, type WireEntry } from "../wire/shapes";
 
 /** The paged dry run (link 2026-11-28): pages of one `entries` message, a bounded budget. */
 const REV = "a".repeat(64);
@@ -40,11 +40,13 @@ describe("previewPage", () => {
   });
 
   it("stays too large for an entry larger than a page, or more pages than the budget", () => {
-    expect(previewPage([entry(ENTRIES_BYTES + 10)], 0)).toMatchObject({ status: "tooLarge" });
+    expect(previewPage([entry(ENTRIES_BYTES + 10)], 0)).toMatchObject({
+      refused: { limit: "entry-bytes" },
+    });
     const huge = Array.from({ length: MAX_OFFER_PREVIEW_PAGES * 2 + 2 }, () =>
       entry(Math.floor(ENTRIES_BYTES / 2) + 1)
     );
-    expect(previewPage(huge, 0)).toMatchObject({ status: "tooLarge" });
+    expect(previewPage(huge, 0)).toMatchObject({ refused: { limit: "pages" } });
   });
 });
 
@@ -144,5 +146,104 @@ describe("paging stays one picture of the trip (Codex review)", () => {
         () => new Error("protocol")
       )
     ).resolves.toBeNull();
+  });
+});
+
+describe("a camper trip with long road legs is compared (rc.52, Portugal link)", () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  /** One road leg of 4,500 points: under the wire's 5,000-point cap, about 160 KB as JSON. */
+  const line = (seed: number) =>
+    Array.from({ length: 4_500 }, (_, i) => [-8.123456789 + i * 1e-4 + seed, 38.987654321]);
+  const station = (n: number) => ({
+    key: uuid(1_000 + n),
+    routeOrderIdx: n,
+    orderIdx: n,
+    domain: null,
+    title: `Stellplatz ${n}`,
+    description: null,
+    startDate: null,
+    endDate: null,
+    lat: 38.7,
+    lon: -9.1,
+    startUtc: null,
+    endUtc: null,
+    stopZone: "Europe/Lisbon",
+    precision: null,
+    overnight: true,
+    viaPoint: false,
+    countryVisitKind: "visited",
+    lodgingStayRef: null,
+  });
+  const roadtrip = (): WireEntry => ({
+    entity: "roadtrip",
+    shareKey: uuid(1),
+    facts: {
+      name: "Portugal mit dem Wohnmobil",
+      mode: "car",
+      orderIdx: 0,
+      vehicle: "camper",
+      vehicleName: null,
+      stations: Array.from({ length: 16 }, (_, i) => station(i)),
+      routeLegs: Array.from({ length: 15 }, (_, i) => ({
+        fromKey: uuid(1_000 + i),
+        toKey: uuid(1_001 + i),
+        ferryKey: null,
+        distanceKm: 120,
+        source: "osrm",
+        mode: "car",
+        confidence: "high",
+        waypoints: { type: "LineString", coordinates: line(i) },
+        drivingMinutes: 90,
+      })),
+    },
+  });
+  const stays = Array.from({ length: 16 }, (_, i) => keyedStay(i));
+  function keyedStay(i: number): WireEntry {
+    return { entity: "lodgingStay", shareKey: uuid(5_000 + i), facts: {} } as unknown as WireEntry;
+  }
+
+  it("the fixture is a real wire entry, larger than one preview page", () => {
+    expect(wireEntrySchema.safeParse(roadtrip()).success).toBe(true);
+    expect(JSON.stringify(roadtrip()).length).toBeGreaterThan(ENTRIES_BYTES);
+  });
+
+  it("is refused without omitLines, as rc.51 refused it", () => {
+    expect(previewPage([roadtrip(), ...stays], 0)).toMatchObject({
+      refused: { limit: "entry-bytes", entity: "roadtrip" },
+    });
+  });
+
+  it("is served with omitLines: the road trip without its lines, named in linesOmitted", () => {
+    const entries = [roadtrip(), ...stays];
+    const got: WireEntry[] = [];
+    const omitted: unknown[] = [];
+    let page: number | null = 0;
+    while (page !== null) {
+      const reply = previewPage(entries, page, true);
+      if (!("status" in reply) || reply.status !== "ok") throw new Error("expected a page");
+      got.push(...(reply.entries as WireEntry[]));
+      omitted.push(...(reply.linesOmitted ?? []));
+      page = reply.next ?? null;
+    }
+    expect(got).toHaveLength(17);
+    expect(omitted).toEqual([{ entity: "roadtrip", shareKey: uuid(1) }]);
+    const slim = got.find((e) => e.entity === "roadtrip") as WireEntry;
+    expect(wireEntrySchema.safeParse(slim).success).toBe(true);
+    const legs = slim.facts.routeLegs as { waypoints: unknown; distanceKm: number }[];
+    expect(legs).toHaveLength(15);
+    expect(legs.every((l) => l.waypoints === null && l.distanceKm === 120)).toBe(true);
+  });
+
+  it("the spoke compares no line for an entry sent without its lines", () => {
+    const pair = {
+      entity: "roadtrip" as const,
+      here: { shareKey: null },
+      there: { shareKey: uuid(1) },
+      conflicts: ["routeLegs", "name"],
+      linked: false,
+    };
+    const plan = { pairs: [pair], onlyHere: [], onlyThere: [] } as never;
+    const out = withoutOmittedLines(plan, { linesOmitted: new Set([`roadtrip:${uuid(1)}`]) });
+    expect(out.pairs[0]?.conflicts).toEqual(["name"]);
   });
 });
