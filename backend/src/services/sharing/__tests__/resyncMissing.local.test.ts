@@ -159,8 +159,9 @@ describe("resync of a linked trip on one server", () => {
     });
 
     const result = await resyncLinkedTrip(anna.id, full.trip.id);
-    expect(result.withheld).toBeGreaterThanOrEqual(1);
+    // The data first: Ben never receives it. Then the count that says so.
     expect(await prisma.busJourney.count({ where: { tripId: memberTrip.id } })).toBe(0);
+    expect(result.withheld).toBeGreaterThanOrEqual(1);
     // Carl's own trip does get it: he brought it in.
     expect(await prisma.busJourney.count({ where: { tripId: carlsTrip.id, shareKey: key } })).toBe(
       1
@@ -195,8 +196,8 @@ describe("resync of a linked trip on one server", () => {
       },
     });
     const result = await resyncLinkedTrip(anna.id, full.trip.id);
-    expect(result.withheld).toBe(1);
     expect(await prisma.busJourney.count({ where: { tripId: memberTrip.id } })).toBe(0);
+    expect(result.withheld).toBe(1);
   });
 
   it("a twin merge onto a key another entry of the trip already holds is refused", async () => {
@@ -227,23 +228,69 @@ describe("resync of a linked trip on one server", () => {
       data: { userId: carl.id, name: "Lissabon", shareGroupId: groupId },
     });
     const other = await prisma.lodging.create({
-      data: { userId: carl.id, name: "Pousada Óbidos", city: "Óbidos", country: "PT" },
+      // A lookalike of the source (same house, same nights): only the record can tell them apart.
+      data: { userId: carl.id, name: "Hotel Avenida Palace", city: "Lisboa", country: "PT" },
     });
     await prisma.lodgingStay.create({
       data: {
         userId: carl.id,
         tripId: carlsTrip.id,
         lodgingId: other.id,
-        checkIn: day("2025-05-06"),
-        checkOut: day("2025-05-07"),
-        checkInDate: day("2025-05-06"),
-        checkOutDate: day("2025-05-07"),
+        checkIn: day("2025-05-01"),
+        checkOut: day("2025-05-04"),
+        checkInDate: day("2025-05-01"),
+        checkOutDate: day("2025-05-04"),
         stayZone: "Europe/Lisbon",
         shareKey: notice.entityKey,
       },
     });
+    // The record says that key is Carl's entry, not the sender's: the stored source cannot vouch.
+    await prisma.tripShareEntryAuthor.updateMany({
+      where: { groupId, shareKey: notice.entityKey as string },
+      data: { authorRef: `local:${carl.id}` },
+    });
     await expect(resolveDuplicate(ben.id, notice.id, "link")).rejects.toMatchObject({
       code: "SHARE_TWIN_KEY_TAKEN",
+    });
+    expect((await prisma.lodgingStay.findUniqueOrThrow({ where: { id: own.id } })).shareKey).toBe(
+      null
+    );
+  });
+
+  it("a twin whose own entry changed since the proposal is not merged", async () => {
+    const { full, memberTrip } = await sharedPair(anna, ben);
+    await prisma.lodgingStay.deleteMany({ where: { tripId: memberTrip.id } });
+    const house = await prisma.lodging.create({
+      data: { userId: ben.id, name: "Hotel Avenida Palace", city: "Lisboa", country: "PT" },
+    });
+    const own = await prisma.lodgingStay.create({
+      data: {
+        userId: ben.id,
+        tripId: memberTrip.id,
+        lodgingId: house.id,
+        checkIn: day("2025-05-01"),
+        checkOut: day("2025-05-04"),
+        checkInDate: day("2025-05-01"),
+        checkOutDate: day("2025-05-04"),
+        stayZone: "Europe/Lisbon",
+      },
+    });
+    await resyncLinkedTrip(anna.id, full.trip.id);
+    const notice = await prisma.shareNotice.findFirstOrThrow({
+      where: { userId: ben.id, kind: "created", entityType: "lodgingStay" },
+    });
+    // Ben moves his stay to another month: no longer the entry the proposal named.
+    await prisma.lodgingStay.update({
+      where: { id: own.id },
+      data: {
+        checkIn: day("2025-09-10"),
+        checkOut: day("2025-09-12"),
+        checkInDate: day("2025-09-10"),
+        checkOutDate: day("2025-09-12"),
+      },
+    });
+    await expect(resolveDuplicate(ben.id, notice.id, "link")).rejects.toMatchObject({
+      code: "SHARE_UNDO_UNAVAILABLE",
     });
     expect((await prisma.lodgingStay.findUniqueOrThrow({ where: { id: own.id } })).shareKey).toBe(
       null

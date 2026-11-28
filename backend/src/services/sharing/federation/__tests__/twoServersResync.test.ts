@@ -180,6 +180,8 @@ describe("resync of a trip linked across servers", () => {
     expect(proposal?.after).toMatchObject({ possibleDuplicate: { entryId: bensStay.id } });
 
     await b.duplicateNotice.resolveDuplicate(ben, proposal!.id, "link");
+    // Only Ben's row took the key; nothing is sent on in his name or the sender's.
+    expect(await b.prisma.tripShareOutbox.count({ where: { kind: "entry-create" } })).toBe(0);
     const key = (await a.prisma.lodgingStay.findUniqueOrThrow({ where: { id: annasStay.id } }))
       .shareKey;
     const linked = await b.prisma.lodgingStay.findUniqueOrThrow({ where: { id: bensStay.id } });

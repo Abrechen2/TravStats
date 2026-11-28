@@ -22,14 +22,14 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS, type SharedRow } from "./adapters";
 import { DERIVE } from "./deriveCopy";
 import type { ChangeAuthor } from "./federation/outbound";
-import { queueResend } from "./federation/resyncKeys";
 import { fromWireEntries } from "./federation/wire/decode";
 import { toWireEntries } from "./federation/wire/encode";
 import { wireEntrySchema, type WireEntry } from "./federation/wire/shapes";
 import { heldKeys, keyedDelegate, shareableIdsOnTrip } from "./keyOps";
 import { likelyDuplicate } from "./linkDuplicates";
 import { isSameEntry } from "./linkMatch";
-import { receivingRemotes, type MemberTrip } from "./members";
+import type { MemberTrip } from "./members";
+import { recordedAuthor } from "./resyncAuthor";
 import { noticeMeta, recordEntryNotice } from "./propagate";
 import type { ShareEntity } from "./shareTypes";
 
@@ -139,7 +139,12 @@ interface TwinDuplicate {
 export async function resolveTwin(
   tx: DbTransaction,
   userId: string,
-  notice: { groupId: string | null; entityKey: string | null; after: Prisma.JsonValue },
+  notice: {
+    groupId: string | null;
+    entityKey: string | null;
+    actorId?: string | null;
+    after: Prisma.JsonValue;
+  },
   entity: ShareEntity,
   choice: "link" | "keep",
   dup: TwinDuplicate
@@ -167,10 +172,15 @@ export async function resolveTwin(
   if (!own) throw new AppError("Your own entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
   if (own.shareKey && own.shareKey < key)
     throw unavailable("Your entry keeps its key; the other side links it");
-  // The incoming key may have been chosen by a peer: never merge onto a key another row here
-  // already holds — in the group's trips or the reader's own — unless that row IS this entry (the
-  // sender's original or a copy of it). Only the reader's own row is ever re-keyed.
+  // Still the entry the proposal named: an edit since the notice makes it something else.
   const source = await twinSource(tx, notice);
+  const [ownRow] = await ADAPTERS[entity].load(tx, [own.id]);
+  if (!ownRow || !sameAs(entity, source, ownRow))
+    throw unavailable("Your entry has changed since; it is no longer the same entry");
+  // The incoming key may have been chosen by a peer, and so may the stored source: never merge
+  // onto a key another row here already holds, unless the record names the notice's sender as
+  // who brought that key in (the row is their entry or a copy of it). A row of the reader's own
+  // must be exactly this entry (`isSameEntry`, not a likely duplicate).
   const members = await tx.trip.findMany({
     where: { shareGroupId: groupId },
     select: { id: true },
@@ -193,20 +203,23 @@ export async function resolveTwin(
           holders.map((h) => h.id)
         )
       : [];
-  const foreign = loaded.filter((r) => !sameAs(entity, source, r));
-  if (foreign.length > 0 || loaded.length !== holders.length)
+  const fromSender =
+    holders.length === 0 || isSender(notice, await recordedAuthor(tx, groupId, key));
+  const mine = loaded.filter((r) => r.userId === userId);
+  const refused =
+    loaded.length !== holders.length ||
+    !fromSender ||
+    mine.some((r) => !isSameEntry(entity, ownRow.facts, r.facts));
+  if (refused)
     throw new AppError(
       "Another entry of this shared trip already holds that key",
       409,
       "SHARE_TWIN_KEY_TAKEN"
     );
-  const mine = loaded.find((r) => r.userId === userId);
-  if (mine) return { resolved: "linked", entryId: mine.id };
+  if (mine.length > 0) return { resolved: "linked", entryId: mine[0].id };
+  // Only the reader's own row, and nothing is sent: the other side holds the key already, and any
+  // other server's resync finds the pair by key from here on.
   await delegate.update({ where: { id: own.id }, data: { shareKey: key } });
-  // Sent on through the consent-gated resend: each server meets it as a twin of its copy (if any)
-  // and asks its own person; `queueResend` sends only what the record lets this side vouch for.
-  for (const member of await receivingRemotes(tx, groupId, userId, { queueable: true }))
-    await queueResend(tx, member, groupId, userId, [{ entity, id: own.id }]);
   return { resolved: "linked", entryId: own.id };
 }
 
@@ -236,3 +249,16 @@ async function twinSource(tx: DbTransaction, notice: { after: Prisma.JsonValue }
 const sameAs = (entity: ShareEntity, source: SharedRow, row: SharedRow): boolean =>
   isSameEntry(entity, source.facts, row.facts) ||
   !!likelyDuplicate({ entity, row: source }, [{ entity, row }]);
+
+/** Whether the record's author of a key is who the notice names as its sender. */
+function isSender(
+  notice: { actorId?: string | null; after: Prisma.JsonValue },
+  author: ChangeAuthor | null
+): boolean {
+  if (!author) return false;
+  if (author.kind === "user") return !!notice.actorId && notice.actorId === author.id;
+  const remote = (
+    notice.after as { remoteActor?: { displayName?: string; origin?: string } } | null
+  )?.remoteActor;
+  return remote?.origin === author.origin && remote?.displayName === author.displayName;
+}
