@@ -56,6 +56,9 @@ export const TRIP_SHARE_FEATURES = [
   "offer-preview",
   // A ferry's `manualScope` as a fact (rc.46): whether a hand-drawn line is the pair's or the crossing's.
   "ferry-manual-scope",
+  // A paged `offer-preview` (link 2026-11-28): the offered entries in pages of an `entries`
+  // message each, so a trip with long lines can be compared.
+  "offer-preview-paged",
 ] as const;
 export type TripShareFeature = (typeof TRIP_SHARE_FEATURES)[number];
 
@@ -339,6 +342,9 @@ export const offerSchema = z.strictObject({
  * home for the offered entries, so the person can compare them with a trip they already hold.
  * Not a group message (no seq): a read, answered only for an offer still waiting for that pairing.
  */
+/** Most pages an offer preview may take: the bounded memory budget of a dry run (~32 MB). */
+export const MAX_OFFER_PREVIEW_PAGES = 32;
+
 export const offerPreviewSchema = z.strictObject({
   kind: z.literal("offer-preview"),
   ...header,
@@ -346,6 +352,16 @@ export const offerPreviewSchema = z.strictObject({
   /** The asking person's channel (minted by their server), then the offering member's. */
   from: uuid,
   to: uuid,
+  /**
+   * The page asked for (`offer-preview-paged`); absent from a server before it, which gets every
+   * entry in one reply as before.
+   */
+  page: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_OFFER_PREVIEW_PAGES - 1)
+    .optional(),
 });
 
 export const offerPreviewReplySchema = z.union([
@@ -355,6 +371,16 @@ export const offerPreviewReplySchema = z.union([
     kind: z.literal("offer-preview-reply"),
     status: z.literal("ok"),
     entries: z.array(wireEntrySchema).max(MAX_ENTRIES_PER_TRIP),
+    /** A paged reply: the next page, null on the last. Absent from an unpaged reply. */
+    next: z
+      .number()
+      .int()
+      .min(1)
+      .max(MAX_OFFER_PREVIEW_PAGES - 1)
+      .nullable()
+      .optional(),
+    /** A paged reply: how many entries all pages carry together, to check the pages add up. */
+    total: z.number().int().min(0).max(MAX_ENTRIES_PER_TRIP).optional(),
   }),
 ]);
 

@@ -239,3 +239,51 @@ it("adds the ticked one-sided entries both ways, and the undo removes the added 
   expect(await b.prisma.railJourney.count({ where: { userId: ben } })).toBe(0);
   expect(await b.prisma.lodgingStay.count({ where: { userId: ben } })).toBe(2);
 });
+
+it("compares a trip whose entries are larger than one reply, page by page (link 2026-11-28)", async () => {
+  // The camper trip "Portugal mit dem Wohnmobil": long drawn lines made the offered entries larger
+  // than one `entries` message, and the dry run answered SHARE_REMOTE_LINK_TOO_LARGE.
+  const anna = await user(a, "Anna");
+  const ben = await user(b, "Ben");
+  const remote = await pairAcross(a, anna, b, ben);
+  const period = { startDay: day("2030-06-01"), endDay: day("2030-06-20") };
+  const annasTrip = await a.prisma.trip.create({
+    data: { userId: anna, name: "Portugal mit dem Wohnmobil", ...period },
+  });
+  const coordinates = Array.from({ length: 4_500 }, (_, i) => [
+    -9.123456 + i * 0.000123,
+    38.654321 + i * 0.000097,
+  ]);
+  // Under the wire's 5,000-point cap per line, but twelve of them exceed one reply.
+  const rides = 12;
+  for (let i = 0; i < rides; i += 1) {
+    await a.prisma.railJourney.create({
+      data: {
+        userId: anna,
+        tripId: annasTrip.id,
+        depStationName: `Station ${i}`,
+        arrStationName: `Station ${i + 1}`,
+        depLat: 38.7,
+        depLon: -9.1,
+        arrLat: 41.1,
+        arrLon: -8.6,
+        departureTime: new Date(`2030-06-${String(i + 2).padStart(2, "0")}T09:00:00.000Z`),
+        depTimezone: "Europe/Lisbon",
+        arrTimezone: "Europe/Lisbon",
+        geometry: { type: "LineString", coordinates },
+        geometrySource: "manual",
+      },
+    });
+  }
+  const bensTrip = await b.prisma.trip.create({
+    data: { userId: ben, name: "Portugal", ...period },
+  });
+  await a.offers.offerTrip(anna, annasTrip.id, remote.id);
+  const [offer] = await b.offerInbox.listReceivedOffers(ben);
+
+  const preview = await b.offerLink.previewOfferLink(ben, offer!.id, bensTrip.id);
+  if (preview.access !== "full") throw new Error("expected the full dry run");
+  expect(preview.byType).toEqual(
+    expect.arrayContaining([{ entity: "rail", here: 0, there: rides, matched: 0, differing: 0 }])
+  );
+});

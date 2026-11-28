@@ -3,6 +3,7 @@ import logger from "../../../utils/logger";
 import { Prisma } from "../../../prisma";
 import {
   MAX_ENTRIES_PER_TRIP,
+  MAX_OFFER_PREVIEW_PAGES,
   offerPreviewReplySchema,
   type OfferPreview,
   type OfferPreviewReply,
@@ -30,7 +31,7 @@ import { acceptedParties } from "../members";
 import { SHARE_TX_TIMEOUT_MS } from "../propagate";
 import { SHARE_TYPES, emptyCounts } from "../shareTypes";
 import { requireTripFederation } from "./access";
-import { ENTRIES_BYTES, wireEntriesOf } from "./entries";
+import { ENTRIES_BYTES, chunkEntries, wireEntriesOf } from "./entries";
 import { remoteShareError } from "./errors";
 import { reacceptAfterRestore } from "./lifecycle";
 import { answerTo, openOffer, storedOfferSchema, type OpenOffer } from "./offerInbox";
@@ -92,10 +93,35 @@ export async function serveOfferPreview(
     if (!trip) return NOT_OFFERED;
     // Read only: the offer keyed the entries already (`buildOfferBody`).
     const entries = await wireEntriesOf(tx, member.remote.userId, trip.id, { assign: false });
-    if (entries.length > MAX_ENTRIES_PER_TRIP || wireBytes(entries) > ENTRIES_BYTES)
-      return TOO_LARGE;
-    return { kind: "offer-preview-reply", status: "ok", entries };
+    if (entries.length > MAX_ENTRIES_PER_TRIP) return TOO_LARGE;
+    if (body.page === undefined)
+      return wireBytes(entries) > ENTRIES_BYTES
+        ? TOO_LARGE
+        : { kind: "offer-preview-reply", status: "ok", entries };
+    return previewPage(entries, body.page);
   });
+}
+
+/**
+ * One page of a paged preview (link 2026-11-28: a camper trip with long lines did not fit one
+ * reply). The pages are `entries` messages' chunks; an entry larger than a page, or a trip that
+ * needs more pages than the dry run's memory budget, is still too large.
+ */
+export function previewPage(entries: readonly WireEntry[], page: number): OfferPreviewReply {
+  if (entries.some((e) => wireBytes(e) > ENTRIES_BYTES)) return TOO_LARGE;
+  const pages = chunkEntries(entries);
+  if (pages.length > MAX_OFFER_PREVIEW_PAGES) return TOO_LARGE;
+  if (pages.length === 0 && page === 0)
+    return { kind: "offer-preview-reply", status: "ok", entries: [], next: null, total: 0 };
+  const chunk = pages[page];
+  if (!chunk) return NOT_OFFERED;
+  return {
+    kind: "offer-preview-reply",
+    status: "ok",
+    entries: chunk,
+    next: page + 1 < pages.length ? page + 1 : null,
+    total: entries.length,
+  };
 }
 
 /** Spoke: the offered entries from the home, or a refusal the person can read. */
@@ -110,9 +136,44 @@ async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]
       { userId, origin },
       { origin }
     );
-  let reply: OfferPreviewReply;
+  if (!(await peerSupports(origin, "offer-preview-paged").catch(() => false)))
+    return okEntries(userId, origin, await askPreview(userId, row)).entries as WireEntry[];
+  // The trip may change between two pages; a second pass sees it settled, a third is not tried.
+  const first = await fetchAllPages(userId, row);
+  return (first ??
+    (await fetchAllPages(userId, row)) ??
+    refuseChanged(userId, origin)) as WireEntry[];
+}
+
+/** Every page of a paged preview; null when the pages do not add up to one picture of the trip. */
+async function fetchAllPages(userId: string, row: OpenOffer): Promise<unknown[] | null> {
+  const origin = row.remote.origin;
+  const entries: unknown[] = [];
+  let page: number | null = 0;
+  let total: number | undefined;
+  while (page !== null) {
+    const reply = okEntries(userId, origin, await askPreview(userId, row, page));
+    entries.push(...reply.entries);
+    if (total !== undefined && reply.total !== total) return null;
+    total = reply.total;
+    const next: number | null = reply.next ?? null;
+    // A page that does not move forward would never end: the home is not speaking the protocol.
+    if (next !== null && next <= page) throw unreachable(userId, origin, "protocol");
+    page = next;
+  }
+  return total === undefined || total === entries.length ? entries : null;
+}
+
+function refuseChanged(userId: string, origin: string): never {
+  throw unreachable(userId, origin, "changed-while-paging");
+}
+
+type OkReply = Extract<OfferPreviewReply, { status: "ok" }>;
+
+async function askPreview(userId: string, row: OpenOffer, page?: number) {
+  const origin = row.remote.origin;
   try {
-    reply = offerPreviewReplySchema.parse(
+    return offerPreviewReplySchema.parse(
       await exchange(
         origin,
         {
@@ -121,6 +182,7 @@ async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]
           groupRef: row.group.federatedRef as string,
           from: row.remote.localChannel,
           to: row.remote.channel,
+          ...(page === undefined ? {} : { page }),
         },
         OFFER_PREVIEW_TRANSPORT
       )
@@ -129,6 +191,10 @@ async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]
     const kind = kindOf(error);
     throw kind === LOCAL_ERROR ? error : unreachable(userId, origin, kind);
   }
+}
+
+/** An answer's entries, or the refusal the person can read. */
+function okEntries(userId: string, origin: string, reply: OfferPreviewReply): OkReply {
   if (reply.status === "notOffered")
     throw remoteShareError("SHARE_REMOTE_OFFER_NOT_FOUND", 404, "No such open offer", { userId });
   if (reply.status === "tooLarge")
@@ -139,7 +205,7 @@ async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]
       { userId, origin },
       { origin }
     );
-  return reply.entries as WireEntry[];
+  return reply;
 }
 
 const asDay = (v: unknown): Date | null => {

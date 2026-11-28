@@ -152,6 +152,7 @@ describe("cross-purpose over the wire", () => {
         "leg-routes",
         "offer-preview",
         "ferry-manual-scope",
+        "offer-preview-paged",
       ],
     });
   });
