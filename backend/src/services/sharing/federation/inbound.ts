@@ -49,6 +49,7 @@ import type {
 } from "../../../schemas/tripSharePeer";
 import { recordConflict, settleConflicts } from "./conflicts";
 import { holdsChanges } from "../pending/mode";
+import { takeRequested } from "./resendRequests";
 import {
   cancelPendingCreates,
   holdCreate,
@@ -386,10 +387,10 @@ export async function applyEntryCreate(
   portBudget: PortBudget = newPortBudget(),
   /**
    * Sent again by a resync (`resyncKeys.ts`): a twin held under another key is proposed, not copied.
-   * `requested`: the recipient's own resync asked for it (`share-resend`), so it is applied even in
-   * confirm mode — they asked. Without it the other member started the resync and it is held.
+   * One the recipient's own resync asked for (`resendRequests.ts`) is applied even in confirm
+   * mode — they asked. Otherwise the other member started the resync and it is held.
    */
-  options: { resend?: boolean; requested?: boolean } = {}
+  options: { resend?: boolean } = {}
 ) {
   await ensureWirePorts(tx, [entry.facts], s.origin, portBudget);
   const [{ entity, row }] = await fromWireEntries(tx, [entry]);
@@ -402,10 +403,11 @@ export async function applyEntryCreate(
     if (twin.kind !== "none") return;
   }
   // Another member sent it, a resync they triggered included: in confirm mode the missing entry
-  // waits as a pending create like any other incoming create. Only a resend the recipient asked for
-  // (`requested`, honoured on a resend alone) skips the wait.
-  const asked = options.resend === true && options.requested === true;
-  if (!asked && (await holdsChanges(tx, s.recipient.userId))) {
+  // waits as a pending create like any other incoming create. Only a resend this server asked for
+  // on the recipient's behalf skips the wait — known here, never taken from the wire.
+  const asked = options.resend === true && takeRequested(s.origin, s.recipient.userId, entity, key);
+  if (asked) await cancelPendingCreates(tx, s.recipient, s.groupId, entity, key);
+  else if (await holdsChanges(tx, s.recipient.userId)) {
     await holdCreate(tx, {
       recipient: s.recipient,
       groupId: s.groupId,
@@ -550,7 +552,6 @@ export function servePropagation(
         case "entry-create":
           await applyEntryCreate(tx, s, message.entry as WireEntry, undefined, {
             resend: message.resend === true,
-            requested: message.requested === true,
           });
           return undefined;
         case "entry-removed":

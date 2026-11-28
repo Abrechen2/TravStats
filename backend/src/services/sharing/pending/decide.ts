@@ -4,6 +4,7 @@ import type { Prisma } from "../../../prisma";
 import { restatusTrips } from "../../trip/restatusTrips";
 import { ADAPTERS, type ShareEntity } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
+import { heldKeys } from "../keyOps";
 import { DERIVE } from "../deriveCopy";
 import { revivedRecord } from "../factValues";
 import { noticeMeta, recordEntryNotice, SHARE_TX_TIMEOUT_MS } from "../propagate";
@@ -103,6 +104,9 @@ async function applyCreate(tx: DbTransaction, item: Item, row: Row): Promise<voi
   const entity = row.entityType as ShareEntity;
   const source = pendingSource(row);
   const recipient = { id: item.tripId, userId: item.userId };
+  // Already there (a resync, or a second accept): confirming never copies an entry twice.
+  const held = await heldKeys(tx, entity, item.userId, item.tripId, [row.entityKey]);
+  if (held.has(row.entityKey)) return;
   const copy = await asPropagation(() =>
     copyInto(tx, entity, source, { userId: item.userId, tripId: item.tripId })
   );

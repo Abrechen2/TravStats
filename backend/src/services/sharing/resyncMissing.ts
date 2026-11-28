@@ -36,8 +36,9 @@ import { receivingRemotes, type MemberTrip } from "./members";
 import { mayReceive, recordedAuthor } from "./resyncAuthor";
 import { SHARE_TX_TIMEOUT_MS, noticeMeta, recordEntryNotice } from "./propagate";
 import { proposeTwin } from "./resyncTwins";
+import { rememberRequested } from "./federation/resendRequests";
 import { holdsChanges } from "./pending/mode";
-import { holdCreate } from "./pending/record";
+import { cancelPendingCreates, holdCreate } from "./pending/record";
 import { SHARE_ENTITIES, type ShareEntity } from "./shareTypes";
 import type { ShareKeyRef } from "../../schemas/tripSharePeerResync";
 
@@ -132,6 +133,8 @@ async function copyMissingInto(
         tally.held += 1;
         continue;
       }
+      // Applied directly: a create of it still waiting for `to` is settled by this copy.
+      await cancelPendingCreates(tx, to, groupId, entity, source.shareKey as string);
       const copy = await copyInto(tx, entity, source, { userId: to.userId, tripId: to.id });
       if (!copy) continue;
       await recordEntryNotice(tx, {
@@ -237,6 +240,8 @@ async function resyncRemote(
     }
     const pull = await lackingHere(userId, tripId, theirs);
     if (pull.length > 0) {
+      // Asked by the person here: what comes back is applied, not held (`resendRequests.ts`).
+      rememberRequested(member.origin, userId, pull);
       const asked = await requestResend(peer, pull);
       if (!asked) return { ...out, status: "notMember" };
       out.requested = asked.queued;

@@ -324,4 +324,15 @@ describe("resync of a linked trip on one server", () => {
     expect(await prisma.railJourney.count({ where: { tripId: memberTrip.id } })).toBe(1);
     expect(await prisma.sharePendingChange.count({ where: { item: { userId: ben.id } } })).toBe(0);
   });
+  it("a create held for the receiver is settled when they resync themselves: one copy, nothing left to confirm", async () => {
+    const { full, memberTrip } = await sharedPair(anna, ben);
+    await prisma.railJourney.deleteMany({ where: { tripId: memberTrip.id } });
+    await setShareChangesMode(ben.id, "confirm");
+    await resyncLinkedTrip(anna.id, full.trip.id);
+    expect(await prisma.sharePendingChange.count({ where: { item: { userId: ben.id } } })).toBe(1);
+
+    expect(await resyncLinkedTrip(ben.id, memberTrip.id)).toMatchObject({ copied: 1 });
+    expect(await prisma.railJourney.count({ where: { tripId: memberTrip.id } })).toBe(1);
+    expect(await prisma.sharePendingChange.count({ where: { item: { userId: ben.id } } })).toBe(0);
+  });
 });
