@@ -120,8 +120,18 @@ export const sharingApi = {
   },
 
   /** Answer a conflict with another server: take their value, or keep one's own (F-S4d). */
-  resolveConflict: async (id: string, choice: "mine" | "theirs"): Promise<void> => {
-    await api.post(`/sharing/notices/${enc(id)}/resolve`, { choice });
+  /** `alreadySettled`: the copy held the other value by now, so the notice only closed. */
+  resolveConflict: async (
+    id: string,
+    choice: "mine" | "theirs"
+  ): Promise<{ alreadySettled?: boolean }> => {
+    const res = await api.post<{ alreadySettled?: boolean }>(
+      `/sharing/notices/${enc(id)}/resolve`,
+      {
+        choice,
+      }
+    );
+    return res.data ?? {};
   },
 
   /**

@@ -195,14 +195,31 @@ describe("SharingTab — change notices (S2)", () => {
     expect(alert.textContent).toContain("sharing:errors.conflictStaleFields");
     expect(alert.textContent).toContain("sharing:fields.gate");
     expect(addToast).not.toHaveBeenCalledWith("success", expect.anything());
+    // rc.52: the server refreshed the stale notice; the card re-reads it instead of a dead button.
+    await waitFor(() => expect(api.listNotices).toHaveBeenCalledTimes(2));
 
-    api.resolveConflict.mockResolvedValueOnce(undefined);
+    api.resolveConflict.mockResolvedValueOnce({});
     await userEvent.click(
       within(row).getByRole("button", { name: "sharing:inbox.notices.keepMine" })
     );
     expect(api.resolveConflict).toHaveBeenLastCalledWith("n-conflict", "mine");
     await waitFor(() =>
       expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.resolved")
+    );
+  });
+
+  it("a conflict the copy already settled closes with its own short message (rc.52)", async () => {
+    api.listNotices.mockResolvedValue([
+      { ...updated, id: "n-c2", kind: "conflict", actor: null, remoteActor: null },
+    ]);
+    api.resolveConflict.mockResolvedValueOnce({ alreadySettled: true });
+    renderTab();
+    const [row] = await screen.findAllByTestId("share-notice");
+    await userEvent.click(
+      within(row).getByRole("button", { name: "sharing:inbox.notices.takeTheirs" })
+    );
+    await waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.alreadySettled")
     );
   });
 

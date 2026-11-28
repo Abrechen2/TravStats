@@ -71,6 +71,7 @@
       "undone": "Rückgängig gemacht — die anderen sehen es als deine Änderung.",
       "copyDeleted": "Deine Kopie ist gelöscht.",
       "resolved": "Entschieden – die anderen bekommen den Wert als deine Änderung.",
+      "alreadySettled": "Schon erledigt – die Werte stimmen inzwischen überein.",
       "ownKept": "Das war dein eigener Eintrag – er bleibt erhalten und ist nicht mehr verknüpft.",
       "duplicateLinked": "Verknüpft – es bleibt ein Eintrag.",
       "duplicateKept": "Beide Einträge bleiben."

@@ -71,6 +71,7 @@
       "undone": "Undone — the others see it as your change.",
       "copyDeleted": "Your copy has been deleted.",
       "resolved": "Decided – the others get the value as your change.",
+      "alreadySettled": "Already settled – the values match by now.",
       "ownKept": "That was your own entry – it stays and is no longer linked.",
       "duplicateLinked": "Linked – one entry remains.",
       "duplicateKept": "Both entries stay."

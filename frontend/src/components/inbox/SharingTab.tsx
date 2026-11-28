@@ -159,8 +159,11 @@ export default function SharingTab({
     setBusy(notice.id);
     setRowErrors(({ [notice.id]: _gone, ...rest }) => rest);
     try {
-      await sharingApi.resolveConflict(notice.id, choice);
-      addToast("success", t(`${NS}.messages.resolved`));
+      const answer = await sharingApi.resolveConflict(notice.id, choice);
+      addToast(
+        "success",
+        t(`${NS}.messages.${answer.alreadySettled ? "alreadySettled" : "resolved"}`)
+      );
       await load();
     } catch (error) {
       logger.error("Failed to resolve share conflict:", error);
@@ -171,6 +174,9 @@ export default function SharingTab({
         fields.length > 0
           ? t("sharing:errors.conflictStaleFields", { fields: fields.join(", ") })
           : t(sharingErrorKey(error, `${NS}.errors.resolveFailed`));
+      // A stale conflict was refreshed to the current values (rc.52): re-read it, so the card
+      // shows what is really there and its buttons answer, instead of failing again.
+      if (fields.length > 0) await load();
       setRowErrors((prev) => ({ ...prev, [notice.id]: message }));
       reportPageError(message);
     } finally {
