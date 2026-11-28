@@ -15,6 +15,7 @@ import { withJourneyCards } from "../../map/cards/journeys/journeyLayerCards";
 import { buildPlannedMarkerLegendRow, legendRow, type LegendRowFn } from "./allTabLegendRows";
 import { useDomainColors } from "../../../hooks/useDomainColors";
 import { useDashboardFilterStore } from "../../../store/dashboardFilterStore";
+import { partitionByWindow, type TimeWindow } from "../../../lib/timeWindow";
 import { useOverlayAppearance } from "../../../store/overlayAppearanceStore";
 import { rentalApi } from "../../../lib/api/rental";
 import type { RentalBooking } from "../../../types/rental";
@@ -156,10 +157,17 @@ export interface RentalOverlay {
   count: number;
   /** Pick-up instant of every drawn rental, for the globe's activity histogram. */
   dates: ActivityDates["dates"];
+  /** Rentals hidden for want of a date while the globe's time window is active. */
+  undated: number;
 }
 
 /** The rental layer of the "Alle" map as one hook, so that tab gains a line, not a block. */
-export function useRentalOverlay(show: boolean, onGlobe: boolean, t: Translate): RentalOverlay {
+export function useRentalOverlay(
+  show: boolean,
+  onGlobe: boolean,
+  t: Translate,
+  window: TimeWindow | null = null
+): RentalOverlay {
   const year = useDashboardFilterStore((s) => s.year);
   const { rentals, failed, loading, reload } = useDashboardRentals(show, year);
   const { colorOf } = useDomainColors();
@@ -170,18 +178,29 @@ export function useRentalOverlay(show: boolean, onGlobe: boolean, t: Translate):
     () => ({ lineWidth: rentalLineWidth, markerSize: rentalMarkerSize, showLine: rentalShowLine }),
     [rentalLineWidth, rentalMarkerSize, rentalShowLine]
   );
-  const drawn = show ? rentals : EMPTY;
+  const part = useMemo(
+    () =>
+      partitionByWindow(show ? rentals : EMPTY, window, (r) => [
+        [r.times?.pickup?.utc, r.times?.return?.utc],
+      ]),
+    [show, rentals, window]
+  );
+  const drawn = part.shown;
   const layers = useMemo(
     () => buildRentalMapLayers(drawn, color, onGlobe, "all-rental", style),
     [drawn, color, onGlobe, style]
   );
-  const dates = useMemo(() => drawn.map((r) => r.times?.pickup?.utc), [drawn]);
+  const dates = useMemo(
+    () => (show ? rentals : []).map((r) => r.times?.pickup?.utc),
+    [show, rentals]
+  );
   return {
     layers,
     legendRows: buildRentalLegendRows(drawn, color, t, legendRow, style),
     dates,
     loading: show && loading,
     count: drawn.length,
+    undated: part.undated,
     status:
       show && failed ? (
         <MapLoadFailedNotice

@@ -21,6 +21,7 @@ import { useDashboardRail } from "../../../hooks/useDashboardRail";
 import type { RailJourney } from "../../../types/rail";
 import { useDomainColors } from "../../../hooks/useDomainColors";
 import { useDashboardFilterStore } from "../../../store/dashboardFilterStore";
+import { partitionByWindow, type TimeWindow } from "../../../lib/timeWindow";
 import { useOverlayAppearance } from "../../../store/overlayAppearanceStore";
 import { useMapLabelsModeStore } from "../../../store/mapLabelsModeStore";
 
@@ -136,6 +137,8 @@ export interface RailOverlay {
   stations: StationLabelGroup;
   /** Departure instant of every drawn journey, for the globe's activity histogram. */
   dates: ActivityDates["dates"];
+  /** Journeys hidden for want of a date while the globe's time window is active. */
+  undated: number;
 }
 
 /**
@@ -144,14 +147,28 @@ export interface RailOverlay {
  * switch, the user's domain, and the map's own domain chip — because it gates
  * the fetch as well as the drawing.
  */
-export function useRailOverlay(show: boolean, onGlobe: boolean, t: Translate): RailOverlay {
+export function useRailOverlay(
+  show: boolean,
+  onGlobe: boolean,
+  t: Translate,
+  window: TimeWindow | null = null
+): RailOverlay {
   const year = useDashboardFilterStore((s) => s.year);
   const { journeys } = useDashboardRail(show, year);
   const { colorOf } = useDomainColors();
   const color = colorOf("rail");
   const style = useRailMapStyle();
   const linesShown = useRoutesVisible("rail");
-  const drawn = show ? journeys : EMPTY;
+  const part = useMemo(
+    () =>
+      partitionByWindow<RailPathSource & Partial<RailJourney>>(
+        show ? journeys : EMPTY,
+        window,
+        (j) => [[j.departureTime, j.arrivalTime]]
+      ),
+    [show, journeys, window]
+  );
+  const drawn = part.shown;
   // The station names are left to the map's single pass across all three
   // ground domains (`useTransportOverlays`), so they are not drawn here.
   const layers = useMemo(
@@ -165,6 +182,7 @@ export function useRailOverlay(show: boolean, onGlobe: boolean, t: Translate): R
     legendRows: linesShown ? buildRailLegendRows(drawn, color, t, legendRow) : [],
     stations,
     dates,
+    undated: part.undated,
   };
 }
 
