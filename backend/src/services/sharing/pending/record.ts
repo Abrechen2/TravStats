@@ -44,6 +44,7 @@ function authorJson(author: ChangeAuthor): Prisma.InputJsonObject {
     origin: author.origin,
     ...(author.via ? { via: author.via } : {}),
     ...(author.pairingId ? { pairingId: author.pairingId } : {}),
+    ...(author.ref ? { ref: author.ref } : {}),
   };
 }
 
@@ -106,7 +107,10 @@ const changeKey = (itemId: string, t: Pick<HoldTarget, "entity" | "shareKey">) =
   itemId_entityType_entityKey: { itemId, entityType: t.entity, entityKey: t.shareKey },
 });
 
-/** The open pending creates of one entry for the recipient, whoever sent them. */
+/**
+ * The open pending creates of one entry for the recipient, whoever sent them — each read again
+ * under its item's row lock, so a decision on the item (decide.ts) cannot interleave.
+ */
 async function pendingCreates(
   c: DbTransaction,
   userId: string,
@@ -114,14 +118,26 @@ async function pendingCreates(
   entity: ShareEntity,
   shareKey: string
 ) {
-  return c.sharePendingChange.findMany({
+  const found = await c.sharePendingChange.findMany({
     where: {
       kind: "create",
       entityType: entity,
       entityKey: shareKey,
       item: { userId, groupId, handledAt: null },
     },
+    select: { id: true, itemId: true },
   });
+  const rows = [];
+  for (const f of found) {
+    const locked = await c.sharePendingItem.updateMany({
+      where: { id: f.itemId, handledAt: null },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count === 0) continue;
+    const row = await c.sharePendingChange.findUnique({ where: { id: f.id } });
+    if (row?.kind === "create") rows.push(row);
+  }
+  return rows;
 }
 
 export interface HoldUpdateInput extends HoldTarget {

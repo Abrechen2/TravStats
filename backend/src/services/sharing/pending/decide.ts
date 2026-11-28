@@ -10,6 +10,7 @@ import { noticeMeta, recordEntryNotice, SHARE_TX_TIMEOUT_MS } from "../propagate
 import { asPropagation } from "../propagationGuard";
 import { removeOwnCopy } from "../undo";
 import { acceptedParties } from "../members";
+import { mayReach } from "../federation/roster";
 import { ownCopyOf, readUpdate } from "./changes";
 import { closeIfEmpty, pendingSource } from "./record";
 import { pendingItemView, type PendingItemView } from "./view";
@@ -163,16 +164,22 @@ async function requireStillShared(tx: DbTransaction, item: Item): Promise<void> 
   if (author.kind === "user" && typeof author.id === "string")
     others = [{ kind: "user", id: author.id }];
   else if (author.kind === "remote") {
-    // The pairing it came through; a relayed change came through the pairing with the home.
-    const origin = typeof author.via === "string" ? author.via : author.origin;
-    const pairings =
+    // Through the person's own pairing with the author: that pairing's consent must hold.
+    const pairing =
       typeof author.pairingId === "string"
-        ? [{ id: author.pairingId }]
-        : await tx.remoteShareAccount.findMany({
-            where: { userId: item.userId, origin: String(origin) },
+        ? await tx.remoteShareAccount.findFirst({
+            where: { id: author.pairingId, userId: item.userId },
             select: { id: true },
-          });
-    others = pairings.map((p) => ({ kind: "remote" as const, id: p.id }));
+          })
+        : null;
+    if (pairing) others = [{ kind: "remote", id: pairing.id }];
+    else {
+      // Relayed, or reached through another member here: the person's yes on the roster (F-S4e).
+      const ref = typeof author.ref === "string" ? author.ref : null;
+      const ok = await mayReach(tx, item.groupId, item.userId, { pairingId: null, ref });
+      if (!ok) throw notFound();
+      return;
+    }
   }
   if (others.length === 0 || (await acceptedParties(tx, me, others)).size === 0) throw notFound();
 }
