@@ -24,7 +24,54 @@ const toIntOrNull = (v: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/**
+ * IMO numbers the seed once carried wrongly, checked against Wikidata on 2026-11-28 (the real link
+ * between two servers matched "Mein Schiff 2" by a number no ship carries). Ordered so a number is
+ * freed before another row takes it: the old Mein Schiff 6 row held the real Mein Schiff 5 number.
+ */
+export const SHIP_IMO_CORRECTIONS: readonly { name: string; wrong: string; right: string }[] = [
+  { name: "Mein Schiff 6", wrong: "9753193", right: "9753208" },
+  { name: "Mein Schiff 5", wrong: "9710139", right: "9753193" },
+  { name: "Mein Schiff 2", wrong: "9834624", right: "9783576" },
+  { name: "Mein Schiff 7", wrong: "9790153", right: "9851189" },
+];
+
+/**
+ * Corrects catalogue rows seeded under a wrong IMO, idempotently. Only rows the seed made
+ * (`isUserAdded = false`) under the expected name are touched; a right number some other row
+ * already holds is left alone and logged, since merging two ships would move cruises.
+ */
+export async function correctSeededShipImos(): Promise<number> {
+  let corrected = 0;
+  for (const fix of SHIP_IMO_CORRECTIONS) {
+    const row = await prisma.ship.findFirst({
+      where: {
+        imo: fix.wrong,
+        isUserAdded: false,
+        name: { equals: fix.name, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+    if (!row) continue;
+    const taken = await prisma.ship.findUnique({ where: { imo: fix.right }, select: { id: true } });
+    if (taken) {
+      logger.warn({
+        operation: "ship_imo_fix_skip",
+        name: fix.name,
+        imo: fix.right,
+        reason: "taken",
+      });
+      continue;
+    }
+    await prisma.ship.update({ where: { id: row.id }, data: { imo: fix.right } });
+    corrected += 1;
+  }
+  if (corrected > 0) logger.info({ operation: "ship_imo_fix_done", corrected });
+  return corrected;
+}
+
 export async function seedShipsFromCSV(): Promise<number> {
+  await correctSeededShipImos();
   if (!fs.existsSync(CSV_PATH)) {
     logger.warn({ operation: "seed_ships_skip", reason: "csv_missing", path: CSV_PATH });
     return 0;
