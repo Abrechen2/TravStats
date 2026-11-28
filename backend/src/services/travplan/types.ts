@@ -245,6 +245,7 @@ export interface PlanState {
   handoverRevision: number | null;
   ai: { enabled: boolean; policy: "local_only" | "cloud_allowed" };
   packingProfile: { washing: "unknown" | "yes" | "no"; luggage: "unknown" | "cabin" | "checked" };
+  tripType: "motorhome" | "flight_hotel" | "cruise" | "other" | null;
   items: PlanItem[];
   ideas: PlanIdea[];
   bookings: PlanBooking[];
@@ -444,6 +445,7 @@ export type PlanOperation =
           | "openNights"
           | "ai"
           | "packingProfile"
+          | "tripType"
         >
       >;
       name?: string;

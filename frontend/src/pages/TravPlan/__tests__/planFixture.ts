@@ -24,6 +24,7 @@ export function planFixture(tripId = "trip-one", revision = 1): PlanView {
       handoverRevision: null,
       ai: { enabled: false, policy: "local_only" },
       packingProfile: { washing: "unknown", luggage: "unknown" },
+      tripType: null,
       items: [],
       ideas: [],
       bookings: [],
