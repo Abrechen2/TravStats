@@ -179,6 +179,7 @@ describe("ping", () => {
         "leg-routes",
         "offer-preview",
         "ferry-manual-scope",
+        "offer-preview-paged",
       ],
     });
   });
