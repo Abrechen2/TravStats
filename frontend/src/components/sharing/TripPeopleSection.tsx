@@ -65,6 +65,8 @@ export default function TripPeopleSection({
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const [picked, setPicked] = useState<ForTrip<Picked>>(null);
   const [busy, setBusy] = useState(false);
+  /** What the last resync could not do, shown at its button (a toast is for success only). */
+  const [resyncNotes, setResyncNotes] = useState<ForTrip<string[]>>(null);
   const latestRequest = useRef(0);
   const view = loaded?.tripId === tripId ? loaded.value : null;
   const loadFailed = failedFor === tripId;
@@ -116,8 +118,10 @@ export default function TripPeopleSection({
   /** "Fehlende Einträge nachholen" (rc.52): each failure of the other side is named, never hidden. */
   const resync = async (): Promise<void> => {
     setBusy(true);
+    setResyncNotes(null);
     try {
       const result = await sharingApi.resyncTrip(tripId);
+      const notes: string[] = [];
       // Entries held for another member's confirmation were sent all the same.
       const sent = result.remote.reduce((n, r) => n + r.sent, result.held);
       const requested = result.remote.reduce((n, r) => n + r.requested, 0);
@@ -136,17 +140,18 @@ export default function TripPeopleSection({
       );
       if (withheld > 0) {
         logger.warn("Resync withheld entries:", withheld);
-        addToast("warning", t("sharing:trip.resyncWithheld", { count: withheld }));
+        notes.push(t("sharing:trip.resyncWithheld", { count: withheld }));
       }
       for (const r of result.remote) {
         if (r.status === "unreachable" || r.status === "notMember") {
           logger.warn("Resync did not reach the other server:", r.origin, r.status);
-          addToast("warning", t("sharing:trip.resyncUnreachable", { name: r.displayName }));
+          notes.push(t("sharing:trip.resyncUnreachable", { name: r.displayName }));
         } else if (r.status === "unsupported") {
           logger.warn("The other server cannot resync yet:", r.origin);
-          addToast("warning", t("sharing:trip.resyncUnsupported", { name: r.displayName }));
+          notes.push(t("sharing:trip.resyncUnsupported", { name: r.displayName }));
         }
       }
+      setResyncNotes({ tripId, value: notes });
       changed();
     } catch (error) {
       logger.error("Failed to resync linked trip:", error);
@@ -326,6 +331,8 @@ export default function TripPeopleSection({
               <Button disabled={busy} onClick={() => void resync()}>
                 {t(`${NS}.resync`)}
               </Button>
+              {resyncNotes?.tripId === tripId &&
+                resyncNotes.value.map((n) => <div key={n}>{alertLine(n)}</div>)}
             </div>
           )}
         </div>

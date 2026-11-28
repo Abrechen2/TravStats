@@ -98,6 +98,7 @@ describe("TripPeopleSection", () => {
       copied: 1,
       proposed: 1,
       withheld: 0,
+      held: 0,
       remote: [
         {
           origin: "https://vater.example",
@@ -113,7 +114,9 @@ describe("TripPeopleSection", () => {
     await userEvent.click(await screen.findByRole("button", { name: "sharing:people.resync" }));
     await waitFor(() => expect(api.resyncTrip).toHaveBeenCalledWith("t1"));
     expect(addToast).toHaveBeenCalledWith("success", "sharing:trip.resyncDone");
-    expect(addToast).toHaveBeenCalledWith("warning", "sharing:trip.resyncUnreachable");
+    // Not a toast: the failure stays at the button (uiUnifyB guard, one error voice).
+    expect(await screen.findByText("sharing:trip.resyncUnreachable")).toBeTruthy();
+    expect(addToast).not.toHaveBeenCalledWith("warning", expect.anything());
   });
 
   it("shows the names at once, before the sharing state has loaded", () => {

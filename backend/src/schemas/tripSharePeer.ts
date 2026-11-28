@@ -58,7 +58,6 @@ export const TRIP_SHARE_FEATURES = [
   // A paged `offer-preview` (2026-11-28): one `entries`-sized page each, so long lines can be compared.
   "offer-preview-paged",
   "offer-preview-lines-omitted", // rc.52: an entry larger than a page travels without its lines
-
   "share-resync", // rc.52: `share-keys`, `share-resend`, `resend` on an entry-create
 ] as const;
 export type TripShareFeature = (typeof TRIP_SHARE_FEATURES)[number];
@@ -534,8 +533,7 @@ export const entryCreateSchema = z.strictObject({
   ...pairingHeader,
   entry: wireEntrySchema,
   resend: z.literal(true).optional(), // rc.52 resync: a twin is proposed, not copied
-  /** rc.52: a resend the receiving person asked for (`share-resend`): applied, never held. */
-  requested: z.literal(true).optional(),
+  requested: z.literal(true).optional(), // rc.52: asked for by the receiver (`share-resend`), never held
 });
 
 /** An entry was deleted or moved out of the trip: a notice only, a copy is never removed. */
