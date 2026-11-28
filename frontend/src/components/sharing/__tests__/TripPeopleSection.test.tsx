@@ -18,13 +18,15 @@ vi.mock("../../../lib/api/sharing", () => ({
     tripSharing: vi.fn(),
     shareTrip: vi.fn(),
     leaveGroup: vi.fn(),
+    resyncTrip: vi.fn(),
     linkCompanion: vi.fn(),
     markNotSameLocal: vi.fn(),
     requestConsent: vi.fn(),
   },
 }));
+const addToast = vi.hoisted(() => vi.fn());
 vi.mock("../../../store/toastStore", () => ({
-  useToastStore: (sel: (s: { addToast: () => void }) => unknown) => sel({ addToast: vi.fn() }),
+  useToastStore: (sel: (s: { addToast: () => void }) => unknown) => sel({ addToast }),
 }));
 vi.mock("../../../hooks/useIsDemoAccount", () => ({ useIsDemoAccount: () => false }));
 const api = vi.mocked(sharingApi);
@@ -88,6 +90,29 @@ describe("TripPeopleSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.tripSharing.mockResolvedValue(view);
+  });
+
+  it("fetches missing entries of the linked trip and names a server it could not reach (rc.52)", async () => {
+    api.resyncTrip.mockResolvedValue({
+      tripId: "t1",
+      copied: 1,
+      proposed: 1,
+      remote: [
+        {
+          origin: "https://vater.example",
+          displayName: "Vater",
+          status: "unreachable",
+          sent: 0,
+          requested: 0,
+          withheld: 0,
+        },
+      ],
+    });
+    renderSection();
+    await userEvent.click(await screen.findByRole("button", { name: "sharing:people.resync" }));
+    await waitFor(() => expect(api.resyncTrip).toHaveBeenCalledWith("t1"));
+    expect(addToast).toHaveBeenCalledWith("success", "sharing:trip.resyncDone");
+    expect(addToast).toHaveBeenCalledWith("warning", "sharing:trip.resyncUnreachable");
   });
 
   it("shows the names at once, before the sharing state has loaded", () => {

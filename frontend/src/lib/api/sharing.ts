@@ -6,6 +6,7 @@ import type {
   ShareConsentList,
   ShareNotice,
   ReceivedTrips,
+  ResyncResult,
   ShareResult,
   TripSharing,
 } from "../../types/sharing";
@@ -103,6 +104,12 @@ export const sharingApi = {
 
   leaveGroup: async (tripId: string): Promise<void> => {
     await api.post(`/sharing/trips/${enc(tripId)}/leave`);
+  },
+
+  /** "Fehlende Einträge nachholen": send again what one side of the linked trip lacks. */
+  resyncTrip: async (tripId: string): Promise<ResyncResult> => {
+    const { data } = await api.post<Envelope<ResyncResult>>(`/sharing/trips/${enc(tripId)}/resync`);
+    return data.data;
   },
 
   listNotices: async (): Promise<ShareNotice[]> => {

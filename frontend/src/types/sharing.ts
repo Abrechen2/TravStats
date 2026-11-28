@@ -90,6 +90,21 @@ export interface TripSharing {
   bookingTotals: MemberBookingTotal[];
 }
 
+/** "Fehlende Einträge nachholen" (rc.52): what a resync of one linked trip did. */
+export interface ResyncResult {
+  tripId: string;
+  copied: number;
+  proposed: number;
+  remote: {
+    origin: string;
+    displayName: string;
+    status: "ok" | "unsupported" | "notMember" | "unreachable";
+    sent: number;
+    requested: number;
+    withheld: number;
+  }[];
+}
+
 export interface ShareCounts {
   flights: number;
   lodgingStays: number;
@@ -175,6 +190,11 @@ export interface ShareNoticeAfter {
     tripId: string;
     tripName: string;
     resolved?: "linked" | "kept";
+    /**
+     * A resync's twin (rc.52): nothing was copied — the reader holds the same entry on this trip
+     * under another key; "link" pairs the two, "keep" copies the other side's after all.
+     */
+    twin?: boolean;
   };
   /** `conflict`, answered here: which value; `settled` when the copy already held the other. */
   resolution?: "mine" | "theirs" | "settled";

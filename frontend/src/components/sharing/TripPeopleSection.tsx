@@ -113,6 +113,43 @@ export default function TripPeopleSection({
     }
   };
 
+  /** "Fehlende Einträge nachholen" (rc.52): each failure of the other side is named, never hidden. */
+  const resync = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const result = await sharingApi.resyncTrip(tripId);
+      const sent = result.remote.reduce((n, r) => n + r.sent, 0);
+      const requested = result.remote.reduce((n, r) => n + r.requested, 0);
+      const moved = result.copied + result.proposed + sent + requested;
+      addToast(
+        "success",
+        moved === 0
+          ? t("sharing:trip.resyncNothing")
+          : t("sharing:trip.resyncDone", {
+              copied: result.copied,
+              sent,
+              requested,
+              proposed: result.proposed,
+            })
+      );
+      for (const r of result.remote) {
+        if (r.status === "unreachable" || r.status === "notMember") {
+          logger.warn("Resync did not reach the other server:", r.origin, r.status);
+          addToast("warning", t("sharing:trip.resyncUnreachable", { name: r.displayName }));
+        } else if (r.status === "unsupported") {
+          logger.warn("The other server cannot resync yet:", r.origin);
+          addToast("warning", t("sharing:trip.resyncUnsupported", { name: r.displayName }));
+        }
+      }
+      changed();
+    } catch (error) {
+      logger.error("Failed to resync linked trip:", error);
+      reportPageError(t(sharingErrorKey(error, "sharing:trip.errors.resyncFailed")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const failure = loadFailed && alertLine(t("sharing:trip.errors.loadFailed"));
   // Hidden only when there is nobody AND nothing to say — a failed load on a
   // trip without names still says it failed.
@@ -279,6 +316,9 @@ export default function TripPeopleSection({
             <div>
               <Button disabled={busy} onClick={() => void leave()}>
                 {t(`${NS}.leave`)}
+              </Button>{" "}
+              <Button disabled={busy} onClick={() => void resync()}>
+                {t(`${NS}.resync`)}
               </Button>
             </div>
           )}

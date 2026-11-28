@@ -66,19 +66,23 @@ export default function ShareNoticeCard({
   const textKey =
     notice.kind === "deleted" && after.reason === "movedOut"
       ? "movedOut"
-      : notice.kind === "created" && after.movedFrom
-        ? after.via === "share"
-          ? "joinedMovedOnShare"
-          : "joinedMoved"
-        : notice.kind === "created" && after.joined
-          ? "joined"
-          : notice.kind === "left" && after.revoked
-            ? "leftRevoked"
-            : notice.kind === "add-request"
-              ? after.person?.origin
-                ? "addRequestFrom"
-                : "addRequest"
-              : notice.kind;
+      : notice.kind === "created" &&
+          after.possibleDuplicate?.twin &&
+          !after.possibleDuplicate.resolved
+        ? "twinProposal"
+        : notice.kind === "created" && after.movedFrom
+          ? after.via === "share"
+            ? "joinedMovedOnShare"
+            : "joinedMoved"
+          : notice.kind === "created" && after.joined
+            ? "joined"
+            : notice.kind === "left" && after.revoked
+              ? "leftRevoked"
+              : notice.kind === "add-request"
+                ? after.person?.origin
+                  ? "addRequestFrom"
+                  : "addRequest"
+                : notice.kind;
   const name = notice.actor
     ? notice.actor.displayName
     : notice.remoteActor
@@ -91,7 +95,7 @@ export default function ShareNoticeCard({
       : t(`${NS}.someone`);
   const text = t(`${NS}.${textKey}`, {
     name,
-    trip: after.tripName ?? t(`${NS}.unknownTrip`),
+    trip: after.tripName ?? after.possibleDuplicate?.tripName ?? t(`${NS}.unknownTrip`),
     entry: after.label || t(`${NS}.unknownEntry`),
     type: t(`sharing:entityTypes.${notice.entityType ?? "trip"}`),
     from: after.movedFrom?.tripName ?? t(`${NS}.unknownTrip`),
@@ -143,7 +147,7 @@ export default function ShareNoticeCard({
         <p className="text-sm" style={{ fontWeight: unread ? 600 : 400 }}>
           {text}
         </p>
-        {duplicate && (
+        {duplicate && (!duplicate.twin || duplicate.resolved) && (
           <p className="text-sm" data-testid="share-possible-duplicate">
             {duplicate.resolved
               ? t(`${NS}.duplicate${duplicate.resolved === "linked" ? "Linked" : "Kept"}`, {

@@ -71,7 +71,7 @@ async function targets(c: DbTransaction, spread: Spread): Promise<RemoteMemberRe
  * the home every author carries their roster ref (F-S4e), which is what a spoke names them by and
  * what its members said yes to; a spoke's own claims are not read by the home, so it sends none.
  */
-async function wireActor(
+export async function wireActor(
   c: DbTransaction,
   author: ChangeAuthor,
   group: { federatedRef: string | null; homeOrigin: string | null } | null

@@ -53,6 +53,7 @@ import type { ChangeAuthor, Spread } from "./outbound";
 import { lockCopy } from "./rowLock";
 import { addressed, requireReceiving } from "./peerMember";
 import { mayReach } from "./roster";
+import { proposeTwin } from "../resyncTwins";
 import { rejectWith, serveOnce, takeSeq } from "./streams";
 import { recordWithheld } from "./withheld";
 import {
@@ -294,13 +295,19 @@ export async function applyEntryCreate(
   s: Admitted,
   entry: WireEntry,
   /** One budget for every entry of one message, so the port cap holds per message. */
-  portBudget: PortBudget = newPortBudget()
+  portBudget: PortBudget = newPortBudget(),
+  /** Sent again by a resync (`resyncKeys.ts`): a twin held under another key is proposed, not copied. */
+  options: { resend?: boolean } = {}
 ) {
   await ensureWirePorts(tx, [entry.facts], s.origin, portBudget);
   const [{ entity, row }] = await fromWireEntries(tx, [entry]);
   const key = row.shareKey as string;
   const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
   if (held.has(key)) return;
+  if (options.resend) {
+    const twin = await proposeTwin(tx, entity, row, s.recipient, s.groupId, s.author);
+    if (twin.kind !== "none") return;
+  }
   const copy = await copyInto(tx, entity, row, {
     userId: s.recipient.userId,
     tripId: s.recipient.id,
@@ -406,7 +413,9 @@ export function servePropagation(
           return conflicts.length > 0 ? { ack: { conflicts } } : undefined;
         }
         case "entry-create":
-          await applyEntryCreate(tx, s, message.entry as WireEntry);
+          await applyEntryCreate(tx, s, message.entry as WireEntry, undefined, {
+            resend: message.resend === true,
+          });
           return undefined;
         case "entry-removed":
           await applyEntryRemoved(tx, s, message);

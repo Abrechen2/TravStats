@@ -310,4 +310,41 @@ describe("ShareNoticeCard", () => {
       screen.queryByRole("button", { name: "sharing:inbox.notices.duplicateLink" })
     ).toBeNull();
   });
+
+  it("words a resync's twin as a merge proposal, not as an added entry (rc.52)", async () => {
+    const onDuplicate = vi.fn();
+    render(
+      <MemoryRouter>
+        <ShareNoticeCard
+          notice={notice({
+            kind: "created",
+            changes: [],
+            after: {
+              label: "Emirates Palace",
+              tripId: "t1",
+              entryId: "s-own",
+              possibleDuplicate: {
+                entryId: "s-own",
+                tripId: "t1",
+                tripName: "Abu Dhabi",
+                twin: true,
+              },
+            },
+          })}
+          busy={false}
+          error={null}
+          onRead={vi.fn()}
+          onUndo={vi.fn()}
+          onDeleteCopy={vi.fn()}
+          onDuplicate={onDuplicate}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("sharing:inbox.notices.twinProposal")).toBeTruthy();
+    expect(screen.queryByText("sharing:inbox.notices.created")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "sharing:inbox.notices.duplicateLink" })
+    );
+    expect(onDuplicate).toHaveBeenCalledWith("link");
+  });
 });

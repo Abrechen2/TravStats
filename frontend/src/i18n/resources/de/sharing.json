@@ -59,7 +59,8 @@
       "duplicateLink": "Zusammenführen",
       "duplicateKeep": "Beide behalten",
       "duplicateLinked": "Mit deinem Eintrag aus „{{trip}}“ verknüpft.",
-      "duplicateKept": "Beide behalten, auch der in „{{trip}}“."
+      "duplicateKept": "Beide behalten, auch der in „{{trip}}“.",
+      "twinProposal": "{{name}} hat „{{entry}}“ – du hast denselben Eintrag schon in „{{trip}}“. Zusammenführen statt kopieren?"
     },
     "empty": {
       "title": "Nichts Neues",
@@ -155,7 +156,8 @@
       "consentWithdrawn": "Die Zustimmung zum Teilen mit {{name}} wurde zurückgezogen.",
       "groupConsentMissing": "Nicht alle, die diese Reise teilen, haben dem Teilen mit {{name}} zugestimmt."
     },
-    "leave": "Geteilte Reise verlassen"
+    "leave": "Geteilte Reise verlassen",
+    "resync": "Fehlende Einträge nachholen"
   },
   "menu": {
     "button": "Teilen",
@@ -177,10 +179,15 @@
     "errors": {
       "loadFailed": "Wer diese Reise teilt, konnte nicht geladen werden.",
       "shareFailed": "Die Reise konnte nicht geteilt werden.",
-      "leaveFailed": "Die geteilte Reise konnte nicht verlassen werden."
+      "leaveFailed": "Die geteilte Reise konnte nicht verlassen werden.",
+      "resyncFailed": "Fehlende Einträge konnten nicht nachgeholt werden."
     },
     "bookingTotals": "Buchungssumme",
-    "bookingTotalsHint": "Nur zur Ansicht — gebucht und bezahlt hat die genannte Person; dein eigener Preisanteil bleibt privat."
+    "bookingTotalsHint": "Nur zur Ansicht — gebucht und bezahlt hat die genannte Person; dein eigener Preisanteil bleibt privat.",
+    "resyncDone": "Nachgeholt: {{copied}} hier, {{sent}} gesendet, {{requested}} angefordert. Zum Zusammenführen: {{proposed}}.",
+    "resyncNothing": "Nichts fehlt – beide Seiten haben dieselben Einträge.",
+    "resyncUnreachable": "{{name}} war nicht erreichbar; was dort fehlt, folgt beim nächsten Versuch.",
+    "resyncUnsupported": "Der Server von {{name}} kann fehlende Einträge noch nicht nachholen."
   },
   "errors": {
     "userNotFound": "Auf diesem Server gibt es kein Konto mit diesem Benutzernamen.",
