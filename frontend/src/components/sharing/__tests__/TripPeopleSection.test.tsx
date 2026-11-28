@@ -97,6 +97,7 @@ describe("TripPeopleSection", () => {
       tripId: "t1",
       copied: 1,
       proposed: 1,
+      withheld: 0,
       remote: [
         {
           origin: "https://vater.example",

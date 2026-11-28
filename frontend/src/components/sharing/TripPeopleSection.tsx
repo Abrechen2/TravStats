@@ -120,10 +120,11 @@ export default function TripPeopleSection({
       const result = await sharingApi.resyncTrip(tripId);
       const sent = result.remote.reduce((n, r) => n + r.sent, 0);
       const requested = result.remote.reduce((n, r) => n + r.requested, 0);
+      const withheld = result.remote.reduce((n, r) => n + r.withheld, result.withheld);
       const moved = result.copied + result.proposed + sent + requested;
       addToast(
         "success",
-        moved === 0
+        moved === 0 && withheld === 0
           ? t("sharing:trip.resyncNothing")
           : t("sharing:trip.resyncDone", {
               copied: result.copied,
@@ -132,6 +133,10 @@ export default function TripPeopleSection({
               proposed: result.proposed,
             })
       );
+      if (withheld > 0) {
+        logger.warn("Resync withheld entries:", withheld);
+        addToast("warning", t("sharing:trip.resyncWithheld", { count: withheld }));
+      }
       for (const r of result.remote) {
         if (r.status === "unreachable" || r.status === "notMember") {
           logger.warn("Resync did not reach the other server:", r.origin, r.status);

@@ -207,4 +207,38 @@ describe("resync of a trip linked across servers", () => {
     );
     expect(titles).toEqual(["Key West"]);
   });
+
+  it("on a spoke, an entry the person did not bring in is withheld, their own is sent", async () => {
+    const { ben, annasTrip, bensTrip } = await linkedTrip();
+    const groupId = (await b.prisma.trip.findUniqueOrThrow({ where: { id: bensTrip.id } }))
+      .shareGroupId as string;
+    const ride = (key: string, to: string) => ({
+      userId: ben,
+      tripId: bensTrip.id,
+      shareKey: key,
+      depStationName: "Tampa",
+      depLat: 38.7,
+      depLon: -9.1,
+      arrLat: 38.8,
+      arrLon: -9.4,
+      arrStationName: to,
+      departureTime: new Date("2010-04-22T09:00:00Z"),
+    });
+    const foreign = "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d";
+    const own = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";
+    // A keyed ride on Ben's trip that nobody here is recorded for (a received copy), and one Ben made.
+    await b.prisma.busJourney.create({ data: ride(foreign, "Sarasota") });
+    await b.prisma.busJourney.create({ data: ride(own, "Naples") });
+    await b.prisma.tripShareEntryAuthor.create({
+      data: { groupId, shareKey: own, authorRef: `local:${ben}` },
+    });
+
+    const result = await b.resyncMissing.resyncLinkedTrip(ben, bensTrip.id);
+    expect(result.remote).toEqual([expect.objectContaining({ sent: 1, withheld: 1 })]);
+    await deliverAll();
+    const keys = (await a.prisma.busJourney.findMany({ where: { tripId: annasTrip.id } })).map(
+      (r) => r.shareKey
+    );
+    expect(keys).toEqual([own]);
+  });
 });

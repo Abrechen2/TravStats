@@ -32,13 +32,12 @@ import {
 } from "../../../schemas/tripSharePeerResync";
 import { ADAPTERS } from "../adapters";
 import { keyedDelegate, keyedRowsOnTrip } from "../keyOps";
-import { acceptedParties, type RemoteMemberRef } from "../members";
+import { acceptedParties, receivingRemotes, type RemoteMemberRef } from "../members";
+import { recordedAuthor } from "../resyncAuthor";
 import { SHARE_ENTITIES, type ShareEntity } from "../shareTypes";
 import { kickDelivery } from "./deliveryKick";
-import { entryAuthorRefs } from "./entryAuthors";
 import { wireActor, type ChangeAuthor } from "./outbound";
 import { addressed, requireReceiving } from "./peerMember";
-import { userRef } from "./rosterRef";
 import { GroupRejection } from "./streams";
 import { SHARE_KEYS_TRANSPORT, SHARE_RESEND_TRANSPORT, messageHeader } from "./transport";
 import { toWireEntries } from "./wire/encode";
@@ -110,33 +109,29 @@ export async function serveShareKeys(
 }
 
 /**
- * Who a resent entry is by. A spoke speaks for its own person (the home reads any spoke message as
- * the pairing's own). The home names who brought the entry in, as for every relayed change, so the
- * spoke's roster gate decides; an entry the record names nobody for is not sent (fail closed, as
- * `entryAuthors` does for an `entries` resend).
+ * Who a resent entry is by, and whether it may go to `member` at all — the record decides
+ * (`recordedAuthor`), never the account that holds the row:
+ * - on a spoke, only what the person here brought in themselves is sent (the home reads any spoke
+ *   message as the pairing's own, so a foreign entry sent up would be credited to them);
+ * - at the home, an entry by the person, or by another account here whose consents reach that
+ *   member, or by someone on the roster — whom the receiver's own roster gate then checks, as for
+ *   every relayed change.
+ * No record, or a gate that does not pass: withheld (fail closed).
  */
 async function resendAuthor(
   tx: DbTransaction,
-  group: { id: string; federatedRef: string | null; homeOrigin: string | null },
+  group: { id: string; homeOrigin: string | null },
   personId: string,
-  authors: ReadonlyMap<string, string> | null,
+  member: Pick<RemoteMemberRef, "id">,
   shareKey: string
 ): Promise<ChangeAuthor | null> {
-  if (group.homeOrigin || !group.federatedRef) return { kind: "user", id: personId };
-  const ref = authors?.get(shareKey);
-  if (!ref) return null;
-  if (ref === userRef(group.federatedRef, personId)) return { kind: "user", id: personId };
-  const entry = await tx.tripShareRosterEntry.findUnique({
-    where: { groupId_ref: { groupId: group.id, ref } },
-  });
-  if (!entry) return null;
-  return {
-    kind: "remote",
-    pairingId: null,
-    displayName: entry.displayName,
-    origin: entry.origin,
-    ref,
-  };
+  const author = await recordedAuthor(tx, group.id, shareKey);
+  if (!author) return null;
+  if (author.kind === "user" && author.id === personId) return author;
+  if (group.homeOrigin) return null;
+  if (author.kind === "remote") return author;
+  const reaches = await receivingRemotes(tx, group.id, author.id, { queueable: true });
+  return reaches.some((r) => r.id === member.id) ? author : null;
 }
 
 /**
@@ -155,7 +150,6 @@ export async function queueResend(
     select: { id: true, federatedRef: true, homeOrigin: true },
   });
   if (!group?.federatedRef) return { queued: 0, withheld: refs.length };
-  const authors = group.homeOrigin ? null : await entryAuthorRefs(tx, group.id, group.federatedRef);
   let queued = 0;
   let withheld = 0;
   for (const entity of SHARE_ENTITIES) {
@@ -164,7 +158,7 @@ export async function queueResend(
     const rows = (await ADAPTERS[entity].load(tx, ids)).filter((r) => r.shareKey && !r.excluded);
     withheld += ids.length - rows.length;
     for (const row of rows) {
-      const author = await resendAuthor(tx, group, personId, authors, row.shareKey as string);
+      const author = await resendAuthor(tx, group, personId, member, row.shareKey as string);
       const [entry] = author ? await toWireEntries(tx, entity, [row]) : [];
       if (!author || !entry) {
         withheld += 1;
@@ -251,6 +245,7 @@ export interface PeerAddress {
 export async function fetchShareKeys(peer: PeerAddress): Promise<ShareKeyRef[] | null> {
   const out: ShareKeyRef[] = [];
   let page: number | null = 0;
+  let total = 0;
   while (page !== null) {
     const reply = shareKeysReplySchema.parse(
       await exchange(
@@ -268,10 +263,14 @@ export async function fetchShareKeys(peer: PeerAddress): Promise<ShareKeyRef[] |
     );
     if (reply.status === "notMember") return null;
     out.push(...reply.keys);
+    total = reply.total;
     // A page that does not move forward would never end.
     if (reply.next !== null && reply.next <= page) throw new Error("share-keys did not advance");
     page = reply.next;
   }
+  // Fewer keys than the other side holds (past the page cap, or the trip moved between pages):
+  // comparing a partial list would send entries the other side has. Refused, never half-done.
+  if (out.length !== total) throw new Error(`share-keys returned ${out.length} of ${total} keys`);
   return out;
 }
 

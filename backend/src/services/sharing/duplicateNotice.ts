@@ -1,16 +1,13 @@
 import { z } from "zod";
-import { prisma, type DbTransaction } from "../../db";
+import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import type { Prisma } from "../../prisma";
 import { shareEntityTypeSchema } from "../../schemas/sharing";
 import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS } from "./adapters";
 import { DERIVE } from "./deriveCopy";
-import { copyInto } from "./copyInto";
-import { fromWireEntries } from "./federation/wire/decode";
-import { wireEntrySchema, type WireEntry } from "./federation/wire/shapes";
-import { heldKeys, keyedDelegate } from "./keyOps";
-import type { ShareEntity } from "./shareTypes";
+import { keyedDelegate } from "./keyOps";
+import { resolveTwin } from "./resyncTwins";
 import { SHARE_TX_TIMEOUT_MS } from "./propagate";
 
 /**
@@ -63,7 +60,7 @@ export async function resolveDuplicate(
           },
         });
       if (dup.twin) {
-        const done = await resolveTwin(tx, userId, notice, entity.data, choice);
+        const done = await resolveTwin(tx, userId, notice, entity.data, choice, dup);
         await answered(done.resolved, { entryId: done.entryId });
         return done;
       }
@@ -110,66 +107,4 @@ export async function resolveDuplicate(
     },
     { timeout: SHARE_TX_TIMEOUT_MS }
   );
-}
-
-type NoticeRow = { groupId: string | null; entityKey: string | null; after: Prisma.JsonValue };
-
-/**
- * A resync's twin: the reader holds the same entry on the shared trip under another key (or none).
- * - `link`: their row takes the incoming key — the smaller of the two, so both sides end on one
- *   (`resyncTwins.ts`). Rows of this server's group members holding the row's old key follow, so
- *   no copy here loses its pair. Nothing is copied and no fact is written.
- * - `keep`: the sender's entry is copied after all, from the wire form the notice stored.
- */
-async function resolveTwin(
-  tx: DbTransaction,
-  userId: string,
-  notice: NoticeRow,
-  entity: ShareEntity,
-  choice: DuplicateChoice
-): Promise<{ resolved: "linked" | "kept"; entryId: string }> {
-  const parsed = duplicateSchema.parse(notice.after);
-  const key = notice.entityKey;
-  const groupId = notice.groupId;
-  if (!key || !groupId) throw unavailable("This notice names no possible duplicate");
-  const tripId = parsed.possibleDuplicate.tripId;
-  const trip = await tx.trip.findFirst({
-    where: { id: tripId, userId, shareGroupId: groupId },
-    select: { id: true },
-  });
-  if (!trip) throw unavailable("The trip is no longer shared");
-  const delegate = keyedDelegate(tx, entity);
-  const held = await heldKeys(tx, entity, userId, tripId, [key]);
-  if (held.has(key)) return { resolved: "linked", entryId: held.get(key) as string };
-  if (choice === "keep") {
-    // Stored as it travels; read back through the wire's own codecs (dates, references).
-    const stored = wireEntrySchema.safeParse((notice.after as Prisma.JsonObject).twinSource);
-    if (!stored.success) throw unavailable("This notice carries no entry to copy");
-    const [{ row }] = await fromWireEntries(tx, [stored.data as WireEntry]);
-    const copy = await copyInto(tx, entity, row, { userId, tripId });
-    if (!copy) throw new AppError("The entry could not be copied", 409, "SHARE_COPY_NOT_FOUND");
-    await restatusTrips([tripId], tx);
-    return { resolved: "kept", entryId: copy.id };
-  }
-  const ownId = parsed.possibleDuplicate.entryId;
-  const [own] = await delegate.findMany({
-    where: { id: ownId, tripId, ...(entity === "stop" ? {} : { userId }) },
-    select: { id: true, shareKey: true },
-  });
-  if (!own) throw new AppError("Your own entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
-  if (own.shareKey && own.shareKey < key)
-    throw unavailable("Your entry keeps its key; the other side links it");
-  if (own.shareKey) {
-    const members = await tx.trip.findMany({
-      where: { shareGroupId: groupId },
-      select: { id: true },
-    });
-    await delegate.updateMany({
-      where: { shareKey: own.shareKey, tripId: { in: members.map((m) => m.id) } },
-      data: { shareKey: key },
-    });
-  } else {
-    await delegate.update({ where: { id: own.id }, data: { shareKey: key } });
-  }
-  return { resolved: "linked", entryId: own.id };
 }

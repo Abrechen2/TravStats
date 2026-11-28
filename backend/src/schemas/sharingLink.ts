@@ -190,6 +190,7 @@ export const resyncResultSchema = z.object({
   tripId: z.string(),
   copied: z.number().int(),
   proposed: z.number().int(),
+  withheld: z.number().int(),
   remote: z.array(
     z.object({
       origin: z.string(),

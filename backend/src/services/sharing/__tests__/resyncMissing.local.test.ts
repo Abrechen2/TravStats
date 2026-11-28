@@ -128,4 +128,125 @@ describe("resync of a linked trip on one server", () => {
     const stays = await prisma.lodgingStay.findMany({ where: { tripId: memberTrip.id } });
     expect(stays.map((s) => s.shareKey).sort()).toEqual([annasKey, null].sort());
   });
+
+  it("a third member's entry is not resent to someone its author never shared with", async () => {
+    const { full, memberTrip, groupId } = await sharedPair(anna, ben);
+    const carl = await makeAccount("carl-resync");
+    const carlsTrip = await prisma.trip.create({
+      data: { userId: carl.id, name: "Lissabon", shareGroupId: groupId },
+    });
+    // Carl's entry reached Anna (his consent reaches her), never Ben: Anna holds the copy.
+    await prisma.shareConsent.create({
+      data: { requesterId: carl.id, targetId: anna.id, status: "accepted", decidedAt: new Date() },
+    });
+    const key = "6f1c2a8e-9a4b-4c1d-8e2f-3a4b5c6d7e8f";
+    await prisma.busJourney.create({
+      data: {
+        userId: anna.id,
+        tripId: full.trip.id,
+        shareKey: key,
+        depStationName: "Lisboa",
+        depLat: 38.7,
+        depLon: -9.1,
+        arrLat: 38.8,
+        arrLon: -9.4,
+        arrStationName: "Sintra",
+        departureTime: new Date("2025-05-05T09:00:00Z"),
+      },
+    });
+    await prisma.tripShareEntryAuthor.create({
+      data: { groupId, shareKey: key, authorRef: `local:${carl.id}` },
+    });
+
+    const result = await resyncLinkedTrip(anna.id, full.trip.id);
+    expect(result.withheld).toBeGreaterThanOrEqual(1);
+    expect(await prisma.busJourney.count({ where: { tripId: memberTrip.id } })).toBe(0);
+    // Carl's own trip does get it: he brought it in.
+    expect(await prisma.busJourney.count({ where: { tripId: carlsTrip.id, shareKey: key } })).toBe(
+      1
+    );
+
+    // Once Carl's consent reaches Ben, the same resync delivers it, named as Carl's.
+    await prisma.shareConsent.create({
+      data: { requesterId: carl.id, targetId: ben.id, status: "accepted", decidedAt: new Date() },
+    });
+    await resyncLinkedTrip(anna.id, full.trip.id);
+    expect(await prisma.busJourney.count({ where: { tripId: memberTrip.id } })).toBe(1);
+    const notice = await prisma.shareNotice.findFirstOrThrow({
+      where: { userId: ben.id, entityType: "bus", entityKey: key },
+    });
+    expect(notice.actorId).toBe(carl.id);
+  });
+
+  it("an entry with no recorded author is withheld (fail closed)", async () => {
+    const { full, memberTrip } = await sharedPair(anna, ben);
+    await prisma.busJourney.create({
+      data: {
+        userId: anna.id,
+        tripId: full.trip.id,
+        shareKey: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        depStationName: "Lisboa",
+        depLat: 38.7,
+        depLon: -9.1,
+        arrLat: 38.8,
+        arrLon: -9.4,
+        arrStationName: "Cascais",
+        departureTime: new Date("2025-05-06T09:00:00Z"),
+      },
+    });
+    const result = await resyncLinkedTrip(anna.id, full.trip.id);
+    expect(result.withheld).toBe(1);
+    expect(await prisma.busJourney.count({ where: { tripId: memberTrip.id } })).toBe(0);
+  });
+
+  it("a twin merge onto a key another entry of the trip already holds is refused", async () => {
+    const { full, memberTrip, groupId } = await sharedPair(anna, ben);
+    await prisma.lodgingStay.deleteMany({ where: { tripId: memberTrip.id } });
+    const house = await prisma.lodging.create({
+      data: { userId: ben.id, name: "Hotel Avenida Palace", city: "Lisboa", country: "PT" },
+    });
+    const own = await prisma.lodgingStay.create({
+      data: {
+        userId: ben.id,
+        tripId: memberTrip.id,
+        lodgingId: house.id,
+        checkIn: day("2025-05-01"),
+        checkOut: day("2025-05-04"),
+        checkInDate: day("2025-05-01"),
+        checkOutDate: day("2025-05-04"),
+        stayZone: "Europe/Lisbon",
+      },
+    });
+    await resyncLinkedTrip(anna.id, full.trip.id);
+    const notice = await prisma.shareNotice.findFirstOrThrow({
+      where: { userId: ben.id, kind: "created", entityType: "lodgingStay" },
+    });
+    // A different stay of the group holds the proposed key (a peer could have chosen it).
+    const carl = await makeAccount("carl-twin");
+    const carlsTrip = await prisma.trip.create({
+      data: { userId: carl.id, name: "Lissabon", shareGroupId: groupId },
+    });
+    const other = await prisma.lodging.create({
+      data: { userId: carl.id, name: "Pousada Óbidos", city: "Óbidos", country: "PT" },
+    });
+    await prisma.lodgingStay.create({
+      data: {
+        userId: carl.id,
+        tripId: carlsTrip.id,
+        lodgingId: other.id,
+        checkIn: day("2025-05-06"),
+        checkOut: day("2025-05-07"),
+        checkInDate: day("2025-05-06"),
+        checkOutDate: day("2025-05-07"),
+        stayZone: "Europe/Lisbon",
+        shareKey: notice.entityKey,
+      },
+    });
+    await expect(resolveDuplicate(ben.id, notice.id, "link")).rejects.toMatchObject({
+      code: "SHARE_TWIN_KEY_TAKEN",
+    });
+    expect((await prisma.lodgingStay.findUniqueOrThrow({ where: { id: own.id } })).shareKey).toBe(
+      null
+    );
+  });
 });

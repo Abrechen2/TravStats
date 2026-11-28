@@ -187,7 +187,9 @@
     "resyncDone": "Fetched: {{copied}} here, {{sent}} sent, {{requested}} requested. To merge: {{proposed}}.",
     "resyncNothing": "Nothing missing — both sides hold the same entries.",
     "resyncUnreachable": "{{name}} could not be reached; what is missing there follows on the next try.",
-    "resyncUnsupported": "{{name}}'s server cannot fetch missing entries yet."
+    "resyncUnsupported": "{{name}}'s server cannot fetch missing entries yet.",
+    "resyncWithheld_one": "1 entry not sent: not held there, or brought in by someone without consent.",
+    "resyncWithheld_other": "{{count}} entries not sent: not held there, or brought in by someone without consent."
   },
   "errors": {
     "userNotFound": "There is no account with that username on this server.",
@@ -210,7 +212,8 @@
     "conflictStale": "Your entry has changed since this conflict.",
     "conflictStaleFields": "Changed since this conflict: {{fields}}. Check the entry and decide again.",
     "notHomeLocal": "This trip comes from another server. Further people are invited from there – ask the person you share it with, on the trip page.",
-    "tripInOtherGroup": "That trip of the other person is already shared with someone else."
+    "tripInOtherGroup": "That trip of the other person is already shared with someone else.",
+    "twinKeyTaken": "Not merged: another entry of this trip is already linked to it."
   },
   "shareDialog": {
     "title": "Share trip with {{name}}",

@@ -23,7 +23,6 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS } from "./adapters";
 import { copyInto, joinedMeta } from "./copyInto";
 import { requireTripFederation } from "./federation/access";
-import type { ChangeAuthor } from "./federation/outbound";
 import { peerSupports } from "./federation/peerFeatures";
 import {
   fetchShareKeys,
@@ -33,7 +32,8 @@ import {
   type PeerAddress,
 } from "./federation/resyncKeys";
 import { heldKeys, keyedRowsOnTrip } from "./keyOps";
-import { receivingMembers, receivingRemotes, type MemberTrip } from "./members";
+import { receivingRemotes, type MemberTrip } from "./members";
+import { mayReceive, recordedAuthor } from "./resyncAuthor";
 import { SHARE_TX_TIMEOUT_MS, noticeMeta, recordEntryNotice } from "./propagate";
 import { proposeTwin } from "./resyncTwins";
 import { SHARE_ENTITIES, type ShareEntity } from "./shareTypes";
@@ -59,26 +59,29 @@ export interface ResyncResult {
   copied: number;
   /** Twins proposed for linking instead of copied. */
   proposed: number;
+  /** Entries on this server not copied: no recorded author, or the author's consent does not reach. */
+  withheld: number;
   remote: RemoteResync[];
 }
 
 interface LocalTally {
   copied: number;
   proposed: number;
+  withheld: number;
 }
 
 /**
  * Copy into `to` the keyed entries of `from` it lacks, in registry order (stops last: they resolve
- * what they wrap by key). `author` is named on the notices.
+ * what they wrap by key). Each entry goes only where its recorded author's consents reach
+ * (`mayReceive`), named on the notice as that author; an entry nobody is recorded for is withheld.
  */
 async function copyMissingInto(
   tx: DbTransaction,
   groupId: string,
   from: MemberTrip,
-  to: MemberTrip,
-  author: ChangeAuthor & { kind: "user" }
+  to: MemberTrip
 ): Promise<LocalTally> {
-  const tally: LocalTally = { copied: 0, proposed: 0 };
+  const tally: LocalTally = { copied: 0, proposed: 0, withheld: 0 };
   for (const entity of SHARE_ENTITIES) {
     const rows = await keyedRowsOnTrip(tx, entity, from.userId, from.id);
     if (rows.length === 0) continue;
@@ -95,6 +98,11 @@ async function copyMissingInto(
       (s) => s.shareKey && !s.excluded
     );
     for (const source of sources) {
+      const author = await recordedAuthor(tx, groupId, source.shareKey as string);
+      if (!author || !(await mayReceive(tx, groupId, author, to))) {
+        tally.withheld += 1;
+        continue;
+      }
       const twin = await proposeTwin(tx, entity, source, to, groupId, author);
       if (twin.kind === "proposed") tally.proposed += 1;
       if (twin.kind !== "none") continue;
@@ -103,7 +111,7 @@ async function copyMissingInto(
       await recordEntryNotice(tx, {
         recipient: to,
         groupId,
-        actorId: author.id,
+        ...(author.kind === "user" ? { actorId: author.id } : { author }),
         kind: "created",
         entity,
         shareKey: source.shareKey as string,
@@ -116,24 +124,26 @@ async function copyMissingInto(
   return tally;
 }
 
-/** This server's half: the caller's trip and every local member trip of the group, both ways. */
+/**
+ * This server's half: between the caller's trip and every other local trip of the group, both
+ * ways. Who may receive what is decided per entry by its author (`copyMissingInto`), not by who
+ * holds it or who asked.
+ */
 async function resyncLocal(tx: DbTransaction, userId: string, me: MemberTrip, groupId: string) {
-  const total: LocalTally = { copied: 0, proposed: 0 };
+  const total: LocalTally = { copied: 0, proposed: 0, withheld: 0 };
   const add = (t: LocalTally) => {
     total.copied += t.copied;
     total.proposed += t.proposed;
+    total.withheld += t.withheld;
   };
-  for (const member of await receivingMembers(tx, groupId, userId))
-    add(await copyMissingInto(tx, groupId, me, member, { kind: "user", id: userId }));
   const others = await tx.trip.findMany({
     where: { shareGroupId: groupId, NOT: { userId }, user: { isActive: true } },
     select: { id: true, userId: true },
     orderBy: { createdAt: "asc" },
   });
   for (const other of others) {
-    const reached = await receivingMembers(tx, groupId, other.userId);
-    if (!reached.some((m) => m.id === me.id)) continue;
-    add(await copyMissingInto(tx, groupId, other, me, { kind: "user", id: other.userId }));
+    add(await copyMissingInto(tx, groupId, me, other));
+    add(await copyMissingInto(tx, groupId, other, me));
   }
   return total;
 }

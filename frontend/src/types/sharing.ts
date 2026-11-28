@@ -95,6 +95,8 @@ export interface ResyncResult {
   tripId: string;
   copied: number;
   proposed: number;
+  /** Not copied on this server: no recorded author, or the author's consent does not reach. */
+  withheld: number;
   remote: {
     origin: string;
     displayName: string;

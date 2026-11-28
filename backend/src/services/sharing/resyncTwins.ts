@@ -16,14 +16,20 @@
  * swap the keys and leave the pair unlinked again.
  */
 import type { DbTransaction } from "../../db";
+import { AppError } from "../../middleware/errorHandler";
 import type { Prisma } from "../../prisma";
+import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS, type SharedRow } from "./adapters";
+import { DERIVE } from "./deriveCopy";
 import type { ChangeAuthor } from "./federation/outbound";
+import { queueResend } from "./federation/resyncKeys";
+import { fromWireEntries } from "./federation/wire/decode";
 import { toWireEntries } from "./federation/wire/encode";
-import { shareableIdsOnTrip } from "./keyOps";
+import { wireEntrySchema, type WireEntry } from "./federation/wire/shapes";
+import { heldKeys, keyedDelegate, shareableIdsOnTrip } from "./keyOps";
 import { likelyDuplicate } from "./linkDuplicates";
 import { isSameEntry } from "./linkMatch";
-import type { MemberTrip } from "./members";
+import { receivingRemotes, type MemberTrip } from "./members";
 import { noticeMeta, recordEntryNotice } from "./propagate";
 import type { ShareEntity } from "./shareTypes";
 
@@ -110,3 +116,123 @@ export async function proposeTwin(
   });
   return { kind: "proposed", noticeId };
 }
+
+const unavailable = (message: string) => new AppError(message, 409, "SHARE_UNDO_UNAVAILABLE");
+
+/** The twin notice's own fields, as `duplicateNotice.ts` parsed them. */
+interface TwinDuplicate {
+  entryId: string;
+  tripId: string;
+}
+
+/**
+ * Answer a resync's twin notice. The reader holds the same entry on the shared trip under another
+ * key (or none).
+ * - `link`: only the reader's own row takes the incoming key — the smaller of the two, so both
+ *   sides end on one — and only when no row of the group here holds that key yet (a peer chose
+ *   it). Every server of the group is then sent the row under the new key (`resend`, gated by the
+ *   recorded author): a copy there under the old key meets it as a twin of its own and is proposed
+ *   for linking the same way. Nothing is copied and no fact is written.
+ * - `keep`: the sender's entry is copied after all, from the wire form the notice stored — a new
+ *   row, never a join with the reader's own (that would be "link" without asking).
+ */
+export async function resolveTwin(
+  tx: DbTransaction,
+  userId: string,
+  notice: { groupId: string | null; entityKey: string | null; after: Prisma.JsonValue },
+  entity: ShareEntity,
+  choice: "link" | "keep",
+  dup: TwinDuplicate
+): Promise<{ resolved: "linked" | "kept"; entryId: string }> {
+  const key = notice.entityKey;
+  const groupId = notice.groupId;
+  if (!key || !groupId) throw unavailable("This notice names no possible duplicate");
+  const tripId = dup.tripId;
+  const trip = await tx.trip.findFirst({
+    where: { id: tripId, userId, shareGroupId: groupId },
+    select: { id: true },
+  });
+  if (!trip) throw unavailable("The trip is no longer shared");
+  if (choice === "keep") {
+    // Arrived meanwhile (a later resend or change): nothing to copy twice.
+    const held = await heldKeys(tx, entity, userId, tripId, [key]);
+    const id = held.get(key) ?? (await keepTwin(tx, userId, notice, entity, tripId));
+    return { resolved: "kept", entryId: id };
+  }
+  const delegate = keyedDelegate(tx, entity);
+  const [own] = await delegate.findMany({
+    where: { id: dup.entryId, tripId, ...(entity === "stop" ? {} : { userId }) },
+    select: { id: true, shareKey: true },
+  });
+  if (!own) throw new AppError("Your own entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
+  if (own.shareKey && own.shareKey < key)
+    throw unavailable("Your entry keeps its key; the other side links it");
+  // The incoming key may have been chosen by a peer: never merge onto a key another row here
+  // already holds — in the group's trips or the reader's own — unless that row IS this entry (the
+  // sender's original or a copy of it). Only the reader's own row is ever re-keyed.
+  const source = await twinSource(tx, notice);
+  const members = await tx.trip.findMany({
+    where: { shareGroupId: groupId },
+    select: { id: true },
+  });
+  const holders = await delegate.findMany({
+    where: {
+      shareKey: key,
+      id: { not: own.id },
+      OR: [
+        { tripId: { in: members.map((m) => m.id) } },
+        ...(entity === "stop" ? [] : [{ userId }]),
+      ],
+    },
+    select: { id: true, shareKey: true },
+  });
+  const loaded =
+    holders.length > 0
+      ? await ADAPTERS[entity].load(
+          tx,
+          holders.map((h) => h.id)
+        )
+      : [];
+  const foreign = loaded.filter((r) => !sameAs(entity, source, r));
+  if (foreign.length > 0 || loaded.length !== holders.length)
+    throw new AppError(
+      "Another entry of this shared trip already holds that key",
+      409,
+      "SHARE_TWIN_KEY_TAKEN"
+    );
+  const mine = loaded.find((r) => r.userId === userId);
+  if (mine) return { resolved: "linked", entryId: mine.id };
+  await delegate.update({ where: { id: own.id }, data: { shareKey: key } });
+  // Sent on through the consent-gated resend: each server meets it as a twin of its copy (if any)
+  // and asks its own person; `queueResend` sends only what the record lets this side vouch for.
+  for (const member of await receivingRemotes(tx, groupId, userId, { queueable: true }))
+    await queueResend(tx, member, groupId, userId, [{ entity, id: own.id }]);
+  return { resolved: "linked", entryId: own.id };
+}
+
+async function keepTwin(
+  tx: DbTransaction,
+  userId: string,
+  notice: { after: Prisma.JsonValue },
+  entity: ShareEntity,
+  tripId: string
+): Promise<string> {
+  const row = await twinSource(tx, notice);
+  const id = await ADAPTERS[entity].createCopy(tx, row, userId, tripId);
+  await DERIVE[entity](tx, id, userId);
+  await restatusTrips([tripId], tx);
+  return id;
+}
+
+/** The sender's entry the notice stored, read back through the wire's own codecs. */
+async function twinSource(tx: DbTransaction, notice: { after: Prisma.JsonValue }) {
+  const stored = wireEntrySchema.safeParse((notice.after as Prisma.JsonObject).twinSource);
+  if (!stored.success) throw unavailable("This notice carries no entry to copy");
+  const [{ row }] = await fromWireEntries(tx, [stored.data as WireEntry]);
+  return row;
+}
+
+/** Whether `row` is the same entry as `source`, by the link's rules. */
+const sameAs = (entity: ShareEntity, source: SharedRow, row: SharedRow): boolean =>
+  isSameEntry(entity, source.facts, row.facts) ||
+  !!likelyDuplicate({ entity, row: source }, [{ entity, row }]);
