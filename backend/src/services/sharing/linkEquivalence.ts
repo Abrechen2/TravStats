@@ -3,6 +3,7 @@ import { zoneOf } from "../../shared/time/zoneOf";
 import { offsetMsAt } from "../../shared/time/zonedParts";
 import type { ShareEntity } from "./adapters";
 import { sameFact, type FactRecord } from "./factValues";
+import { isHouseFact, sameHouse } from "./houseEquivalence";
 
 /**
  * When two copies only LOOK different (the real link between two servers, 2026-11-28). The fact
@@ -177,6 +178,8 @@ export function formOnlyDifferences(
   there: FactRecord
 ): Set<string> {
   const out = equalPrecisions(entity, here, there);
+  // The same house geocoded on two servers (rc.52): metres apart, a qualified city, a gap.
+  for (const f of fields) if (isHouseFact(entity, f) && sameHouse(here[f], there[f])) out.add(f);
   for (const f of LINE_FACTS[entity] ?? [])
     if (fields.includes(f) && sameLines(here[f], there[f])) out.add(f);
   if (entity === "cruise" && fields.includes("legs") && sameLegs(here.legs, there.legs))

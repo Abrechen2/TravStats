@@ -17,6 +17,7 @@ import { Button } from "../ui";
 import InlineError from "../ui/InlineError";
 import OneSidedList from "./OneSidedList";
 import { defaultFieldChoice, formatLinkValue, linkFieldLabel } from "./linkValues";
+import { distinctPair } from "./noticeValues";
 import { dateLocaleForLanguage } from "../../lib/units";
 
 const NS = "sharing:link";
@@ -247,15 +248,20 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
                             const picked =
                               choices[m.ref]?.[c.field] ?? defaultFieldChoice(decision, c);
                             const label = linkFieldLabel(c.field, t);
+                            const [hereText, thereText] = distinctPair(
+                              c.display.here,
+                              c.display.there,
+                              (v, exact) => formatLinkValue(v, locale, t, exact)
+                            );
                             return (
                               <tr key={c.field} data-testid={`link-field-${m.ref}-${c.field}`}>
                                 <td>{label}</td>
                                 <td>
-                                  {formatLinkValue(c.display.here, locale, t)}
+                                  {hereText}
                                   {c.better === "here" && ` · ${t(`${NS}.better`)}`}
                                 </td>
                                 <td>
-                                  {formatLinkValue(c.display.there, locale, t)}
+                                  {thereText}
                                   {c.better === "there" && ` · ${t(`${NS}.better`)}`}
                                 </td>
                                 <td>

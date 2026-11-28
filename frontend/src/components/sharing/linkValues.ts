@@ -16,7 +16,12 @@ const NS = "sharing:link";
  * DE/EN label — a group (`geometry`, `checkIn`) by the link's own label, since a house's
  * `sharing:fields.lodging` is a list of labels, not one.
  */
-export function formatLinkValue(value: LinkValue, locale: string, t: Translate): string {
+export function formatLinkValue(
+  value: LinkValue,
+  locale: string,
+  t: Translate,
+  exact = false
+): string {
   if (value.kind === "line") {
     if (value.quality === "none") return t(`${NS}.line.none`);
     const quality = t(`${NS}.line.${value.quality}`);
@@ -24,7 +29,7 @@ export function formatLinkValue(value: LinkValue, locale: string, t: Translate):
       return t(`${NS}.line.lines`, { quality, count: value.lines, points: value.points });
     return t(`${NS}.line.single`, { quality, points: value.points });
   }
-  return formatShareValue(value, locale, t);
+  return formatShareValue(value, locale, t, exact);
 }
 
 /** The label of a differing field or group. */

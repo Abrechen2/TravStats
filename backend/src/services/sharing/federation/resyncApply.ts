@@ -22,6 +22,7 @@ import { ADAPTERS, type SharedRow } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
 import { DERIVE } from "../deriveCopy";
 import { jsonSubset, sameFact } from "../factValues";
+import { equivalentFact } from "../houseEquivalence";
 import { heldKeys } from "../keyOps";
 import type { MemberTrip } from "../members";
 import { supersedeSatisfied } from "../pendingSupersede";
@@ -191,7 +192,10 @@ async function refreshHeld(
   const [copy] = await adapter.load(tx, [found.id]);
   if (!copy) return;
   const keys = Object.keys(incoming.facts).filter((k) => k !== "status");
-  const differing = keys.filter((k) => !sameFact(copy.facts[k], incoming.facts[k]));
+  // The same house geocoded on two servers is no difference (rc.52), and no conflict.
+  const differing = keys.filter(
+    (k) => !equivalentFact(entity, k, copy.facts[k], incoming.facts[k])
+  );
   const equal = keys.filter((k) => !differing.includes(k));
   await settleConflicts(tx, recipient.userId, groupId, key, equal);
   await forgetWithheld(tx, groupId, recipient.userId, key, equal);
