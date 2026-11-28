@@ -196,10 +196,10 @@ Remove from the main path: the section strip as landing (sections stay reachable
    was added on does it get `pinnedDay` = that day; the days in between stay "noch offen" (the
    schedule already reports the gap). When the gap is filled later and the place would land on its
    pinned day anyway, the pin is released. Adding on the first open day therefore never pins.
-2. **Trip type.** Slice 1 derives it from the state (`vehicle` set → motorhome/car; first night
-   `onboard` → cruise; first journey `flight` or a hotel night → flight + hotel; `shape: stay` →
-   other). An additive `tripType` field is requested from `travstats-coordinator` by message; until it
-   lands the derivation is the only source.
+2. **Trip type.** Stored in `PlanState.tripType` (coordinator, `feat/travplan-triptype` @ 8a70d3b38,
+   ships with rc.52; set on create and via `settings`). Old plans read null; for them the type is
+   derived from the state (`vehicle` set → motorhome; first night `onboard` → cruise; first journey
+   `flight` or a hotel night → flight + hotel; otherwise other).
 3. **Existing plans and `shape: stay`.** The days screen is the landing view for every plan, old and
    new. A stay plan shows its days with the destination as the night; "+ Übernachtung" turns it into a
    route plan (the existing `route_settings` operation), visible and undoable.
