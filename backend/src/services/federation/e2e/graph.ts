@@ -256,6 +256,8 @@ export const NON_TRAVEL_RELATIONS = [
   "shareGroupsCreated",
   "shareNotices",
   "shareNoticesActed",
+  // rc.52: other members' changes held for this person's confirmation.
+  "sharePendingItems",
   "tripSuggestionAnswers",
   "dataQualityFlags",
   "dawarichStayScan",

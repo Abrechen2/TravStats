@@ -154,6 +154,7 @@ describe("cross-purpose over the wire", () => {
         "ferry-manual-scope",
         "offer-preview-paged",
         "offer-preview-lines-omitted",
+        "share-resync",
       ],
     });
   });

@@ -417,6 +417,10 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   trip_share_roster_entries: excluded(FEDERATION),
   trip_share_roster_consents: excluded(FEDERATION),
   trip_share_withheld: excluded(FEDERATION),
+  // Other members' changes held for this account's confirmation (rc.52): bound to a share group,
+  // which does not move; a restored account is no member of it.
+  share_pending_items: excluded(OTHER_ACCOUNTS),
+  share_pending_changes: excluded(OTHER_ACCOUNTS),
   travtrack_share_snapshots: excluded("recipient-facing share snapshot, built again on request"),
   travtrack_share_past_flights: excluded("part of a share snapshot"),
   travtrack_share_past_homes: excluded("part of a share snapshot"),

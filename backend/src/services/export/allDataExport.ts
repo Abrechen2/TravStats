@@ -296,6 +296,8 @@ export const EXPORT_EXCLUDED_USER_RELATIONS: Record<string, string> = {
     "delivery bookkeeping (which reminder already went out); a restored account re-derives it from its entries",
   tripShareRosterConsents:
     "answers to people on other servers on a shared trip, bound to that group; asked again on the next share",
+  sharePendingItems:
+    "other members' changes to a shared trip held for this account's confirmation, bound to that group; the entries themselves are exported",
   tripShareWithheld:
     "changes a shared trip's home sent that were held back pending a consent, bound to that group; caught up by the next resync",
   leaderboardBoards: "private leaderboard groups of consented people",
