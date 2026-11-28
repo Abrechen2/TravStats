@@ -359,9 +359,10 @@ export function serveEntries(origin: string, message: EntriesMessage): Promise<T
         for (const { row } of ofType) {
           if (held.has(row.shareKey as string)) continue;
           const copy = await copyInto(tx, entity, row, recipient);
-          // A copy of something the recipient holds on another trip is told, never silent.
-          if (copy?.duplicateOf)
-            await noticePossibleDuplicate(tx, group.id, entity as ShareEntity, recipient, copy);
+          // A join is recorded (so "delete yours too" keeps it), and a copy of something the
+          // recipient holds on another trip is told, never silent.
+          if (copy?.joined || copy?.duplicateOf)
+            await noticeJoinOrDuplicate(tx, group.id, entity as ShareEntity, recipient, copy);
         }
       }
       await restatusTrips([recipient.tripId], tx);
@@ -369,8 +370,8 @@ export function serveEntries(origin: string, message: EntriesMessage): Promise<T
   });
 }
 
-/** The "possibly a duplicate" notice for a copy delivered with an accepted trip. */
-async function noticePossibleDuplicate(
+/** The notice for a joined own entry, or a possible duplicate, delivered with an accepted trip. */
+async function noticeJoinOrDuplicate(
   tx: DbTransaction,
   groupId: string,
   entity: ShareEntity,

@@ -5,14 +5,15 @@ import type { Prisma } from "../../prisma";
 import { shareEntityTypeSchema } from "../../schemas/sharing";
 import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS } from "./adapters";
+import { DERIVE } from "./deriveCopy";
 import { keyedDelegate } from "./keyOps";
 import { SHARE_TX_TIMEOUT_MS } from "./propagate";
 
 /**
  * "Possibly a duplicate" (2026-11-28): a share copied an entry the reader also holds on another
  * trip of theirs, because an own entry on another trip is no longer moved. The notice offers:
- * - `link`: the two become one keyed row. The reader's own row (their seat, their notes) takes
- *   the key and is filed on the shared trip; the fresh copy goes. The notice then reads like a
+ * - `link`: the two become one keyed row. The reader's own row takes the key and the shared
+ *   facts (keeping their seat, their notes) and is filed on the shared trip; the copy goes. The notice then reads like a
  *   move-in (`movedFrom`), so undo, leaving and deleting the trip send it back to where it was,
  *   and "delete your copy too" never deletes it;
  * - `keep`: both stay; the notice only records the answer.
@@ -61,9 +62,10 @@ export async function resolveDuplicate(
       }
 
       const delegate = keyedDelegate(tx, entity.data);
+      const adapter = ADAPTERS[entity.data];
       const copy =
         notice.entityKey && notice.groupId
-          ? (await ADAPTERS[entity.data].copiesOf(tx, notice.entityKey, notice.groupId)).find(
+          ? (await adapter.copiesOf(tx, notice.entityKey, notice.groupId)).find(
               (r) => r.userId === userId && r.id === parsed.data.entryId
             )
           : undefined;
@@ -74,13 +76,19 @@ export async function resolveDuplicate(
         select: { id: true },
       });
       if (!own) throw new AppError("Your own entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
-      // Not propagated: the shared facts stay what they were; only which of the reader's rows
-      // carries the key changes. The copy goes first, so the key is never held twice.
-      await ADAPTERS[entity.data].remove(tx, copy.id);
+      const [ownRow] = await adapter.load(tx, [own.id]);
+      // Moved since the notice: linking would record the wrong trip to send it back to.
+      if (ownRow.tripId !== dup.tripId) throw unavailable("Your own entry has moved since");
+      // Not propagated: the shared facts stay what the copy held — they are written onto the own
+      // row, so nothing received since the notice is lost; its private fields stay. The copy goes
+      // first, so the key is never held twice.
+      await adapter.remove(tx, copy.id);
+      await adapter.apply(tx, ownRow, copy.facts, Object.keys(copy.facts));
       await delegate.update({
         where: { id: own.id },
         data: { shareKey: notice.entityKey, tripId: copy.tripId },
       });
+      await DERIVE[entity.data](tx, own.id, userId);
       await answered("linked", {
         entryId: own.id,
         joined: true,

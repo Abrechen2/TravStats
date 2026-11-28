@@ -580,4 +580,33 @@ describe("sharing — the recipient's own entry on another trip is never moved",
       .after as { possibleDuplicate: { resolved: string } };
     expect(after.possibleDuplicate.resolved).toBe("kept");
   });
+
+  it("'delete yours too' keeps an unfiled crossing Ben logged after the group existed and a later share joined", async () => {
+    const carl = await makeAccount("carl-move");
+    const annasTrip = await prisma.trip.create({ data: { userId: anna.id, name: "Fjorde" } });
+    const annas = await crossingFor(anna.id, annasTrip.id);
+    await shareTrip(anna.id, annasTrip.id, (await linkWithConsent(anna, carl)).id);
+    const bens = await prisma.ferryJourney.update({
+      where: { id: (await crossingFor(ben.id, annasTrip.id)).id },
+      data: { tripId: null, userId: ben.id },
+    });
+    await linkWithConsent(carl, ben);
+    await shareTrip(anna.id, annasTrip.id, (await linkWithConsent(anna, ben)).id);
+    expect(
+      (await prisma.ferryJourney.findUniqueOrThrow({ where: { id: bens.id } })).shareKey
+    ).not.toBeNull();
+
+    await prisma.$transaction(async (tx) => {
+      const snapshot = await shareSnapshot(tx, "ferry", annas.id);
+      await tx.ferryJourney.delete({ where: { id: annas.id } });
+      await propagateDelete(tx, anna.id, snapshot);
+    });
+    const deleted = await prisma.shareNotice.findFirstOrThrow({
+      where: { userId: ben.id, kind: "deleted", entityType: "ferry" },
+    });
+    expect(await deleteOwnCopy(ben.id, deleted.id)).toMatchObject({ deleted: false, kept: true });
+    expect(await prisma.ferryJourney.findUniqueOrThrow({ where: { id: bens.id } })).toMatchObject({
+      shareKey: null,
+    });
+  });
 });
