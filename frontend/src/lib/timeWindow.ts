@@ -20,7 +20,8 @@ export interface TimeWindow {
 export type DatedRange = readonly [start: string | null | undefined, end?: string | null];
 
 const DAY_MS = 86_400_000;
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** A bare day, or the midnight-UTC instant a day serialises to (`toISOString()` of a date). */
+const WHOLE_DAY = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?Z)?$/;
 
 const parse = (iso: string | null | undefined): number | null => {
   if (!iso) return null;
@@ -28,10 +29,10 @@ const parse = (iso: string | null | undefined): number | null => {
   return Number.isFinite(t) ? t : null;
 };
 
-/** A bare day as an END covers the whole day (a check-out on the window's last day counts). */
+/** A day (bare or midnight-UTC) as an END covers the whole day (a check-out on the window's last day counts). */
 const parseEnd = (iso: string | null | undefined): number | null => {
   const t = parse(iso);
-  return t !== null && iso && DATE_ONLY.test(iso) ? t + DAY_MS - 1 : t;
+  return t !== null && iso && WHOLE_DAY.test(iso) ? t + DAY_MS - 1 : t;
 };
 
 /**
@@ -49,7 +50,8 @@ export function isInTimeWindow(
   if (window === null) return true;
   const s = parse(start);
   if (s === null) return false;
-  const e = Math.max(s, parseEnd(end) ?? s);
+  // A day-only point (a day tour with no end) occupies its whole day too.
+  const e = Math.max(s, parseEnd(end) ?? parseEnd(start) ?? s);
   return s <= window.to && e >= window.from;
 }
 

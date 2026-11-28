@@ -32,6 +32,13 @@ describe("isInTimeWindow", () => {
     ).toBe(true);
   });
 
+  it("covers the whole day for midnight-UTC instants and day-only points (Codex P2)", () => {
+    const noon = { from: Date.UTC(2005, 5, 3, 12), to: Date.UTC(2005, 5, 4) };
+    expect(isInTimeWindow(noon, "2005-06-01T00:00:00.000Z", "2005-06-03T00:00:00.000Z")).toBe(true);
+    expect(isInTimeWindow(noon, "2005-06-03T00:00:00.000Z", null)).toBe(true);
+    expect(isInTimeWindow(noon, "2005-06-03T08:00:00Z", null)).toBe(false);
+  });
+
   it("hides an entry without a usable date while a window is active", () => {
     expect(isInTimeWindow(y(1998), null)).toBe(false);
     expect(isInTimeWindow(y(1998), undefined, "1998-01-02")).toBe(false);
