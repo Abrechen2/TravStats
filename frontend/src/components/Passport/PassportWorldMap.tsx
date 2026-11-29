@@ -12,6 +12,7 @@ import { formatDayLabel } from "../../lib/format";
 import { shapeCode } from "../../pages/Track/countries/visitedCountries";
 import { countryName } from "./countryName";
 import { EVIDENCE_STATE_TOKEN, type CountryView, type EvidenceState } from "./passportView";
+import { tokens } from "../../theme/tokens";
 
 /**
  * The world map coloured by evidence (passport-weltbilanz): Besucht / Nur
@@ -24,8 +25,12 @@ import { EVIDENCE_STATE_TOKEN, type CountryView, type EvidenceState } from "./pa
 const FILL_LAYER = "passport-countries-fill";
 const STATES: readonly EvidenceState[] = ["visited", "transfer", "review"];
 
-/** A design token's current value; MapLibre cannot read CSS variables. */
-function cssToken(name: string, fallback: string): string {
+/**
+ * A design token's current value; MapLibre cannot read CSS variables. The
+ * fallback is the theme's own dark value, so a missing variable still paints.
+ */
+function cssToken(name: string): string {
+  const fallback = (tokens.color as Record<string, string>)[name] ?? "rgb(128, 128, 128)";
   if (typeof document === "undefined") return fallback;
   const v = getComputedStyle(document.documentElement).getPropertyValue(`--ts-${name}`).trim();
   return v || fallback;
@@ -78,12 +83,12 @@ export default function PassportWorldMap({
 
   const colors = useMemo(
     () => ({
-      visited: cssToken(EVIDENCE_STATE_TOKEN.visited, "#f0a947"),
-      transfer: cssToken(EVIDENCE_STATE_TOKEN.transfer, "#6fa0d6"),
-      review: cssToken(EVIDENCE_STATE_TOKEN.review, "#ee6c61"),
-      none: cssToken("tile", "#1a1f26"),
-      line: cssToken("canvas", "#07090c"),
-      sea: cssToken("surface2", "#101317"),
+      visited: cssToken(EVIDENCE_STATE_TOKEN.visited),
+      transfer: cssToken(EVIDENCE_STATE_TOKEN.transfer),
+      review: cssToken(EVIDENCE_STATE_TOKEN.review),
+      none: cssToken("tile"),
+      line: cssToken("canvas"),
+      sea: cssToken("surface2"),
     }),
     []
   );

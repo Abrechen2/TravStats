@@ -34,8 +34,12 @@ export default function StayCompactHeader({
   const name = nameOverride || row.name || t("trips:dawarichStays.unnamed");
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="stay-compact">
-      <span title={placeCategoryLabel(t, category)} className="inline-flex">
-        <Icon name={placeCategoryIcon(category)} size={18} />
+      <span className="inline-flex">
+        <Icon
+          name={placeCategoryIcon(category)}
+          size={18}
+          label={placeCategoryLabel(t, category)}
+        />
       </span>
       <h3 className="t-heading-sm">{name}</h3>
       <span className="t-caption">{span}</span>
