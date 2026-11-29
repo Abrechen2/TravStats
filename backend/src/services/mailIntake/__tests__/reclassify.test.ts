@@ -20,9 +20,9 @@ describe("re-classifying the pending proposals", () => {
   let userId: string;
   let sourceId: string;
 
-  const candidate = (uid: number, from: string, subject: string) =>
+  const candidate = (uid: number, from: string, subject: string, receivedAt?: Date) =>
     prisma.mailIntakeCandidate.create({
-      data: { sourceId, userId, uidValidity: "1", uid, fromAddress: from, subject },
+      data: { sourceId, userId, uidValidity: "1", uid, fromAddress: from, subject, receivedAt },
     });
 
   const proposal = async (id: string, from: string, subject: string, body: string) => {
@@ -77,6 +77,7 @@ describe("re-classifying the pending proposals", () => {
     ).id;
   });
   afterAll(async () => {
+    await prisma.lodging.deleteMany({ where: { userId } });
     await prisma.mailIntakeMessage.deleteMany({});
     await prisma.document.deleteMany({ where: { userId } });
     await prisma.user.deleteMany({ where: { id: userId } });
@@ -91,6 +92,39 @@ describe("re-classifying the pending proposals", () => {
     const open = await prisma.mailIntakeCandidate.findMany({ where: { status: "open" } });
     expect(open.map((c) => c.subject)).toEqual(["Berge & Meer, Ihre Buchung"]);
     expect(await prisma.mailIntakeCandidate.count()).toBe(3);
+  });
+
+  it("leaves no unclear, non-travel or already entered candidate open after a version bump", async () => {
+    const lodging = await prisma.lodging.create({
+      data: { userId, name: "Hotel Aurora Lakeside", type: "hotel" },
+    });
+    await prisma.lodgingStay.create({
+      data: { userId, lodgingId: lodging.id, checkIn: new Date("2030-10-04T00:00:00Z") },
+    });
+    const received = new Date("2030-09-01T10:00:00Z");
+    await candidate(1, "do-not-reply@getyourguide.com", "Du brauchst unsere App", received);
+    await candidate(2, "buchung@testcentre.example", "MediPrime - Buchungsbestätigung", received);
+    await candidate(
+      3,
+      "noreply@booking.com",
+      "Ihre Buchung ist bestätigt: Hotel Aurora Lakeside",
+      received
+    );
+    await candidate(
+      4,
+      "noreply@booking.com",
+      "Ihre Buchung ist bestätigt: Hotel Borealis",
+      received
+    );
+    await reclassifyPending();
+    const rows = await prisma.mailIntakeCandidate.findMany({ orderBy: { uid: "asc" } });
+    expect(rows.map((r) => [r.status, r.classReason])).toEqual([
+      ["excluded", "unclear"],
+      ["excluded", "not_travel"],
+      ["excluded", "already_present"],
+      ["open", null],
+    ]);
+    await prisma.lodging.deleteMany({ where: { userId } });
   });
 
   it("moves a pending review-request proposal out of the inbox, reversibly, and runs once per version", async () => {

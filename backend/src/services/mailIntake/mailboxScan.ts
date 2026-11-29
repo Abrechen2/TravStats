@@ -33,6 +33,8 @@ import { brandOf, buildRules, judge, type HeaderInfo, type Verdict } from "./pre
 import { loadKnown, matchCandidate, type Known } from "./candidateMatch";
 import { classifyMail, CLASSIFIER_VERSION } from "./classify/classifier";
 import { decideScan } from "./classify/decide";
+import { hasTravelEvidence } from "./classify/travelEvidence";
+import { isPresent, loadPresence, type Presence } from "./candidatePresence";
 import { loadRuleSet, ruleVerdict, type RuleSet } from "./classify/rules";
 import { profileOf } from "./classify/senderProfiles";
 import { recordExcludedCandidate } from "./excludedCandidate";
@@ -281,6 +283,7 @@ async function runScan(
   // The same rules as the live intake; the forwarding allowlist does not count here either.
   const rules = buildRules(source);
   const known = await loadKnown(scan.userId);
+  const presence = await loadPresence(scan.userId);
   const userRules = await loadRuleSet(scan.userId);
   let final: Partial<ScanRow> = {};
   try {
@@ -291,6 +294,7 @@ async function runScan(
         userRules,
         neverNewsletters: source.neverNewsletters,
         known,
+        presence,
         signal,
         report,
         pauseMs,
@@ -313,6 +317,7 @@ interface WalkContext {
   userRules: RuleSet;
   neverNewsletters: boolean;
   known: Known;
+  presence: Presence;
   signal: AbortSignal;
   report: (done: number, total: number) => void;
   pauseMs: number;
@@ -422,7 +427,15 @@ async function judgeHeader(
   const decision =
     rule === "deny"
       ? { action: "exclude" as const, reason: "sender_denied" }
-      : decideScan(classification, { neverNewsletters: ctx.neverNewsletters, profile });
+      : decideScan(classification, {
+          neverNewsletters: ctx.neverNewsletters,
+          travel: hasTravelEvidence({
+            subject: header.subject,
+            from: header.from,
+            kind: verdict.kind,
+          }),
+          present: isPresent(header.subject, header.date, ctx.presence),
+        });
   if (decision.action === "exclude") {
     const wrote = await recordExcludedCandidate({
       sourceId: scan.sourceId,

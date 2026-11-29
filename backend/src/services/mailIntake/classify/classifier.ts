@@ -15,10 +15,10 @@
 import { normalizeText } from "../prefilter";
 import { countCues, findCue, type MailClass } from "./cues";
 import { extractEvidence, isCoherent, type Evidence } from "./evidence";
-import type { SenderProfile } from "./senderProfiles";
+import { isPropertyRelay, type SenderProfile } from "./senderProfiles";
 
 /** Bump when a change to the rules should re-judge stored rows (`reclassify.ts`). */
-export const CLASSIFIER_VERSION = 1;
+export const CLASSIFIER_VERSION = 2;
 
 export interface BulkHeaders {
   listUnsubscribe?: boolean;
@@ -128,11 +128,27 @@ function subjectClass(subjectN: string): SubjectClass {
   if (findCue("newsletter", subjectN)) {
     return { mailClass: "marketing", signal: "subject:newsletter", strong: true };
   }
+  if (findCue("accountStrong", subjectN)) {
+    return { mailClass: "account_notice", signal: "subject:account", strong: true };
+  }
+  if (findCue("payment", subjectN)) {
+    return { mailClass: "payment_receipt", signal: "subject:payment", strong: true };
+  }
   if (findCue("cancellation", subjectN)) {
     return { mailClass: "booking_cancellation", signal: "subject:cancellation", strong: true };
   }
+  // Before the change cues: "Ihr Sitzplatz hat sich geändert" is a detail of the day.
+  if (findCue("dayOfTravel", subjectN)) {
+    return { mailClass: "pre_arrival", signal: "subject:day_of_travel", strong: true };
+  }
   if (findCue("change", subjectN)) {
     return { mailClass: "booking_change", signal: "subject:change", strong: true };
+  }
+  if (findCue("upsell", subjectN)) {
+    return { mailClass: "marketing", signal: "subject:upsell", strong: true };
+  }
+  if (findCue("reviewStrong", subjectN)) {
+    return { mailClass: "review_request", signal: "subject:review", strong: true };
   }
   if (findCue("strongConfirmation", subjectN)) {
     return { mailClass: "booking_confirmation", signal: "subject:confirmation", strong: true };
@@ -172,6 +188,8 @@ function exclusionReason(mailClass: MailClass, signals: string[]): string | null
       return "review_request";
     case "pre_arrival":
       return "pre_arrival";
+    case "payment_receipt":
+      return "payment_receipt";
     case "loyalty_statement":
       return "loyalty";
     case "account_notice":
@@ -193,6 +211,12 @@ export function classifyMail(input: ClassifyInput): Classification {
   const fromSubject = subjectClass(subjectN);
   let mailClass: MailClass = fromSubject?.mailClass ?? "other";
   if (fromSubject) signals.push(fromSubject.signal);
+  // A property writing through a platform's relay ("Ruhetag …", the hotel's name alone) is a
+  // message about a stay, not a booking of its own.
+  if (!fromSubject && isPropertyRelay(input.from)) {
+    mailClass = "account_notice";
+    signals.push("sender:property_message");
+  }
 
   const bodyStrong = !!bodyN && !!findCue("strongConfirmation", bodyN);
   if (!fromSubject && bodyStrong) {

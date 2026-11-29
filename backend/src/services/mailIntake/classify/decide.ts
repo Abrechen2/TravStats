@@ -17,7 +17,6 @@
  * excludes what the headers already show to be something else.
  */
 import type { Classification } from "./classifier";
-import type { SenderProfile } from "./senderProfiles";
 
 export type LiveAction = "propose" | "propose_update" | "attach" | "exclude" | "parse";
 
@@ -45,6 +44,10 @@ export function decideLive(
       return opts.matched
         ? { action: "attach", reason: "attached" }
         : { action: "exclude", reason: "pre_arrival" };
+    case "payment_receipt":
+      return opts.matched
+        ? { action: "attach", reason: "attached" }
+        : { action: "exclude", reason: "payment_receipt" };
     case "marketing":
       // "Nie Newsletter" off: the parser decides, as before the classifier existed.
       return opts.neverNewsletters
@@ -61,25 +64,41 @@ export function decideLive(
 
 export type ScanAction = "candidate" | "exclude";
 
+export interface ScanDecisionInput {
+  neverNewsletters: boolean;
+  /** Whether the subject, the sender's domain or the travel catalogue names travel at all. */
+  travel: boolean;
+  /** Whether the flight or stay the subject names is already entered (`candidatePresence.ts`). */
+  present?: boolean;
+}
+
+/**
+ * The missing-bookings list holds booking classes only (owner, 2026-11-29). A mail whose
+ * headers name nothing a booking would ("other") is excluded as unclear and waits in the
+ * excluded list, where "doch importieren" brings it back; it is never counted as missing.
+ * A booking class from a sender with no travel evidence is "keine Reisebuchung", and a
+ * confirmation of a flight or stay already entered is "schon eingetragen" — never missing.
+ */
 export function decideScan(
   c: Classification,
-  opts: { neverNewsletters: boolean; profile: SenderProfile }
+  opts: ScanDecisionInput
 ): { action: ScanAction; reason: string | null } {
   switch (c.mailClass) {
     case "booking_confirmation":
     case "booking_change":
     case "booking_cancellation":
+      if (!opts.travel) return { action: "exclude", reason: "not_travel" };
+      // A change or cancellation of a known booking is exactly the mail worth listing.
+      if (opts.present && c.mailClass === "booking_confirmation") {
+        return { action: "exclude", reason: "already_present" };
+      }
       return { action: "candidate", reason: null };
     case "marketing":
       return opts.neverNewsletters
         ? { action: "exclude", reason: c.reason }
         : { action: "candidate", reason: null };
     case "other":
-      // No booking words in the subject: a booking system's plain mail may still be one, a
-      // mixed or advertising sender's is not worth listing.
-      return opts.profile === "transactional" && c.marketingScore === 0
-        ? { action: "candidate", reason: null }
-        : { action: "exclude", reason: "no_confirmation_intent" };
+      return { action: "exclude", reason: "unclear" };
     default:
       return { action: "exclude", reason: c.reason };
   }

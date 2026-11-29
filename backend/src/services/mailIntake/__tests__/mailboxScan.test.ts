@@ -161,10 +161,10 @@ describe("mailbox scan (Postfach durchsuchen)", () => {
 
   it("import downloads exactly one mail, runs the pipeline and sets only $TravStats", async () => {
     box.add({ uid: 1, raw: bookingMail(1) });
-    box.add({ uid: 2, raw: bookingMail(2, "Your boarding pass") });
+    box.add({ uid: 2, raw: bookingMail(2, "Your e-ticket") });
     await scanAll();
     const { items } = await listCandidates(userId);
-    const target = items.find((i) => i.subject === "Your boarding pass")!;
+    const target = items.find((i) => i.subject === "Your e-ticket")!;
 
     const job = await startImport(userId, [target.id], box);
     await settleAllJobs();

@@ -315,7 +315,7 @@ describe("the scan's header-only decision", () => {
     const profile: SenderProfile = profileOf(from, true);
     const c = classifyMail({ from, subject, bulk, profile });
     expect(c.gate).toBe("unknown");
-    return decideScan(c, { neverNewsletters: never, profile });
+    return decideScan(c, { neverNewsletters: never, travel: true });
   };
 
   it("lists a booking-topic mail and excludes what the headers already show to be something else", () => {
@@ -340,9 +340,15 @@ describe("the scan's header-only decision", () => {
     );
   });
 
-  it("a mixed sender's subject without booking words is not listed; a booking system's is", () => {
-    expect(scan("keine-antwort@berge-meer.de", "Hallo").action).toBe("exclude");
-    expect(scan("noreply@lufthansa.com", "LH 400 FRA–JFK").action).toBe("candidate");
+  it("a subject without booking words is never listed as missing, from any sender (unclear)", () => {
+    expect(scan("keine-antwort@berge-meer.de", "Hallo")).toEqual({
+      action: "exclude",
+      reason: "unclear",
+    });
+    expect(scan("noreply@lufthansa.com", "LH 400 FRA–JFK")).toEqual({
+      action: "exclude",
+      reason: "unclear",
+    });
   });
 });
 

@@ -68,3 +68,12 @@ export function profileOf(from: string | null, isBookingSender: boolean): Sender
   }
   return isBookingSender ? "transactional" : "unknown";
 }
+
+/** Relay domains through which a property writes to its guest (booking.com's hotel messages). */
+const PROPERTY_RELAYS = ["property.booking.com"];
+
+/** Whether `from` is a property's message relayed by a booking platform. */
+export function isPropertyRelay(from: string | null): boolean {
+  const domain = from ? domainOf(from.toLowerCase()) : null;
+  return !!domain && PROPERTY_RELAYS.some((r) => domain === r || domain.endsWith(`.${r}`));
+}
