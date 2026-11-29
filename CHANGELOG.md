@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.57.** No new migration. On first start the server sorts the mailbox scan results once more with the sharpened rules; nothing is deleted.
+
+### Fixed
+
+- **The mailbox scan lists only bookings that are really missing.** Bookings already in TravStats (a flight by number or by both airports on the day, a stay by property and check-in) show as "Schon eingetragen"; nothing stays "unklar" in the list; day-of-travel mails (gate, boarding, bag receipt, check-in), upsell offers, payment receipts and property messages are recognised; and confirmations from non-travel senders are set aside as "keine Reisebuchung". New mail is sorted exactly like the scan.
+
 **Upgrading to 2.8.0-rc.56.** One new migration, additive: mail intake rules. On first start the server sorts the pending mail proposals once with the new classifier; nothing is deleted.
 
 ### Changed
