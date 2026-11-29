@@ -42,6 +42,45 @@ const stay = z.object({
         .record(z.string(), z.unknown())
         .optional()
         .describe("The logbook entry that covers the finding (`covered` status)"),
+      explanation: z
+        .object({
+          code: z.string().describe("Dotted lower-camel code, e.g. `stay.stop`, `stay.dwell`"),
+          params: z
+            .record(z.string(), z.union([z.string(), z.number()]))
+            .describe("Scalar parameters the client words the code with (minutes, radiusM, …)"),
+        })
+        .optional()
+        .describe("Why the finding exists, as a code plus parameters (TravTrack findings)"),
+      uncertainties: z
+        .array(z.string())
+        .optional()
+        .describe("Stable codes for what the finding could not establish, e.g. `stopInferred`"),
+      visit: z
+        .object({
+          durationMs: z.number(),
+          observedMs: z.number(),
+          inferredMs: z.number(),
+          gaps: z.number().int(),
+          minimumStopMs: z.number(),
+          distanceM: z.number().nullable().optional(),
+          venue: z
+            .object({
+              name: z.string().nullable().optional(),
+              source: z.string().optional(),
+              osmRef: z.string().nullable().optional(),
+              type: z.string().nullable().optional(),
+              category: z.string().nullable().optional(),
+              isArea: z.boolean().optional(),
+              resolved: z.boolean().optional(),
+              brand: z.unknown().optional(),
+            })
+            .passthrough(),
+          alternatives: z.array(z.unknown()).optional(),
+          lookup: z.object({ geocoder: z.string(), venues: z.string() }).partial().optional(),
+        })
+        .passthrough()
+        .optional()
+        .describe("The stop and the venue chosen (a TravTrack visit finding)"),
       coverUndone: z
         .unknown()
         .optional()

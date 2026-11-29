@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
+import { SOURCE_ERROR_KINDS } from "../../mailIntake/errors";
 import { errorContent } from "./shared";
 
 export const jobSchema = z.object({
@@ -33,6 +34,8 @@ export const jobSchema = z.object({
     "webdavSync.run",
     "travtrack.fileImport",
     "travtrack.dawarichImport",
+    "mailIntake.import",
+    "mailIntake.scan",
   ]),
   status: z.enum(["running", "succeeded", "failed"]),
   startedAt: z.string().datetime(),
@@ -50,7 +53,9 @@ export const jobSchema = z.object({
           "`JOB_FAILED` for an unexpected failure. A backup/restore job names its cause: " +
           "`BACKUP_TOOL_MISSING`, `BACKUP_DISK_FULL`, `BACKUP_PERMISSION_DENIED`, " +
           "`BACKUP_DB_UNREACHABLE`, `BACKUP_TOOL_VERSION_MISMATCH`, else `BACKUP_FAILED` / " +
-          "`RESTORE_FAILED`. Never prose.",
+          "`RESTORE_FAILED`. A `mailIntake.scan` job that could not talk to the mailbox carries " +
+          `the lowercase source-error kind: ${SOURCE_ERROR_KINDS.map((k) => `\`${k}\``).join(", ")}. ` +
+          "Never prose.",
       }),
       status: z.number().int().openapi({
         description: "The HTTP status the same failure would have answered synchronously.",
