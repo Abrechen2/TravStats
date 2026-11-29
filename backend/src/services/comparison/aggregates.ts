@@ -17,7 +17,7 @@ import { comparisonError } from "./errors";
 import { loadCuratedFigures } from "./curatedAggregates";
 import { buildYearlyTotals } from "./yearlyTotals";
 import { cachedYearlyTotals } from "./yearlyTotalsCache";
-import { buildAchievementSection } from "./achievementSection";
+import { buildAchievementSection, buildAchievementTotals } from "./achievementSection";
 
 /**
  * One person's totals under one consent scope (spec §8).
@@ -83,6 +83,12 @@ async function buildTotals(
       wholeAccount && year === null
         ? (await withPurposeVisibility(userId, () => loadPassport(userId))).summary.countries
         : null;
+  // Achievement totals are lifetime only: a year has no badge date to count by (null, not 0).
+  if (allowedKeys.has("achievementsUnlocked") || allowedKeys.has("achievementPoints")) {
+    const totals = year === null ? await buildAchievementTotals(userId, scope) : null;
+    values.achievementsUnlocked = totals?.achievementsUnlocked ?? null;
+    values.achievementPoints = totals?.achievementPoints ?? null;
+  }
   // Curated-list progress: a place-domain figure like `places`, read only when the consent covers it.
   const curated = await withPurposeVisibility(userId, () =>
     domains.includes("poi") ? loadCuratedFigures(userId, year, allowedKeys) : Promise.resolve({})

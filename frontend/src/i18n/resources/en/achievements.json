@@ -86,7 +86,17 @@
     "emptyTitle": "No Leaderboard Yet",
     "emptyMessage": "Be the first to unlock achievements and appear on the leaderboard!",
     "achievementCount": "{{count}} achievements",
-    "points": "Points"
+    "points": "Points",
+    "tabServer": "This server",
+    "tabConnected": "Connected servers",
+    "thisServer": "This server",
+    "loading": "Loading …",
+    "federatedEmpty": "Nobody shares achievements with you yet.",
+    "notSharing_one": "{{count}} connected person does not share achievements",
+    "notSharing_other": "{{count}} connected people do not share achievements",
+    "unreachable_one": "{{count}} server did not answer",
+    "unreachable_other": "{{count}} servers did not answer",
+    "asOf": "as of {{age}}"
   },
   "empty": {
     "title": "No Achievements Found",
