@@ -375,7 +375,8 @@
       "flight_hotel": "Flight + hotel",
       "cruise": "Cruise",
       "other": "Other"
-    }
+    },
+    "until": "End"
   },
   "deletePlan": {
     "open": "Delete plan",
@@ -808,7 +809,7 @@
     "unplanItem": "Put {{title}} back among the ideas",
     "unplan": "Back to ideas",
     "editLeg": "Edit leg {{from}} → {{to}}",
-    "addEntry": "+ Entry",
+    "addEntry": "+ What do we do?",
     "setDates": "Set travel dates",
     "quickStop": "Plan a short stop",
     "quickStopPrompt": "+ Short stop",

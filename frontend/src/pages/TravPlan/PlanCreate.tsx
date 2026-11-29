@@ -87,7 +87,8 @@ export function PlanCreate({
       if (start && !plan.state.stations.length) {
         // Where it starts and where it ends: the days in between are filled on the plan.
         const from = newStation(start, 0),
-          home = newStation(start, 0);
+          // The way home waits on the last day; nights added later go in before it.
+          home = { ...newStation(start, 0), pinnedDay: endDay };
         await write({ type: "upsert", collection: "stations", value: entryRecord(from) });
         await write({ type: "upsert", collection: "stations", value: entryRecord(home) });
       }
@@ -111,7 +112,7 @@ export function PlanCreate({
         </Field>
         <DateRangeField
           fromLabel={t("fields.startDay")}
-          toLabel={t("fields.endDay")}
+          toLabel={t("create.until")}
           from={startDay}
           to={endDay}
           quickPicks={[]}

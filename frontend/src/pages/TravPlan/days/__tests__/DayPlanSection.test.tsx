@@ -48,7 +48,9 @@ describe("DayPlanSection", () => {
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(7);
     expect(screen.getAllByRole("button", { name: "days.night:Kiel" })).toHaveLength(2);
     expect(within(card("2026-05-02")).getByText("days.nightOf:2,2")).toBeInTheDocument();
-    expect(screen.getByText("route.mode.drive: Kiel → Gothenburg")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "days.editLeg:Kiel,Gothenburg" })).toHaveTextContent(
+      "route.mode.drive: Kiel → Gothenburg"
+    );
     expect(within(card("2026-05-07")).getByText("days.home")).toBeInTheDocument();
   });
 

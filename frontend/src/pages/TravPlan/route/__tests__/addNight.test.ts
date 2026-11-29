@@ -67,3 +67,21 @@ describe("addNightOps", () => {
     expect(added(later).pinnedDay).toBe("2026-05-04");
   });
 });
+
+describe("addNightOps and the way home", () => {
+  it("puts a night before the way home, never after it", () => {
+    const base = routeState();
+    const start = base.stations[0];
+    const home = { ...start, id: "home", nights: 0, pinnedDay: "2026-05-10" };
+    const s: PlanState = { ...base, stations: [start, home], stages: [] };
+    const sched = {
+      stations: [
+        { stationId: start.id, arriveDay: "2026-05-01", departDay: "2026-05-03" },
+        { stationId: "home", arriveDay: "2026-05-03", departDay: "2026-05-03" },
+      ],
+      stages: [],
+    } as unknown as RouteSchedule;
+    const ops = addNightOps(s, sched, "2026-05-04", cefalu, 1, "pitch", "2026-05-10");
+    expect(ops).toContainEqual({ type: "move_station", id: added(ops).id, toIndex: 1 });
+  });
+});

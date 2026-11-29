@@ -20,22 +20,19 @@ function LegLine({ leg, ctx, onEdit }: { leg: DayLeg; ctx: PlanCtx; onEdit: () =
     time = formatMinutes(leg.stage.durationMinutes);
   return (
     <li className="flex flex-wrap items-center" style={{ gap: "var(--ts-space-sm)" }}>
-      <span className="t-body">
+      <Button
+        disabled={ctx.busy}
+        aria-label={t("days.editLeg", { from: leg.from.title, to: leg.to.title })}
+        onClick={onEdit}
+      >
         {t("route.mode." + leg.stage.mode)}: {leg.from.title} → {leg.to.title}
-      </span>
+      </Button>
       <span className="t-caption">
         {[km, time].filter(Boolean).join(" · ") || t("days.notMeasured")}
       </span>
       <Pill color={TONE[tone].color} dashed={TONE[tone].dashed}>
         {t("route.tone." + tone)}
       </Pill>
-      <Button
-        disabled={ctx.busy}
-        aria-label={t("days.editLeg", { from: leg.from.title, to: leg.to.title })}
-        onClick={onEdit}
-      >
-        {t("edit")}
-      </Button>
     </li>
   );
 }
@@ -176,21 +173,14 @@ export function DayCard({
               </Button>
             </>
           )}
-        </div>
-        {!last && night && position?.index === 1 && (
-          <div style={{ marginTop: "var(--ts-space-sm)" }}>
+          {!last && night && position?.index === 1 && (
             <NightStepper
               state={ctx.state}
               station={night}
               busy={ctx.busy}
               onWrite={(op) => void ctx.mutate(op)}
             />
-          </div>
-        )}
-        <div
-          className="flex flex-wrap items-center"
-          style={{ gap: "var(--ts-space-sm)", marginTop: "var(--ts-space-md)" }}
-        >
+          )}
           <Button
             disabled={ctx.busy}
             onClick={() =>

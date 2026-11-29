@@ -30,10 +30,10 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
   }
   return (
     <div
-      className="grid grid-cols-1 lg:grid-cols-[11fr_9fr] [--days-map-h:38vh] lg:[--days-map-h:calc(100vh_-_12rem)]"
+      className="grid grid-cols-1 lg:grid-cols-[11fr_9fr] [--days-map-h:38vh] lg:[--days-map-h:calc(100vh_-_7rem)]"
       style={{ gap: "var(--ts-space-lg)" }}
     >
-      <div className="lg:order-2 lg:sticky lg:top-4 lg:self-start">
+      <div className="lg:order-2 lg:sticky lg:top-20 lg:self-start">
         {days.length > 0 &&
           (probeWebGL2() ? (
             <Suspense fallback={<EmptyState kind="pending" title={t("loading")} />}>

@@ -10,7 +10,7 @@ import type {
 } from "../../../lib/api/travplan";
 import { entryRecord } from "../planContext";
 import { insertStop } from "./insertStop";
-import { newStage, newStation } from "./routeModel";
+import { isHome, newStage, newStation } from "./routeModel";
 
 const nightOf = (kind: PlanNight["kind"]): PlanNight =>
   kind === "idea" ? { kind: "idea", candidates: [] } : ({ kind } as PlanNight);
@@ -56,6 +56,8 @@ export function addNightOps(
     if (arrive && arrive <= day) index = i;
   });
 
+  // The way home stays last: a night "after" it goes in before it.
+  if (index === state.stations.length - 1 && isHome(state, state.stations[index])) index -= 1;
   if (index < 0) {
     const stop = shape(newStation(place, 1), true);
     return [

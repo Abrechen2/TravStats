@@ -8,6 +8,8 @@ import type {
   PlanTask,
   RouteSchedule,
 } from "../../../lib/api/travplan";
+import { addDays } from "../../../shared/time";
+import { isHome } from "../route/routeModel";
 
 export interface DayLeg {
   stage: PlanStage;
@@ -33,6 +35,17 @@ export interface DayPlan {
   days: DayRow[];
   /** Stations the schedule cannot place yet, in route order. */
   undated: PlanStation[];
+}
+
+/**
+ * The day a journey is travelled. Normally the day it leaves; a journey to a place pinned to a
+ * later day (a gap before it, or the way home on the last day) is travelled when it arrives, not
+ * the day the last night before it ended.
+ */
+function travelDay(stage: PlanStage, to: PlanStation, departs: string | null): string | null {
+  if (!departs || !to.pinnedDay) return departs;
+  const latest = stage.overnight ? addDays(to.pinnedDay, -1) : to.pinnedDay;
+  return latest > departs ? latest : departs;
 }
 
 const isActive = (i: PlanItem) => i.execution !== "cancelled" && i.execution !== "skipped";
@@ -69,7 +82,7 @@ export function buildDayPlan(
       const from = station.get(stage.fromStationId),
         to = station.get(stage.toStationId),
         departs = stageRows.find((r) => r.stageId === stage.id)?.departDay ?? null;
-      return from && to && departs === day ? [{ stage, from, to }] : [];
+      return from && to && travelDay(stage, to, departs) === day ? [{ stage, from, to }] : [];
     });
   const placed = new Set(rows.filter((r) => r.arriveDay !== null).map((r) => r.stationId));
   return {
@@ -88,6 +101,13 @@ export function buildDayPlan(
       tasks: state.tasks.filter((t) => t.due === day),
       free: state.freeDays.includes(day),
     })),
-    undated: state.shape === "route" ? state.stations.filter((s) => !placed.has(s.id)) : [],
+    undated:
+      state.shape === "route"
+        ? state.stations.filter(
+            (s) =>
+              !placed.has(s.id) &&
+              !(isHome(state, s) && !state.stages.some((g) => g.toStationId === s.id))
+          )
+        : [],
   };
 }

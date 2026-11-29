@@ -116,3 +116,29 @@ describe("bookings an entry carries", () => {
     expect(day.bookings).toEqual([]);
   });
 });
+
+describe("the way home before it is reached", () => {
+  it("is not listed as a place without a day", () => {
+    const base = routeState();
+    const start = base.stations[0];
+    const home = { ...start, id: "home", nights: 0 };
+    const state = { ...base, stations: [start, home], stages: [] };
+    expect(buildDayPlan(state, schedule(), days).undated).toEqual([]);
+    // Any other place without a journey still is.
+    const other = { ...home, place: { ...home.place, lat: 1 } };
+    expect(buildDayPlan({ ...state, stations: [start, other] }, schedule(), days).undated).toEqual([
+      other,
+    ]);
+  });
+});
+
+describe("a journey to a pinned place", () => {
+  it("is travelled on the day it arrives, not when the night before ended", () => {
+    const base = routeState();
+    const stations = base.stations.map((x, i) => (i === 2 ? { ...x, pinnedDay: "2026-05-06" } : x));
+    const rows = buildDayPlan({ ...base, stations }, schedule(), days).days;
+    // g2 leaves on the 4th by the schedule; Oslo is pinned to the 6th.
+    expect(rows.find((r) => r.day === "2026-05-04")!.legs).toEqual([]);
+    expect(rows.find((r) => r.day === "2026-05-06")!.legs.map((l) => l.stage.id)).toEqual(["g2"]);
+  });
+});

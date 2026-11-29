@@ -35,7 +35,7 @@ const emptyPlan = (): PlanView => {
 async function fillBasics(name = "Sizilien") {
   await userEvent.type(screen.getByLabelText("create.name"), name);
   await userEvent.type(screen.getByLabelText("fields.startDay"), "2027-06-01");
-  await userEvent.type(screen.getByLabelText("fields.endDay"), "2027-06-14");
+  await userEvent.type(screen.getByLabelText("create.until"), "2027-06-14");
 }
 const finish = () => screen.getByRole("button", { name: "create.finish" });
 
@@ -91,9 +91,9 @@ describe("PlanCreate", () => {
     });
     const stations = ops.filter((o) => o.collection === "stations").map((o) => o.value);
     expect(stations).toHaveLength(2);
-    expect(stations.map((s) => [s.title, s.nights])).toEqual([
-      ["Rosenheim", 0],
-      ["Rosenheim", 0],
+    expect(stations.map((s) => [s.title, s.nights, s.pinnedDay])).toEqual([
+      ["Rosenheim", 0, null],
+      ["Rosenheim", 0, "2027-06-14"],
     ]);
   });
 
