@@ -129,4 +129,55 @@ describe("PendingChangesSection", () => {
       "sharing:inbox.pending.decideFailed"
     );
   });
+
+  it("an item with no open change left is never an empty card: it sits in Erledigt", async () => {
+    api.listPending.mockResolvedValue([
+      { ...item, id: "empty", tripName: "Portugal mit dem Wohnmobil", changes: [] },
+      {
+        ...item,
+        id: "same",
+        changes: [change({ here: { kind: "empty" }, there: { kind: "empty" } })],
+      },
+    ]);
+    const onCount = renderIt();
+    await screen.findByTestId("share-pending-done");
+    expect(screen.queryByTestId("share-pending-item")).toBeNull();
+    expect(onCount).toHaveBeenLastCalledWith(0);
+  });
+
+  it("a conflict names both values on its buttons and counts the small differences", async () => {
+    api.listPending.mockResolvedValue([
+      {
+        ...item,
+        changes: [
+          change({
+            id: "c1",
+            field: "lodging.city",
+            conflict: true,
+            here: { kind: "text", value: "Washington" },
+            there: { kind: "text", value: "Washington, D.C." },
+          }),
+          change({
+            id: "c2",
+            field: "lodging.lat",
+            here: { kind: "number", value: 38.9 },
+            there: { kind: "number", value: 38.90002 },
+          }),
+          change({
+            id: "c3",
+            field: "lodging.lon",
+            here: { kind: "number", value: -77 },
+            there: { kind: "number", value: -77 },
+          }),
+        ],
+      },
+    ]);
+    renderIt();
+    const card = await screen.findByTestId("share-pending-item");
+    expect(within(card).getAllByTestId("share-pending-change")).toHaveLength(1);
+    expect(within(card).getByTestId("share-pending-small")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "sharing:plain.keepMine" })).toBeTruthy();
+    await userEvent.click(within(card).getByRole("button", { name: "sharing:plain.takeTheirs" }));
+    expect(api.decidePending).toHaveBeenCalledWith("i1", "apply", ["c1"]);
+  });
 });

@@ -8,6 +8,7 @@ import { dateLocaleForLanguage } from "../../lib/units";
 import type { ShareNotice } from "../../types/sharing";
 import ChangeDiffView, { type ChangeEntry } from "../ChangeDiffView";
 import { distinctPair, formatShareValue, shareFieldLabel } from "../sharing/noticeValues";
+import { locationPhrase, plainChanges, possessive } from "../sharing/plainChanges";
 import { Button, Card, Pill } from "../ui";
 import InlineError from "../ui/InlineError";
 
@@ -118,6 +119,23 @@ export default function ShareNoticeCard({
     return { field: c.field, type: "changed", oldValue, newValue };
   });
 
+  const plainConflict = conflict
+    ? plainChanges(
+        notice.changes.map((c) => ({
+          key: c.field,
+          field: c.field,
+          here: c.before,
+          there: c.after,
+        })),
+        locale,
+        t
+      )
+    : { rows: [], hidden: [] };
+  // Both values on the buttons: the one value when a single row differs, else how many there are.
+  const single = plainConflict.rows.length === 1 ? plainConflict.rows[0] : null;
+  const manyCount = Math.max(plainConflict.rows.length, notice.changes.length);
+  const owner = possessive(name, i18n.language);
+
   return (
     <Card
       data-testid="share-notice"
@@ -184,17 +202,40 @@ export default function ShareNoticeCard({
             <p className="t-caption">{t(`${NS}.addRequestHint`)}</p>
           </>
         )}
-        {conflict && changes.length > 0 && (
+        {conflict && plainConflict.rows.length > 0 && (
           <ul className="flex flex-col text-sm" style={{ gap: 4 }}>
-            {changes.map((c) => (
-              <li key={c.field} data-testid="share-conflict">
-                <span className="t-caption">{shareFieldLabel(c.field, t)}: </span>
-                <span>{t(`${NS}.mineValue`, { value: c.oldValue })}</span>
-                {" · "}
-                <span>{t(`${NS}.theirsValue`, { name, value: c.newValue })}</span>
+            {plainConflict.rows.map((r) => (
+              <li key={r.keys.join("+")} data-testid="share-conflict">
+                <span className="t-caption">{r.label}: </span>
+                {r.location ? (
+                  <>
+                    <span>{locationPhrase(r.location, locale, t, "locationFrom", { name })}</span>{" "}
+                    {r.location.mapUrl && (
+                      <a
+                        className="t-caption underline"
+                        href={r.location.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t("sharing:plain.map")}
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span>{t("sharing:plain.mineValue", { value: r.here })}</span>
+                    {" · "}
+                    <span>{t("sharing:plain.theirsValue", { name, value: r.there })}</span>
+                  </>
+                )}
               </li>
             ))}
           </ul>
+        )}
+        {conflict && plainConflict.hidden.length > 0 && (
+          <p className="t-caption" data-testid="share-conflict-small">
+            {t("sharing:plain.smallDiffs", { count: plainConflict.hidden.length })}
+          </p>
         )}
         {!conflict && changes.length > 0 && (
           <ul className="flex flex-col text-sm" style={{ gap: 4 }}>
@@ -222,10 +263,17 @@ export default function ShareNoticeCard({
           {conflict && notice.undoneAt === null && onResolve && (
             <>
               <Button variant="primary" disabled={busy} onClick={() => onResolve("theirs")}>
-                {t(`${NS}.takeTheirs`)}
+                {single
+                  ? t("sharing:plain.takeTheirs", { owner, value: single.there || single.label })
+                  : t("sharing:plain.takeTheirsMany", {
+                      owner,
+                      count: manyCount,
+                    })}
               </Button>
               <Button disabled={busy} onClick={() => onResolve("mine")}>
-                {t(`${NS}.keepMine`)}
+                {single
+                  ? t("sharing:plain.keepMine", { value: single.here || single.label })
+                  : t("sharing:plain.keepMineMany", { count: manyCount })}
               </Button>
             </>
           )}

@@ -39,7 +39,7 @@
         "add-request": "Request"
       },
       "details": "Details",
-      "conflict": "{{name}} changed {{type}} “{{entry}}” differently at the same time. Nothing was overwritten – which value should stand?",
+      "conflict": "You and {{name}} both changed {{type}} “{{entry}}” at the same time. Nothing was overwritten. Which version should stand?",
       "takeTheirs": "Take their value",
       "keepMine": "Keep my value",
       "mineValue": "Yours: {{value}}",
@@ -126,7 +126,8 @@
       "decideFailed": "The decision could not be saved.",
       "loadFailed": "Changes to shared trips could not be loaded.",
       "doneTitle": "Done · {{count}}",
-      "doneLine": "{{applied}} accepted · {{rejected}} declined"
+      "doneLine": "{{applied}} accepted · {{rejected}} declined",
+      "doneNothing": "Only small differences with no effect"
     }
   },
   "settings": {
@@ -474,18 +475,18 @@
     "sourceRef": "Linked entry",
     "lodgingStayRef": "Linked stay",
     "lodging": {
-      "type": "House: Type",
-      "name": "House: Name",
-      "address": "House: Address",
-      "city": "House: City",
-      "country": "House: Country",
-      "isoCountryCode": "House: Country code",
-      "lat": "House: Latitude",
-      "lon": "House: Longitude",
-      "stars": "House: Stars",
-      "website": "House: Website",
-      "wikidataId": "House: Wikidata",
-      "amenities": "House: Amenities"
+      "type": "Hotel: Type",
+      "name": "Hotel: Name",
+      "address": "Hotel: Address",
+      "city": "Hotel: City",
+      "country": "Hotel: Country",
+      "isoCountryCode": "Hotel: Country code",
+      "lat": "Hotel: Location",
+      "lon": "Hotel: Location",
+      "stars": "Hotel: Stars",
+      "website": "Hotel: Website",
+      "wikidataId": "Hotel: Wikidata",
+      "amenities": "Hotel: Amenities"
     }
   },
   "links": {
@@ -1341,5 +1342,44 @@
       "declineFailed": "Declining did not work.",
       "proposeFailed": "The proposal could not be sent."
     }
+  },
+  "plain": {
+    "unknownField": "Detail",
+    "location": {
+      "base": "Location",
+      "lodging": "Hotel: Location",
+      "dep": "Departure: Location",
+      "arr": "Arrival: Location",
+      "event": "Event: Location",
+      "pattern": "Pattern: Location"
+    },
+    "dir": {
+      "n": "north",
+      "ne": "northeast",
+      "e": "east",
+      "se": "southeast",
+      "s": "south",
+      "sw": "southwest",
+      "w": "west",
+      "nw": "northwest"
+    },
+    "locationLine": "lies {{distance}} {{direction}} of your value",
+    "locationFrom": "{{name}}'s value lies {{distance}} {{direction}} of yours.",
+    "locationApply": "Apply: The new location lies {{distance}} {{direction}} of your current value.",
+    "map": "Map",
+    "applyValue": "Apply: Yours will then read “{{new}}” instead of “{{old}}”.",
+    "applyFromEmpty": "Apply: Yours will then read “{{new}}” (empty so far).",
+    "applyToEmpty": "Apply: “{{old}}” is removed from yours.",
+    "applyCreate": "Apply: “{{entry}}” is added to yours.",
+    "applyDelete": "Delete mine: “{{entry}}” is deleted from yours.",
+    "conflictLead": "You and {{name}} both changed “{{entry}}” at the same time. Which version should stand?",
+    "keepMine": "Keep mine ({{value}})",
+    "takeTheirs": "Take {{owner}} ({{value}})",
+    "keepMineMany": "Keep mine ({{count}} values)",
+    "takeTheirsMany": "Take {{owner}} ({{count}} values)",
+    "mineValue": "Yours: {{value}}",
+    "theirsValue": "{{name}}: {{value}}",
+    "smallDiffs_one": "{{count}} small difference with no effect",
+    "smallDiffs_other": "{{count}} small differences with no effect"
   }
 }

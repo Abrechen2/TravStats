@@ -189,7 +189,7 @@ describe("SharingTab — change notices (S2)", () => {
     });
     renderTab();
     const [row] = await screen.findAllByTestId("share-notice");
-    const theirs = within(row).getByRole("button", { name: "sharing:inbox.notices.takeTheirs" });
+    const theirs = within(row).getByRole("button", { name: "sharing:plain.takeTheirsMany" });
     await userEvent.click(theirs);
     expect(api.resolveConflict).toHaveBeenCalledWith("n-conflict", "theirs");
     const alert = await within(row).findByRole("alert");
@@ -200,9 +200,7 @@ describe("SharingTab — change notices (S2)", () => {
     await waitFor(() => expect(api.listNotices).toHaveBeenCalledTimes(2));
 
     api.resolveConflict.mockResolvedValueOnce({});
-    await userEvent.click(
-      within(row).getByRole("button", { name: "sharing:inbox.notices.keepMine" })
-    );
+    await userEvent.click(within(row).getByRole("button", { name: "sharing:plain.keepMineMany" }));
     expect(api.resolveConflict).toHaveBeenLastCalledWith("n-conflict", "mine");
     await waitFor(() =>
       expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.resolved")
@@ -217,7 +215,7 @@ describe("SharingTab — change notices (S2)", () => {
     renderTab();
     const [row] = await screen.findAllByTestId("share-notice");
     await userEvent.click(
-      within(row).getByRole("button", { name: "sharing:inbox.notices.takeTheirs" })
+      within(row).getByRole("button", { name: "sharing:plain.takeTheirsMany" })
     );
     await waitFor(() =>
       expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.alreadySettled")
