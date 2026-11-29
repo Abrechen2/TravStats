@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { EmptyState } from "../../../components/ui";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { probeWebGL2 } from "../../../lib/webgl2";
@@ -8,6 +8,16 @@ import { DayPlanSection } from "./DayPlanSection";
 import { isHome } from "../route/routeModel";
 
 const RouteMap = lazy(() => import("../route/RouteMap"));
+
+/** Tailwind's `lg`: from here the map stands beside the days instead of above them. */
+const LG = "64rem",
+  SIDE_BY_SIDE = `(min-width: ${LG})`;
+const subscribe = (change: () => void) => {
+  const query = window.matchMedia?.(SIDE_BY_SIDE);
+  query?.addEventListener("change", change);
+  return () => query?.removeEventListener("change", change);
+};
+const sideBySide = () => window.matchMedia?.(SIDE_BY_SIDE).matches ?? false;
 
 /**
  * The landing screen (spec 2026-11-28 §4.3): the days beside the map on a landscape iPad, the
@@ -22,7 +32,8 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     rows = buildDayPlan(state, plan.schedule, days).days,
     selectedDay = selected?.day ?? null,
     selectedId = selected?.stationId ?? rows.find((r) => r.day === selectedDay)?.night?.id ?? null,
-    handed = new Set(state.stationLinks.map((l) => l.stationId));
+    handed = new Set(state.stationLinks.map((l) => l.stationId)),
+    beside = useSyncExternalStore(subscribe, sideBySide, () => false);
   function pickStation(stationId: string) {
     const station = state.stations.find((s) => s.id === stationId),
       day =
@@ -38,10 +49,7 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     document.getElementById("day-" + day)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   return (
-    <div
-      className="grid grid-cols-1 lg:grid-cols-[11fr_9fr] [--days-map-h:38vh] lg:[--days-map-h:calc(100vh_-_7rem)]"
-      style={{ gap: "var(--ts-space-lg)" }}
-    >
+    <div className="grid grid-cols-1 lg:grid-cols-[11fr_9fr]" style={{ gap: "var(--ts-space-lg)" }}>
       <div className="lg:order-2 lg:sticky lg:top-20 lg:self-start">
         {days.length > 0 &&
           (probeWebGL2() ? (
@@ -51,7 +59,7 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
                 handedOver={handed}
                 selectedId={selectedId}
                 onSelect={pickStation}
-                height="var(--days-map-h)"
+                height={beside ? "calc(100vh - 7rem)" : "38vh"}
               />
             </Suspense>
           ) : (
