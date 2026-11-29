@@ -67,6 +67,7 @@ import { createFromEnrichment, enrichKnown, type KnownRow } from "./stopFindings
 import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from "./enrich";
 import { catchUpOnly, catchUpWriter } from "./catchUp";
 import { autoAcceptDwellBrands } from "./dwellBrands";
+import { chainStep } from "./chainBranch";
 import type { AskDeps } from "../../plugins/ask";
 
 export const VISIT_DAYS_PER_RUN = 5;
@@ -365,8 +366,15 @@ async function handleStop(
   const near = rows.filter(
     (r) => meters({ lat: r.sourceLat, lon: r.sourceLon }, stop.anchor) <= RADIUS_METERS * 2
   );
+  const key = visitEvidenceKey({ startMs: stop.fromMs, endMs: stop.untilMs, ...stop.anchor });
   if (near.length > 0) {
     const grow = growable(near, stop);
+    // A nameless plain stay finding is not an answer: a chain branch there still names it.
+    const existingIds = near.map((r) => r.id);
+    const chain = grow
+      ? "none"
+      : await chainStep(ctx, stop, { generation, zone, key, existingIds });
+    if (chain === "accepted" || chain === "suggested") return { open: false, go: true };
     if (!grow) {
       result.known++;
       outcome("known");
@@ -405,12 +413,6 @@ async function handleStop(
   }
   const startAt = new Date(stop.fromMs);
   const endAt = new Date(stop.untilMs);
-  const key = visitEvidenceKey({
-    startMs: stop.fromMs,
-    endMs: stop.untilMs,
-    lat: stop.anchor.lat,
-    lon: stop.anchor.lon,
-  });
   // The stop's own local day (the profile zone, as the day view reads it), never the scanned UTC day.
   const startDay = localDay(startAt, ctx.profileZone);
   const why = suppressionReason(stop.anchor, startDay, ctx.suppression);
@@ -451,6 +453,12 @@ async function handleStop(
     outcome("deferred");
     return { open: true, go: true };
   }
+  // No venue named, or the venue layer down: the geocoder's POIs may still name a chain branch.
+  const chained =
+    resolution.kind === "failed" || (resolution.kind === "none" && resolution.why === "noVenue")
+      ? await chainStep(ctx, stop, { generation, zone, key })
+      : "none";
+  if (chained === "accepted" || chained === "suggested") return { open: false, go: true };
   if (resolution.kind === "failed") {
     ctx.lookupsLeft--;
     ctx.outage = true;
