@@ -105,6 +105,18 @@ describe("FriendsPage", () => {
     expect(screen.getByTestId(`friend-panel-${cleo.key}`)).toBeInTheDocument();
   });
 
+  it("opens on the person named in ?person= (the achievements board's name link), not on the first friend", async () => {
+    vi.mocked(friendsApi.list).mockResolvedValue(listOf(friendOf(ben), friendOf(cleo)));
+    vi.mocked(comparisonApi.compare).mockResolvedValue(answer([rowOf(cleo, 400)]));
+    render(
+      <MemoryRouter initialEntries={[`/freunde?person=${encodeURIComponent(cleo.key)}`]}>
+        <FriendsPage />
+      </MemoryRouter>
+    );
+    await screen.findByTestId("cell-flightKm-self");
+    expect(comparisonApi.compare).toHaveBeenCalledWith([cleo.key], "all");
+  });
+
   it("a friend who gives no comparison is never fetched and the panel says so in one line", async () => {
     const quiet = friendOf(ben, { theirs: { ...NO_SWITCHES, tripOffers: true } });
     vi.mocked(friendsApi.list).mockResolvedValue(listOf(quiet));

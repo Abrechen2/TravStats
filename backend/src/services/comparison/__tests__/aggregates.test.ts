@@ -194,7 +194,7 @@ it("reports a real zero, never null, for an account with every domain visible bu
   try {
     jest.mocked(loadVisibleDomains).mockResolvedValue([...AVAILABLE_DOMAINS]);
     const everything: LeaderboardScope = {
-      groups: ["distance", "trips", "time", "places"],
+      groups: ["distance", "trips", "time", "places", "achievements"],
       domains: [...AVAILABLE_DOMAINS],
       year: null,
     };
@@ -214,8 +214,10 @@ it("reports a real zero, never null, for an account with every domain visible bu
 
     const year = await buildLeaderboardSnapshot(empty, everything, 2025);
     // No per-year country figure exists on the statistics page: abstain, do not guess.
-    const { countries, ...rest } = year.metrics;
+    const { countries, achievementsUnlocked, achievementPoints, ...rest } = year.metrics;
     expect(countries).toBeNull();
+    // Achievements have no per-year figure either.
+    expect([achievementsUnlocked, achievementPoints]).toEqual([null, null]);
     for (const [key, value] of notCurated(rest)) expect([key, value]).toEqual([key, 0]);
   } finally {
     await prisma.user.delete({ where: { id: empty } });

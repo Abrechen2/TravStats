@@ -21,15 +21,8 @@ function domainsRead(a: AchievementDefinition): readonly string[] {
   return a.domain === "shared" ? AVAILABLE_DOMAINS : [a.domain];
 }
 
-/**
- * The achievements part of snapshot v2: lifetime only, comparable badges only, no dates.
- * Undefined unless the consent carries the `achievements` group and no single year.
- */
-export async function buildAchievementSection(
-  userId: string,
-  scope: LeaderboardScope
-): Promise<AchievementSection | undefined> {
-  if (!scope.groups.includes("achievements") || scope.year !== null) return undefined;
+/** The comparable badges a scope may show, with this user's stored progress for them. */
+async function loadShownBadges(userId: string, scope: LeaderboardScope) {
   const visibleFor = await loadAchievementVisibility(userId);
   const shown = comparableAchievements().filter(
     (a) =>
@@ -40,7 +33,19 @@ export async function buildAchievementSection(
     where: { userId, achievement: { code: { in: shown.map((a) => a.code) } } },
     select: { progress: true, achievement: { select: { code: true } } },
   });
-  const byCode = new Map(rows.map((r) => [r.achievement.code, r] as const));
+  return { shown, byCode: new Map(rows.map((r) => [r.achievement.code, r] as const)) };
+}
+
+/**
+ * The achievements part of snapshot v2: lifetime only, comparable badges only, no dates.
+ * Undefined unless the consent carries the `achievements` group and no single year.
+ */
+export async function buildAchievementSection(
+  userId: string,
+  scope: LeaderboardScope
+): Promise<AchievementSection | undefined> {
+  if (!scope.groups.includes("achievements") || scope.year !== null) return undefined;
+  const { shown, byCode } = await loadShownBadges(userId, scope);
   return {
     catalogue: catalogueVersion(),
     items: shown.map((a) => {
@@ -53,6 +58,27 @@ export async function buildAchievementSection(
       };
     }),
   };
+}
+
+/**
+ * The two achievement totals of a lifetime snapshot: held comparable badges the consent covers,
+ * and their points. The same badge set as the section, so a total never counts a badge the
+ * section would hide. Dates stay out by the section's rule ("never a date"), so there is no
+ * "latest unlock" figure.
+ */
+export async function buildAchievementTotals(
+  userId: string,
+  scope: LeaderboardScope
+): Promise<{ achievementsUnlocked: number; achievementPoints: number }> {
+  const { shown, byCode } = await loadShownBadges(userId, scope);
+  let achievementsUnlocked = 0;
+  let achievementPoints = 0;
+  for (const a of shown) {
+    if (!isAchievementHeld(byCode.get(a.code), a.requirement)) continue;
+    achievementsUnlocked += 1;
+    achievementPoints += a.points;
+  }
+  return { achievementsUnlocked, achievementPoints };
 }
 
 /**
