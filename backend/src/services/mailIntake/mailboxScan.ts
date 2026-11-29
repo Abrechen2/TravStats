@@ -395,11 +395,6 @@ async function judgeHeader(
     counters.skipped += 1;
     return;
   }
-  const match = matchCandidate(header, verdict, ctx.known);
-  if (match === "reference" || match === "message") {
-    counters.matched += 1;
-    return;
-  }
   const profile = profileOf(header.from, !!brandOf(header.from, ctx.rules));
   const classification = classifyMail({
     from: header.from,
@@ -412,6 +407,18 @@ async function judgeHeader(
     },
     profile,
   });
+  const found = matchCandidate(header, verdict, ctx.known);
+  // A change or cancellation of a booking already recorded is exactly the mail worth listing:
+  // its reference matching an entry must not hide it as "already there".
+  const changesKnown =
+    found === "reference" &&
+    (classification.mailClass === "booking_change" ||
+      classification.mailClass === "booking_cancellation");
+  if ((found === "reference" && !changesKnown) || found === "message") {
+    counters.matched += 1;
+    return;
+  }
+  const match = found === "likely_present" ? found : null;
   const decision =
     rule === "deny"
       ? { action: "exclude" as const, reason: "sender_denied" }

@@ -7,13 +7,12 @@ import { extractEmailFromFile } from "../../emailExtractor";
 import { headerText } from "../../email/mimeMessage";
 import type { MailHeaders } from "../mailHeaders";
 import { brandOf, buildRules, type PrefilterRules } from "../prefilter";
-import { findBookingByReference } from "./bookingLookup";
+import { findBookingByReference, type MatchedEntry } from "./bookingLookup";
 import { classifyMail, type BulkHeaders, type Classification } from "./classifier";
 import { decideLive, type LiveDecision } from "./decide";
 import { referenceKeys } from "./evidence";
 import { loadRuleSet, ruleVerdict, type RuleSet } from "./rules";
 import { profileOf, type SenderProfile } from "./senderProfiles";
-import type { EntryRef } from "../../documents/documentLinks";
 import type { MimeMessage } from "../../email/mimeMessage";
 
 export interface JudgeSource {
@@ -25,7 +24,7 @@ export interface JudgeSource {
 export interface Judgement {
   classification: Classification;
   decision: LiveDecision;
-  entry: EntryRef | null;
+  entry: MatchedEntry | null;
   profile: SenderProfile;
   /**
    * DMARC vouched for the From address AND it is a booking sender of this source or one the

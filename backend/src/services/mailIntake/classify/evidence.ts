@@ -119,9 +119,9 @@ export function isCoherent(evidence: Evidence): boolean {
   return evidence.itinerary.length > 0 || evidence.prices.length > 0 || evidence.status.length > 0;
 }
 
-/** The references as lookup keys (no spaces or dashes, upper case). */
+/** The references as found and without spaces or dashes; the lookup compares both spellings. */
 export function referenceKeys(evidence: Evidence): string[] {
   return [
-    ...new Set(evidence.references.map((r) => r.value.replace(/[\s-]+/g, "").toUpperCase())),
+    ...new Set(evidence.references.flatMap((r) => [r.value, r.value.replace(/[\s-]+/g, "")])),
   ].filter((key) => key.length >= 5);
 }

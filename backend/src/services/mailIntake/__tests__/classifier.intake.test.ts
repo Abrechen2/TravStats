@@ -233,6 +233,25 @@ describe("the classifier in the live intake", () => {
       });
     });
 
+    it("a reference written with a dash still finds the booking", async () => {
+      const flight = await mkFlight();
+      const { id } = await mkSource();
+      box.add({
+        uid: 1,
+        raw: buildMail({
+          messageId: "<chg2@lh>",
+          from: "Lufthansa <noreply@lufthansa.com>",
+          subject: "Schedule change for your trip",
+          body: "Booking reference: XK-7Q2P",
+        }),
+      });
+      await runSource(id, box);
+      expect((await buildInbox(userId)).items[0]).toMatchObject({
+        intent: "change",
+        entry: { type: "flight", id: flight.id },
+      });
+    });
+
     it("a cancellation nothing matches never creates anything and waits in the excluded list", async () => {
       const { id } = await mkSource();
       box.add({
@@ -297,9 +316,8 @@ describe("the classifier in the live intake", () => {
 
       await acceptAttach(userId, item.id);
       expect(await prisma.documentLink.count({ where: { flightId: flight.id } })).toBe(1);
-      expect((await listExcluded(userId)).items).toMatchObject([
-        { reason: "attached", attachTo: null },
-      ]);
+      // done: an attached mail lives on its entry and leaves the excluded list
+      expect((await listExcluded(userId)).items).toEqual([]);
       await expect(acceptAttach(userId, item.id)).rejects.toMatchObject({
         code: "MAIL_MESSAGE_NOT_FOUND",
       });

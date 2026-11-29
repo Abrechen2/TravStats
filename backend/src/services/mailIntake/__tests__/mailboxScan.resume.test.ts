@@ -155,6 +155,36 @@ describe("mailbox scan — classification and restart recovery", () => {
     expect((await getScan(userId))?.status).toBe("running");
   });
 
+  it("a change of a booking already recorded is listed, not hidden as already there", async () => {
+    await prisma.flight.deleteMany({ where: { userId } });
+    await prisma.flight.create({
+      data: {
+        userId,
+        depIata: "FRA",
+        depLat: 50,
+        depLon: 8,
+        arrIata: "JFK",
+        arrLat: 40,
+        arrLon: -73,
+        departureTime: new Date("2026-12-12T08:00:00Z"),
+        status: "scheduled",
+        bookingReference: "XK7Q2P",
+      },
+    });
+    box.add({ uid: 1, raw: mail(1, "LH <noreply@lufthansa.com>", "Flugplanänderung XK7Q2P") });
+    box.add({
+      uid: 2,
+      raw: mail(2, "LH <noreply@lufthansa.com>", "Ihre Buchungsbestätigung XK7Q2P"),
+    });
+    await startScan(userId, {}, box, 0);
+    await settleAllJobs();
+    await prisma.flight.deleteMany({ where: { userId } });
+    expect(await getScan(userId)).toMatchObject({ matched: 1, candidates: 1 });
+    expect((await listCandidates(userId)).items).toMatchObject([
+      { subject: "Flugplanänderung XK7Q2P", mailClass: "booking_change" },
+    ]);
+  });
+
   it("never walks past the snapshot: mail that arrived after the scan began is the live intake's", async () => {
     for (let uid = 1; uid <= 1201; uid += 1) box.add({ uid, raw: privateMail(uid) });
     box.add({

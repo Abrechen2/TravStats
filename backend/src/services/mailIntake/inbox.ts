@@ -28,13 +28,20 @@ const NOTED_REJECTIONS: MessageReason[] = [
 
 function updateOf(summary: unknown): {
   intent: "change" | "cancellation" | null;
-  entry: { type: string; id: string } | null;
+  entry: { type: string; id: string; parentId?: string } | null;
 } {
-  const s = (summary ?? {}) as { intent?: unknown; entry?: { type?: unknown; id?: unknown } };
+  const s = (summary ?? {}) as {
+    intent?: unknown;
+    entry?: { type?: unknown; id?: unknown; parentId?: unknown };
+  };
   const intent = s.intent === "change" || s.intent === "cancellation" ? s.intent : null;
   const entry =
     typeof s.entry?.type === "string" && typeof s.entry?.id === "string"
-      ? { type: s.entry.type, id: s.entry.id }
+      ? {
+          type: s.entry.type,
+          id: s.entry.id,
+          ...(typeof s.entry.parentId === "string" ? { parentId: s.entry.parentId } : {}),
+        }
       : null;
   return { intent: intent && entry ? intent : null, entry: intent ? entry : null };
 }

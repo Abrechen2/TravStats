@@ -361,7 +361,11 @@ export async function parseKept(
               judgement.classification.mailClass === "booking_cancellation"
                 ? "cancellation"
                 : "change",
-            entry: { type: judgement.entry.type, id: judgement.entry.id },
+            entry: {
+              type: judgement.entry.type,
+              id: judgement.entry.id,
+              ...(judgement.entry.parentId ? { parentId: judgement.entry.parentId } : {}),
+            },
           } as Prisma.InputJsonValue,
         }
       : {};

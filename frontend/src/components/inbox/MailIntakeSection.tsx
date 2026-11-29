@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { entryHref } from "../documents/documentLinkUi";
+import type { DocumentEntryInfo } from "../../lib/api/documents";
 
 import { useTranslation } from "../../hooks/useTranslation";
 import { API_URL, api } from "../../lib/api/client";
@@ -162,23 +164,35 @@ export default function MailIntakeSection(): JSX.Element | null {
               )}
             </span>
             <span className="flex flex-wrap items-center gap-2">
-              {item.status === "proposed" && openableDomain(item.domain) && (
+              {item.intent && item.entry && (
+                // An update of a recorded booking: the import dialog would create a second one,
+                // so the card leads to the entry it changes.
+                <Link
+                  className="btn-primary"
+                  to={entryHref(item.entry as Pick<DocumentEntryInfo, "type" | "id" | "parentId">)}
+                >
+                  {t("mailIntake:inbox.openEntry")}
+                </Link>
+              )}
+              {item.status === "proposed" && !item.intent && openableDomain(item.domain) && (
                 <button type="button" className="btn-primary" onClick={() => void review(item)}>
                   {t("mailIntake:inbox.review")}
                 </button>
               )}
-              {item.status === "proposed" && !openableDomain(item.domain) && item.documentId && (
-                // Package, place, bus and ferry readings have no dialog to take the mail:
-                // show the original so the booking can be entered by hand.
-                <a
-                  href={`${API_URL}/api/v1/documents/${item.documentId}/file?view=text`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ color: "var(--ts-accent)", textDecoration: "underline" }}
-                >
-                  {t("mailIntake:inbox.openMail")}
-                </a>
-              )}
+              {item.status === "proposed" &&
+                (!openableDomain(item.domain) || !!item.intent) &&
+                item.documentId && (
+                  // Package, place, bus and ferry readings have no dialog to take the mail:
+                  // show the original so the booking can be entered by hand.
+                  <a
+                    href={`${API_URL}/api/v1/documents/${item.documentId}/file?view=text`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: "var(--ts-accent)", textDecoration: "underline" }}
+                  >
+                    {t("mailIntake:inbox.openMail")}
+                  </a>
+                )}
               {item.reason === "sender_not_allowed" && item.from && (
                 <button
                   type="button"

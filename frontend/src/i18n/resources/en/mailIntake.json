@@ -113,7 +113,8 @@
     "update": {
       "change": "Change to an existing booking – apply it in the entry.",
       "cancellation": "Cancellation of an existing booking – check the entry."
-    }
+    },
+    "openEntry": "Open entry"
   },
   "reasons": {
     "mail_too_large": "The mail is too large (over 2 MB).",

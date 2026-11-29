@@ -51,7 +51,14 @@ export async function listExcluded(userId: string): Promise<{ items: ExcludedVie
     }),
     // A private folder's excluded mail has no document: its candidate row stands for it.
     prisma.mailIntakeMessage.findMany({
-      where: { userId, status: "excluded", dismissedAt: null, documentId: { not: null } },
+      // An attached mail is done: it lives on its entry now.
+      where: {
+        userId,
+        status: "excluded",
+        dismissedAt: null,
+        documentId: { not: null },
+        NOT: { classReason: "attached" },
+      },
       orderBy: { receivedAt: "desc" },
       take: LIST_LIMIT,
     }),

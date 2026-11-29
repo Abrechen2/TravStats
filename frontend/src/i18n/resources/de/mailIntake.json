@@ -113,7 +113,8 @@
     "update": {
       "change": "Änderung einer bestehenden Buchung – im Eintrag übernehmen.",
       "cancellation": "Stornierung einer bestehenden Buchung – im Eintrag prüfen."
-    }
+    },
+    "openEntry": "Eintrag öffnen"
   },
   "reasons": {
     "mail_too_large": "Die Mail ist zu groß (mehr als 2 MB).",

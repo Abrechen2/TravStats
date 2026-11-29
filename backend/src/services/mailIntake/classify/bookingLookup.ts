@@ -7,13 +7,23 @@
 import { prisma } from "../../../db";
 import type { EntryRef } from "../../documents/documentLinks";
 
+/** An entry plus, for a stay, the lodging whose page shows it. */
+export type MatchedEntry = EntryRef & { parentId?: string };
+
+/** "XK-7Q 2P" and "XK7Q2P" are the same reference: compare both spellings. */
+function spellings(keys: readonly string[]): string[] {
+  return [...new Set(keys.flatMap((k) => [k.trim(), k.replace(/[\s-]+/g, "")]))].filter(
+    (k) => k.length >= 5
+  );
+}
+
 export async function findBookingByReference(
   userId: string,
   keys: readonly string[]
-): Promise<EntryRef | null> {
+): Promise<MatchedEntry | null> {
   if (keys.length === 0) return null;
-  const ref = { in: [...keys], mode: "insensitive" as const };
-  const lookups: Array<() => Promise<EntryRef | null>> = [
+  const ref = { in: spellings(keys), mode: "insensitive" as const };
+  const lookups: Array<() => Promise<MatchedEntry | null>> = [
     async () => {
       const row = await prisma.flight.findFirst({
         where: { userId, bookingReference: ref },
@@ -24,9 +34,9 @@ export async function findBookingByReference(
     async () => {
       const row = await prisma.lodgingStay.findFirst({
         where: { userId, bookingReference: ref },
-        select: { id: true },
+        select: { id: true, lodgingId: true },
       });
-      return row ? { type: "lodgingStay", id: row.id } : null;
+      return row ? { type: "lodgingStay", id: row.id, parentId: row.lodgingId } : null;
     },
     async () => {
       const row = await prisma.railJourney.findFirst({

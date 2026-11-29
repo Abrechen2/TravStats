@@ -143,7 +143,7 @@ export const inboxItemSchema = z.object({
   mailClass: z.enum(MAIL_CLASSES).nullable(),
   /** A change or cancellation of a matched booking: an update proposal for `entry`. */
   intent: z.enum(["change", "cancellation"]).nullable(),
-  entry: z.object({ type: z.string(), id: z.string() }).nullable(),
+  entry: z.object({ type: z.string(), id: z.string(), parentId: z.string().optional() }).nullable(),
 });
 
 export const inboxSchema = z.object({

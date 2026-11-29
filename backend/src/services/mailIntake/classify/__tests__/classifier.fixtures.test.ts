@@ -252,6 +252,18 @@ describe("the creation gate", () => {
     expect(evidence.dates[0].value).toBe("12.12.2026");
   });
 
+  it("explicit intent with the details in an attachment passes: the parser reads the attachment", () => {
+    const c = classifyMail({
+      from: "noreply@airline.example",
+      subject: "Ihre Buchungsbestätigung",
+      bulk: {},
+      profile: "transactional",
+      text: "Ihre Unterlagen finden Sie im Anhang.",
+      attachments: 1,
+    });
+    expect(c.gate).toBe("pass");
+  });
+
   it("a confirmation needs neither a price nor a PNR: a labelled date and an itinerary do", () => {
     expect(confirm("Abflug: 12.12.2026\nFRA → JFK").gate).toBe("pass");
   });

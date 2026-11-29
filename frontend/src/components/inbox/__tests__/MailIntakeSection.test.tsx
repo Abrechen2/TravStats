@@ -19,7 +19,7 @@ vi.mock("../../../lib/api/mailIntake", async (importOriginal) => {
     },
   };
 });
-vi.mock("../../../lib/api/client", () => ({ api: { get: vi.fn() } }));
+vi.mock("../../../lib/api/client", () => ({ api: { get: vi.fn() }, API_URL: "" }));
 
 const item = (over: Partial<MailInboxItem>): MailInboxItem => ({
   id: "m1",
@@ -143,6 +143,9 @@ describe("MailIntakeSection (forgejo#313)", () => {
     expect((await screen.findByTestId("mail-intake-update")).textContent).toBe(
       "mailIntake:inbox.update.change"
     );
+    // the import dialog would create a second booking: the card leads to the entry instead
+    expect(screen.queryByText("mailIntake:inbox.review")).toBeNull();
+    expect(screen.getByText("mailIntake:inbox.openEntry").getAttribute("href")).toBe("/flights/f1");
   });
 });
 

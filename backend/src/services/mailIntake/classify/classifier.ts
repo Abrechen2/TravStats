@@ -218,7 +218,10 @@ export function classifyMail(input: ClassifyInput): Classification {
   if (BOOKING_CLASSES.includes(mailClass) && evidence) {
     // A mere booking topic ("Ihre Buchung") needs the same evidence and no mass-mail signals.
     const topicWithEvidence = coherent && marketing.score < MARKETING_THRESHOLD;
-    gate = (explicitIntent && coherent) || topicWithEvidence ? "pass" : "fail";
+    // Explicit intent with a ticket, voucher or PDF attached: the details live in the
+    // attachment, which the parser reads — the text alone cannot be asked for them.
+    const detailsAttached = explicitIntent && (input.attachments ?? 0) > 0;
+    gate = (explicitIntent && coherent) || topicWithEvidence || detailsAttached ? "pass" : "fail";
   }
 
   // Profiles: a loyalty programme's or a pure advertiser's mail stays theirs unless it

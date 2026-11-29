@@ -128,7 +128,7 @@ export interface MailInboxItem {
   mailClass?: MailClass | null;
   /** A change or cancellation of a matched booking: an update proposal for `entry`. */
   intent?: "change" | "cancellation" | null;
-  entry?: { type: string; id: string } | null;
+  entry?: { type: string; id: string; parentId?: string } | null;
 }
 
 export interface MailInbox {
