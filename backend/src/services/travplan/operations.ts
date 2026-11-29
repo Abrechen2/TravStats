@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AppError } from "../../middleware/errorHandler";
 import { bookingSchema, collectionSchemas } from "./schema";
 import { refuse, replacePlaceholder } from "./placeholders";
+import { assertBatchable } from "./privacy";
 import { parseState } from "./upgrade";
 import { bookingDuration } from "./temporal";
 import { transferFingerprint } from "./rules";
@@ -12,6 +13,11 @@ export function applyOperation(
   operation: PlanOperation,
   revision: number
 ): PlanState {
+  if (operation.type === "batch") {
+    assertBatchable(operation.operations);
+    // Each step sees the result of the one before; any throw aborts the whole batch.
+    return operation.operations.reduce((acc, op) => applyOperation(acc, op, revision), input);
+  }
   let state: PlanState = structuredClone(input);
   const routed = applyRouteOperation(state, operation);
   if (routed) state = routed;

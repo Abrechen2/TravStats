@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PlanState } from "./types";
+import type { PlanOperation, PlanState } from "./types";
 const id = z.string().uuid();
 const text = (n = 300) => z.string().trim().max(n);
 export const daySchema = z
@@ -428,7 +428,7 @@ export const collectionSchemas = {
   stations: stationSchema,
   stages: stageSchema,
 };
-const operationSchema = z.discriminatedUnion("type", [
+const singleOperations = [
   z.object({ type: z.literal("refresh_existing") }).strict(),
   z.object({ type: z.literal("link_actual"), id, sourceId: id }).strict(),
   z
@@ -538,6 +538,27 @@ const operationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("execution"), id, execution: itemSchema.shape.execution }).strict(),
   z.object({ type: z.literal("undo"), mutationId: id }).strict(),
   z.object({ type: z.literal("proposal"), proposalId: id }).strict(),
+] as const;
+/** A batch inside a batch parses (so it can be refused with its own code) but is never applied. */
+const nestedBatchSchema = z
+  .object({
+    type: z.literal("batch"),
+    // Typed as a plan operation list for the caller; the store refuses it before it is read.
+    operations: z.array(z.unknown()) as unknown as z.ZodType<PlanOperation[]>,
+  })
+  .strict();
+export const BATCH_MAX_OPERATIONS = 10;
+const operationSchema = z.discriminatedUnion("type", [
+  ...singleOperations,
+  z
+    .object({
+      type: z.literal("batch"),
+      operations: z
+        .array(z.discriminatedUnion("type", [...singleOperations, nestedBatchSchema]))
+        .min(1)
+        .max(BATCH_MAX_OPERATIONS),
+    })
+    .strict(),
 ]);
 export const writeSchema = z
   .object({
