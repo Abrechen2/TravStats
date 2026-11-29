@@ -171,8 +171,11 @@ function isNewsletter(source: SourceRef, headers: MailHeaders, raw: Buffer): boo
   if (!hasBulkHeaders(headers.message)) return false;
   if (senderOverrides(headers.from, source.senderDomains ?? [])) return false;
   try {
-    const text = extractEmailFromFile(raw, "mail.eml").text;
-    return !hasBookingSignal(headers.subject, text);
+    const extracted = extractEmailFromFile(raw, "mail.eml");
+    // A ticket, voucher or calendar file travels as an attachment: the parser reads it, so a
+    // mail carrying one is never taken for a newsletter.
+    if ((extracted.attachments?.length ?? 0) > 0) return false;
+    return !hasBookingSignal(headers.subject, extracted.text);
   } catch (error) {
     // Unreadable body: it goes the normal way, where the failure is recorded and shown.
     logger.warn({ operation: "mail_intake_newsletter_check_failed", err: error });

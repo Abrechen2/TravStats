@@ -17,7 +17,7 @@
 import logger from "../../utils/logger";
 import { travTrackInstanceOn } from "../travtrack/availability";
 import { runHeavyJob } from "../jobs/heavySlot";
-import { accountsWithDays, DAYS_PER_RUN, rebuildTimeAtPlaces } from "./rebuild";
+import { accountsWithDays, countPendingDays, DAYS_PER_RUN, rebuildTimeAtPlaces } from "./rebuild";
 
 export const RUN_DELAY_MS = 3 * 60_000;
 /** Passes of `DAYS_PER_RUN` days one account may take in one go; the backlog of a decade is ~35. */
@@ -30,6 +30,9 @@ let delayMs = RUN_DELAY_MS;
 const timers = new Map<string, NodeJS.Timeout>();
 const running = new Set<string>();
 const owedAgain = new Set<string>();
+const failures = new Map<string, number>();
+/** A failed run is tried again this many times, each a little later than the last. */
+export const MAX_RETRIES = 3;
 
 /** Test seam: replace the rebuild (and the delay) and forget every pending run. */
 export function setTimeAtPlacesRebuilder(next: Rebuilder | null, delay = RUN_DELAY_MS): void {
@@ -39,15 +42,22 @@ export function setTimeAtPlacesRebuilder(next: Rebuilder | null, delay = RUN_DEL
   timers.clear();
   running.clear();
   owedAgain.clear();
+  failures.clear();
 }
 
 /** Rebuilds one account until nothing eligible is left (days waiting for their best-source score stay). */
 export async function drainAccount(userId: string): Promise<number> {
   let total = 0;
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
+  let budget = MAX_PASSES;
+  for (let pass = 0; pass < budget; pass++) {
     const { days } = await rebuilder(userId, { maxDays: DAYS_PER_RUN });
     total += days;
     if (days === 0) break;
+    // Days that cannot be built (an unreadable one stays pending) must not be re-read for ever
+    // while the heavy slot is held: after the first pass the budget is what is still owed.
+    if (pass === 0) {
+      budget = Math.min(MAX_PASSES, 1 + Math.ceil((await countPendingDays(userId)) / DAYS_PER_RUN));
+    }
   }
   return total;
 }
@@ -62,12 +72,19 @@ async function runFor(userId: string): Promise<void> {
   try {
     const outcome = await runHeavyJob(`timeAtPlaces:${userId}`, () => drainAccount(userId));
     if (!outcome.ran) owedAgain.add(userId);
+    failures.delete(userId);
   } catch (error) {
+    const attempt = (failures.get(userId) ?? 0) + 1;
+    failures.set(userId, attempt);
     logger.warn({
       operation: "time_at_places_background_failed",
       userId,
+      attempt,
       errorName: error instanceof Error ? error.name : "unknown",
     });
+    // A transient failure must not leave the figures stale until tonight.
+    if (attempt <= MAX_RETRIES) scheduleTimeAtPlacesRun(userId, delayMs * attempt);
+    else failures.delete(userId);
   } finally {
     running.delete(userId);
     if (owedAgain.delete(userId)) scheduleTimeAtPlacesRun(userId);
@@ -75,13 +92,13 @@ async function runFor(userId: string): Promise<void> {
 }
 
 /** Called after points, best-source scores or inputs changed; never throws, never delays the caller. */
-export function scheduleTimeAtPlacesRun(userId: string): void {
+export function scheduleTimeAtPlacesRun(userId: string, after = delayMs): void {
   if (timers.has(userId)) return;
   if (running.has(userId)) {
     owedAgain.add(userId);
     return;
   }
-  const timer = setTimeout(() => void runFor(userId), delayMs);
+  const timer = setTimeout(() => void runFor(userId), after);
   timer.unref?.();
   timers.set(userId, timer);
 }

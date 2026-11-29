@@ -73,13 +73,35 @@ describe("time at places is built before anyone looks", () => {
     expect(runner).toHaveBeenCalledWith(userId, expect.anything());
   });
 
-  it("triggers inside the window share one run and a run drains until nothing is eligible", async () => {
+  it("triggers inside the window share one run and a run drains what is still owed", async () => {
+    await upload("up-5");
+    await prisma.travTrackDirtyDay.updateMany({ where: { userId }, data: { done: SOURCES_BIT } });
     setTimeAtPlacesRebuilder(runner, 20);
-    runner.mockResolvedValueOnce({ days: 120 }).mockResolvedValueOnce({ days: 30 });
+    runner.mockResolvedValueOnce({ days: 120 }).mockResolvedValueOnce({ days: 1 });
     scheduleTimeAtPlacesRun(userId);
     scheduleTimeAtPlacesRun(userId);
     await new Promise((r) => setTimeout(r, 150));
-    expect(runner).toHaveBeenCalledTimes(3);
+    // One run of two passes (120 days built, one still owed), not two runs.
+    expect(runner).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed run is retried instead of waiting for tonight", async () => {
+    setTimeAtPlacesRebuilder(runner, 10);
+    runner.mockRejectedValueOnce(new Error("db down"));
+    scheduleTimeAtPlacesRun(userId);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(runner).toHaveBeenCalledTimes(2);
+  });
+
+  it("days that stay pending do not hold the slot for a hundred passes", async () => {
+    await upload("up-4");
+    await prisma.travTrackDirtyDay.updateMany({ where: { userId }, data: { done: SOURCES_BIT } });
+    setTimeAtPlacesRebuilder(runner, 10);
+    runner.mockResolvedValue({ days: 120 });
+    scheduleTimeAtPlacesRun(userId);
+    await new Promise((r) => setTimeout(r, 300));
+    // One day owed: the first pass plus the one the count allows, not MAX_PASSES.
+    expect(runner.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
   it("startup enqueues the backfill once per process and rebuilds an account on a rule bump", async () => {

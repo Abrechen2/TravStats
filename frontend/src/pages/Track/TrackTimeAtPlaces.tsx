@@ -34,6 +34,9 @@ type State =
  * card shows on how many days it was measured and links them; a figure the days
  * cannot carry says why instead of showing 0. Laid out for the iPad first.
  */
+/** How often a page that shows a running build asks again. */
+const POLL_MS = 30_000;
+
 /** Share of the account's days already built, 0–99 while anything is owed. */
 export function builtPercent(f: { pendingDays: number; totalDays: number }): number {
   if (f.totalDays <= 0) return 0;
@@ -76,6 +79,19 @@ export default function TrackTimeAtPlaces(): JSX.Element {
       live = false;
     };
   }, [year, load]);
+
+  // While the first build is still running the page follows it, quietly, until it is done.
+  const owed = state.kind === "loaded" && state.data.freshness.pendingDays > 0;
+  useEffect(() => {
+    if (!owed) return;
+    const timer = window.setInterval(() => {
+      timeAtPlacesApi
+        .stats(year)
+        .then((data) => setState({ kind: "loaded", data }))
+        .catch((err: unknown) => logger.warn("Time at places: refresh failed", err));
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [owed, year]);
 
   const yearList = [...new Set([...years, thisYear])].sort((a, b) => a - b);
   return (

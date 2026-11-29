@@ -53,6 +53,14 @@ async function pendingDays(userId: string, limit: number): Promise<Pending[]> {
   return rows.map((r) => ({ day: r.day.toISOString().slice(0, 10), version: r.version }));
 }
 
+/** How many days of the account are eligible for a rebuild right now. */
+export async function countPendingDays(userId: string): Promise<number> {
+  const [row] = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*)::bigint AS n FROM travtrack_dirty_days
+     WHERE user_id = ${userId} AND (done & ${SOURCES_BIT}) <> 0 AND (done & ${TIME_AT_PLACES_BIT}) = 0`;
+  return Number(row?.n ?? 0);
+}
+
 /** Contiguous runs of days, cut into chunks of at most `CHUNK_DAYS`. */
 export function chunksOf(days: readonly Pending[]): Pending[][] {
   const out: Pending[][] = [];

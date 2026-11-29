@@ -19,8 +19,8 @@ export function hasBulkHeaders(message: MimeMessage): boolean {
 /** A label that introduces a booking reference. */
 const REFERENCE_LABEL =
   /(buchungs?\s?(?:nummer|nr\.?|code|referenz|bestätigungsnummer)|reservierungs?\s?(?:nummer|nr\.?|code)|vorgangs?\s?nummer|bestätigungs?\s?(?:nummer|code)|booking\s?(?:number|no\.?|reference|ref\.?|code|id)|confirmation\s?(?:number|no\.?|code)|reservation\s?(?:number|no\.?|code)|record\s?locator|ticket\s?(?:number|nr\.?)|ticketnummer|\bpnr\b)/gi;
-/** What follows such a label: a code of capitals and digits with at least one digit. */
-const REFERENCE_CODE = /^[\s:#.\-–]{0,8}(?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,}\b/;
+/** What follows such a label: a code of capitals and digits (a PNR may be all letters). */
+const REFERENCE_CODE = /^[\s:#.\-–]{0,8}[A-Z0-9][A-Z0-9-]{4,}\b/;
 /** An online check-in with a date or time right after it. */
 const CHECK_IN = /\b(?:online[-\s]?)?check[-\s]?in\b[^\n]{0,60}?\b\d{1,2}[:.]\d{2}\b/i;
 

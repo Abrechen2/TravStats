@@ -124,6 +124,7 @@ describe("newsletters in the mail intake", () => {
   it("booking signals: a labelled code or a check-in time count, marketing words do not", () => {
     expect(hasBookingSignal(null, "Buchungsnummer: AB12CD")).toBe(true);
     expect(hasBookingSignal(null, "Booking reference XJ47QZ9")).toBe(true);
+    expect(hasBookingSignal(null, "Booking reference ABCDEF")).toBe(true);
     expect(hasBookingSignal(null, "Online check-in opens 22:15 on 3 Dec")).toBe(true);
     expect(hasBookingSignal("Jetzt Buchung sichern", "Buchungsnummer finden Sie später")).toBe(
       false
