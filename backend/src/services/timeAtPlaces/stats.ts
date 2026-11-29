@@ -70,14 +70,16 @@ async function firstDay(userId: string): Promise<string | null> {
 export async function freshnessOf(userId: string) {
   const [latest, pending, state] = await Promise.all([
     prisma.timeAtPlaceDay.aggregate({ where: { userId }, _max: { builtAt: true } }),
-    prisma.$queryRaw<{ n: bigint }[]>`
-      SELECT count(*)::bigint AS n FROM travtrack_dirty_days
-       WHERE user_id = ${userId} AND (done & ${TIME_AT_PLACES_BIT}) = 0`,
+    prisma.$queryRaw<{ n: bigint; total: bigint }[]>`
+      SELECT count(*) FILTER (WHERE (done & ${TIME_AT_PLACES_BIT}) = 0)::bigint AS n,
+             count(*)::bigint AS total
+        FROM travtrack_dirty_days WHERE user_id = ${userId}`,
     prisma.timeAtPlaceState.findUnique({ where: { userId } }),
   ]);
   return {
     builtAt: latest._max.builtAt?.toISOString() ?? null,
     pendingDays: Number(pending[0]?.n ?? 0),
+    totalDays: Number(pending[0]?.total ?? 0),
     ruleVersion: state?.ruleVersion ?? null,
     currentRuleVersion: TIME_AT_PLACES_RULE_VERSION,
     truncated: state?.lastErrorKind === "read",

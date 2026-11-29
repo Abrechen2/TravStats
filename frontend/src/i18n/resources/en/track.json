@@ -1075,16 +1075,12 @@
     }
   },
   "timeAtPlaces": {
+    "building": "being computed in the background · {{percent}} %",
     "year": "Year",
     "loading": "Loading …",
     "placesLink": "Edit fixed places",
     "coverage": "measured on {{measured}} of {{total}} days",
-    "pending_one": "{{count}} day is still being computed.",
-    "pending_other": "{{count}} days are still being computed.",
     "truncated": "One stretch had too many points and is only partly computed.",
-    "rebuild": "Compute now",
-    "rebuildQueued": "Started – reload the page in a moment.",
-    "rebuildFailed": "The computation could not be started.",
     "hours": "{{value}} h",
     "days_one": "View {{count}} day",
     "days_other": "View {{count}} days",

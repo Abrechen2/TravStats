@@ -142,6 +142,7 @@ registry.registerPath({
             freshness: z.object({
               builtAt: z.string().nullable(),
               pendingDays: z.number().int(),
+              totalDays: z.number().int(),
               ruleVersion: z.number().int().nullable(),
               currentRuleVersion: z.number().int(),
               truncated: z.boolean(),
@@ -188,8 +189,9 @@ registry.registerPath({
 registry.registerPath({
   method: "post",
   path: "/time-at-places/rebuild",
-  summary: "Time at places — rebuild the pending days now",
-  description: "Queues the nightly rebuild for this account in the heavy-job slot.",
+  summary: "Time at places — repair: rebuild the pending days now",
+  description:
+    "A repair tool, not the normal path: the figures are built after deploy and after each upload without it. Queues the rebuild for this account in the heavy-job slot.",
   tags,
   responses: {
     202: {

@@ -47,6 +47,8 @@ export interface SourceView {
   removedSubjectKeywords: string[];
   skippedCount: number;
   processedCount: number;
+  /** Newsletters left unparsed (bulk headers, no booking signal) — counted, never shown as mail. */
+  newsletterSkippedCount: number;
 }
 
 const iso = (date: Date | null): string | null => (date ? date.toISOString() : null);
@@ -57,7 +59,7 @@ function asKind(value: string | null): SourceErrorKind | null {
     : null;
 }
 
-export function viewOf(source: SourceRow): SourceView {
+export function viewOf(source: SourceRow, newsletterSkippedCount = 0): SourceView {
   return {
     host: source.host,
     port: source.port,
@@ -83,6 +85,7 @@ export function viewOf(source: SourceRow): SourceView {
     removedSubjectKeywords: source.removedSubjectKeywords,
     skippedCount: source.skippedCount,
     processedCount: source.processedCount,
+    newsletterSkippedCount,
   };
 }
 
@@ -120,6 +123,13 @@ export async function forwardingAvailable(): Promise<boolean> {
   return !(await loadPolicy()).disabled.includes(MAIL_INTAKE_SERVICE_ID);
 }
 
+/** Mails of one source that were skipped as newsletters. */
+async function newsletterCount(sourceId: string): Promise<number> {
+  return prisma.mailIntakeMessage.count({
+    where: { sourceId, status: "skipped", reason: "newsletter" },
+  });
+}
+
 export async function buildStatus(userId: string) {
   const [off, source, senders, available, instance, token] = await Promise.all([
     offFor(userId),
@@ -131,7 +141,7 @@ export async function buildStatus(userId: string) {
   ]);
   return {
     off,
-    source: source ? viewOf(source) : null,
+    source: source ? viewOf(source, await newsletterCount(source.id)) : null,
     address: available && token ? addressFor(instance?.address, token) : null,
     forwardingAvailable: available,
     senders: senders.map((s) => ({ id: s.id, address: s.address })),

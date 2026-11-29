@@ -124,6 +124,7 @@
     "parse_failed": "Beim Lesen ist ein Fehler aufgetreten.",
     "document_not_kept": "Die Mail konnte nicht abgelegt werden.",
     "service_off": "Das Einlesen ist für dieses Konto ausgeschaltet.",
+    "newsletter": "Newsletter ohne Buchung – übersprungen.",
     "from_invalid": "Die Mail hat keinen eindeutigen Absender."
   },
   "domains": {
@@ -163,6 +164,7 @@
       "days_365": "Die letzten 365 Tage"
     },
     "counters": "Gelesen: {{processed}} · übersprungen: {{skipped}}",
+    "newsletters": "Newsletter übersprungen: {{count}}",
     "senders": {
       "title": "Buchungsabsender",
       "help": "Mails dieser Domains gelten als Buchung. Newsletter brauchen zusätzlich ein Betreff-Wort.",

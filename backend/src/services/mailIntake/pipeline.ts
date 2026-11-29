@@ -19,14 +19,18 @@ import { MAIL_INTAKE_SERVICE_ID, PARSE_TIMEOUT_MS } from "./constants";
 import type { MessageReason } from "./errors";
 import { tokensIn, userIdForToken } from "./addressToken";
 import { readHeaders, type MailHeaders } from "./mailHeaders";
+import { hasBookingSignal, hasBulkHeaders, senderOverrides } from "./newsletter";
 
-export type MessageStatus = "proposed" | "duplicate" | "nothing" | "rejected" | "failed";
+export type MessageStatus =
+  "proposed" | "duplicate" | "nothing" | "rejected" | "failed" | "skipped";
 
 export interface SourceRef {
   id: string;
   userId: string | null;
   kind: string;
   authservId?: string | null;
+  /** The user's own booking-sender domains: a mail from one is never taken for a newsletter. */
+  senderDomains?: readonly string[];
 }
 
 export interface MailInput {
@@ -37,7 +41,7 @@ export interface MailInput {
 }
 
 export interface MailOutcome {
-  status: MessageStatus | "skipped";
+  status: MessageStatus;
   reason: MessageReason | null;
 }
 
@@ -163,6 +167,22 @@ function failureReason(error: unknown): MessageReason {
   return /timeout|timed out|abort|etimedout/i.test(text) ? "parser_timeout" : "parse_failed";
 }
 
+function isNewsletter(source: SourceRef, headers: MailHeaders, raw: Buffer): boolean {
+  if (!hasBulkHeaders(headers.message)) return false;
+  if (senderOverrides(headers.from, source.senderDomains ?? [])) return false;
+  try {
+    const extracted = extractEmailFromFile(raw, "mail.eml");
+    // A ticket, voucher or calendar file travels as an attachment: the parser reads it, so a
+    // mail carrying one is never taken for a newsletter.
+    if ((extracted.attachments?.length ?? 0) > 0) return false;
+    return !hasBookingSignal(headers.subject, extracted.text);
+  } catch (error) {
+    // Unreadable body: it goes the normal way, where the failure is recorded and shown.
+    logger.warn({ operation: "mail_intake_newsletter_check_failed", err: error });
+    return false;
+  }
+}
+
 export async function processMail(source: SourceRef, input: MailInput): Promise<MailOutcome> {
   let headers: MailHeaders;
   try {
@@ -202,6 +222,16 @@ export async function processMail(source: SourceRef, input: MailInput): Promise<
     return record(source, input, headers, messageId, {
       status: "failed",
       reason: "mail_too_large",
+      userId,
+    });
+  }
+
+  // A mass mailing without any booking signal is skipped before it is kept or parsed; it is
+  // counted ("Newsletter übersprungen") and never shown as a proposal or a failure.
+  if (isNewsletter(source, headers, input.raw)) {
+    return record(source, input, headers, messageId, {
+      status: "skipped",
+      reason: "newsletter",
       userId,
     });
   }

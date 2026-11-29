@@ -913,6 +913,8 @@
       "stop": "Bereits in der Reise: {{name}}"
     },
     "uncertainty": {
+      "stopInferred": "Ein Teil der Zeit an diesem Ort ist angenommen, nicht gemessen.",
+      "unknown": "Eine weitere Unsicherheit liegt vor.",
       "staleMapData": "Die verwendeten Ortsflächen sind älter.",
       "partialMapData": "Für einen Teil des Zeitraums fehlen aktuelle Ortsflächen.",
       "visitAmbiguous": "Mehrere vorhandene Besuche kommen infrage. Bitte prüfe den Besuch.",
@@ -928,6 +930,9 @@
       "truncated": "Dawarich hat nur einen Teil des angefragten Zeitraums geliefert.",
       "tripAmbiguous": "Mehrere Reisen passen zum Zeitraum. Bitte wähle die richtige Zuordnung.",
       "placeAmbiguous": "Mehrere gespeicherte Orte liegen in der Nähe. Bitte prüfe den Ort."
+    },
+    "compact": {
+      "details": "Details zum Vorschlag"
     },
     "existingVisit": "Für diesen Zeitraum wurde bereits ein Besuch gefunden. Bei der Übernahme wird geprüft, ob dein Vorschlag damit verknüpft werden kann.",
     "venues": {

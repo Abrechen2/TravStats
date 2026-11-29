@@ -9,6 +9,7 @@ import { stopEvidenceView } from "../../../lib/stopEvidenceView";
 import { formatLocalClock, formatLocalDate } from "../../../lib/format";
 import type { SmartSuggestion } from "../../../lib/api/smartLists";
 import InlineError from "../../ui/InlineError";
+import Toggletip from "../../ui/Toggletip";
 
 const COARSE =
   "pointer-coarse:min-h-(--ts-size-touch-min) pointer-coarse:min-w-(--ts-size-touch-min)";
@@ -81,20 +82,9 @@ export function SuggestionRow({
     }
   };
 
-  return (
-    <li
-      className="rounded-xl px-4 py-3"
-      style={{ background: "var(--bg-surface)", border: "1px solid var(--color-border)" }}
-    >
-      {title && (
-        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-          {title}
-        </p>
-      )}
-      <p className="text-sm" style={{ color: "var(--text-primary)" }}>
-        {t("places:smartList.question", { date, time })}
-      </p>
-      <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+  const details = (
+    <>
+      <p className="text-xs" style={{ color: "var(--text-muted)" }}>
         {t("places:smartList.reason", {
           minutes: suggestion.durationMinutes,
           distance: suggestion.distanceM ?? "?",
@@ -112,12 +102,32 @@ export function SuggestionRow({
         })}
       />
       {suggestion.lists.length > 0 && (
-        <p className="mt-1 text-xs" style={{ color: "var(--text-muted)" }}>
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
           {t("places:smartList.fitsList", {
             lists: suggestion.lists.map((l) => l.listName).join(", "),
           })}
         </p>
       )}
+    </>
+  );
+
+  return (
+    <li
+      className="rounded-xl px-4 py-3"
+      style={{ background: "var(--bg-surface)", border: "1px solid var(--color-border)" }}
+    >
+      {title && (
+        <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+          {title}
+        </p>
+      )}
+      <p className="text-sm" style={{ color: "var(--text-primary)" }}>
+        {t("places:smartList.question", { date, time })}
+      </p>
+      <Toggletip
+        subject={t("places:smartList.detailsSubject")}
+        content={<span data-testid="suggestion-details">{details}</span>}
+      />
       {error && <InlineError className="mt-2">{t(error)}</InlineError>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button

@@ -81,6 +81,7 @@ export interface MailSourceView {
   subjectKeywords: string[];
   removedSubjectKeywords: string[];
   skippedCount: number;
+  newsletterSkippedCount?: number;
   processedCount: number;
 }
 

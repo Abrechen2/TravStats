@@ -37,6 +37,7 @@ import { inPrivacyZone } from "../classify";
 import type { CircleSet } from "../privacyCircles";
 import type { BrandMatch, BrandRuleInput } from "./brandMatch";
 import { osmCategory } from "./osmCategory";
+import { stopTimes } from "./stops";
 import { publish } from "./publish";
 import type { ResolveDeps } from "./resolve";
 
@@ -330,7 +331,17 @@ export async function chainStep(
     ...prior,
     zone: args.zone,
     source: "travtrack",
-    explanation: prior.explanation ?? explanation("stay.stop", { minutes: Math.round(minutes) }),
+    // Every placeholder of the DE/EN line is filled: with `minutes` alone the card printed
+    // "{{observedMinutes}} gemessen" as it stood.
+    explanation:
+      prior.explanation ??
+      explanation("stay.stop", {
+        minutes: Math.round(minutes),
+        observedMinutes: Math.round(stopTimes(stop).observedMs / 60_000),
+        inferredMinutes: Math.round(stopTimes(stop).inferredMs / 60_000),
+        radiusM: CHAIN_RADIUS_M,
+        distanceM: hit.distanceM,
+      }),
     visit: { venue: { name: hit.name, osmRef: hit.osmRef, category: hit.category } },
     brandMatches: hit.matches,
     chain: { distanceM: hit.distanceM, radiusM: CHAIN_RADIUS_M },

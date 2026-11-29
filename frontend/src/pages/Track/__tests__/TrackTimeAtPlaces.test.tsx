@@ -31,6 +31,7 @@ const STATS: TimeAtPlacesStats = {
   freshness: {
     builtAt: null,
     pendingDays: 0,
+    totalDays: 0,
     ruleVersion: 1,
     currentRuleVersion: 1,
     truncated: false,
@@ -98,6 +99,17 @@ describe("Zeit an Orten", () => {
     expect(
       within(await screen.findByTestId("tap-budget")).getByTestId("tap-abstain")
     ).toHaveTextContent("track:timeAtPlaces.reasons.thinCoverage");
+  });
+
+  it("an unbuilt account shows a calm progress line and never a compute button", async () => {
+    vi.spyOn(timeAtPlacesApi, "stats").mockResolvedValue({
+      ...STATS,
+      freshness: { ...STATS.freshness, pendingDays: 60, totalDays: 100, ruleVersion: null },
+    });
+    show();
+    expect(await screen.findByRole("status")).toHaveTextContent('"percent":40');
+    expect(screen.queryByRole("button", { name: /rebuild/i })).toBeNull();
+    expect(screen.queryByText(/timeAtPlaces\.rebuild/)).toBeNull();
   });
 
   it("a failed load is shown, not an empty page", async () => {

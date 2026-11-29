@@ -913,6 +913,8 @@
       "stop": "Already in the trip: {{name}}"
     },
     "uncertainty": {
+      "stopInferred": "Part of the time at this place is assumed, not measured.",
+      "unknown": "There is a further uncertainty.",
       "staleMapData": "Some venue boundaries are older.",
       "partialMapData": "Current venue boundaries are missing for part of the period.",
       "visitAmbiguous": "Several existing visits may match. Please check the visit.",
@@ -928,6 +930,9 @@
       "truncated": "Dawarich returned only part of the requested window.",
       "tripAmbiguous": "Several trips match this window. Please choose the correct one.",
       "placeAmbiguous": "Several saved places are nearby. Please check the place."
+    },
+    "compact": {
+      "details": "Details of this suggestion"
     },
     "existingVisit": "An existing visit was found in this window. Acceptance checks whether this suggestion can be linked to it.",
     "venues": {

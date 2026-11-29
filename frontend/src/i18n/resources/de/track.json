@@ -1075,16 +1075,12 @@
     }
   },
   "timeAtPlaces": {
+    "building": "wird im Hintergrund berechnet · {{percent}} %",
     "year": "Jahr",
     "loading": "Lade …",
     "placesLink": "Feste Orte bearbeiten",
     "coverage": "gemessen an {{measured}} von {{total}} Tagen",
-    "pending_one": "{{count}} Tag wird noch berechnet.",
-    "pending_other": "{{count}} Tage werden noch berechnet.",
     "truncated": "Ein Abschnitt hatte zu viele Punkte und ist nur teilweise berechnet.",
-    "rebuild": "Jetzt berechnen",
-    "rebuildQueued": "Berechnung gestartet – lade die Seite gleich neu.",
-    "rebuildFailed": "Die Berechnung ließ sich nicht starten.",
     "hours": "{{value}} h",
     "days_one": "{{count}} Tag ansehen",
     "days_other": "{{count}} Tage ansehen",

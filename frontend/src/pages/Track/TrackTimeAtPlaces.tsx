@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { Link } from "react-router-dom";
-import Button from "../../components/ui/Button";
 import InlineError from "../../components/ui/InlineError";
 import YearPicker, { type YearValue } from "../../components/ui/YearPicker";
 import { useTodayZone } from "../../hooks/useTodayZone";
@@ -35,13 +34,21 @@ type State =
  * card shows on how many days it was measured and links them; a figure the days
  * cannot carry says why instead of showing 0. Laid out for the iPad first.
  */
+/** How often a page that shows a running build asks again. */
+const POLL_MS = 30_000;
+
+/** Share of the account's days already built, 0–99 while anything is owed. */
+export function builtPercent(f: { pendingDays: number; totalDays: number }): number {
+  if (f.totalDays <= 0) return 0;
+  return Math.min(99, Math.floor(((f.totalDays - f.pendingDays) / f.totalDays) * 100));
+}
+
 export default function TrackTimeAtPlaces(): JSX.Element {
   const { t } = useTranslation(["track"]);
   const thisYear = Number(todayIn(useTodayZone()).slice(0, 4));
   const [year, setYear] = useState<YearValue>(thisYear);
   const [years, setYears] = useState<number[]>([]);
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [rebuild, setRebuild] = useState<"idle" | "busy" | "queued" | "failed">("idle");
 
   useEffect(() => {
     let live = true;
@@ -73,16 +80,18 @@ export default function TrackTimeAtPlaces(): JSX.Element {
     };
   }, [year, load]);
 
-  const startRebuild = async (): Promise<void> => {
-    setRebuild("busy");
-    try {
-      await timeAtPlacesApi.rebuild();
-      setRebuild("queued");
-    } catch (err: unknown) {
-      logger.warn("Time at places: rebuild failed", err);
-      setRebuild("failed");
-    }
-  };
+  // While the first build is still running the page follows it, quietly, until it is done.
+  const owed = state.kind === "loaded" && state.data.freshness.pendingDays > 0;
+  useEffect(() => {
+    if (!owed) return;
+    const timer = window.setInterval(() => {
+      timeAtPlacesApi
+        .stats(year)
+        .then((data) => setState({ kind: "loaded", data }))
+        .catch((err: unknown) => logger.warn("Time at places: refresh failed", err));
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [owed, year]);
 
   const yearList = [...new Set([...years, thisYear])].sort((a, b) => a - b);
   return (
@@ -106,7 +115,7 @@ export default function TrackTimeAtPlaces(): JSX.Element {
             <CoverageLine coverage={state.data.coverage} />
             {state.data.freshness.pendingDays > 0 || state.data.freshness.ruleVersion === null ? (
               <span className="t-caption" role="status">
-                {t(`${NS}.pending`, { count: state.data.freshness.pendingDays })}
+                {t(`${NS}.building`, { percent: builtPercent(state.data.freshness) })}
               </span>
             ) : null}
             {state.data.freshness.truncated ? (
@@ -114,15 +123,6 @@ export default function TrackTimeAtPlaces(): JSX.Element {
                 {t(`${NS}.truncated`)}
               </span>
             ) : null}
-            <Button disabled={rebuild === "busy"} onClick={() => void startRebuild()}>
-              {t(`${NS}.rebuild`)}
-            </Button>
-            {rebuild === "queued" ? (
-              <span className="t-caption" role="status">
-                {t(`${NS}.rebuildQueued`)}
-              </span>
-            ) : null}
-            {rebuild === "failed" ? <InlineError>{t(`${NS}.rebuildFailed`)}</InlineError> : null}
           </div>
           <div
             className="grid gap-3"

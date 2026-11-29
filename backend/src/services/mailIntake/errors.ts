@@ -35,6 +35,7 @@ export const MESSAGE_REASONS = [
   "parse_failed",
   "document_not_kept",
   "service_off",
+  "newsletter",
 ] as const;
 export type MessageReason = (typeof MESSAGE_REASONS)[number];
 

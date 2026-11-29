@@ -257,7 +257,11 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
                 defaults={status.prefilterDefaults}
                 counters={
                   source
-                    ? { skipped: source.skippedCount ?? 0, processed: source.processedCount ?? 0 }
+                    ? {
+                        skipped: source.skippedCount ?? 0,
+                        processed: source.processedCount ?? 0,
+                        newsletters: source.newsletterSkippedCount ?? 0,
+                      }
                     : null
                 }
                 disabled={isDemo || busy}

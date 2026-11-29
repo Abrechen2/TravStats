@@ -41,7 +41,7 @@ interface Props {
   draft: PrefilterDraft;
   folder: string;
   defaults: MailPrefilterDefaults;
-  counters: { skipped: number; processed: number } | null;
+  counters: { skipped: number; processed: number; newsletters: number } | null;
   disabled: boolean;
   onChange: (next: PrefilterDraft) => void;
 }
@@ -129,6 +129,8 @@ export default function MailPrefilterSettings({
             processed: counters.processed,
             skipped: counters.skipped,
           })}
+          {counters.newsletters > 0 &&
+            ` · ${t("mailIntake:privacy.newsletters", { count: counters.newsletters })}`}
         </p>
       )}
 

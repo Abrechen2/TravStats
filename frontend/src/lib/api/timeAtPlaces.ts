@@ -105,6 +105,7 @@ export interface TimeAtPlacesStats {
   freshness: {
     builtAt: string | null;
     pendingDays: number;
+    totalDays: number;
     ruleVersion: number | null;
     currentRuleVersion: number;
     truncated: boolean;
