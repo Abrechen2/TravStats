@@ -18,6 +18,7 @@ import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { travTrackInstanceOn } from "../availability";
 import { VISITS_BIT } from "../dirtyDays";
+import { yieldToRequests } from "../../jobs/yieldToRequests";
 import { scheduledVisitSuggestions, VISIT_DAYS_PER_RUN, VISIT_HORIZON_DAYS } from "./project";
 
 export const VISIT_UPLOAD_DELAY_MS = 2 * 60_000;
@@ -86,7 +87,8 @@ export async function runNightlyVisits(): Promise<{ accounts: number; failed: nu
                     WHERE d.user_id = u.id AND (d.done & ${VISITS_BIT}) = 0)
      ORDER BY u.id`;
   let failed = 0;
-  for (const { id } of rows) {
+  for (const [i, { id }] of rows.entries()) {
+    if (i > 0) await yieldToRequests();
     if (running.has(id)) continue;
     running.add(id);
     try {

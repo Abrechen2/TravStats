@@ -19,6 +19,7 @@ import {
 import { SOURCES_BIT, TIME_AT_PLACES_BIT } from "../travtrack/dirtyDays";
 import { readSafeTravTrack } from "../travtrack/readSafe";
 import logger from "../../utils/logger";
+import { yieldToRequests } from "../jobs/yieldToRequests";
 import { loadCandidates } from "./candidates";
 import { inputFingerprint } from "./fingerprint";
 import { markAllDaysForTimeAtPlaces } from "./invalidate";
@@ -285,12 +286,17 @@ export async function rebuildTimeAtPlaces(
   let sessions = 0;
   let truncated = false;
   try {
-    for (const chunk of chunksOf(days)) {
+    // One chunk (at most `CHUNK_DAYS` days, its points read in pages) is one slice; between slices
+    // the loop goes back to the requests (RC incident 2026-11-29: a 4437-day backlog held it for
+    // 21 minutes).
+    for (const [i, chunk] of chunksOf(days).entries()) {
+      if (i > 0) await yieldToRequests();
       let r = await rebuildChunk(userId, chunk, zone, false, cap);
       if (!r.written) {
         // Too many fixes for one read: day by day, and a single day that still overflows is
         // written flagged (`provenance.truncated`, `lastErrorKind: read`) rather than looping forever.
-        for (const day of chunk) {
+        for (const [j, day] of chunk.entries()) {
+          if (j > 0) await yieldToRequests();
           r = await rebuildChunk(userId, [day], zone, true, cap);
           sessions += r.sessions;
           truncated ||= r.truncated;
@@ -337,7 +343,8 @@ export async function accountsWithDays(): Promise<string[]> {
 export async function rebuildAllTimeAtPlaces(): Promise<{ accounts: number; failed: number }> {
   let failed = 0;
   const users = await accountsWithDays();
-  for (const userId of users) {
+  for (const [i, userId] of users.entries()) {
+    if (i > 0) await yieldToRequests();
     try {
       await rebuildTimeAtPlaces(userId);
     } catch (error) {

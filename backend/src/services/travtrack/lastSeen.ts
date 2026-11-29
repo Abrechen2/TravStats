@@ -109,7 +109,11 @@ const newer = (a: Row, b: Row): boolean => a.t > b.t || (+a.t === +b.t && a.seq 
  */
 function newestAcceptable(rows: readonly Row[], windows: readonly FlightWindow[]): Row | null {
   const byDevice = new Map<string | null, Row[]>();
-  for (const r of rows) byDevice.set(r.deviceId, [...(byDevice.get(r.deviceId) ?? []), r]);
+  for (const r of rows) {
+    const list = byDevice.get(r.deviceId);
+    if (list) list.push(r);
+    else byDevice.set(r.deviceId, [r]);
+  }
   let best: Row | null = null;
   for (const deviceRows of byDevice.values()) {
     const obs = deviceRows.map(observation);

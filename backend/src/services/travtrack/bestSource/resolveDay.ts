@@ -20,7 +20,12 @@ export function resolveDay(input: {
 }): DayResolution {
   const { window, points, entries, override } = input;
   const all = new Map<string, SourcePoint[]>();
-  for (const p of points) all.set(p.origin, [...(all.get(p.origin) ?? []), p]);
+  // Pushed, not copied: a dense day is ~8,640 fixes per origin, and a copy per fix was quadratic.
+  for (const p of points) {
+    const list = all.get(p.origin);
+    if (list) list.push(p);
+    else all.set(p.origin, [p]);
+  }
   const scores = rankSources(all, window);
   const good = new Map([...all].map(([o, pts]) => [o, pts.filter(usable)]));
   const ranking = scores.filter((s) => s.signals.usable > 0).map((s) => s.source);

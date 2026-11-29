@@ -115,7 +115,11 @@ function closeCluster(fixes: Tagged[]): DerivedSession | null {
   const untilMs = fixes[fixes.length - 1].tMs;
   if (untilMs - fromMs < MIN_DWELL_MS) return null;
   const bySeg = new Map<number, Tagged[]>();
-  for (const f of fixes) bySeg.set(f.seg, [...(bySeg.get(f.seg) ?? []), f]);
+  for (const f of fixes) {
+    const list = bySeg.get(f.seg);
+    if (list) list.push(f);
+    else bySeg.set(f.seg, [f]);
+  }
   const pieces = measuredPieces([...bySeg.values()]);
   const accuracies = anchors.flatMap((f) => (f.accuracyM === null ? [] : [f.accuracyM]));
   return {
@@ -147,8 +151,22 @@ export function deriveSessions(
     .flatMap((seg, i) => seg.map((f) => ({ ...f, seg: i, anchor: true })))
     .filter((f) => f.accuracyM === null || f.accuracyM <= MAX_ACCURACY_M)
     .sort((a, b) => a.tMs - b.tMs);
-  const isBlocked = (a: number, b: number) =>
-    blocked.some((t) => t > a && t < b) || blockedSpans.some((s) => s.fromMs < b && s.untilMs > a);
+  // Sorted once and searched: a dense week holds ~100k fixes and as many removed instants, and a
+  // linear scan per fix kept the event loop busy for seconds (RC incident 2026-11-29).
+  const blockedSorted = [...blocked].sort((a, b) => a - b);
+  const isBlocked = (a: number, b: number) => {
+    let lo = 0;
+    let hi = blockedSorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (blockedSorted[mid] <= a) lo = mid + 1;
+      else hi = mid;
+    }
+    return (
+      (lo < blockedSorted.length && blockedSorted[lo] < b) ||
+      blockedSpans.some((s) => s.fromMs < b && s.untilMs > a)
+    );
+  };
 
   const sessions: DerivedSession[] = [];
   let cluster: Tagged[] = [];
@@ -174,9 +192,17 @@ export function deriveSessions(
     if (s) sessions.push(s);
   };
 
-  const queue = [...fixes];
-  while (queue.length) {
-    const f = queue.shift()!;
+  // A deque over one buffer: taking from or putting back at the front of a 100k array is O(n),
+  // which made a dense week quadratic. Re-queued fixes were all taken from the queue before, so
+  // they always fit in front of `head` again.
+  const queue: Tagged[] = [...fixes];
+  let head = 0;
+  const requeue = (items: Tagged[]) => {
+    head -= items.length;
+    for (let k = 0; k < items.length; k++) queue[head + k] = items[k];
+  };
+  while (head < queue.length) {
+    const f = queue[head++];
     if (cluster.length === 0) {
       add(f);
       continue;
@@ -193,7 +219,7 @@ export function deriveSessions(
       const rest = pending;
       reset();
       // The leftover fixes seed the next cluster in order; `f` follows them.
-      queue.unshift(...rest.map((p) => ({ ...p, anchor: true })), f);
+      requeue([...rest.map((p) => ({ ...p, anchor: true })), f]);
       continue;
     }
     if (inside) {
@@ -209,7 +235,7 @@ export function deriveSessions(
       close();
       const rest = pending;
       reset();
-      queue.unshift(...rest.map((p) => ({ ...p, anchor: true })));
+      requeue(rest.map((p) => ({ ...p, anchor: true })));
     }
   }
   close();

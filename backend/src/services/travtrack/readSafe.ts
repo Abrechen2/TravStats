@@ -110,33 +110,60 @@ const clip = (from: Date, to: Date, window: Span): Span => ({
   untilMs: Math.min(to.getTime(), window.untilMs),
 });
 
+/** Rows one query decodes at most. */
+export const POINT_PAGE_SIZE = 10_000;
+
+/**
+ * Up to `limit` stored points of `window` after `after`, in `(t, seq)` order, read in pages: the
+ * client decodes a page synchronously, and one 200k-row result held the event loop for a quarter
+ * of a second per read (RC incident 2026-11-29). Same rows, same order as one query.
+ */
+async function readPointPages(
+  userId: string,
+  window: Span,
+  limit: number,
+  after: SafeCursor | null
+): Promise<SafePointRow[]> {
+  const range = { gte: new Date(window.fromMs), lt: new Date(window.untilMs) };
+  const out: SafePointRow[] = [];
+  let cursor = after;
+  while (out.length < limit) {
+    const afterWhere = cursor
+      ? {
+          OR: [
+            { t: { gt: new Date(cursor.tMs) } },
+            { t: new Date(cursor.tMs), seq: { gt: cursor.seq } },
+          ],
+        }
+      : {};
+    const take = Math.min(POINT_PAGE_SIZE, limit - out.length);
+    const page = await prisma.travTrackPoint.findMany({
+      where: { userId, t: range, ...afterWhere },
+      orderBy: [{ t: "asc" }, { seq: "asc" }],
+      take,
+      select: TRAVTRACK_SAFE_SELECT,
+    });
+    for (const row of page) out.push(row);
+    if (page.length < take) break;
+    const last = page[page.length - 1];
+    cursor = { tMs: last.t.getTime(), seq: last.seq };
+  }
+  return out;
+}
+
 export async function readSafeTravTrack(
   userId: string,
   window: Span,
   cap: number,
   after: SafeCursor | null = null
 ): Promise<SafeSpan> {
-  const range = { gte: new Date(window.fromMs), lt: new Date(window.untilMs) };
-  const afterWhere = after
-    ? {
-        OR: [
-          { t: { gt: new Date(after.tMs) } },
-          { t: new Date(after.tMs), seq: { gt: after.seq } },
-        ],
-      }
-    : {};
   const overlapping = {
     userId,
     fromAt: { lt: new Date(window.untilMs) },
     toAt: { gt: new Date(window.fromMs) },
   };
   const [rows, deletedRows, gapRows, circles, tombstones, resolutions] = await Promise.all([
-    prisma.travTrackPoint.findMany({
-      where: { userId, t: range, ...afterWhere },
-      orderBy: [{ t: "asc" }, { seq: "asc" }],
-      take: cap + 1,
-      select: TRAVTRACK_SAFE_SELECT,
-    }),
+    readPointPages(userId, window, cap + 1, after),
     prisma.travTrackDeletedRange.findMany({
       where: overlapping,
       orderBy: { fromAt: "asc" },

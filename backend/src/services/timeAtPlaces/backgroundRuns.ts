@@ -17,6 +17,7 @@
 import logger from "../../utils/logger";
 import { travTrackInstanceOn } from "../travtrack/availability";
 import { runHeavyJob } from "../jobs/heavySlot";
+import { yieldToRequests } from "../jobs/yieldToRequests";
 import { accountsWithDays, countPendingDays, DAYS_PER_RUN, rebuildTimeAtPlaces } from "./rebuild";
 
 export const RUN_DELAY_MS = 3 * 60_000;
@@ -108,7 +109,8 @@ export async function runTimeAtPlacesBackfill(): Promise<{ accounts: number; fai
   if (!(await travTrackInstanceOn())) return { accounts: 0, failed: 0 };
   const users = await accountsWithDays();
   let failed = 0;
-  for (const userId of users) {
+  for (const [i, userId] of users.entries()) {
+    if (i > 0) await yieldToRequests();
     try {
       await drainAccount(userId);
     } catch (error) {

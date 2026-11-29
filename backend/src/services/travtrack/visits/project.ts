@@ -68,6 +68,7 @@ import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from ".
 import { catchUpOnly, catchUpWriter } from "./catchUp";
 import { autoAcceptDwellBrands } from "./dwellBrands";
 import { chainForStop } from "./chainBranch";
+import { yieldToRequests } from "../../jobs/yieldToRequests";
 import type { AskDeps } from "../../plugins/ask";
 
 export const VISIT_DAYS_PER_RUN = 5;
@@ -723,7 +724,9 @@ export async function projectVisitSuggestions(
       deps.calendar
     );
     const horizon = now.getTime() - VISIT_HORIZON_DAYS * DAY_MS;
-    for (const dirty of days) {
+    for (const [i, dirty] of days.entries()) {
+      // Each day is one slice; between slices the requests get the event loop back.
+      if (i > 0) await yieldToRequests();
       // Asked before every day: a switch stops the run, not the next one.
       if ((await travTrackDerivationAllowed(userId)) !== "ok" || !(await permitted(userId))) {
         result.interrupted = true;
