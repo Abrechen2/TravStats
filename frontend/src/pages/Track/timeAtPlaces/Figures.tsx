@@ -242,10 +242,19 @@ export function HabitsCard({ s }: { s: TimeAtPlacesStats }): JSX.Element {
       id="habits"
       title={t(`${NS}.habits.title`)}
       info={t(`${NS}.habits.info`)}
-      reason={s.habits.length ? null : "noPlace"}
+      reason={null}
       coverage={s.coverage}
       days={[...new Set(s.habits.flatMap((x) => x.days))].sort()}
     >
+      {s.habits.length === 0 ? (
+        <p
+          className="t-body"
+          style={{ margin: 0, color: "var(--ts-muted)" }}
+          data-testid="tap-abstain"
+        >
+          {t(`${NS}.habits.empty`)}
+        </p>
+      ) : null}
       {s.habits.map((x) => (
         <div key={x.listId} className="flex flex-col" style={{ gap: 4 }}>
           <Link className="t-body" to={`/places/lists/${x.listId}`}>

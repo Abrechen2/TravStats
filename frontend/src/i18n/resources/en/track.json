@@ -1131,7 +1131,8 @@
       "hours": "measured",
       "revisit": "typical gap",
       "daysValue": "{{value}} d",
-      "favourites": "Most often: {{list}}"
+      "favourites": "Most often: {{list}}",
+      "empty": "No smart list yet (e.g. a chain like McDonald’s)."
     },
     "commute": {
       "title": "Commute per office hour",

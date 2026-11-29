@@ -1131,7 +1131,8 @@
       "hours": "gemessen",
       "revisit": "Abstand typisch",
       "daysValue": "{{value}} T.",
-      "favourites": "Am häufigsten: {{list}}"
+      "favourites": "Am häufigsten: {{list}}",
+      "empty": "Noch keine smarte Liste (z. B. eine Kette wie McDonald’s)."
     },
     "commute": {
       "title": "Pendeln je Bürostunde",
