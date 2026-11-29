@@ -1,5 +1,5 @@
 /** Pure planning of "we sleep here from this day". No React, no network. */
-import { daysBetween } from "../../../shared/time";
+import { addDays, daysBetween } from "../../../shared/time";
 import type {
   PlanNight,
   PlanOperation,
@@ -77,5 +77,17 @@ export function addNightOps(
   // insertStop writes the new station first; it is replaced by the one with this night's facts.
   const first = operations[0] as Extract<PlanOperation, { type: "upsert" }>,
     stop = first.value as unknown as PlanStation;
-  return [upsert(shape(stop, pinned)), ...operations.slice(1)];
+  const placed = shape(stop, pinned),
+    next = state.stations[index + 1],
+    // The gap before the next place is now filled: its pin no longer holds anything apart, and it
+    // follows the nights again (§7.1). The way home and a booked night keep theirs.
+    release =
+      next &&
+      next.pinnedDay &&
+      !isHome(state, next) &&
+      next.night.kind !== "booked" &&
+      addDays(day, placed.nights) === next.pinnedDay
+        ? [upsert({ ...next, pinnedDay: null })]
+        : [];
+  return [upsert(placed), ...operations.slice(1), ...release];
 }

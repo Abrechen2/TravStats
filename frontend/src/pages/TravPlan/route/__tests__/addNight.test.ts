@@ -85,3 +85,29 @@ describe("addNightOps and the way home", () => {
     expect(ops).toContainEqual({ type: "move_station", id: added(ops).id, toIndex: 1 });
   });
 });
+
+describe("addNightOps filling a gap", () => {
+  it("releases the next place's pin once the nights reach it, but never the way home's", () => {
+    const base = routeState();
+    const [kiel, gothenburg, oslo] = base.stations;
+    const pinned = { ...gothenburg, pinnedDay: "2026-05-05" };
+    const s: PlanState = { ...base, stations: [kiel, pinned, oslo] };
+    // Kiel ends on the 3rd; Gothenburg is pinned to the 5th, so the 3rd and 4th are open.
+    const gap = {
+      stations: [
+        { stationId: kiel.id, arriveDay: "2026-05-01", departDay: "2026-05-03" },
+        { stationId: gothenburg.id, arriveDay: "2026-05-05", departDay: "2026-05-06" },
+        { stationId: oslo.id, arriveDay: "2026-05-06", departDay: "2026-05-09" },
+      ],
+      stages: [],
+    } as unknown as RouteSchedule;
+    const ops = addNightOps(s, gap, "2026-05-03", cefalu, 2, "pitch", "2026-05-10");
+    expect(ops).toContainEqual({
+      type: "upsert",
+      collection: "stations",
+      value: expect.objectContaining({ id: gothenburg.id, pinnedDay: null }),
+    });
+    const short = addNightOps(s, gap, "2026-05-03", cefalu, 1, "pitch", "2026-05-10");
+    expect(short.filter((o) => o.type === "upsert" && o.collection === "stations")).toHaveLength(1);
+  });
+});

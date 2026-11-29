@@ -121,4 +121,33 @@ describe("PlanCreate", () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
     expect(mocks.create).toHaveBeenCalledTimes(1);
   });
+
+  it("a retry after a later step failed goes on from the latest revision", async () => {
+    mocks.places.mockResolvedValue({
+      places: [{ source: "geo", visits: null, place: rosenheim }],
+      unavailable: [],
+    });
+    let n = 0;
+    mocks.write.mockReset().mockImplementation((plan: PlanView, op: { type: string }) => {
+      n += 1;
+      if (n === 2) return Promise.reject(new Error("down"));
+      return Promise.resolve({
+        ...plan,
+        revision: plan.revision + 1,
+        state: op.type === "route_settings" ? { ...plan.state, shape: "route" } : plan.state,
+      });
+    });
+    render(<PlanCreate onClose={vi.fn()} onCreated={vi.fn()} />);
+    await fillBasics();
+    await userEvent.type(screen.getByRole("textbox", { name: "create.startSearch" }), "rosen");
+    await userEvent.click(await screen.findByRole("button", { name: /Rosenheim/ }));
+    await userEvent.click(finish());
+    expect(await screen.findByText(/create.partial/)).toBeInTheDocument();
+    await userEvent.click(finish());
+    await waitFor(() => expect(n).toBeGreaterThan(3));
+    const ops = mocks.write.mock.calls.map((c) => c[1].type);
+    // route_settings once; the retry starts from the plan that already has it.
+    expect(ops.filter((o) => o === "route_settings")).toHaveLength(1);
+    expect(mocks.write.mock.calls[2][0].revision).toBe(routePlan().revision + 1);
+  });
 });

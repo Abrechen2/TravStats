@@ -48,5 +48,9 @@ describe("DaysAndMap", () => {
     act(() => map.props[map.props.length - 1].onSelect(oslo));
     expect(await screen.findByTestId("map")).toHaveTextContent(oslo);
     expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+    // The start has no night of its own: its marker opens the first day and stays ringed.
+    act(() => map.props[map.props.length - 1].onSelect(kiel));
+    expect(await screen.findByTestId("map")).toHaveTextContent(kiel);
+    expect(document.getElementById("day-2026-05-01")!.firstElementChild).toBeTruthy();
   });
 });

@@ -66,8 +66,11 @@ export function PlanCreate({
         });
         setMade(plan);
       }
+      // Each write's answer is kept, so a retry continues from the latest revision and skips
+      // what is already written instead of sending it again against a stale one.
       const write = async (operation: Parameters<typeof travplanApi.write>[1]) => {
         plan = await travplanApi.write(plan!, operation);
+        setMade(plan);
       };
       if (type !== "other" && plan.state.shape !== "route")
         await write({

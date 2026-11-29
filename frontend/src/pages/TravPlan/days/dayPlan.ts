@@ -43,7 +43,8 @@ export interface DayPlan {
  * the day the last night before it ended.
  */
 function travelDay(stage: PlanStage, to: PlanStation, departs: string | null): string | null {
-  if (!departs || !to.pinnedDay) return departs;
+  // A journey with its own date or booking is travelled when it says.
+  if (!departs || !to.pinnedDay || stage.departDay || stage.bookingId) return departs;
   const latest = stage.overnight ? addDays(to.pinnedDay, -1) : to.pinnedDay;
   return latest > departs ? latest : departs;
 }

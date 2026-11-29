@@ -5,6 +5,7 @@ import { probeWebGL2 } from "../../../lib/webgl2";
 import type { PlanCtx } from "../planContext";
 import { buildDayPlan } from "./dayPlan";
 import { DayPlanSection } from "./DayPlanSection";
+import { isHome } from "../route/routeModel";
 
 const RouteMap = lazy(() => import("../route/RouteMap"));
 
@@ -16,16 +17,24 @@ const RouteMap = lazy(() => import("../route/RouteMap"));
 export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
   const { t } = useTranslation("travplan"),
     { state, plan, days } = ctx,
-    [selectedDay, setSelectedDay] = useState<string | null>(null),
+    // A tapped marker is the place looked at; a picked day stands for its night.
+    [selected, setSelected] = useState<{ day: string; stationId: string | null } | null>(null),
     rows = buildDayPlan(state, plan.schedule, days).days,
-    selectedId = rows.find((r) => r.day === selectedDay)?.night?.id ?? null,
+    selectedDay = selected?.day ?? null,
+    selectedId = selected?.stationId ?? rows.find((r) => r.day === selectedDay)?.night?.id ?? null,
     handed = new Set(state.stationLinks.map((l) => l.stationId));
   function pickStation(stationId: string) {
-    const day = rows.find(
-      (r) => r.night?.id === stationId || r.arrivals.some((s) => s.id === stationId)
-    )?.day;
+    const station = state.stations.find((s) => s.id === stationId),
+      day =
+        station && station.id === state.stations[0]?.id
+          ? days[0]
+          : station && isHome(state, station)
+            ? days[days.length - 1]
+            : rows.find(
+                (r) => r.night?.id === stationId || r.arrivals.some((s) => s.id === stationId)
+              )?.day;
     if (!day) return;
-    setSelectedDay(day);
+    setSelected({ day, stationId });
     document.getElementById("day-" + day)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   return (
@@ -50,7 +59,11 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
           ))}
       </div>
       <div className="lg:order-1 min-w-0">
-        <DayPlanSection ctx={ctx} selectedDay={selectedDay} onSelect={setSelectedDay} />
+        <DayPlanSection
+          ctx={ctx}
+          selectedDay={selectedDay}
+          onSelect={(day) => setSelected({ day, stationId: null })}
+        />
       </div>
     </div>
   );

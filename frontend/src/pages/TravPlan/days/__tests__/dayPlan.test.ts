@@ -141,4 +141,12 @@ describe("a journey to a pinned place", () => {
     expect(rows.find((r) => r.day === "2026-05-04")!.legs).toEqual([]);
     expect(rows.find((r) => r.day === "2026-05-06")!.legs.map((l) => l.stage.id)).toEqual(["g2"]);
   });
+
+  it("keeps a booked journey on its own day", () => {
+    const base = routeState();
+    const stations = base.stations.map((x, i) => (i === 2 ? { ...x, pinnedDay: "2026-05-06" } : x));
+    const stages = base.stages.map((g) => (g.id === "g2" ? { ...g, bookingId: "bk-booked" } : g));
+    const rows = buildDayPlan({ ...base, stations, stages }, schedule(), days).days;
+    expect(rows.find((r) => r.day === "2026-05-04")!.legs.map((l) => l.stage.id)).toEqual(["g2"]);
+  });
 });
