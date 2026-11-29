@@ -121,13 +121,13 @@ describe("trip sharing — bus rides", () => {
     expect(copy.seat).toBeNull();
     expect(copy.bookingReference).toBeNull();
     expect(copy.price).toBeNull();
-    expect(copy.notes).toBeNull();
+    // The note is a shared fact since 2026-11-29.
     expect(copy.tags).toEqual([]);
     expect(own.seat).toBe("B7");
   });
 
   it("follows a fact change, says so in the inbox, and ignores a private one", async () => {
-    await as(anna).patch(`/bus/${rideId}`, { seat: "C1", notes: "mine" }).expect(200);
+    await as(anna).patch(`/bus/${rideId}`, { seat: "C1" }).expect(200);
     expect(await notices()).toHaveLength(0);
     expect((await bens()).seat).toBeNull();
 

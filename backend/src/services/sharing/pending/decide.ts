@@ -16,6 +16,7 @@ import { ownCopyOf, readUpdate } from "./changes";
 import { isMootUpdate } from "./moot";
 import { closeIfEmpty, pendingSource } from "./record";
 import { pendingItemView, type PendingItemView } from "./view";
+import { oneAtATime, prepareDocuments, settleStaged } from "../documents/transfer";
 
 /**
  * Confirming or refusing held changes (owner, 2026-11-28). A confirmed change is written onto the
@@ -226,8 +227,36 @@ async function mootChangeIds(tx: DbTransaction, item: Item): Promise<Set<string>
   return out;
 }
 
-/** Decide the changes of one open item: `changeIds` names them, or all (apply: all but downgrades). */
+/**
+ * Decide the changes of one open item: `changeIds` names them, or all (apply: all but downgrades).
+ * A document create's bytes are brought here first, outside the transaction (`documents/transfer`);
+ * a refusal there (size, type, hash, budget, quota, unreachable) refuses the whole call before
+ * anything is written. Quarantine is emptied either way.
+ */
 export async function decidePending(
+  userId: string,
+  itemId: string,
+  how: Decision,
+  changeIds?: readonly string[],
+  onlyMoot = false
+): Promise<PendingDecisionResult> {
+  if (onlyMoot && how !== "reject") throw new AppError("onlyMoot needs reject", 400);
+  if (how !== "apply") return decideInTransaction(userId, itemId, how, changeIds, onlyMoot);
+  // Held from the budget check to the commit: a second confirmation sees this one's bytes.
+  return oneAtATime(userId, async () => {
+    const staged = await prepareDocuments(userId, itemId, changeIds);
+    let committed = false;
+    try {
+      const result = await decideInTransaction(userId, itemId, how, changeIds, onlyMoot);
+      committed = true;
+      return result;
+    } finally {
+      await settleStaged(userId, staged, committed);
+    }
+  });
+}
+
+async function decideInTransaction(
   userId: string,
   itemId: string,
   how: Decision,

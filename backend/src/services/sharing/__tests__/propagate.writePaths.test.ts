@@ -56,6 +56,8 @@ const FILE_EXEMPT: Record<string, string> = {
   "services/sharing/adapters/roadtrip.ts": "propagation writes (the copies)",
   "services/sharing/adapters/routeParts.ts": "propagation writes (the copies)",
   "services/sharing/adapters/tour.ts": "propagation writes (the copies)",
+  "services/sharing/adapters/placeVisit.ts": "propagation writes (the copies)",
+  "services/sharing/adapters/document.ts": "propagation writes (the copies)",
   "services/sharing/deriveCopy.ts": "a copy's derived status, written by propagation",
   "index.ts": "boot-time aircraft-name normalisation, applied to every account",
   "services/statusSweep.ts": "status sweep, runs over every account's rows",

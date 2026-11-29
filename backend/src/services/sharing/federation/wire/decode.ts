@@ -45,9 +45,11 @@ const PASSTHROUGH: Readonly<Record<ShareEntity, readonly string[]>> = {
   bus: RAIL_PASSTHROUGH,
   ferry: RAIL_PASSTHROUGH,
   rental: RENTAL_PASSTHROUGH,
+  placeVisit: [],
   roadtrip: [],
   tour: [],
   stop: [],
+  document: [],
 };
 
 /** The status a received entry starts from before this server derives its own. */
@@ -260,6 +262,7 @@ const DECODERS: Readonly<
     pickupAirport: ["pickupAirportId", (v, r) => r.airport(v as AirportRef | null)],
     returnAirport: ["returnAirportId", (v, r) => r.airport(v as AirportRef | null)],
   },
+  placeVisit: {},
   roadtrip: {
     stations: [
       "stations",
@@ -277,6 +280,9 @@ const DECODERS: Readonly<
   stop: {
     sourceRef: ["sourceRef", (v) => localRef(v)],
     lodgingStayRef: ["lodgingStayRef", (v) => localRef(v)],
+  },
+  document: {
+    entryRef: ["entryRef", (v) => localRef(v)],
   },
 };
 

@@ -295,6 +295,7 @@ export async function importPlaceVisits(sheet: IncomingSheet, ctx: Ctx): Promise
         );
       }
       if (!ctx.dryRun) {
+        // share-exempt: xlsx run; a visit on a shared trip is keyed by the next resync
         await prisma.placeVisit.update({ where: { id: targetId }, data });
         scheduleVisitAutoLink(ctx.userId, targetId);
       }
@@ -306,6 +307,7 @@ export async function importPlaceVisits(sheet: IncomingSheet, ctx: Ctx): Promise
     let newId: string | null = null;
     if (!ctx.dryRun && placeId) {
       const columns = await importedVisitColumns(placeId, visitedAt ? new Date(visitedAt) : null);
+      // share-exempt: xlsx run; a visit on a shared trip is keyed by the next resync
       const created = await prisma.placeVisit.create({
         data: {
           userId: ctx.userId,

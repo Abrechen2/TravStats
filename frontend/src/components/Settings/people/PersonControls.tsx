@@ -5,7 +5,9 @@ import { originHost } from "../../../lib/personHandle";
 import { Switch } from "../../ui/Field";
 import OverflowMenu from "../../ui/OverflowMenu";
 import type { OverflowEntry } from "../../ui/OverflowMenu";
+import type { ShareTypePerson } from "../../../lib/api/sharing";
 import type { PersonEntry } from "./buildPeople";
+import { PersonTypeSwitches } from "./PersonTypeSwitches";
 
 /** What the row's controls ask the section to do; the section owns every call and its failure. */
 export interface PersonHandlers {
@@ -51,6 +53,15 @@ export function PersonSwitches({
   const shareLocked =
     account.kind === "remote" && (person.paired !== null || person.connection?.state !== "active");
 
+  // Whose switches "Orte teilen" names: the local account, or the pairing on another server.
+  const remoteId = person.connection?.id ?? person.paired?.id ?? null;
+  const typePerson: ShareTypePerson | null =
+    account.kind === "local"
+      ? { kind: "local", id: account.userId }
+      : remoteId
+        ? { kind: "remote", id: remoteId }
+        : null;
+
   const totals = person.comparison?.mine ?? null;
   const totalsOn = totals !== null && (totals.status === "accepted" || totals.status === "pending");
   // The comparison API asks a LOCAL username. A person on another server gets no way to switch it
@@ -70,6 +81,9 @@ export function PersonSwitches({
         label={t(`${NS}.switches.share.label`)}
         onChange={(on) => handlers.toggleShare(person, on)}
       />
+      {shareOn && typePerson && (
+        <PersonTypeSwitches person={typePerson} idPrefix={id("types")} disabled={disabled} />
+      )}
       {totalsShown && (
         <div>
           <Switch

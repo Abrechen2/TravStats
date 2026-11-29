@@ -21,6 +21,7 @@
  *   held copies nothing (a repeat).
  * - **entry-removed**: a notice only; the copy stays, as locally.
  */
+import { typeAllowed } from "../typePrefs";
 import type { DbTransaction } from "../../../db";
 import logger from "../../../utils/logger";
 import { ADAPTERS, type ShareEntity, type SharedRow } from "../adapters";
@@ -189,6 +190,8 @@ async function applyFactUpdate(
 ): Promise<AckConflict[]> {
   const { entity, shareKey } = message;
   const adapter = ADAPTERS[entity];
+  // A type the recipient switched off for this person ("Orte teilen"): nothing is written.
+  if (!(await typeAllowed(tx, entity, s.author, s.recipient.userId))) return [];
   // Their copy is gone (deleted, or moved out): nothing to write, nobody to tell.
   const found = await ownCopy(tx, s, entity, shareKey);
   if (!found) {
@@ -407,6 +410,13 @@ export async function applyEntryCreate(
     : undefined;
   const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
   if (held.has(key)) return answered;
+  // A type the recipient switched off for this person ("Orte teilen", 2026-11-29): withheld from
+  // them — but at a home it still travels on to the others here and the third servers that may
+  // receive it, each by their own switch (hub forward, 2026-11-29).
+  if (!(await typeAllowed(tx, entity, s.author, s.recipient.userId))) {
+    await spreadCreate(tx, ADAPTERS[entity], onward(s), row);
+    return answered;
+  }
   if (options.resend) {
     // A twin held under another key is proposed, not copied.
     const twin = await proposeTwin(tx, entity, row, s.recipient, s.groupId, s.author);
@@ -414,7 +424,8 @@ export async function applyEntryCreate(
   }
   // Another member sent it, a resync they triggered included: in confirm mode the missing entry
   // waits as a pending create like any other incoming create.
-  if (!asked && (await holdsChanges(tx, s.recipient.userId))) {
+  // A document always waits: its bytes are fetched only when the person confirms (2026-11-29).
+  if (entity === "document" || (!asked && (await holdsChanges(tx, s.recipient.userId)))) {
     await holdCreate(tx, {
       recipient: s.recipient,
       groupId: s.groupId,

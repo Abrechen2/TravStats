@@ -305,7 +305,9 @@
     "rental": "den Mietwagen",
     "roadtrip": "den Roadtrip",
     "tour": "die Tour",
-    "stop": "den Stopp"
+    "placeVisit": "den Ortsbesuch",
+    "stop": "den Stopp",
+    "document": "das Dokument"
   },
   "values": {
     "yes": "ja",
@@ -487,7 +489,23 @@
       "website": "Hotel: Website",
       "wikidataId": "Hotel: Wikidata",
       "amenities": "Hotel: Ausstattung"
-    }
+    },
+    "notes": "Notiz",
+    "place": "Ort",
+    "visitedAt": "Besuchszeit",
+    "visitedAtUtc": "Besuchszeit",
+    "visitedZone": "Zeitzone des Besuchs",
+    "visitedPrecision": "Genauigkeit des Besuchs",
+    "purpose": "Zweck",
+    "purposeKey": "Zweck (Detail)",
+    "originalName": "Name",
+    "format": "Dateityp",
+    "mimetype": "MIME-Typ",
+    "sizeBytes": "Größe",
+    "sha256": "Prüfsumme",
+    "kind": "Dokumentart",
+    "issuedOn": "Datum",
+    "entryRef": "Eintrag"
   },
   "links": {
     "button": "Als Link teilen",
@@ -855,6 +873,8 @@
         "ferryJourneys_other": "{{count}} Fährfahrten",
         "rentals_one": "{{count}} Mietwagen",
         "rentals_other": "{{count}} Mietwagen",
+        "placeVisits_one": "{{count}} Ortsbesuch",
+        "placeVisits_other": "{{count}} Ortsbesuche",
         "roadtrips_one": "{{count}} Roadtrip",
         "roadtrips_other": "{{count}} Roadtrips",
         "tours_one": "{{count}} Tour",
@@ -1061,6 +1081,14 @@
       "share": {
         "label": "Reisen teilen"
       },
+      "places": {
+        "label": "Orte teilen"
+      },
+      "documents": {
+        "label": "Dokumente teilen"
+      },
+      "typesNote": "Ortsbesuche und Dokumente verknüpfter Reisen reisen mit. Aus hält sie in beide Richtungen zurück.",
+      "typesError": "Die Einstellung konnte nicht gespeichert werden.",
       "totals": {
         "label": "Sieht meine Summen"
       },
@@ -1389,5 +1417,16 @@
     "theirsValue": "{{name}}: {{value}}",
     "smallDiffs_one": "{{count}} kleine Abweichung ohne Auswirkung",
     "smallDiffs_other": "{{count}} kleine Abweichungen ohne Auswirkung"
+  },
+  "sharedDocument": {
+    "label": "Dokument: {{name}} ({{format}}, {{size}})",
+    "errors": {
+      "SHARE_DOCUMENT_TOO_LARGE": "Das Dokument ist zu groß oder hat nicht die angekündigte Größe.",
+      "SHARE_DOCUMENT_TYPE_REFUSED": "Dieser Dateityp wird nicht angenommen.",
+      "SHARE_DOCUMENT_HASH_MISMATCH": "Die Datei stimmt nicht mit der angekündigten überein und wurde verworfen.",
+      "SHARE_DOCUMENT_UNAVAILABLE": "Die Datei ist gerade nicht abrufbar (Dokumente teilen aus oder Server nicht erreichbar).",
+      "SHARE_DOCUMENT_BUDGET": "Zu viele Dokumente auf einmal oder heute – bitte später erneut versuchen.",
+      "SHARE_DOCUMENT_QUOTA": "Dein Speicherplatz reicht nicht für dieses Dokument. Nichts wurde übernommen."
+    }
   }
 }

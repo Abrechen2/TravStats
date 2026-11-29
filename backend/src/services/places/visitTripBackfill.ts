@@ -90,6 +90,7 @@ export async function assignVisitTrips(opts: {
   if (opts.apply) {
     for (const p of report.proposals) {
       // `tripId: null` in the WHERE: a visit filed meanwhile is left as it is.
+      // share-exempt: filing backfill; a visit that lands on a shared trip is keyed by the next resync
       await prisma.placeVisit.updateMany({
         where: { id: p.visitId, userId: p.userId, tripId: null },
         data: { tripId: p.tripId },

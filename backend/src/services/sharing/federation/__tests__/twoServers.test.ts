@@ -155,6 +155,9 @@ describe("cross-purpose over the wire", () => {
         "offer-preview-paged",
         "offer-preview-lines-omitted",
         "share-resync",
+        "entry-notes",
+        "place-visits",
+        "share-documents",
       ],
     });
   });

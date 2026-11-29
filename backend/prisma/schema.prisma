@@ -196,6 +196,8 @@ model User {
   linkProposalsMade               TripLinkProposal[]           @relation("TripLinkProposalProposer")
   linkProposalsReceived           TripLinkProposal[]           @relation("TripLinkProposalRecipient")
   localConnectionsLow             LocalConnection[]            @relation("LocalConnectionLow")
+  shareTypePrefs                  ShareTypePref[]              @relation("ShareTypePrefOwner")
+  shareTypePrefsAbout             ShareTypePref[]              @relation("ShareTypePrefPerson")
   localConnectionsHigh            LocalConnection[]            @relation("LocalConnectionHigh")
   shareConsentsGiven              ShareConsent[]               @relation("ShareConsentTarget")
   /// Federated trip sharing (spec 2026-10-20, F-S4b): this account's pairings with people on
@@ -4116,6 +4118,8 @@ model PlaceVisit {
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
   purposeKey String? @map("purpose_key")
+  /// Trip sharing (2026-11-29): the same key on every member's copy of this visit. Null = never shared.
+  shareKey   String?  @map("share_key")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
@@ -4140,6 +4144,7 @@ model PlaceVisit {
   @@index([tripId])
   @@index([userId, visitedAt])
   @@index([userId, visitedAtUtc])
+  @@unique([userId, shareKey])
   @@map("place_visits")
 }
 
@@ -4977,6 +4982,14 @@ model DocumentLink {
   companionId     String?  @map("companion_id")
   /// user | auto (set from a parsed passenger name). Null while unassigned.
   companionSource String?  @map("companion_source")
+  /// The document's account, copied from `documents.user_id` by the trigger
+  /// `document_links_user_id` on insert (a document never changes owner). It is
+  /// what a share key is unique within, and what the share-key operations filter on.
+  userId          String?  @map("user_id")
+  /// Trip sharing (2026-11-29): a link of a document to a shared entry, or to the
+  /// shared trip itself, is the shareable row of a document — the same key in
+  /// every member's account names the same document there.
+  shareKey        String?  @map("share_key")
   createdAt       DateTime @default(now()) @map("created_at")
 
   companion     Companion?     @relation(fields: [companionId], references: [id], onDelete: SetNull)
@@ -5004,6 +5017,7 @@ model DocumentLink {
   @@unique([documentId, ferryJourneyId])
   @@unique([documentId, tripExpenseId])
   @@unique([documentId, tripRouteId])
+  @@unique([userId, shareKey])
   /// At most one primary per document.
   @@unique([documentId], map: "document_links_one_primary_key", where: raw("role = 'primary'"))
   @@index([companionId])
@@ -5780,6 +5794,31 @@ model ShareConsent {
   @@map("share_consents")
 }
 
+/// What one account lets travel between itself and one sharing person (owner, 2026-11-29): place
+/// visits and documents of linked trips. No row = both on, for every connection old and new. The
+/// person is a local account (`personUserId`) or a person on another server (`remoteAccountId`),
+/// exactly one (CHECK share_type_prefs_single_person_check). Off withholds those types in both
+/// directions on this server, like a type the person never said yes to.
+model ShareTypePref {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  personUserId    String?  @map("person_user_id")
+  remoteAccountId String?  @map("remote_account_id")
+  places          Boolean  @default(true)
+  documents       Boolean  @default(true)
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user   User                @relation("ShareTypePrefOwner", fields: [userId], references: [id], onDelete: Cascade)
+  person User?               @relation("ShareTypePrefPerson", fields: [personUserId], references: [id], onDelete: Cascade)
+  remote RemoteShareAccount? @relation("ShareTypePrefRemote", fields: [remoteAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, personUserId])
+  @@unique([userId, remoteAccountId])
+  @@index([personUserId])
+  @@index([remoteAccountId])
+  @@map("share_type_prefs")
+}
+
 /// A friend on the SAME server (spec 2026-11-08 §11.3): one row per unordered pair, so a crossed
 /// request, a revoke and a stale accept are single-row transitions. `user_low_id < user_high_id`
 /// (byte order, CHECK local_connections_order_check); each side's switches are what THAT user gives
@@ -5861,6 +5900,7 @@ model RemoteShareAccount {
   user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   consentsRequested ShareConsent[]           @relation("ShareConsentRemoteRequester")
   consentsTargeted  ShareConsent[]           @relation("ShareConsentRemoteTarget")
+  sharePrefsOf      ShareTypePref[]          @relation("ShareTypePrefRemote")
   memberships       TripShareRemoteMember[]
   /// Notices about a change this person made on their server (F-S4d).
   noticesActed      ShareNotice[]            @relation("ShareNoticeRemoteActor")

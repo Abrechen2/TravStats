@@ -63,6 +63,11 @@ import {
   tripCompanionDuplicates,
 } from "../services/sharing/remoteCompanion";
 import { receivedTrips, markReceivedTripsSeen } from "../services/sharing/receivedTrips";
+import {
+  personTypePrefs,
+  setPersonTypePrefs,
+  type TypePrefPerson,
+} from "../services/sharing/typePrefs";
 
 /**
  * `/api/v1/sharing` — shared trips, phases S1 and S2 (design
@@ -156,6 +161,35 @@ router.post(
   handle(async (req, res) => {
     const id = idSchema.parse(req.params.id);
     res.json({ success: true, data: await withdrawConsent(req.userId!, id) });
+  })
+);
+
+/** "Orte teilen" / "Dokumente teilen" for one sharing person (2026-11-29). */
+export const typePrefsBodySchema = z
+  .object({ places: z.boolean().optional(), documents: z.boolean().optional() })
+  .strict();
+const typePrefPerson = (kind: string, id: string): TypePrefPerson =>
+  kind === "remote"
+    ? { kind: "remote", remoteId: idSchema.parse(id) }
+    : { kind: "local", userId: idSchema.parse(id) };
+const typePrefKind = z.enum(["local", "remote"]);
+
+router.get(
+  "/type-prefs/:kind/:id",
+  handle(async (req, res) => {
+    const kind = typePrefKind.parse(req.params.kind);
+    const person = typePrefPerson(kind, req.params.id);
+    res.json({ success: true, data: await personTypePrefs(req.userId!, person) });
+  })
+);
+
+router.put(
+  "/type-prefs/:kind/:id",
+  handle(async (req, res) => {
+    const kind = typePrefKind.parse(req.params.kind);
+    const person = typePrefPerson(kind, req.params.id);
+    const patch = typePrefsBodySchema.parse(req.body ?? {});
+    res.json({ success: true, data: await setPersonTypePrefs(req.userId!, person, patch) });
   })
 );
 

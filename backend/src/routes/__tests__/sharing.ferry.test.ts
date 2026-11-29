@@ -97,7 +97,8 @@ describe("trip sharing — ferry crossings", () => {
       vehicleType: null,
       vehicleRegistration: null,
       price: null,
-      notes: null,
+      // A shared fact since 2026-11-29 (owner).
+      notes: "PRIVATE ferry note",
       roadtripLegId: null,
     });
     expect(copy.shareKey).not.toBeNull();

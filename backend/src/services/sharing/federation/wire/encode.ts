@@ -21,6 +21,7 @@ import { encodeShape } from "./codec";
 import {
   CATALOGUE_REFS,
   ENTRY_SHAPES,
+  WIRE_REF_EXCLUDED,
   type AirportRef,
   type EntryWireRef,
   TOUR_MAX_TRACKS,
@@ -126,7 +127,14 @@ const ENTITY_OF_DELEGATE = new Map<ShareDelegate, ShareEntity>(
 function entryRef(ref: unknown): EntryWireRef | null {
   const r = ref as EntryRef | null;
   const entity = r ? ENTITY_OF_DELEGATE.get(r.table) : undefined;
-  return r && entity && entity !== "stop" && entity !== "roadtrip" && entity !== "tour"
+  return r && entity && !WIRE_REF_EXCLUDED.has(entity) ? { entity, shareKey: r.key } : null;
+}
+
+/** A document's entry on the wire: any entry type (the wire enum of `documentEntryRef`). */
+function documentEntryRef(ref: unknown): EntryWireRef | null {
+  const r = ref as EntryRef | null;
+  const entity = r ? ENTITY_OF_DELEGATE.get(r.table) : undefined;
+  return r && entity && entity !== "stop" && entity !== "document"
     ? { entity, shareKey: r.key }
     : null;
 }
@@ -186,6 +194,8 @@ function withRefs(entity: ShareEntity, f: Facts, cat: Catalogue): Facts {
       };
     case "stop":
       return { ...f, sourceRef: entryRef(f.sourceRef), lodgingStayRef: entryRef(f.lodgingStayRef) };
+    case "document":
+      return { ...f, entryRef: documentEntryRef(f.entryRef) };
     default:
       return f;
   }

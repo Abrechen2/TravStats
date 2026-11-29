@@ -1,4 +1,6 @@
 import { prisma } from "../../db";
+import { holdMissingDocuments } from "./documents/holdLocal";
+import { typeAllowed } from "./typePrefs";
 import type { DbTransaction } from "../../db";
 import { linkAdditionsOf, undoAdditions } from "./linkAdditions";
 import { AppError } from "../../middleware/errorHandler";
@@ -191,6 +193,16 @@ export async function shareTripWithUser(
       // Registry order: stops last, they resolve the entries they wrap by key.
       const created = emptyCounts();
       for (const entity of SHARE_ENTITIES) {
+        // A type switched off between the two ("Orte teilen", 2026-11-29) is not copied.
+        if (!(await typeAllowed(tx, entity, { kind: "user", id: userId }, recipientId))) continue;
+        if (entity === "document") {
+          // Documents wait for the recipient's confirmation; the file becomes theirs then.
+          await holdMissingDocuments(tx, userId, trip.id, groupId, {
+            userId: recipientId,
+            id: target.id,
+          });
+          continue;
+        }
         const copied = await copyMissing(
           tx,
           entity,

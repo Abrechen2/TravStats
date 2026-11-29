@@ -23,6 +23,8 @@ export interface PendingChange {
   reason: "deleted" | "movedOut" | null;
   /** Server-judged: nothing a person could see (equal facts, a point under 100 m away). */
   moot?: boolean;
+  /** create of a shared document: its name, format and size; the bytes come on apply. */
+  document?: { name: string | null; format: string; sizeBytes: number } | null;
 }
 
 export interface PendingItem {

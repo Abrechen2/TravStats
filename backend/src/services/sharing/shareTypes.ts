@@ -10,7 +10,8 @@ import type { DomainKey } from "../../shared/domains";
  * share key in the recipient's account, so that entry must exist first. A
  * roadtrip sits just before them for the same reason: its stations name a stay
  * and its legs a ferry crossing, both resolved by share key. A tour sits in the
- * same table as a roadtrip and is told apart by `kind` (`routeKind` below).
+ * same table as a roadtrip and is told apart by `kind` (`routeKind` below). A document comes after
+ * everything: its link names the entry it is filed with by share key (2026-11-29).
  *
  * `shareTypes.test.ts` holds this list against the database (every table with
  * a `share_key` column), against `DOMAIN_KEYS` and against the inbox labels.
@@ -23,9 +24,11 @@ export const SHARE_ENTITIES = [
   "bus",
   "ferry",
   "rental",
+  "placeVisit",
   "roadtrip",
   "tour",
   "stop",
+  "document",
 ] as const;
 export type ShareEntity = (typeof SHARE_ENTITIES)[number];
 
@@ -38,15 +41,17 @@ export type ShareDelegate =
   | "busJourney"
   | "ferryJourney"
   | "rentalBooking"
+  | "placeVisit"
   | "tripRoute"
-  | "tripStop";
+  | "tripStop"
+  | "documentLink";
 
 /** The entry kinds of a `.travstats` file (`trip/exchange/format.ts`). */
 export type ExchangeKind =
   "flight" | "stay" | "cruise" | "rail" | "bus" | "ferry" | "rental" | "roadtrip" | "stop";
 
 export interface ShareTypeMeta {
-  /** The domain whose entries these are; null for a timeline stop, which belongs to no domain. */
+  /** The domain whose entries these are; null for a timeline stop and a document (no domain). */
   readonly domain: DomainKey | null;
   readonly delegate: ShareDelegate;
   /** The SQL table (`@@map`), as `information_schema` names it. */
@@ -116,6 +121,14 @@ export const SHARE_TYPES = {
     countKey: "rentals",
     exchangeKind: "rental",
   },
+  placeVisit: {
+    domain: "poi",
+    delegate: "placeVisit",
+    table: "place_visits",
+    countKey: "placeVisits",
+    // The .travstats file carries no place visits.
+    exchangeKind: null,
+  },
   roadtrip: {
     domain: "roadtrip",
     delegate: "tripRoute",
@@ -138,6 +151,15 @@ export const SHARE_TYPES = {
     countKey: "stops",
     exchangeKind: "stop",
   },
+  // A document's shareable row is its LINK to a shared entry or trip (2026-11-29); the bytes
+  // travel on their own (`documents/transfer.ts`), after the receiver confirms.
+  document: {
+    domain: null,
+    delegate: "documentLink",
+    table: "document_links",
+    countKey: "documents",
+    exchangeKind: null,
+  },
 } as const satisfies Readonly<Record<ShareEntity, ShareTypeMeta>>;
 
 type CountKey = (typeof SHARE_TYPES)[ShareEntity]["countKey"];
@@ -157,7 +179,9 @@ export const DOMAIN_SHARING: Readonly<Record<DomainKey, ShareEntity | { notShare
   flight: "flight",
   cruise: "cruise",
   lodging: "lodgingStay",
-  poi: { notShared: "A place visit is the visitor's own; owner decision 2 keeps it private." },
+  // Owner, 2026-11-29: whoever shares the trip was there too. Reverses decision 2 of 2026-10-09;
+  // each account can still switch places off per sharing person (`typePrefs.ts`).
+  poi: "placeVisit",
   roadtrip: "roadtrip",
   rail: "rail",
   rental: "rental",

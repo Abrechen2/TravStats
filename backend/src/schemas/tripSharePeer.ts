@@ -59,6 +59,9 @@ export const TRIP_SHARE_FEATURES = [
   "offer-preview-paged",
   "offer-preview-lines-omitted", // rc.52: an entry larger than a page travels without its lines
   "share-resync", // rc.52: `share-keys`, `share-resend`, `resend` on an entry-create
+  "entry-notes", // rc.53: an entry's `notes` as a shared fact
+  "place-visits", // rc.53: `placeVisit` entries
+  "share-documents", // rc.53: `document` entries and `share-doc-get`
 ] as const;
 export type TripShareFeature = (typeof TRIP_SHARE_FEATURES)[number];
 
@@ -309,15 +312,13 @@ export const rosterEntrySchema = z.strictObject({
 });
 /** Most people a roster names. */
 export const MAX_ROSTER = 100;
-/** How many entries of each type the trip holds — what the person is asked to accept. */
-export const offerCountsSchema = z.strictObject(
-  Object.fromEntries(
-    SHARE_ENTITIES.map((e) => [
-      SHARE_TYPES[e].countKey,
-      z.number().int().min(0).max(MAX_ENTRIES_PER_TRIP),
-    ])
-  )
-);
+/** How many entries of each type; `placeVisits`/`documents` are optional (a server before rc.53 sends none). */
+const count = () => z.number().int().min(0).max(MAX_ENTRIES_PER_TRIP);
+export const offerCountsSchema = z.strictObject({
+  ...Object.fromEntries(SHARE_ENTITIES.map((e) => [SHARE_TYPES[e].countKey, count()])),
+  placeVisits: count().optional(),
+  documents: count().optional(),
+});
 
 /**
  * The home server offers a trip to one person there (`to`, the channel that server minted for

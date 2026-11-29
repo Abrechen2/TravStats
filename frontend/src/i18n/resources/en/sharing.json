@@ -305,7 +305,9 @@
     "rental": "the rental car",
     "roadtrip": "the roadtrip",
     "tour": "the tour",
-    "stop": "the stop"
+    "placeVisit": "the place visit",
+    "stop": "the stop",
+    "document": "the document"
   },
   "values": {
     "yes": "yes",
@@ -487,7 +489,23 @@
       "website": "Hotel: Website",
       "wikidataId": "Hotel: Wikidata",
       "amenities": "Hotel: Amenities"
-    }
+    },
+    "notes": "Note",
+    "place": "Place",
+    "visitedAt": "Visit time",
+    "visitedAtUtc": "Visit time",
+    "visitedZone": "Visit time zone",
+    "visitedPrecision": "Visit precision",
+    "purpose": "Purpose",
+    "purposeKey": "Purpose (detail)",
+    "originalName": "Name",
+    "format": "File type",
+    "mimetype": "MIME type",
+    "sizeBytes": "Size",
+    "sha256": "Checksum",
+    "kind": "Document kind",
+    "issuedOn": "Date",
+    "entryRef": "Entry"
   },
   "links": {
     "button": "Share as link",
@@ -855,6 +873,8 @@
         "ferryJourneys_other": "{{count}} ferry crossings",
         "rentals_one": "{{count}} rental",
         "rentals_other": "{{count}} rentals",
+        "placeVisits_one": "{{count}} place visit",
+        "placeVisits_other": "{{count}} place visits",
         "roadtrips_one": "{{count}} roadtrip",
         "roadtrips_other": "{{count}} roadtrips",
         "tours_one": "{{count}} tour",
@@ -1061,6 +1081,14 @@
       "share": {
         "label": "Share trips"
       },
+      "places": {
+        "label": "Share places"
+      },
+      "documents": {
+        "label": "Share documents"
+      },
+      "typesNote": "Place visits and documents of linked trips travel along. Off holds them back both ways.",
+      "typesError": "The setting could not be saved.",
       "totals": {
         "label": "Sees my totals"
       },
@@ -1389,5 +1417,16 @@
     "theirsValue": "{{name}}: {{value}}",
     "smallDiffs_one": "{{count}} small difference with no effect",
     "smallDiffs_other": "{{count}} small differences with no effect"
+  },
+  "sharedDocument": {
+    "label": "Document: {{name}} ({{format}}, {{size}})",
+    "errors": {
+      "SHARE_DOCUMENT_TOO_LARGE": "The document is too large or not the size announced.",
+      "SHARE_DOCUMENT_TYPE_REFUSED": "This file type is not accepted.",
+      "SHARE_DOCUMENT_HASH_MISMATCH": "The file does not match the one announced and was discarded.",
+      "SHARE_DOCUMENT_UNAVAILABLE": "The file cannot be fetched right now (sharing documents is off or the server is unreachable).",
+      "SHARE_DOCUMENT_BUDGET": "Too many documents at once or today – please try again later.",
+      "SHARE_DOCUMENT_QUOTA": "Your storage is not enough for this document. Nothing was taken over."
+    }
   }
 }

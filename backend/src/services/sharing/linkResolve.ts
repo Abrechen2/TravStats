@@ -30,7 +30,8 @@ export type SettleDecision = FieldChoice | "best";
 export type GroupChoices = Record<string, FieldChoice>;
 
 /** `legs`: a cruise's computed legs; `zone`: a stay's zone (both `linkEquivalence.ts`). */
-type GroupKind = "line" | "time" | "plain" | "legs" | "zone";
+/** `note`: an entry's free-text note (shared since 2026-11-29), judged by `betterNote`. */
+type GroupKind = "line" | "time" | "plain" | "legs" | "zone" | "note";
 
 export interface FactGroup {
   id: string;
@@ -90,10 +91,12 @@ const GROUPS: Record<ShareEntity, readonly FactGroup[]> = {
     { id: "routeLegs", kind: "line", fields: ["routeLegs"] },
     { id: "tracks", kind: "line", fields: ["tracks"] },
   ],
+  placeVisit: [timeGroup("visitedAtUtc", ["visitedAtUtc", "visitedPrecision", "visitedAt"])],
   stop: [
     timeGroup("startUtc", ["startUtc", "startDate", "precision"]),
     timeGroup("endUtc", ["endUtc", "endDate"]),
   ],
+  document: [],
 };
 
 /**
@@ -107,8 +110,12 @@ const RECOMPUTED: Partial<Record<ShareEntity, readonly string[]>> = {
   flight: ["delayMinutes"],
 };
 
+/** Every type's note: one group of its own kind. */
+const NOTE_GROUP: FactGroup = { id: "notes", kind: "note", fields: ["notes"] };
+
 /** The group a fact belongs to: one of the type's groups, else a group of its own. */
 export function groupOf(entity: ShareEntity, field: string): FactGroup {
+  if (field === "notes") return NOTE_GROUP;
   for (const g of GROUPS[entity])
     if (g.fields.includes(field) || g.derived?.includes(field)) return g;
   return { id: field, kind: "plain", fields: [field] };
@@ -236,6 +243,7 @@ export function betterSide(
   const b = qualityOf(group, there);
   if (a !== b) return a > b ? "here" : "there";
   if (a > 0 && group.kind === "legs") return betterLegs(here.legs, there.legs);
+  if (a > 0 && group.kind === "note") return betterNote(here.notes, there.notes);
   if (a > 0 && group.kind === "zone")
     return sameOffsetDuringStay(here.stayZone, there.stayZone, here, there)
       ? betterStayZone(here, there)
@@ -243,6 +251,23 @@ export function betterSide(
   return group.kind === "plain" && group.fields.length === 1
     ? fillsMore(here[group.fields[0] as string], there[group.fields[0] as string])
     : null;
+}
+
+const noteText = (v: unknown): string =>
+  typeof v === "string" ? v.replace(/\s+/g, " ").trim().toLocaleLowerCase("en") : "";
+
+/**
+ * Two notes: the one that holds the other and says more is better, so a longer note never loses to
+ * a shorter one (owner, 2026-11-29). Two notes that each say something the other does not are a
+ * conflict the person settles: neither is better.
+ */
+export function betterNote(here: unknown, there: unknown): "here" | "there" | null {
+  const h = noteText(here);
+  const t = noteText(there);
+  if (h === t) return null;
+  if (h.includes(t)) return "here";
+  if (t.includes(h)) return "there";
+  return null;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>

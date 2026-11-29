@@ -78,6 +78,13 @@ export const railTransitMode = codec(
  * sends no such key, and its line then arrives as before (NULL = the crossing's own).
  */
 export const ferryManualScope = codec(z.enum(["pair", "journey"]).nullable().optional());
+/**
+ * An entry's note (a shared fact since 2026-11-29). Optional on the way in: a peer from before
+ * names no `entry-notes` feature, the outbox strips the key for it, and it sends none — the
+ * receiver's note then stays as it is.
+ */
+export const MAX_NOTE_CHARS = 20_000;
+export const note = codec(z.string().max(MAX_NOTE_CHARS).nullable().optional());
 export const status = codec(z.string().min(1).max(40));
 /** Free JSON a fact column holds (a flight's `specialData`); the message budget bounds it. */
 export const json = codec(z.json().nullable());

@@ -3,6 +3,7 @@
  * carries them in its packet union). Kept apart so that file stays under the size limit.
  */
 import { SHARE_ENTITIES } from "../services/sharing/shareTypes";
+import { SHARE_DOCUMENT_BASE64_MAX } from "../services/sharing/documents/limits";
 import { z } from "./zod";
 
 const uuid = z.string().uuid();
@@ -75,5 +76,37 @@ export const shareResendReplySchema = z.union([
 ]);
 export type ShareResendReply = z.infer<typeof shareResendReplySchema>;
 
-/** The two messages, for the packet union in `tripSharePeer.ts`. */
-export const RESYNC_PACKETS = [shareKeysSchema, shareResendSchema] as const;
+/**
+ * A shared document's bytes (2026-11-29, feature `share-documents`): the receiver asks the server
+ * it received the document from, as the pairing it holds there. Answered only for a membership
+ * that takes messages, a consent that holds and a documents switch that is on — and only with the
+ * bytes of a document linked under that key on the person's trip in that group.
+ */
+const SHA256 = z.string().regex(/^[0-9a-f]{64}$/);
+export const shareDocGetSchema = z.strictObject({
+  kind: z.literal("share-doc-get"),
+  ...header,
+  groupRef: uuid,
+  from: uuid,
+  to: uuid,
+  shareKey: uuid,
+  sha256: SHA256,
+});
+export type ShareDocGetRequest = z.infer<typeof shareDocGetSchema>;
+
+export const shareDocReplySchema = z.union([
+  z.strictObject({
+    kind: z.literal("share-doc-reply"),
+    status: z.enum(["notMember", "unavailable", "withheld"]),
+  }),
+  z.strictObject({
+    kind: z.literal("share-doc-reply"),
+    status: z.literal("ok"),
+    sha256: SHA256,
+    dataBase64: z.string().min(1).max(SHARE_DOCUMENT_BASE64_MAX),
+  }),
+]);
+export type ShareDocReply = z.infer<typeof shareDocReplySchema>;
+
+/** The resync messages and the document read, for the packet union in `tripSharePeer.ts`. */
+export const RESYNC_PACKETS = [shareKeysSchema, shareResendSchema, shareDocGetSchema] as const;

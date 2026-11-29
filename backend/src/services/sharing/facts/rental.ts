@@ -51,6 +51,8 @@ export const RENTAL_FACT_FIELDS = [
   "mileageCapKm",
   "fuelPolicy",
   "status",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof RentalBooking)[];
 
 export type RentalFactField = (typeof RENTAL_FACT_FIELDS)[number];

@@ -41,6 +41,8 @@ export const RAIL_FACT_FIELDS = [
   "status",
   "delayMinutes",
   "transitMode",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof RailJourney)[];
 
 export type RailFactField = (typeof RAIL_FACT_FIELDS)[number];

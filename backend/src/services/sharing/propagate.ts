@@ -10,6 +10,7 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { DERIVE } from "./deriveCopy";
 import { supersedeSatisfied } from "./pendingSupersede";
 import { receivingMembers, type MemberTrip } from "./members";
+import { typeAllowed } from "./typePrefs";
 import { asPropagation, isPropagating } from "./propagationGuard";
 import {
   queueEntryCreate,
@@ -248,10 +249,35 @@ const deciderOf = (spread: Spread) => spread.via[0];
  * person on another server, only those who said yes to that person (F-S4e roster) or are paired
  * with them. A newcomer's change reaches a member only after that member's consent.
  */
-async function reachedHere(c: DbTransaction, spread: Spread): Promise<MemberTrip[]> {
+async function reachedHere(
+  c: DbTransaction,
+  spread: Spread,
+  entity: ShareEntity
+): Promise<MemberTrip[]> {
+  return (await reachedAndWithheld(c, spread, entity)).reached;
+}
+
+/**
+ * The members a spread reaches, and those of them a type switch withholds it from ("Orte teilen",
+ * "Dokumente teilen", 2026-11-29). A withheld member gets nothing here, but still relays: on a
+ * home server their pairings carry the entry on to the third servers that may receive it (each
+ * pairing's own switch is checked in `outbound.targets`).
+ */
+async function reachedAndWithheld(
+  c: DbTransaction,
+  spread: Spread,
+  entity: ShareEntity
+): Promise<{ reached: MemberTrip[]; withheld: MemberTrip[] }> {
   const members = await receivingMembers(c, spread.groupId, deciderOf(spread));
-  if (spread.author.kind === "user") return members;
-  return reachableBy(c, spread.groupId, members, spread.author);
+  const consenting =
+    spread.author.kind === "user"
+      ? members
+      : await reachableBy(c, spread.groupId, members, spread.author);
+  const reached: MemberTrip[] = [];
+  const withheld: MemberTrip[] = [];
+  for (const m of consenting)
+    ((await typeAllowed(c, entity, spread.author, m.userId)) ? reached : withheld).push(m);
+  return { reached, withheld };
 }
 
 async function createCopies(
@@ -276,9 +302,12 @@ export async function spreadCreate(
   const key = source.shareKey as string;
   // Who brought it in, for a resend across servers (F-S4e review).
   await recordEntryAuthor(c, spread.groupId, key, spread.author);
-  const reached: string[] = [];
-  for (const member of await reachedHere(c, spread)) {
-    if (await holdsChanges(c, member.userId)) {
+  const here = await reachedAndWithheld(c, spread, adapter.entity);
+  // Withheld here by a switch, a member's pairings still carry it on (hub forward, 2026-11-29).
+  const reached: string[] = here.withheld.map((m) => m.userId);
+  for (const member of here.reached) {
+    // A document always waits: its bytes are fetched only when they confirm it (2026-11-29).
+    if (adapter.entity === "document" || (await holdsChanges(c, member.userId))) {
       // Held for their confirmation (owner, 2026-11-28); their pairings carry it on all the same.
       const held = await heldKeys(c, adapter.entity, member.userId, member.id, [key]);
       if (held.has(key)) continue;
@@ -342,7 +371,7 @@ export async function spreadRemoval(
   const key = row.shareKey as string;
   const copies = await adapter.copiesOf(c, key, spread.groupId);
   const reached: string[] = [];
-  for (const member of await reachedHere(c, spread)) {
+  for (const member of await reachedHere(c, spread, adapter.entity)) {
     const copy = copyOf(copies, member);
     if (!copy) {
       // Only pending as a create: a create followed by a delete cancels out. Their pairings
@@ -414,7 +443,7 @@ export async function spreadUpdate(
   const key = row.shareKey as string;
   const copies = await adapter.copiesOf(c, key, groupId);
   const reached: string[] = [];
-  for (const member of await reachedHere(c, spread)) {
+  for (const member of await reachedHere(c, spread, adapter.entity)) {
     const copy = copyOf(copies, member);
     if (!copy) {
       // Held as a create still: confirming it later copies the entry as it is now. Their

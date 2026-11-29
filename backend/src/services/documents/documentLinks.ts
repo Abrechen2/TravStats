@@ -5,6 +5,7 @@ import { prisma, type DbTransaction } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import type { DomainKey } from "../../shared/domains";
 import { autoAssignInTx } from "./documentCompanions";
+import { documentShareBefore, propagateDocumentLinks } from "../sharing/documents/propagateLinks";
 import { ENTRY_TYPES, type EntryType, type RentalDocumentCategory } from "./documentFormats";
 
 /**
@@ -36,10 +37,11 @@ export const LINK_ROLES = ["primary", "covers"] as const;
 export type LinkRole = (typeof LINK_ROLES)[number];
 
 /** How a link came to be (plan rule 3). Each also a CHECK in the database. */
-export const LINK_PROVENANCES = ["user", "parser", "suggestion", "legacy"] as const;
+export const LINK_PROVENANCES = ["user", "parser", "suggestion", "legacy", "shared"] as const;
 export type LinkProvenance = (typeof LINK_PROVENANCES)[number];
 
-type TargetColumn = keyof DocumentLink & keyof Document & `${string}Id`;
+// `userId` is on both rows too (the link's copy of its document's account) but names no target.
+type TargetColumn = Exclude<keyof DocumentLink & keyof Document & `${string}Id`, "userId">;
 
 /**
  * The registry of link targets. A column here is a real foreign key on both
@@ -244,12 +246,27 @@ export async function setPrimaryLink(
   entry: EntryRef | null,
   options: PrimaryLinkOptions
 ): Promise<Document> {
+  // A link to a shared entry or trip travels to the trip's other members (2026-11-29).
+  const before = await documentShareBefore(tx, [documentId]);
+  const document = await writePrimaryLink(tx, userId, documentId, entry, options);
+  await propagateDocumentLinks(tx, [documentId], before);
+  return document;
+}
+
+async function writePrimaryLink(
+  tx: DbTransaction,
+  userId: string,
+  documentId: string,
+  entry: EntryRef | null,
+  options: PrimaryLinkOptions
+): Promise<Document> {
   if (!(await lockDocument(tx, userId, documentId))) {
     throw new AppError("Document not found", 404);
   }
   const primary = await tx.documentLink.findFirst({ where: { documentId, role: "primary" } });
   if (!entry) {
     // The trigger hands the role to the next link, or unfiles the document.
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     if (primary) await tx.documentLink.delete({ where: { id: primary.id } });
     return projectPrimary(tx, documentId);
   }
@@ -259,6 +276,7 @@ export async function setPrimaryLink(
   const category = entry.type === "rentalBooking" ? options.rentalCategory : null;
   if (primary && primary[column] === entry.id) {
     if (category !== undefined && primary.rentalCategory !== category) {
+      // share-exempt: propagated per document by propagateDocumentLinks in the public caller
       await tx.documentLink.update({
         where: { id: primary.id },
         data: { rentalCategory: category },
@@ -270,6 +288,7 @@ export async function setPrimaryLink(
   const twin = await tx.documentLink.findFirst({ where: { documentId, [column]: entry.id } });
   if (primary) {
     // A `covers` link to the new target folds into the moved primary.
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     if (twin) await tx.documentLink.delete({ where: { id: twin.id } });
     await tx.documentLink.update({
       where: { id: primary.id },
@@ -281,11 +300,13 @@ export async function setPrimaryLink(
       },
     });
   } else if (twin) {
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     await tx.documentLink.update({
       where: { id: twin.id },
       data: { role: "primary", ...(category !== undefined && { rentalCategory: category }) },
     });
   } else {
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     await tx.documentLink.create({
       data: {
         documentId,
@@ -335,6 +356,22 @@ export async function repointLinks(
 ): Promise<number> {
   if (from.ids.length === 0) return 0;
   const fromColumn = LINK_TARGETS[from.type].column;
+  const where = { [fromColumn]: { in: [...from.ids] } };
+  const docs = (await tx.documentLink.findMany({ where, select: { documentId: true } })).map(
+    (l) => l.documentId
+  );
+  const before = await documentShareBefore(tx, docs);
+  const touched = await moveLinks(tx, from, to);
+  await propagateDocumentLinks(tx, [...new Set([...docs, ...touched])], before);
+  return touched.length;
+}
+
+async function moveLinks(
+  tx: DbTransaction,
+  from: { type: EntryType; ids: readonly string[] },
+  to: EntryRef
+): Promise<string[]> {
+  const fromColumn = LINK_TARGETS[from.type].column;
   const toColumn = LINK_TARGETS[to.type].column;
   const where = { [fromColumn]: { in: [...from.ids] } };
   // Every document this move will touch is locked before any link row is: a
@@ -365,9 +402,11 @@ export async function repointLinks(
       where: { documentId: link.documentId, [toColumn]: to.id, id: { not: link.id } },
     });
     if (twin && link.role !== "primary") {
+      // share-exempt: propagated per document by propagateDocumentLinks in the public caller
       await tx.documentLink.delete({ where: { id: link.id } });
       continue;
     }
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     if (twin) await tx.documentLink.delete({ where: { id: twin.id } });
     await tx.documentLink.update({
       where: { id: link.id },
@@ -378,7 +417,7 @@ export async function repointLinks(
     });
   }
   for (const documentId of touched) await projectPrimary(tx, documentId);
-  return touched.size;
+  return [...touched];
 }
 
 /**
@@ -397,6 +436,7 @@ async function adoptUnlinkedOwners(
     where: { [column]: { in: [...ids] }, id: { in: [...locked] }, links: { none: {} } },
   });
   for (const document of orphans) {
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     await tx.documentLink.create({
       data: {
         documentId: document.id,
@@ -416,10 +456,12 @@ export async function removeLinks(tx: DbTransaction, linkIds: readonly string[])
     where: { id: { in: [...linkIds] } },
     select: { id: true, documentId: true },
   });
+  const docs = [...new Set(links.map((l) => l.documentId))];
+  const before = await documentShareBefore(tx, docs);
+  // share-exempt: propagated per document by propagateDocumentLinks in the public caller
   await tx.documentLink.deleteMany({ where: { id: { in: links.map((l) => l.id) } } });
-  for (const documentId of new Set(links.map((l) => l.documentId))) {
-    await projectPrimary(tx, documentId);
-  }
+  for (const documentId of docs) await projectPrimary(tx, documentId);
+  await propagateDocumentLinks(tx, docs, before);
   return links.length;
 }
 

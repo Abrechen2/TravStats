@@ -14,6 +14,7 @@
  * Both reads answer only for a membership that takes messages and a consent that holds; anything
  * else is `notMember`, the same for "no such group" and "not yours".
  */
+import { typeAllowedToRemote } from "../typePrefs";
 import { prisma, type DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
@@ -60,7 +61,7 @@ export async function tripKeyRefs(
 }
 
 /** The pairing, its member row and the person's trip — or null for anything not answerable. */
-async function answerable(
+export async function answerable(
   tx: DbTransaction,
   origin: string,
   body: { groupRef: string; from: string; to: string }
@@ -152,9 +153,18 @@ export async function queueResend(
   if (!group?.federatedRef) return { queued: 0, withheld: refs.length };
   let queued = 0;
   let withheld = 0;
+  const pairing = await tx.tripShareRemoteMember.findUnique({
+    where: { id: member.id },
+    select: { remoteId: true },
+  });
   for (const entity of SHARE_ENTITIES) {
     const ids = refs.filter((r) => r.entity === entity).map((r) => r.id);
     if (ids.length === 0) continue;
+    // A type switched off for this pairing ("Orte teilen", 2026-11-29) is counted as withheld.
+    if (!pairing || !(await typeAllowedToRemote(tx, entity, personId, pairing.remoteId))) {
+      withheld += ids.length;
+      continue;
+    }
     const rows = (await ADAPTERS[entity].load(tx, ids)).filter((r) => r.shareKey && !r.excluded);
     withheld += ids.length - rows.length;
     for (const row of rows) {

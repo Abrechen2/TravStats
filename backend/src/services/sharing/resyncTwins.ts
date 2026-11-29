@@ -30,6 +30,7 @@ import { likelyDuplicate } from "./linkDuplicates";
 import { isSameEntry } from "./linkMatch";
 import type { MemberTrip } from "./members";
 import { recordedAuthor } from "./resyncAuthor";
+import { settleFresher, verifiedSource } from "./linkFresher";
 import { noticeMeta, recordEntryNotice } from "./propagate";
 import type { ShareEntity } from "./shareTypes";
 
@@ -226,13 +227,32 @@ export async function resolveTwin(
 async function keepTwin(
   tx: DbTransaction,
   userId: string,
-  notice: { after: Prisma.JsonValue },
+  notice: {
+    groupId: string | null;
+    entityKey: string | null;
+    actorId?: string | null;
+    after: Prisma.JsonValue;
+  },
   entity: ShareEntity,
   tripId: string
 ): Promise<string> {
+  // What the reader saw: the entry the notice stored. What its sender changed since (verified
+  // as the notice's sender) arrives through the normal flow (`linkFresher.ts`).
   const row = await twinSource(tx, notice);
   const id = await ADAPTERS[entity].createCopy(tx, row, userId, tripId);
   await DERIVE[entity](tx, id, userId);
+  const source = await verifiedSource(tx, entity, notice.groupId, notice.entityKey, userId, notice);
+  if (source && notice.groupId && notice.entityKey)
+    await settleFresher(tx, {
+      entity,
+      rowId: id,
+      written: row.facts,
+      seen: row.facts,
+      source,
+      reader: { id: tripId, userId },
+      groupId: notice.groupId,
+      shareKey: notice.entityKey,
+    });
   await restatusTrips([tripId], tx);
   return id;
 }

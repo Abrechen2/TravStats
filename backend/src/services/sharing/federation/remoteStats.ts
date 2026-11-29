@@ -190,14 +190,15 @@ async function entriesPage(
     const keyed = shared.filter((r) => !r.excluded).map((r) => ({ ...r, shareKey: randomUUID() }));
     const entries = await toWireEntries(tx, entity, keyed);
     // A ferry's line scope is share bookkeeping a viewer has no use for, and a reader from
-    // before rc.46 would refuse the whole page over the key (`ferry-manual-scope`).
-    return { total, entries: entries.map(withoutManualScope) };
+    // before rc.46 would refuse the whole page over the key (`ferry-manual-scope`). An entry's
+    // note is a fact for the people who travelled together, never for a stats viewer.
+    return { total, entries: entries.map(forViewer) };
   });
 }
 
-function withoutManualScope(entry: WireEntry): WireEntry {
-  if (!("manualScope" in entry.facts)) return entry;
-  const { manualScope: _scope, ...facts } = entry.facts;
+function forViewer(entry: WireEntry): WireEntry {
+  if (!("manualScope" in entry.facts) && !("notes" in entry.facts)) return entry;
+  const { manualScope: _scope, notes: _notes, ...facts } = entry.facts;
   return { ...entry, facts };
 }
 

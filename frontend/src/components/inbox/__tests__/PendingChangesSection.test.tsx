@@ -118,6 +118,41 @@ describe("PendingChangesSection", () => {
     expect(api.decidePending).toHaveBeenCalledWith("i1", "reject", undefined);
   });
 
+  it("names a pending document by name, type and size, and says a quota refusal as itself", async () => {
+    api.listPending.mockResolvedValue([
+      {
+        ...item,
+        changes: [
+          change({
+            id: "d1",
+            kind: "create",
+            entityType: "document",
+            entryId: null,
+            label: "Rechnung.pdf",
+            field: null,
+            here: null,
+            there: null,
+            exact: null,
+            document: { name: "Rechnung.pdf", format: "pdf", sizeBytes: 235_520 },
+          }),
+        ],
+      },
+    ]);
+    api.decidePending.mockRejectedValueOnce(
+      Object.assign(new Error("quota"), {
+        isAxiosError: true,
+        response: { status: 413, data: { error: "x", code: "SHARE_DOCUMENT_QUOTA" } },
+      })
+    );
+    renderIt();
+    const card = await screen.findByTestId("share-pending-item");
+    expect(within(card).getByText(/sharing:sharedDocument\.label/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "sharing:inbox.pending.applyAll" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent(
+      "sharing:sharedDocument.errors.SHARE_DOCUMENT_QUOTA"
+    );
+  });
+
   it("a failed decision stays visible on the card", async () => {
     api.decidePending.mockRejectedValueOnce(new Error("boom"));
     renderIt();

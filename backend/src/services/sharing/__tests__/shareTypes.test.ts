@@ -18,7 +18,9 @@ import { DOMAIN_SHARING, ROUTE_KINDS, SHARE_ENTITIES, SHARE_TYPES } from "../sha
 const UNWIRED_SHARE_KEY_TABLES: readonly string[] = [];
 
 /** Shareable types the `.travstats` file does not carry yet. Only shrinks. */
-const NOT_IN_TRAVSTATS_FILE: readonly string[] = ["tour"];
+// A place visit is not in the file format either (sharing of visits, 2026-11-29), nor is a
+// shared document (its bytes travel on their own).
+const NOT_IN_TRAVSTATS_FILE: readonly string[] = ["placeVisit", "tour", "document"];
 
 const sharingJson = (lang: "de" | "en") =>
   JSON.parse(
@@ -79,8 +81,8 @@ describe("share type registry", () => {
     expect(Object.keys(ROUTE_KINDS)).toEqual(["roadtrip", "tour"]);
   });
 
-  it("keeps stops last: a stop resolves the entry it wraps by key", () => {
-    expect(SHARE_ENTITIES[SHARE_ENTITIES.length - 1]).toBe("stop");
+  it("keeps stops after every entry and documents last: each resolves what it names by key", () => {
+    expect(SHARE_ENTITIES.slice(-2)).toEqual(["stop", "document"]);
   });
 
   it.each(["de", "en"] as const)("names every type in the %s inbox", (lang) => {

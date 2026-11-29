@@ -34,6 +34,7 @@ import type { ChangeAuthor } from "./outbound";
 import { mayReach } from "./roster";
 import { lockCopy } from "./rowLock";
 import { forgetWithheld, heldValue, withheldOf } from "./withheld";
+import { holdCreate } from "../pending/record";
 
 type RemoteAuthor = Extract<ChangeAuthor, { kind: "remote" }>;
 
@@ -48,7 +49,7 @@ export interface ResyncRecipient {
   pairing: { id: string; displayName: string; origin: string };
 }
 
-interface ResyncInput {
+export interface ResyncInput {
   groupId: string;
   /** The home's origin: the server the state came from. */
   origin: string;
@@ -86,6 +87,27 @@ async function rosterAuthor(
     ref,
     ...(entry.origin !== origin ? { via: origin } : {}),
   };
+}
+
+/**
+ * A document that arrives with a trip or a resync waits as a pending create, whatever the
+ * person's mode: its bytes are fetched only when they confirm it (2026-11-29).
+ */
+export async function holdIncomingDocument(
+  tx: DbTransaction,
+  input: ResyncInput,
+  row: SharedRow
+): Promise<void> {
+  const key = row.shareKey as string;
+  await holdCreate(tx, {
+    recipient: { id: input.recipient.tripId, userId: input.recipient.userId },
+    groupId: input.groupId,
+    author: await rosterAuthor(tx, input, input.authorOf.get(key)),
+    entity: "document",
+    shareKey: key,
+    label: row.label,
+    source: row,
+  });
 }
 
 /** A change of the person's own to this entry still waits in the outbox towards the home. */
@@ -248,6 +270,10 @@ export async function applyResync(tx: DbTransaction, input: ResyncInput): Promis
       const key = row.shareKey as string;
       if (held.has(key)) {
         await refreshHeld(tx, input, entity, row);
+        continue;
+      }
+      if (entity === "document") {
+        await holdIncomingDocument(tx, input, row);
         continue;
       }
       const copy = await copyInto(tx, entity, row, recipient);

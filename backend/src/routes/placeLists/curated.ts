@@ -26,6 +26,7 @@ import {
 } from "../../services/timeModel/visitColumns";
 import { countableCruiseWhere } from "../../shared/cruiseCounting";
 import { scheduleVisitAutoLink } from "../../services/places/visitPhotoAutoLink";
+import { propagateWrite } from "../../services/sharing/propagate";
 
 /**
  * Shipped checklists — the New 7 Wonders and friends.
@@ -562,6 +563,7 @@ router.post("/items/:itemId/tick", async (req: AuthRequest, res: Response, next:
         const created = await prisma.placeVisit.create({
           data: { placeId: place.id, userId, tripId, ...time, writtenVia: "suggestion" },
         });
+        await propagateWrite(prisma, userId, "placeVisit", created.id);
         scheduleVisitAutoLink(userId, created.id);
       }
     }

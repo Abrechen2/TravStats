@@ -22,6 +22,8 @@ export const LODGING_STAY_FACT_FIELDS = [
   "nights",
   "status",
   "board",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof LodgingStay)[];
 
 export type LodgingStayFactField = (typeof LODGING_STAY_FACT_FIELDS)[number];
