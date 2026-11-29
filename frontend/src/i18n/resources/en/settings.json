@@ -2163,7 +2163,13 @@
         "until": "until",
         "windowHint": "Times are read in the place's time zone. An “until” before the “from” spans midnight.",
         "save": "Save",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "ownKind": "Own kind",
+        "useCoordinates": "Enter coordinates",
+        "useAddress": "Search an address",
+        "validFrom": "Valid from",
+        "validUntil": "Valid until",
+        "validOrder": "“Valid until” is before “Valid from”."
       },
       "lodging": {
         "name": "Lodging during the booking",
@@ -2175,7 +2181,24 @@
         "saving": "Saving …",
         "saveRadius": "Save radius"
       },
-      "mapLabel": "Map of the fixed places with their radius; privacy zones dashed red"
+      "mapLabel": "Map of the fixed places with their radius; privacy zones dashed red",
+      "categories": {
+        "home": "Home",
+        "office": "Office",
+        "customer": "Customer",
+        "other": "Other",
+        "own": "Own kind …"
+      },
+      "address": {
+        "label": "Address",
+        "hint": "Street, number, town",
+        "search": "Search",
+        "searching": "Searching …",
+        "pick": "Several matches – which address?",
+        "none": "Nothing found. Check the address.",
+        "unavailable": "The address search is unavailable right now. Enter coordinates.",
+        "picked": "Picked: {{address}}"
+      }
     },
     "zones": {
       "title": "Privacy zones",

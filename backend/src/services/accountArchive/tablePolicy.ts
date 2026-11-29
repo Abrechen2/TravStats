@@ -481,6 +481,9 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   travtrack_year_summaries: excluded(DERIVED),
   travtrack_uploads: excluded(BOOKKEEPING),
   travtrack_zone_cells: excluded(DERIVED),
+  time_at_place_sessions: excluded(DERIVED),
+  time_at_place_days: excluded(DERIVED),
+  time_at_place_state: excluded(DERIVED),
 
   // Instance-wide.
   _poi_backfill_audit: excluded(INSTANCE),

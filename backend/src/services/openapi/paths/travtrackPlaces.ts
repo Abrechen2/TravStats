@@ -7,6 +7,7 @@ import {
   fixedPlaceWindowSchema,
   homePlaceBodySchema,
   lodgingPlaceBodySchema,
+  placeGeocodeBodySchema,
 } from "../../../schemas/travtrackPlaces";
 
 /**
@@ -26,13 +27,34 @@ const place = z.object({
   kind: z.enum(["home", "work", "custom"]),
   lat: z.number().nullable().describe("Home: null while no home is known"),
   lon: z.number().nullable(),
-  radiusM: z.number().int().describe("25 to 2000, default 150"),
+  radiusM: z
+    .number()
+    .int()
+    .describe("25 to 2000, default 150 (75 for a body that names a category)"),
   window: fixedPlaceWindowSchema
     .nullable()
     .describe(
       "Days (1 = Monday .. 7 = Sunday, the day the window starts on) and times in the place's own " +
         "zone; `until` earlier than `from` spans midnight. Null: always"
     ),
+  category: z
+    .enum(["home", "office", "customer", "other"])
+    .optional()
+    .describe("Time at places (2026-11-29). Older rows read it from `kind` (work = office)"),
+  categoryLabel: z.string().nullable().optional().describe("The user's own kind, only with other"),
+  address: z.string().nullable().optional().describe("The geocoder's address; null = coordinates"),
+  externalRef: z.string().nullable().optional(),
+  zone: z.string().nullable().optional().describe("IANA zone of the coordinates"),
+  validFrom: z.string().nullable().optional().describe("Local date, inclusive; null = open"),
+  validUntil: z.string().nullable().optional(),
+});
+
+const geocodeCandidate = z.object({
+  address: z.string(),
+  lat: z.number(),
+  lon: z.number(),
+  zone: z.string().nullable(),
+  externalRef: z.string().nullable(),
 });
 
 const lodgingSetting = z.object({ enabled: z.boolean(), radiusM: z.number().int() });
@@ -85,6 +107,34 @@ registry.registerPath({
     201: { description: "Created", content: { "application/json": { schema: place } } },
     400: invalid,
     403: disabled,
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/travtrack/places/geocode",
+  summary: "Find a fixed place's address",
+  description:
+    "The configured geocoder's candidates for a typed address. `single`: one hit (or several in " +
+    "one building); `ambiguous`: the user picks; `none`: nothing found; `unavailable`: the " +
+    "geocoder failed — never shown as nothing found. Stores nothing.",
+  tags,
+  request: { body: { content: { "application/json": { schema: placeGeocodeBodySchema } } } },
+  responses: {
+    200: {
+      description: "The candidates",
+      content: {
+        "application/json": {
+          schema: z.object({
+            status: z.enum(["single", "ambiguous", "none", "unavailable"]),
+            candidates: z.array(geocodeCandidate),
+          }),
+        },
+      },
+    },
+    400: invalid,
+    403: disabled,
+    429: { description: "Rate limited", content: errorContent },
   },
 });
 

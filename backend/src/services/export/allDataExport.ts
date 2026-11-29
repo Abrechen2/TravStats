@@ -356,6 +356,10 @@ export const EXPORT_EXCLUDED_USER_RELATIONS: Record<string, string> = {
   travTrackZoneCells: "projection of the privacy zones: the explored map's zone raster, rebuilt",
   travTrackMonthValues: "projection of the TravTrack history: monthly values, re-derived",
   travTrackYearSummaries: "projection of the TravTrack history: yearly summaries, re-derived",
+  // Time at places (spec 2026-11-29): sessions and day totals derived from the history.
+  timeAtPlaceSessions: "projection of the TravTrack history: dwell sessions, re-derived",
+  timeAtPlaceDays: "projection of the TravTrack history: time-at-places day totals, re-derived",
+  timeAtPlaceState: "derivation bookkeeping: the time-at-places rule version and input fingerprint",
   pluginMaintenanceCaches: "a copy of a suggestion plugin's last answer, refreshed from the plugin",
   travTrackCleanups:
     "TravTrack cleanup choices (smoothing on/off) and road-matched stretches: drawing aids over the raw points, which the `travtrack` section carries in full; not exported on their own yet",

@@ -149,6 +149,7 @@ import "./travtrack";
 import "./travtrackDay";
 import "./travtrackDaySources";
 import "./travtrackPlaces";
+import "./timeAtPlaces";
 import "./travtrackLegs";
 import "./travtrackCleanup";
 import "./travtrackDiagnostics";

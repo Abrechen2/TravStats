@@ -27,6 +27,7 @@ import SpecialFlightModal from "../SpecialFlightModal";
 import { useCruiseImportAdapter } from "../import/adapters/cruiseAdapter";
 import { MapNextUpCard } from "./MapNextUpCard";
 import { LastSeenCard } from "./LastSeenCard";
+import { TimeAtPlacesCard } from "./TimeAtPlacesCard";
 import { DomainFilterButton } from "./tabs/DomainFilterButton";
 import { AddDomainPicker, type AddableDomain } from "./AddDomainPicker";
 import { isValidDomain } from "../../shared/domains";
@@ -388,6 +389,7 @@ export function DashboardLayout({
           {nextUp && <MapNextUpCard entry={nextUp} nowMs={nowMs} />}
           {upcomingFailed && <InlineError>{t("dashboard:upcomingFailed")}</InlineError>}
           <LastSeenCard />
+          <TimeAtPlacesCard />
         </div>
         {/* On a single-domain view the filter is the ONLY way back — the tab
             strip that used to offer "Alle" is gone. "Alle" tabs keep their own

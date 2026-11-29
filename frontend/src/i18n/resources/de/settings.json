@@ -2163,7 +2163,13 @@
         "until": "bis",
         "windowHint": "Zeiten gelten in der Zeitzone des Orts. Ein „bis“ vor dem „von“ geht über Mitternacht.",
         "save": "Speichern",
-        "cancel": "Abbrechen"
+        "cancel": "Abbrechen",
+        "ownKind": "Eigene Art",
+        "useCoordinates": "Koordinaten eingeben",
+        "useAddress": "Adresse suchen",
+        "validFrom": "Gültig ab",
+        "validUntil": "Gültig bis",
+        "validOrder": "„Gültig bis“ liegt vor „Gültig ab“."
       },
       "lodging": {
         "name": "Unterkunft während der Buchung",
@@ -2175,7 +2181,24 @@
         "saving": "Wird gespeichert …",
         "saveRadius": "Radius speichern"
       },
-      "mapLabel": "Karte der festen Orte mit ihrem Umkreis; Schutzzonen gestrichelt rot"
+      "mapLabel": "Karte der festen Orte mit ihrem Umkreis; Schutzzonen gestrichelt rot",
+      "categories": {
+        "home": "Zuhause",
+        "office": "Büro",
+        "customer": "Kunde",
+        "other": "Sonstiges",
+        "own": "Eigene Art …"
+      },
+      "address": {
+        "label": "Adresse",
+        "hint": "Straße, Hausnummer, Ort",
+        "search": "Suchen",
+        "searching": "Suche …",
+        "pick": "Mehrere Treffer – welche Adresse?",
+        "none": "Nichts gefunden. Prüfe die Adresse.",
+        "unavailable": "Die Adresssuche ist gerade nicht erreichbar. Gib Koordinaten ein.",
+        "picked": "Gewählt: {{address}}"
+      }
     },
     "zones": {
       "title": "Schutzzonen",

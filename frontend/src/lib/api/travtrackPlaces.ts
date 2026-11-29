@@ -16,6 +16,9 @@ export interface PlaceWindow {
   until: string;
 }
 
+/** What the place is (spec 2026-11-29-time-at-places); `home` only for the derived home entry. */
+export type FixedPlaceCategory = "home" | "office" | "customer" | "other";
+
 export interface FixedPlace {
   /** "home" for the home entry, a uuid otherwise. */
   id: string;
@@ -25,7 +28,19 @@ export interface FixedPlace {
   lon: number | null;
   radiusM: number;
   window: PlaceWindow | null;
+  /** Absent on an older server: read from `kind` (work = office). */
+  category?: FixedPlaceCategory;
+  categoryLabel?: string | null;
+  address?: string | null;
+  externalRef?: string | null;
+  zone?: string | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
 }
+
+/** The category of a place, also on a server older than the field. */
+export const categoryOf = (p: FixedPlace): FixedPlaceCategory =>
+  p.category ?? (p.kind === "home" ? "home" : p.kind === "work" ? "office" : "other");
 
 export interface LodgingAsPlace {
   enabled: boolean;
@@ -46,9 +61,31 @@ export interface FixedPlaceInput {
   lon: number;
   radiusM: number;
   window: PlaceWindow | null;
+  category?: Exclude<FixedPlaceCategory, "home">;
+  categoryLabel?: string | null;
+  address?: string | null;
+  externalRef?: string | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+}
+
+export interface GeocodeCandidate {
+  address: string;
+  lat: number;
+  lon: number;
+  zone: string | null;
+  externalRef: string | null;
+}
+
+/** `unavailable`: the geocoder failed — the form says so instead of "nothing found". */
+export interface PlaceGeocodeAnswer {
+  status: "single" | "ambiguous" | "none" | "unavailable";
+  candidates: GeocodeCandidate[];
 }
 
 export const PLACE_RADIUS_MIN = 25;
+/** A new place's radius (spec 2026-11-29); home keeps its own. */
+export const PLACE_RADIUS_DEFAULT = 75;
 export const PLACE_RADIUS_MAX = 2000;
 
 export const travTrackPlacesApi = {
@@ -64,6 +101,13 @@ export const travTrackPlacesApi = {
   remove: async (id: string): Promise<void> => {
     await api.delete(`/travtrack/places/${encodeURIComponent(id)}`);
   },
+  geocode: async (q: string, lang?: string): Promise<PlaceGeocodeAnswer> =>
+    (
+      await api.post<PlaceGeocodeAnswer>("/travtrack/places/geocode", {
+        q,
+        ...(lang ? { lang } : {}),
+      })
+    ).data,
   setLodging: async (input: LodgingAsPlace): Promise<LodgingAsPlace> =>
     (await api.put<LodgingAsPlace>("/travtrack/places/lodging", input)).data,
 };

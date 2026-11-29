@@ -178,6 +178,7 @@
     "travtrack/roadtripPreview.ts",
     "travtrack/shareSnapshot.ts",
     "travtrack/stopPlaces.ts",
+    "travtrack/timeAtPlaces.ts",
     "travtrack/views.ts",
     "travtrack/zones.ts",
     "tripSharePeer.ts",
