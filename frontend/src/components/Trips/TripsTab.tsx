@@ -4,6 +4,8 @@ import { Icon } from "../ui/Icon";
 import { SearchInput } from "../ui/SearchInput";
 import CoverCropHost from "./CoverCropHost";
 import { useGapPrefill } from "../../hooks/useGapPrefill";
+import { usePurposeFilterState } from "../../lib/purposeFilter";
+import PurposeFilterControl from "../purpose/PurposeFilterControl";
 import { gapPrefill } from "../../lib/gapCalendar";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -113,6 +115,7 @@ export default function TripsTab({
   const [showMergeConfirm, setShowMergeConfirm] = useState(false);
 
   const { status: statusFilter, category: categoryFilter } = filters;
+  const purpose = usePurposeFilterState();
   const [search, setSearch] = useState(filters.q);
 
   useEffect(() => {
@@ -172,7 +175,8 @@ export default function TripsTab({
     [trips]
   );
 
-  const filtersActive = search.trim() !== "" || statusFilter !== "all" || categoryFilter !== "all";
+  const filtersActive =
+    search.trim() !== "" || statusFilter !== "all" || categoryFilter !== "all" || purpose.active;
   const showFilters = trips.length >= 4 || filtersActive || (facets && sumOf(facets.status) >= 4);
 
   const statusCounts = useMemo(() => {
@@ -273,16 +277,18 @@ export default function TripsTab({
                   key={opt}
                   active={
                     opt === "all"
-                      ? statusFilter === "all" && categoryFilter === "all"
+                      ? statusFilter === "all" && categoryFilter === "all" && !purpose.active
                       : statusFilter === opt
                   }
                   count={statusCounts[opt] ?? 0}
-                  onClick={() =>
+                  onClick={() => {
+                    // "Alle" is the reset: it takes the purpose away with the status.
+                    if (opt === "all" && purpose.active) purpose.clear();
                     onFiltersChange({
                       status: statusFilter === opt ? "all" : opt,
                       category: "all",
-                    })
-                  }
+                    });
+                  }}
                 >
                   {opt === "all" ? t("trips:filterBar.allStatuses") : t(`trips:status.${opt}`)}
                 </FilterPill>
@@ -305,6 +311,7 @@ export default function TripsTab({
                 </FilterPill>
               ))}
             </div>
+            <PurposeFilterControl />
             <SearchInput
               label={t("trips:filterBar.search")}
               value={search}

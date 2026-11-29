@@ -56,16 +56,43 @@ describe("purpose filter: URL and requests", () => {
   });
 });
 
+const openMenu = async (): Promise<void> => {
+  await userEvent.click(screen.getByTestId("purpose-filter-button"));
+};
+
 describe("PurposeFilterControl", () => {
-  it("writes the choice into the URL and keeps the other parameters", async () => {
+  it("is a multi-select: chips write a comma list into the URL and keep the other parameters", async () => {
     vi.mocked(purposeApi.usage).mockResolvedValue({ flight: { "builtin:trade_fair": 3 } });
     at("/flights?sort=date");
-    await userEvent.selectOptions(screen.getByRole("combobox"), "builtin:trade_fair");
+    await openMenu();
+    await userEvent.click(screen.getByRole("button", { name: /^purpose:builtin\.trade_fair/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^purpose:field\.unknown/ }));
     expect(screen.getByTestId("where")).toHaveTextContent(
-      "/flights?sort=date&purpose=builtin%3Atrade_fair"
+      "/flights?sort=date&purpose=builtin%3Atrade_fair%2Cunknown"
     );
-    await userEvent.selectOptions(screen.getByRole("combobox"), "");
+    // Taking one away keeps the other; "Alle" clears the filter.
+    await userEvent.click(screen.getByRole("button", { name: /^purpose:builtin\.trade_fair/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/flights?sort=date&purpose=unknown");
+    await userEvent.click(screen.getByRole("button", { name: /^purpose:filter\.all$/ }));
     expect(screen.getByTestId("where")).toHaveTextContent("/flights?sort=date");
+    expect(screen.getByTestId("where")).not.toHaveTextContent("purpose=");
+  });
+
+  it("round-trips the URL: a chosen purpose is pressed after a reload, and the button names it", async () => {
+    vi.mocked(purposeApi.usage).mockResolvedValue({});
+    at("/rail?purpose=builtin%3Atrade_fair%2Cunknown");
+    expect(screen.getByTestId("purpose-filter-button")).toHaveTextContent(
+      "purpose:filter.label: purpose:builtin.trade_fair +1"
+    );
+    await openMenu();
+    expect(screen.getByRole("button", { name: /^purpose:builtin\.trade_fair/ })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: /^purpose:filter\.all$/ })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
   });
 
   it("names how many entries of the page's domain carry each purpose", async () => {
@@ -74,20 +101,22 @@ describe("PurposeFilterControl", () => {
       rail: { "builtin:trade_fair": 7 },
     });
     at("/flights");
+    await openMenu();
     expect(
-      await screen.findByRole("option", { name: /purpose:builtin\.trade_fair \(3\)/ })
+      await screen.findByRole("button", { name: /purpose:builtin\.trade_fair\s*3/ })
     ).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "purpose:field.unknown (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /purpose:field\.unknown\s*2/ })).toBeInTheDocument();
     expect(
-      screen.getByRole("option", { name: "purpose:filter.allOfKind.business (3)" })
+      screen.getByRole("button", { name: /purpose:filter\.allOfKind\.business\s*3/ })
     ).toBeInTheDocument();
   });
 
   it("says so when the counts could not be loaded, and still filters", async () => {
     vi.mocked(purposeApi.usage).mockRejectedValue(new Error("boom"));
     at("/trips");
+    await openMenu();
     expect(await screen.findByRole("status")).toHaveTextContent("purpose:filter.countsFailed");
-    await userEvent.selectOptions(screen.getByRole("combobox"), "unknown");
+    await userEvent.click(screen.getByRole("button", { name: /^purpose:field\.unknown/ }));
     await waitFor(() =>
       expect(screen.getByTestId("where")).toHaveTextContent("/trips?purpose=unknown")
     );
@@ -97,5 +126,16 @@ describe("PurposeFilterControl", () => {
     vi.mocked(purposeApi.usage).mockResolvedValue({});
     at("/settings");
     expect(screen.queryByTestId("purpose-filter")).toBeNull();
+  });
+});
+
+describe("purpose filter lists", () => {
+  it("reads several comma-joined purposes and refuses a list with one unknown value", () => {
+    expect(
+      purposeFilterOf({ pathname: "/flights", search: "?purpose=builtin%3Avacation%2Cunknown" })
+    ).toBe("builtin:vacation,unknown");
+    expect(
+      purposeFilterOf({ pathname: "/flights", search: "?purpose=builtin%3Avacation%2Cnope" })
+    ).toBeNull();
   });
 });

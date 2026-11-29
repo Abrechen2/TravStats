@@ -1,5 +1,5 @@
-import { useEffect, useState, type JSX } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState, type JSX } from "react";
+import { useInRouterContext, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "../../hooks/useTranslation";
 import { purposeApi } from "../../lib/api/purpose";
 import { logger } from "../../lib/logger";
@@ -7,11 +7,18 @@ import { describePurpose } from "../../lib/purposeDisplay";
 import {
   PURPOSE_FILTER_PARAM,
   PURPOSE_FILTER_UNKNOWN,
+  joinPurposeFilter,
   pageTakesPurposeFilter,
-  purposeFilterOf,
+  purposeFilterValuesOf,
 } from "../../lib/purposeFilter";
+import Chip from "../ui/Chip";
+import { Icon } from "../ui/Icon";
 import { usePurposeCatalogue } from "../../store/purposeCatalogueStore";
 import { PURPOSES, PURPOSE_DOMAINS, type PurposeDomain } from "../../shared/purpose";
+
+/** Same look as the other controls of `ListFilterBar` (status select, "Filter" button). */
+const BAR_CONTROL_CLASS =
+  "inline-flex items-center gap-2 rounded-md border bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] pointer-coarse:min-h-(--ts-size-touch-min)";
 
 /** The page's domain, whose counts the options show; null on the trips list and "Alle". */
 const PATH_DOMAIN: [string, PurposeDomain][] = [
@@ -34,15 +41,24 @@ function domainOf(pathname: string): PurposeDomain | null {
 }
 
 /**
- * "Zweck": narrows the page to one purpose — built-in, the user's own, a whole kind, or "nicht
- * festgelegt". The choice goes into the URL (`?purpose=`), which the router reads for every entry
- * request of the page. Each option names how many entries carry it (the page's domain, or all of
- * them on the trips list and the "Alle" dashboard). Renders nothing on a page that takes no filter.
+ * "Zweck": narrows the page to one or several purposes — built-in, the user's own, a whole kind, or
+ * "nicht festgelegt". It is a filter like the others of a list: one control in the list's filter bar
+ * (`menu`), or its chips laid out in a panel of their own (`inline`, the dashboard's filter panel).
+ * Chips toggle; "Alle" clears. The choice goes into the URL (`?purpose=a,b`), which the router reads
+ * for every entry request of the page. Each chip names how many entries carry it (the page's
+ * domain, or all of them on the trips list and the "Alle" dashboard). Renders nothing on a page that
+ * takes no filter.
  */
-export default function PurposeFilterControl({
-  compact,
+export default function PurposeFilterControl(props: {
+  variant?: "menu" | "inline";
+}): JSX.Element | null {
+  return useInRouterContext() ? <RoutedPurposeFilterControl {...props} /> : null;
+}
+
+function RoutedPurposeFilterControl({
+  variant = "menu",
 }: {
-  compact?: boolean;
+  variant?: "menu" | "inline";
 }): JSX.Element | null {
   const { t, i18n } = useTranslation(["purpose"]);
   const location = useLocation();
@@ -50,11 +66,14 @@ export default function PurposeFilterControl({
   const catalogue = usePurposeCatalogue();
   const [usage, setUsage] = useState<Record<string, number> | null>(null);
   const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const takes = pageTakesPurposeFilter(location.pathname);
   const domain = domainOf(location.pathname);
+  const wantsCounts = takes && (variant === "inline" || open);
 
   useEffect(() => {
-    if (!takes) return;
+    if (!wantsCounts) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -65,6 +84,7 @@ export default function PurposeFilterControl({
         for (const row of rows)
           for (const [k, n] of Object.entries(row ?? {})) sum[k] = (sum[k] ?? 0) + n;
         setUsage(sum);
+        setFailed(false);
       } catch (error) {
         // The filter still works without its numbers; the console says why they are missing.
         logger.warn("purpose filter counts could not be loaded", error);
@@ -74,69 +94,146 @@ export default function PurposeFilterControl({
     return () => {
       cancelled = true;
     };
-  }, [takes, domain]);
+  }, [wantsCounts, domain]);
+
+  // Click outside and Escape close the menu, as they do for the bar's "Filter" panel.
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent): void => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   if (!takes) return null;
-  const value = purposeFilterOf(location) ?? "";
+  const values = purposeFilterValuesOf(location);
   const lang = i18n.language ?? "de";
-  const count = (key: string): string => (usage ? ` (${usage[key] ?? 0})` : "");
-  const kindCount = (kind: string): string => {
-    if (!usage) return "";
+  const countOf = (key: string): string | undefined =>
+    usage ? String(usage[key] ?? 0) : undefined;
+  const kindCount = (kind: string): string | undefined => {
+    if (!usage) return undefined;
     const keys = [
       ...catalogue.builtins.filter((b) => b.kind === kind).map((b) => b.key),
       ...catalogue.custom.filter((c) => c.kind === kind).map((c) => c.key),
     ];
-    return ` (${keys.reduce((n, k) => n + (usage[k] ?? 0), 0)})`;
+    return String(keys.reduce((n, k) => n + (usage[k] ?? 0), 0));
   };
-  // An archived purpose is offered only while something carries it, or while it is the filter.
+  // An archived purpose is offered only while something carries it, or while it is chosen.
   const custom = catalogue.custom.filter(
-    (c) => !c.archived || c.key === value || (usage?.[c.key] ?? 0) > 0
+    (c) => !c.archived || values.includes(c.key) || (usage?.[c.key] ?? 0) > 0
   );
 
-  const choose = (next: string): void => {
+  const write = (next: string[]): void => {
     const updated = new URLSearchParams(params);
-    if (next) updated.set(PURPOSE_FILTER_PARAM, next);
+    const joined = joinPurposeFilter(next);
+    if (joined) updated.set(PURPOSE_FILTER_PARAM, joined);
     else updated.delete(PURPOSE_FILTER_PARAM);
     setParams(updated, { replace: true });
   };
+  const toggle = (key: string): void =>
+    write(values.includes(key) ? values.filter((v) => v !== key) : [...values, key]);
+
+  const labelOf = (key: string): string => {
+    if (key === PURPOSE_FILTER_UNKNOWN) return t("purpose:field.unknown");
+    if ((PURPOSES as readonly string[]).includes(key)) return t(`purpose:filter.allOfKind.${key}`);
+    return describePurpose(t, catalogue, key, lang)?.label ?? key;
+  };
+
+  const chips = (
+    <div className="flex flex-col gap-3" data-testid="purpose-filter-options">
+      <Chip active={values.length === 0} onClick={() => write([])}>
+        {t("purpose:filter.all")}
+      </Chip>
+      {PURPOSES.map((kind) => (
+        <div
+          key={kind}
+          role="group"
+          aria-label={t(`purpose:kind.${kind}`)}
+          className="flex flex-wrap gap-2"
+        >
+          <span className="t-caption w-full">{t(`purpose:kind.${kind}`)}</span>
+          <Chip active={values.includes(kind)} onClick={() => toggle(kind)} meta={kindCount(kind)}>
+            {t(`purpose:filter.allOfKind.${kind}`)}
+          </Chip>
+          {[
+            ...catalogue.builtins.filter((b) => b.kind === kind).map((b) => b.key),
+            ...custom.filter((c) => c.kind === kind).map((c) => c.key),
+          ].map((key) => {
+            const d = describePurpose(t, catalogue, key, lang);
+            return d ? (
+              <Chip
+                key={key}
+                active={values.includes(key)}
+                onClick={() => toggle(key)}
+                meta={countOf(key)}
+              >
+                {d.label}
+              </Chip>
+            ) : null;
+          })}
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Chip
+          active={values.includes(PURPOSE_FILTER_UNKNOWN)}
+          onClick={() => toggle(PURPOSE_FILTER_UNKNOWN)}
+          meta={countOf(PURPOSE_FILTER_UNKNOWN)}
+        >
+          {t("purpose:field.unknown")}
+        </Chip>
+      </div>
+      {failed && <span role="status">{t("purpose:filter.countsFailed")}</span>}
+    </div>
+  );
+
+  if (variant === "inline") {
+    return (
+      <div data-testid="purpose-filter" className="flex flex-col gap-2">
+        <span className="t-caption">{t("purpose:filter.label")}</span>
+        {chips}
+      </div>
+    );
+  }
+
+  const summary =
+    values.length === 0
+      ? t("purpose:filter.label")
+      : `${t("purpose:filter.label")}: ${labelOf(values[0])}${values.length > 1 ? ` +${values.length - 1}` : ""}`;
 
   return (
-    <label
-      className={`t-caption flex items-center gap-2 ${compact ? "" : "mb-3"}`}
-      data-testid="purpose-filter"
-    >
-      {t("purpose:filter.label")}
-      <select
-        value={value}
-        onChange={(e) => choose(e.target.value)}
-        className="pointer-coarse:min-h-(--ts-size-touch-min)"
+    <div className="relative" ref={wrapRef} data-testid="purpose-filter">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        data-testid="purpose-filter-button"
+        className={BAR_CONTROL_CLASS}
+        style={{
+          borderColor: values.length > 0 ? "var(--accent)" : "var(--color-border)",
+        }}
       >
-        <option value="">{t("purpose:filter.all")}</option>
-        {PURPOSES.map((kind) => (
-          <optgroup key={kind} label={t(`purpose:kind.${kind}`)}>
-            <option value={kind}>
-              {t(`purpose:filter.allOfKind.${kind}`)}
-              {kindCount(kind)}
-            </option>
-            {[
-              ...catalogue.builtins.filter((b) => b.kind === kind).map((b) => b.key),
-              ...custom.filter((c) => c.kind === kind).map((c) => c.key),
-            ].map((key) => {
-              const d = describePurpose(t, catalogue, key, lang);
-              return d ? (
-                <option key={key} value={key}>
-                  {`${d.label}${count(key)}`}
-                </option>
-              ) : null;
-            })}
-          </optgroup>
-        ))}
-        <option value={PURPOSE_FILTER_UNKNOWN}>
-          {t("purpose:field.unknown")}
-          {count(PURPOSE_FILTER_UNKNOWN)}
-        </option>
-      </select>
-      {failed && <span role="status">{t("purpose:filter.countsFailed")}</span>}
-    </label>
+        <Icon name="filter" size={16} />
+        <span>{summary}</span>
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label={t("purpose:filter.label")}
+          className="absolute left-0 z-50 mt-2 w-80 max-w-[calc(100vw-4rem)] rounded-lg p-4 shadow-xl"
+          style={{ background: "var(--bg-surface)", border: "1px solid var(--color-border)" }}
+        >
+          {chips}
+        </div>
+      )}
+    </div>
   );
 }

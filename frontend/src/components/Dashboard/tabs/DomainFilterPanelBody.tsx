@@ -234,7 +234,7 @@ export function DomainFilterPanelBody({
         <div style={{ padding: "0 10px" }}>{quickActions}</div>
         {rowsList}
         <div style={{ padding: "0 10px" }}>
-          <PurposeFilterControl compact />
+          <PurposeFilterControl variant="inline" />
         </div>
         {persistHint}
       </div>
@@ -249,7 +249,7 @@ export function DomainFilterPanelBody({
       </div>
       {linkBanner}
       {rowsList}
-      <PurposeFilterControl compact />
+      <PurposeFilterControl variant="inline" />
       {persistHint}
     </div>
   );

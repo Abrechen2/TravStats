@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { JSX } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import PurposeSegment from "../components/purpose/PurposeSegment";
+import PurposeOnlyFilterBar from "../components/table/PurposeOnlyFilterBar";
 import AppShell from "../components/ui/AppShell";
 import { useTranslation } from "../hooks/useTranslation";
 import { usePlacesAccess } from "../hooks/usePlacesVisible";
@@ -137,7 +137,7 @@ export default function PlaceListsPage(): JSX.Element {
           </button>
         </div>
 
-        <PurposeSegment />
+        <PurposeOnlyFilterBar />
 
         {creating && (
           <PlaceListCreateDialog

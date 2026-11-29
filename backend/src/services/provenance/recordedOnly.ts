@@ -374,8 +374,13 @@ export function completeScopeFilter(complete: (f: PurposeFilter) => PurposeFilte
 /** Does the open scope carry a purpose filter that wants the owner's purposes? */
 export function scopeFilterWantsOwner(): boolean {
   const f = scope.getStore()?.filter;
-  return !!f && f.type === "key" && (f.kind === null || f.isDefault);
+  return !!f && filterWantsOwner(f);
 }
+
+const filterWantsOwner = (f: PurposeFilter): boolean =>
+  f.type === "any"
+    ? f.of.some(filterWantsOwner)
+    : f.type === "key" && (f.kind === null || f.isDefault);
 
 /** Prisma model -> the domain whose `purposeVisibility` row governs it. */
 export const purposeDomainOfModel = (model: string): keyof PurposeVisibility | undefined =>
