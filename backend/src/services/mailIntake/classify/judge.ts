@@ -11,6 +11,8 @@ import { findBookingByReference, type MatchedEntry } from "./bookingLookup";
 import { classifyMail, type BulkHeaders, type Classification } from "./classifier";
 import { decideLive, type LiveDecision } from "./decide";
 import { referenceKeys } from "./evidence";
+import { hasTravelEvidence } from "./travelEvidence";
+import { isPresent, loadPresence, type Presence } from "../candidatePresence";
 import { loadRuleSet, ruleVerdict, type RuleSet } from "./rules";
 import { profileOf, type SenderProfile } from "./senderProfiles";
 import type { MimeMessage } from "../../email/mimeMessage";
@@ -62,7 +64,9 @@ export async function judgeMail(
   userId: string,
   headers: MailHeaders,
   raw: Buffer,
-  ruleSet?: RuleSet
+  ruleSet?: RuleSet,
+  /** A caller judging many mails of one account reads its entries once. */
+  presence?: Presence
 ): Promise<Judgement> {
   const profile = profileFor(headers.from, source);
   const rules = ruleSet ?? (await loadRuleSet(userId));
@@ -96,13 +100,28 @@ export async function judgeMail(
   }
   const evidence = classification.evidence;
   const entry = evidence ? await findBookingByReference(userId, referenceKeys(evidence)) : null;
-  const decision =
-    text === null && classification.gate === "unknown" && classification.reason === null
-      ? { action: "parse" as const, reason: null }
-      : decideLive(classification, {
-          matched: !!entry,
-          neverNewsletters: source.neverNewsletters ?? true,
-        });
+  // The same shared verdict as the scan (`decideMail`): travel evidence and the
+  // already-entered match read the same header fields here.
+  const travel = hasTravelEvidence({
+    subject: headers.subject,
+    from: headers.from,
+    kind: brandOf(headers.from, prefilterRulesOf(source))?.kind ?? null,
+    text,
+  });
+  // A reference match already names the entry (an attach suggestion); the header match only
+  // decides when there is none.
+  const present =
+    !entry &&
+    travel &&
+    classification.mailClass === "booking_confirmation" &&
+    isPresent(headers.subject, headers.sentAt, presence ?? (await loadPresence(userId)));
+  const decision = decideLive(classification, {
+    matched: !!entry,
+    neverNewsletters: source.neverNewsletters ?? true,
+    travel,
+    present,
+    bodyUnreadable: text === null,
+  });
   const trusted =
     headers.dmarc === "pass" &&
     (!!brandOf(headers.from, prefilterRulesOf(source)) ||

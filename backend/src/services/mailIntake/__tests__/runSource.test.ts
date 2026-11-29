@@ -699,7 +699,7 @@ describe("mail intake run (forgejo#313)", () => {
         raw: forwarded({
           messageId: "<shared@x>",
           deliveredTo: `trips+${otherToken}@example.org`,
-          body: "other copy, booking reference: AB12CD3",
+          body: "other copy of the flight, booking reference: AB12CD3",
         }),
       });
       await runSource(instanceId, box);

@@ -94,6 +94,7 @@ async function reclassifyCandidates(result: ReclassifyResult): Promise<void> {
 }
 
 async function reclassifyProposals(result: ReclassifyResult): Promise<void> {
+  const presenceOf = new Map<string, Presence>();
   let cursor: string | undefined;
   for (;;) {
     const rows = await prisma.mailIntakeMessage.findMany({
@@ -115,7 +116,12 @@ async function reclassifyProposals(result: ReclassifyResult): Promise<void> {
       try {
         const raw = await readKept(row.userId!, row.documentId!);
         const headers = readHeaders(raw, row.source.authservId);
-        const judged = await judgeMail(row.source, row.userId!, headers, raw);
+        let presence = presenceOf.get(row.userId!);
+        if (!presence) {
+          presence = await loadPresence(row.userId!);
+          presenceOf.set(row.userId!, presence);
+        }
+        const judged = await judgeMail(row.source, row.userId!, headers, raw, undefined, presence);
         const c = judged.classification;
         const out = excludes(c.mailClass, row.source.neverNewsletters);
         await prisma.mailIntakeMessage.update({

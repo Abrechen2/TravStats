@@ -237,7 +237,7 @@ describe("the creation gate", () => {
   it("explicit intent without reservation evidence fails the gate and is never proposed", () => {
     const c = confirm("Danke für Ihr Interesse. Entdecken Sie unsere Angebote.");
     expect(c.gate).toBe("fail");
-    expect(decideLive(c, { matched: false, neverNewsletters: true })).toEqual({
+    expect(decideLive(c, { matched: false, neverNewsletters: true, travel: true })).toEqual({
       action: "exclude",
       reason: "no_booking_evidence",
     });
@@ -279,8 +279,12 @@ describe("the creation gate", () => {
 
   it("a confirmation whose reference an entry carries is attached, not proposed twice", () => {
     const c = confirm("Buchungsnummer: BM48213");
-    expect(decideLive(c, { matched: true, neverNewsletters: true }).action).toBe("attach");
-    expect(decideLive(c, { matched: false, neverNewsletters: true }).action).toBe("propose");
+    expect(decideLive(c, { matched: true, neverNewsletters: true, travel: true }).action).toBe(
+      "attach"
+    );
+    expect(decideLive(c, { matched: false, neverNewsletters: true, travel: true }).action).toBe(
+      "propose"
+    );
   });
 
   it("change and pre-arrival never create a booking: update or attach when matched, else review", () => {
@@ -291,10 +295,10 @@ describe("the creation gate", () => {
       profile: "transactional",
       text: "Booking reference: XK7Q2P",
     });
-    expect(decideLive(change, { matched: true, neverNewsletters: true }).action).toBe(
+    expect(decideLive(change, { matched: true, neverNewsletters: true, travel: true }).action).toBe(
       "propose_update"
     );
-    expect(decideLive(change, { matched: false, neverNewsletters: true })).toEqual({
+    expect(decideLive(change, { matched: false, neverNewsletters: true, travel: true })).toEqual({
       action: "exclude",
       reason: "change_unmatched",
     });
@@ -305,9 +309,41 @@ describe("the creation gate", () => {
       profile: "unknown",
       text: "",
     });
-    expect(decideLive(pre, { matched: true, neverNewsletters: true }).action).toBe("attach");
-    expect(decideLive(pre, { matched: false, neverNewsletters: true }).reason).toBe("pre_arrival");
+    expect(decideLive(pre, { matched: true, neverNewsletters: true, travel: true }).action).toBe(
+      "attach"
+    );
+    expect(decideLive(pre, { matched: false, neverNewsletters: true, travel: true }).reason).toBe(
+      "pre_arrival"
+    );
   });
+});
+
+describe("live intake and scan share one decision", () => {
+  /** Exclusions only the live path can make: it reads the body and the reference match. */
+  const LIVE_ONLY = ["no_booking_evidence", "change_unmatched"];
+  const OPTIONS = [
+    { travel: true, present: false },
+    { travel: false, present: false },
+    { travel: true, present: true },
+  ].flatMap((o) => [true, false].map((neverNewsletters) => ({ ...o, neverNewsletters })));
+
+  it.each(FIXTURES.map((f) => [f.name, f] as const))(
+    "%s — same verdict on both paths",
+    (_name, f) => {
+      for (const withText of [true, false]) {
+        const c = classifyMail(withText ? inputOf(f) : { ...inputOf(f), text: undefined });
+        for (const opts of OPTIONS) {
+          const scan = decideScan(c, opts);
+          const live = decideLive(c, { ...opts, matched: false, bodyUnreadable: !withText });
+          if (scan.action === "exclude") {
+            expect(live).toEqual(scan);
+          } else {
+            expect(live.action === "exclude" && !LIVE_ONLY.includes(live.reason ?? "")).toBe(false);
+          }
+        }
+      }
+    }
+  );
 });
 
 describe("the scan's header-only decision", () => {

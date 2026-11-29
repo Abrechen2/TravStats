@@ -194,8 +194,12 @@ describe("mail classifier tuning (2026-11-29)", () => {
         profile: "transactional",
         text: "",
       });
-      expect(decideLive(c, { matched: true, neverNewsletters: true }).action).toBe("attach");
-      expect(decideLive(c, { matched: false, neverNewsletters: true }).action).toBe("exclude");
+      expect(decideLive(c, { matched: true, neverNewsletters: true, travel: true }).action).toBe(
+        "attach"
+      );
+      expect(decideLive(c, { matched: false, neverNewsletters: true, travel: true }).action).toBe(
+        "exclude"
+      );
     }
   });
 });
