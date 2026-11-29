@@ -359,6 +359,22 @@ describe("TravTrack — a day's labels from TravStats", () => {
     expect(metres).toBeGreaterThan(400);
   });
 
+  it("the Home entry is anchored at the home place itself, not at a route vertex beside it", async () => {
+    const HOME = { lat: 50, lon: 8 };
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { homePlace: { name: "Daheim", ...HOME, zone: null } },
+    });
+    const t0 = at("2026-10-20T06:00:00Z");
+    // Fixes in the street, ~40 m from the house but inside the home radius: a stay at home.
+    for (let i = 0; i < 12; i++) {
+      await storePoint(userId, { t: t0 + i * MIN, lat: HOME.lat + 0.0004, lon: HOME.lon });
+    }
+    const homes = ofKind(await context(), "home");
+    expect(homes.length).toBeGreaterThan(0);
+    for (const h of homes) expect(h.anchor).toEqual(HOME);
+  });
+
   describe("a fake domain with an adapter", () => {
     const FAKE = "hovercraft" as DomainKey;
     const adapters = ENTRY_WINDOW_ADAPTERS as Record<string, unknown>;

@@ -76,6 +76,51 @@ describe("track map symbols", () => {
     ]);
   });
 
+  describe("a day's start and finish at home (owner, 2026-11-29)", () => {
+    const HOME = { lat: 47.0005, lon: 11.0005 };
+    const home = (over: Partial<TravTrackDayEntry>) =>
+      entry({ kind: "stationary", id: "home", label: "", anchor: HOME, ...over });
+    const ends = (a: ReturnType<typeof dayAnchors>) =>
+      a.filter((x) => x.group === "ends").map((x) => [x.of?.symbol, x.text, x.lat, x.lon]);
+
+    it("shows the house at the home position as start and finish, with no flags", () => {
+      const a = dayAnchors(
+        {
+          context: [
+            home({ fromMs: -3_600_000, untilMs: -1_000 }),
+            home({ fromMs: 660_000, untilMs: 4_000_000 }),
+          ],
+          segments: [seg(0)],
+        },
+        t
+      );
+      expect(ends(a)).toEqual([["home", "track:map.symbols.startFinishHome", HOME.lat, HOME.lon]]);
+      expect(a.some((x) => x.of?.symbol === "start" || x.of?.symbol === "finish")).toBe(false);
+    });
+
+    it("keeps the house off the route when only one end is at home", () => {
+      const a = dayAnchors(
+        { context: [home({ fromMs: -3_600_000, untilMs: -1_000 })], segments: [seg(0)] },
+        t
+      );
+      expect(ends(a)).toEqual([
+        ["home", "track:map.symbols.startHome", HOME.lat, HOME.lon],
+        ["finish", "track:map.symbols.finish", 47.2, 11.2],
+      ]);
+    });
+
+    it("puts the green flag at the first point and the chequered one at the last when the day starts elsewhere", () => {
+      const a = dayAnchors(
+        { context: [home({ fromMs: -9_000_000, untilMs: -7_200_000 })], segments: [seg(0)] },
+        t
+      );
+      expect(ends(a)).toEqual([
+        ["start", "track:map.symbols.start", 47.1, 11.1],
+        ["finish", "track:map.symbols.finish", 47.2, 11.2],
+      ]);
+    });
+  });
+
   it("puts symbols on the map as icon layers and the photos as cameras; the plain dots stay", () => {
     const anchors = dayAnchors(
       {

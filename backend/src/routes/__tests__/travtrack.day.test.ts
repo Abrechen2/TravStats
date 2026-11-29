@@ -144,10 +144,10 @@ describe("TravTrack — the day view", () => {
       href: `/trips/${tripId}`,
       anchor: null,
     });
-    // Home is drawn from the first privacy-safe fix at home, never from the stored place.
+    // Home is drawn at the stored home place, not at the first fix near it (owner, 2026-11-29).
     expect(context.find((c) => c.kind === "home")).toMatchObject({
       href: null,
-      anchor: { lat: 37.5501, lon: 126.99 },
+      anchor: { lat: 37.55, lon: 126.99 },
     });
     const moving = context.filter((c) => c.unlabelled === true);
     expect(moving).toEqual([

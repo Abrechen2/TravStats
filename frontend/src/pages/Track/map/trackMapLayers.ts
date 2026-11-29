@@ -13,7 +13,7 @@ import type { SpeedStop } from "./trackSpeedScale";
 import { lonLat, speedColor, speedPieces, type LonLat, type SpeedPiece } from "./trackGeometry";
 import type { RouteColorMode, TrackLayer } from "./trackMapPrefs";
 import type { ModeColorKey } from "../../../lib/trackModeColor";
-import { dayEnds, symbolIcon, symbolOfEntry, type SymbolOf } from "./trackMapSymbols";
+import { dayEnds, dayHomeEnds, symbolIcon, symbolOfEntry, type SymbolOf } from "./trackMapSymbols";
 
 /**
  * The deck.gl layers of the Track map (TravTrack plan T5.2), built from the
@@ -74,21 +74,47 @@ export function mapAnchors(context: readonly TravTrackDayEntry[], t: Translate):
   );
 }
 
-/** A day's labels plus its start and finish flag on the first and the last drawn fix. */
+/**
+ * A day's labels plus its start and finish. A day known to begin (end) at home starts (ends) at
+ * the house, drawn at the home place and not at a route vertex, with no flag; otherwise the flag
+ * sits on the first (last) drawn fix.
+ */
 export function dayAnchors(day: Pick<TravTrackDay, "context" | "segments">, t: Translate) {
   const ends = dayEnds(day.segments);
-  const flag = (p: TrackPoint, symbol: "start" | "finish"): MapAnchor => ({
-    lat: p[1],
-    lon: p[2],
-    kind: symbol,
-    text: t(`track:map.symbols.${symbol}`),
+  const home = dayHomeEnds(day.context, ends);
+  const at = (
+    p: { lat: number; lon: number },
+    key: string,
+    of: SymbolOf,
+    kind: string
+  ): MapAnchor => ({
+    ...p,
+    kind,
+    text: t(`track:map.symbols.${key}`),
     group: "ends",
     open: false,
-    of: { symbol },
+    of,
   });
+  const flag = (p: TrackPoint, symbol: "start" | "finish"): MapAnchor =>
+    at({ lat: p[1], lon: p[2] }, symbol, { symbol }, symbol);
+  // The ends' house replaces a plain home entry at the same spot, so one house is drawn there.
+  const same = (a: { lat: number; lon: number }, b: { lat: number; lon: number } | null) =>
+    b !== null && a.lat === b.lat && a.lon === b.lon;
+  const sameSpot = home.start !== null && same(home.start, home.finish);
+  const houses = sameSpot
+    ? [at(home.start!, "startFinishHome", { symbol: "home" }, "home")]
+    : [
+        ...(home.start ? [at(home.start, "startHome", { symbol: "home" }, "home")] : []),
+        ...(home.finish ? [at(home.finish, "finishHome", { symbol: "home" }, "home")] : []),
+      ];
+  const labels = mapAnchors(day.context, t).filter(
+    (a) => !(a.kind === "home" && (same(a, home.start) || same(a, home.finish)))
+  );
   return [
-    ...mapAnchors(day.context, t),
-    ...(ends ? [flag(ends.start, "start"), flag(ends.finish, "finish")] : []),
+    ...labels,
+    ...houses,
+    ...(ends && !home.start ? [flag(ends.start, "start")] : []),
+    ...(ends && !home.finish ? [flag(ends.finish, "finish")] : []),
   ];
 }
 
