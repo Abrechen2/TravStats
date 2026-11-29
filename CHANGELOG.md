@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.56.** One new migration, additive: mail intake rules. On first start the server sorts the pending mail proposals once with the new classifier; nothing is deleted.
+
+### Changed
+
+- **The mail intake proposes only real bookings.** Each mail is sorted into one of nine kinds — booking, change, cancellation, pre-arrival (check-in form, "upcoming stay"), review request, loyalty statement, advertising, account notice, other — and a booking is proposed only with confirmation and evidence such as a booking number, dates or a provider. Everything else lands in "Aussortiert" with its reason, one tap away from "doch importieren" or "Absender sperren". Sender and domain rules, "Nie Newsletter" (on by default) and learning from dismissals keep it tidy; pre-arrival mails are offered for attaching to an existing booking and never create one.
+- **The mailbox scan survives a restart** and continues where it stopped.
+
+### Fixed
+
+- **Track map:** the house sits at your home, not on the route, and a day that starts or ends at home shows the house as its start or finish, joined to the recorded route by a dashed "angenommen" line.
+
 **Upgrading to 2.8.0-rc.55.** No new migration.
 
 ### Fixed
