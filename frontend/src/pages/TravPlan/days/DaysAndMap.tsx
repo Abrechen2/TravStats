@@ -6,6 +6,8 @@ import type { PlanCtx } from "../planContext";
 import { buildDayPlan } from "./dayPlan";
 import { DayPlanSection } from "./DayPlanSection";
 import { isHome } from "../route/routeModel";
+import type { PlanStation } from "../../../lib/api/travplan";
+import { MapPlaceDialog, type MapAction } from "./MapPlaceDialog";
 
 const RouteMap = lazy(() => import("../route/RouteMap"));
 
@@ -33,7 +35,29 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     selectedDay = selected?.day ?? null,
     selectedId = selected?.stationId ?? rows.find((r) => r.day === selectedDay)?.night?.id ?? null,
     handed = new Set(state.stationLinks.map((l) => l.stationId)),
-    beside = useSyncExternalStore(subscribe, sideBySide, () => false);
+    beside = useSyncExternalStore(subscribe, sideBySide, () => false),
+    [mapAction, setMapAction] = useState<MapAction | null>(null),
+    [note, setNote] = useState(""),
+    lastDay = days[days.length - 1];
+  // A night that is fixed stays where it is: the start, the way home, a booked or handed-over one.
+  const movable = (s: PlanStation) =>
+    s.id !== state.stations[0]?.id &&
+    !isHome(state, s) &&
+    s.night.kind !== "booked" &&
+    !handed.has(s.id);
+  // Days still without a place to sleep: not the last, not a night on board.
+  const open = rows.filter(
+    (r) => !r.night && r.day !== lastDay && !r.legs.some((l) => l.stage.overnight)
+  );
+  function pickOnMap(at: { lat: number; lon: number }) {
+    const day = open.find((r) => r.day === selectedDay)?.day ?? open[0]?.day;
+    if (!day) {
+      setNote(t("days.map.allPlanned"));
+      return;
+    }
+    setNote("");
+    setMapAction({ kind: "night", day, at });
+  }
   function pickStation(stationId: string) {
     const station = state.stations.find((s) => s.id === stationId),
       day =
@@ -59,12 +83,16 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
                 handedOver={handed}
                 selectedId={selectedId}
                 onSelect={pickStation}
+                movable={ctx.busy ? () => false : movable}
+                onMove={(stationId, at) => setMapAction({ kind: "move", stationId, at })}
+                onPick={ctx.busy ? undefined : pickOnMap}
                 height={beside ? "calc(100vh - 7rem)" : "38vh"}
               />
             </Suspense>
           ) : (
             <p className="t-caption">{t("route.map.unavailable")}</p>
           ))}
+        {note && <p className="t-caption">{note}</p>}
       </div>
       <div className="lg:order-1 min-w-0">
         <DayPlanSection
@@ -73,6 +101,14 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
           onSelect={(day) => setSelected({ day, stationId: null })}
         />
       </div>
+      {mapAction && (
+        <MapPlaceDialog
+          ctx={ctx}
+          action={mapAction}
+          lastDay={lastDay}
+          onClose={() => setMapAction(null)}
+        />
+      )}
     </div>
   );
 }

@@ -68,10 +68,14 @@ export interface ReverseGeocodeResult {
 export const reversePlaces = async (
   lat: number,
   lon: number,
-  lang?: string
+  lang?: string,
+  /** A wider look than the default 1 km (server caps: 20 hits, 5 km). */
+  wider?: { limit?: number; radiusKm?: number }
 ): Promise<PlaceSearchResponse> => {
   const params: Record<string, string> = { lat: String(lat), lon: String(lon) };
   if (lang) params.lang = lang;
+  if (wider?.limit) params.limit = String(wider.limit);
+  if (wider?.radiusKm) params.radiusKm = String(wider.radiusKm);
   const { data } = await api.get<Envelope<PlaceSearchResult[]>>("/geo/reverse-places", {
     params,
   });

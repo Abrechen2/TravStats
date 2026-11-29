@@ -827,7 +827,17 @@
     "nights": "Nächte",
     "nightSearch": "Ort oder Campingplatz suchen",
     "nightOf": "Nacht {{index}} von {{of}}",
-    "aboard": "Nacht an Bord ({{mode}})"
+    "aboard": "Nacht an Bord ({{mode}})",
+    "map": {
+      "moveTitle": "{{place}} verschieben",
+      "nightTitle": "Hier übernachten ab {{day}}",
+      "looking": "Suche Orte in der Nähe …",
+      "degraded": "Die Ortssuche ist gerade nicht verfügbar.",
+      "error": "Die Orte in der Nähe konnten nicht geladen werden.",
+      "nothing": "Hier ist kein benannter Ort.",
+      "pick": "Welcher Ort?",
+      "allPlanned": "Alle Nächte sind schon verplant."
+    }
   },
   "backToDays": "← Zurück zu den Tagen",
   "dropBooking": "Buchung ablegen",

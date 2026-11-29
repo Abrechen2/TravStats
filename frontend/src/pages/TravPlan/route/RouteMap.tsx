@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import MapGL, { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
 import { Button, token } from "../../../components/ui";
 import { SharedMapOverlays } from "../../../components/map/SharedMapOverlays";
@@ -52,6 +52,9 @@ export default function RouteMap({
   selectedId = null,
   onSelect,
   height = "32rem",
+  movable,
+  onMove,
+  onPick,
 }: {
   stations: PlanStation[];
   /** Stations already in the logbook are drawn in the "good" colour. */
@@ -62,10 +65,20 @@ export default function RouteMap({
   onSelect?: (stationId: string) => void;
   /** CSS height of the map box; the days screen sizes it to the window. */
   height?: string;
+  /** Which markers may be dragged; a fixed night (booked, start, way home) is not. */
+  movable?: (station: PlanStation) => boolean;
+  /** A marker dropped somewhere else; the marker returns until the plan says where it is. */
+  onMove?: (stationId: string, at: { lat: number; lon: number }) => void;
+  /** A tap on the map itself, not on a marker. */
+  onPick?: (at: { lat: number; lon: number }) => void;
 }) {
   const { t } = useTranslation("travplan"),
     mapStyle = useBasemapStyle(),
-    mapRef = useRef<MapRef | null>(null);
+    mapRef = useRef<MapRef | null>(null),
+    // A drag ends in a click on the marker; that click is not a selection.
+    dragged = useRef(false),
+    // Bumped after a drag so the markers are drawn where the plan has them again.
+    [dropCount, setDropCount] = useState(0);
   const line = useMemo<GeoJSON.Feature<GeoJSON.LineString>>(
     () => ({
       type: "Feature",
@@ -117,6 +130,7 @@ export default function RouteMap({
         attributionControl={{ compact: true }}
         mapStyle={mapStyle}
         style={{ position: "absolute", inset: "0" }}
+        onClick={onPick ? (e) => onPick({ lat: e.lngLat.lat, lon: e.lngLat.lng }) : undefined}
       >
         {stations.length > 1 && (
           <Source id="travplan-route" type="geojson" data={line}>
@@ -133,10 +147,30 @@ export default function RouteMap({
             selectedId !== null &&
             stations.some((x, i) => x.id === selectedId && numbers.includes(i + 1));
           return (
-            <Marker key={s.id} longitude={s.place.lon} latitude={s.place.lat} anchor="center">
+            <Marker
+              key={s.id + ":" + dropCount}
+              longitude={s.place.lon}
+              latitude={s.place.lat}
+              anchor="center"
+              draggable={!!onMove && !!movable?.(s)}
+              onDragStart={() => {
+                dragged.current = true;
+              }}
+              onDragEnd={(e) => {
+                // The click that ends a drag comes before any timer: it is swallowed, the next is not.
+                window.setTimeout(() => {
+                  dragged.current = false;
+                });
+                setDropCount((n) => n + 1);
+                onMove?.(s.id, { lat: e.lngLat.lat, lon: e.lngLat.lng });
+              }}
+            >
               <Button
                 aria-label={t("route.map.marker", { n: numbers.join(", "), place: s.title })}
-                onClick={() => onSelect?.(s.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (!dragged.current) onSelect?.(s.id);
+                }}
                 style={{
                   minWidth: "2.25rem",
                   height: "2.25rem",

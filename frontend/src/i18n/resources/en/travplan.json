@@ -827,7 +827,17 @@
     "nights": "Nights",
     "nightSearch": "Search a place or campsite",
     "nightOf": "Night {{index}} of {{of}}",
-    "aboard": "Night on board ({{mode}})"
+    "aboard": "Night on board ({{mode}})",
+    "map": {
+      "moveTitle": "Move {{place}}",
+      "nightTitle": "Stay here from {{day}}",
+      "looking": "Looking for places nearby …",
+      "degraded": "Place search is unavailable right now.",
+      "error": "The places nearby could not be loaded.",
+      "nothing": "There is no named place here.",
+      "pick": "Which place?",
+      "allPlanned": "Every night is already planned."
+    }
   },
   "backToDays": "← Back to the days",
   "dropBooking": "Add a booking",
