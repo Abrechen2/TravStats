@@ -829,7 +829,9 @@
       "badge": {
         "connected": "Verbunden",
         "paused": "Pausiert",
-        "waiting": "Wartet"
+        "waiting": "Wartet",
+        "pendingCount_one": "{{count}} offene Änderung",
+        "pendingCount_other": "{{count}} offene Änderungen"
       }
     },
     "offers": {

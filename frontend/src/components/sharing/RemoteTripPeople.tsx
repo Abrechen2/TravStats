@@ -22,6 +22,8 @@ import RemoteAddRequest from "./RemoteAddRequest";
 import RemoteCompanionLink from "./RemoteCompanionLink";
 import RemotePersonField from "./RemotePersonField";
 import RemoteTripRoster, { RosterDecision } from "./RemoteTripRoster";
+import { Link } from "react-router-dom";
+import { pendingCountFor, usePendingChanges } from "./usePendingChanges";
 import { linkBadge, originHost, rosterEntryOf } from "./remoteLinkRow";
 import { remoteSharingError, type RemoteSharingError } from "./remoteSharingCopy";
 import InlineError from "../ui/InlineError";
@@ -98,6 +100,8 @@ export default function RemoteTripPeople({
   const latest = useRef(0);
   // A change made elsewhere (the head's offer dialog) bumps this, and the list reloads.
   const revision = useTripSharingStore((st) => st.revision[tripId] ?? 0);
+
+  const pending = usePendingChanges(tripId, revision, visible);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -257,6 +261,15 @@ export default function RemoteTripPeople({
                     {t(`${NS}.linkedWith`, { name: m.displayName, origin: originHost(m.origin) })}
                   </span>
                   <Pill color={badge.color}>{t(`${NS}.${badge.key}`)}</Pill>
+                  {pendingCountFor(pending, m) > 0 && (
+                    <Link
+                      to="/pending-updates"
+                      className="t-caption underline"
+                      data-testid="remote-pending-count"
+                    >
+                      {t(`${NS}.badge.pendingCount`, { count: pendingCountFor(pending, m) })}
+                    </Link>
+                  )}
                 </span>
                 {statusLines(m).map((line) => (
                   <span key={line} className="t-caption" data-testid="remote-member-status">

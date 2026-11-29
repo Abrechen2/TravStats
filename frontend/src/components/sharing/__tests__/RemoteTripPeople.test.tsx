@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 
@@ -22,6 +23,10 @@ vi.mock("../../../hooks/useTranslation", () => ({
     t: (key: string, params?: Record<string, unknown>) =>
       params ? `${key} ${JSON.stringify(params)}` : key,
   }),
+}));
+const pendingItems = vi.hoisted(() => ({ current: [] as unknown[] }));
+vi.mock("../../../lib/api/sharing", () => ({
+  sharingApi: { listPending: () => Promise.resolve(pendingItems.current) },
 }));
 vi.mock("../../../lib/api/sharingRemote", () => ({
   sharingRemoteApi: {
@@ -375,6 +380,31 @@ describe("RemoteTripPeople", () => {
     expect(screen.getAllByTestId("remote-member-row")).toHaveLength(2);
     // The decision stays on the roster entry, which keeps its own block.
     expect(screen.getByTestId("remote-roster")).toBeInTheDocument();
+  });
+
+  it("shows the person's open changes of this trip on their row, linking to the inbox", async () => {
+    const item = (id: string, who: string, n: number, decidedAt: string | null = null) => ({
+      id,
+      tripId: "t1",
+      decidedAt,
+      remoteActor: { displayName: who, origin: FAR },
+      changes: Array.from({ length: n }, (_, i) => ({ id: `${id}-${i}` })),
+    });
+    pendingItems.current = [
+      item("a", "Ben", 3),
+      item("b", "Cleo", 5),
+      item("c", "Ben", 2, "2026-11-28T00:00:00Z"),
+      { ...item("d", "Ben", 4), tripId: "other" },
+    ];
+    render(
+      <MemoryRouter>
+        <RemoteTripPeople tripId="t1" />
+      </MemoryRouter>
+    );
+    const link = await screen.findByTestId("remote-pending-count");
+    expect(link).toHaveTextContent(/pendingCount.*"count":3/);
+    expect(link).toHaveAttribute("href", "/pending-updates");
+    pendingItems.current = [];
   });
 
   it("asks about a newcomer on the roster and sends the answer", async () => {
