@@ -1,0 +1,79 @@
+/** Pure planning of "we sleep here from this day". No React, no network. */
+import { daysBetween } from "../../../shared/time";
+import type {
+  PlanNight,
+  PlanOperation,
+  PlanPlace,
+  PlanState,
+  PlanStation,
+  RouteSchedule,
+} from "../../../lib/api/travplan";
+import { entryRecord } from "../planContext";
+import { insertStop } from "./insertStop";
+import { newStage, newStation } from "./routeModel";
+
+const nightOf = (kind: PlanNight["kind"]): PlanNight =>
+  kind === "idea" ? { kind: "idea", candidates: [] } : ({ kind } as PlanNight);
+
+/**
+ * The writes that put a night at `place` starting on `day`. The place goes after the last one
+ * that arrives by that day, so the route stays in date order. Its dates follow the nights before
+ * it; only when those end earlier than `day` is it pinned there, and the days between stay open
+ * (spec 2026-11-28 §7.1). Its nights never run past the trip's last day.
+ */
+export function addNightOps(
+  state: PlanState,
+  schedule: RouteSchedule | undefined,
+  day: string,
+  place: PlanPlace,
+  nights: number,
+  kind: PlanNight["kind"],
+  lastDay: string
+): PlanOperation[] {
+  const room = Math.max(1, daysBetween(day, lastDay) ?? nights),
+    rows = schedule?.stations ?? [];
+  const shape = (station: PlanStation, pinned: boolean): PlanStation => ({
+    ...station,
+    nights: Math.min(Math.max(1, nights), room),
+    night: nightOf(kind),
+    pinnedDay: pinned ? day : null,
+  });
+  const upsert = (station: PlanStation): PlanOperation => ({
+    type: "upsert",
+    collection: "stations",
+    value: entryRecord(station),
+  });
+
+  if (!state.stations.length) {
+    const lead: PlanOperation[] =
+      state.shape === "route" ? [] : [{ type: "route_settings", shape: "route" }];
+    return [...lead, upsert(shape(newStation(place, 1), day !== state.startDay))];
+  }
+
+  let index = -1;
+  state.stations.forEach((s, i) => {
+    const arrive = rows.find((r) => r.stationId === s.id)?.arriveDay;
+    if (arrive && arrive <= day) index = i;
+  });
+
+  if (index < 0) {
+    const stop = shape(newStation(place, 1), true);
+    return [
+      upsert(stop),
+      { type: "move_station", id: stop.id, toIndex: 0 },
+      {
+        type: "upsert",
+        collection: "stages",
+        value: entryRecord(newStage(stop.id, state.stations[0].id)),
+      },
+    ];
+  }
+
+  const departs = rows.find((r) => r.stationId === state.stations[index].id)?.departDay ?? null,
+    pinned = departs === null || departs < day,
+    operations = insertStop(state, index, place);
+  // insertStop writes the new station first; it is replaced by the one with this night's facts.
+  const first = operations[0] as Extract<PlanOperation, { type: "upsert" }>,
+    stop = first.value as unknown as PlanStation;
+  return [upsert(shape(stop, pinned)), ...operations.slice(1)];
+}
