@@ -95,6 +95,22 @@ describe("TravTrack — which days need a decision", () => {
     expect(days.find((d) => d.date === close)?.reasons).toEqual(["mixed"]);
   });
 
+  it("a gap of exactly 0.15 is a clear lead whatever the float subtraction says", async () => {
+    await day({
+      scores: [
+        { source: "companion:p", score: 0.8 },
+        { source: "gpx:t", score: 0.65 },
+      ],
+    });
+    await day({
+      scores: [
+        { source: "companion:p", score: 0.7 },
+        { source: "gpx:t", score: 0.55 },
+      ],
+    });
+    expect(await questionableDayCount(userId)).toBe(0);
+  });
+
   it("open outliers are counted, a decided one is not", async () => {
     await day({ scores: [{ source: "companion:p", score: 0.9 }], outlierCount: 3 });
     await day({

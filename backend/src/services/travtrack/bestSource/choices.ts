@@ -25,6 +25,9 @@ export const LOW_SCORE = 0.5;
  * and one over it resolves to the leader by itself.
  */
 export const CLEAR_LEAD = 0.15;
+/** The same gap in whole hundredths: compared as integers so float subtraction cannot tip the edge. */
+const CLEAR_LEAD_HUNDREDTHS = Math.round(CLEAR_LEAD * 100);
+const hundredths = (score: number) => Math.round(score * 100);
 /** The list's page. */
 export const QUESTIONABLE_PAGE = 100;
 
@@ -72,13 +75,13 @@ export type DaySourceSummary = {
 
 type Row = NonNullable<Awaited<ReturnType<typeof prisma.travTrackDaySource.findUnique>>>;
 
-/** The gap between the two best scores; null when there is only one scored source. */
+/** The gap between the two best scores in hundredths; null when there is only one scored source. */
 const leadOf = (scores: SourceScore[]): number | null =>
-  scores.length > 1 ? scores[0].score - scores[1].score : null;
+  scores.length > 1 ? hundredths(scores[0].score) - hundredths(scores[1].score) : null;
 
 /** Several sources and none clearly ahead (best is poor, or the top two are close). */
 const noClearWinner = (bestScore: number, scores: SourceScore[]) =>
-  bestScore < LOW_SCORE || (leadOf(scores) ?? 1) < CLEAR_LEAD;
+  bestScore < LOW_SCORE || (leadOf(scores) ?? CLEAR_LEAD_HUNDREDTHS) < CLEAR_LEAD_HUNDREDTHS;
 
 const isQuestionable = (
   r: Pick<
@@ -249,7 +252,7 @@ const QUESTIONABLE_WHERE = (userId: string) => Prisma.sql`
     (override_source IS NULL AND mixed AND (
       best_score < ${LOW_SCORE}
       OR (jsonb_array_length(scores) > 1
-          AND (scores->0->>'score')::float8 - (scores->1->>'score')::float8 < ${CLEAR_LEAD})))
+          AND round((scores->0->>'score')::numeric * 100) - round((scores->1->>'score')::numeric * 100) < ${CLEAR_LEAD_HUNDREDTHS})))
     OR (outlier_count > 0 AND outlier_decision IS NULL))`;
 
 /** The mixed days with no clear winner and the days with open outliers, newest first. */
