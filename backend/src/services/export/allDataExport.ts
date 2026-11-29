@@ -81,6 +81,7 @@ export const USER_EXPORT_SELECT = {
   },
   // The user's own verdicts on passport countries, with their notes (forgejo#308).
   countryOverrides: true,
+  mailIntakeRules: true,
   // The positions the Companion recorded during trips (forgejo#316), raw, per
   // upload: the server is the record, and the phone may be gone.
   tripRecordingBatches: true,

@@ -460,6 +460,8 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   // A mailbox scan and its found mails hang off a mail_intake_sources row, which does not travel.
   mail_intake_scans: excluded(BOOKKEEPING),
   mail_intake_candidates: excluded(BOOKKEEPING),
+  // The user's own allow/deny and learned sender rules are decisions, so they travel with the account.
+  mail_intake_rules: owner(),
   mail_intake_senders: excluded("mailbox configuration of this server's intake address"),
   packing_mutations: excluded(BOOKKEEPING),
   parse_training_logs: excluded("parser training log, operational"),
