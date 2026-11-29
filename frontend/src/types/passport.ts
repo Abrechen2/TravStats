@@ -147,6 +147,11 @@ export type CountryGroundTime =
 export type PassportUnclearReason = "openChain" | "noDestination" | "undated";
 
 export interface PassportCountry {
+  /** Earliest / latest attested day in scope (passport-weltbilanz); absent on older servers. */
+  firstDate?: string | null;
+  lastDate?: string | null;
+  /** Trips whose days hold an attested day here. */
+  trips?: number;
   groundPresence?: boolean;
   visited?: boolean;
   visitUncertain?: boolean;
@@ -299,6 +304,48 @@ export interface Passport {
   continents: PassportContinentQuota[];
   groups: PassportContinentGroup[];
   stamps: PassportStamp[];
+  /** Days abroad, milestones, … (passport-weltbilanz); absent on older servers. */
+  insights?: PassportInsights;
+}
+
+/** Mirrors `PassportMilestone` in backend `services/stats/passportInsights.ts`. */
+export type PassportMilestoneKind =
+  | "firstOutsideEurope"
+  | "countryCount"
+  | "continent"
+  | "airportCount"
+  | "longestTrip"
+  | "farthestPoint";
+
+export interface PassportMilestone {
+  kind: PassportMilestoneKind;
+  n: number | null;
+  /** `YYYY-MM-DD`; a milestone is never undated. */
+  date: string;
+  countryCode: string | null;
+  continent: Continent | null;
+  iata: string | null;
+  evidence: PassportEvidenceKind | null;
+  tripId: string | null;
+  tripName: string | null;
+  days: number | null;
+  km: number | null;
+}
+
+export type PassportNextMilestone =
+  | { kind: "countryCount" | "airportCount"; target: number; current: number }
+  | { kind: "continent"; continents: Continent[] };
+
+export interface PassportInsights {
+  daysAbroad: number;
+  daysAbroadThisYear: number;
+  newAirportsThisYear: number;
+  newContinentsThisYear: number;
+  transferAirports: number;
+  topAirport: { iata: string; uses: number } | null;
+  countriesByYear: Array<{ year: number; count: number }>;
+  milestones: PassportMilestone[];
+  next: PassportNextMilestone[];
 }
 
 /**

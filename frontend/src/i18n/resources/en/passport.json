@@ -113,11 +113,17 @@
     "dismiss": "Got it"
   },
   "unconfirmed": {
-    "title": "Unconfirmed location days",
-    "explanation": "These Dawarich locations do not prove ground presence. They may come from overflights or inaccurate positions and do not add to country counts or days present. Confirmed place visits and travel records are counted independently.",
-    "explanationLocation": "These locations from your location history do not prove ground presence. They may come from overflights or inaccurate positions and do not add to country counts or days present. Confirmed place visits and travel records are counted independently.",
+    "title": "Review: location history only",
+    "explanation": "These Dawarich locations do not prove ground contact yet (overflights, for example). Countries a record already proves are left out.",
+    "explanationLocation": "These locations do not prove ground contact yet (overflights, for example). Countries a record or a one-hour stop already proves are left out.",
     "observation": "Dawarich · Location days: {{days}} · Points: {{points}}",
-    "observationTravTrack": "TravTrack · Location days: {{days}} · Points: {{points}}"
+    "observationTravTrack": "TravTrack · Location days: {{days}} · Points: {{points}}",
+    "confirm": "Confirm",
+    "dismiss": "Dismiss",
+    "confirmNote": "Ground contact confirmed from location history",
+    "dismissNote": "Dismissed from location history",
+    "actionError": "That could not be saved. Please try again.",
+    "confirmHint": "Confirm = ground contact. For “visited”, add a trip or a place visit."
   },
   "countingRule": "Ground contact includes changes. A visit needs a recorded stay.",
   "overrides": {
@@ -162,5 +168,123 @@
     "excludedExplanation": "You took these countries out of the passport. They are missing from every figure until you count them again.",
     "restore": "Count again",
     "restoreError": "The country could not be counted again. Please try again."
+  },
+  "view": {
+    "subtitle": "Your world so far",
+    "subtitleYear": "Your world in {{year}}",
+    "yearLabel": "Year",
+    "tabsLabel": "View",
+    "tabs": {
+      "overview": "Overview",
+      "countries": "Countries"
+    },
+    "howCounted": "How it is counted"
+  },
+  "kpi": {
+    "countries": "Countries visited",
+    "of": "of {{total}}",
+    "continents": "Continents",
+    "airports": "Airports",
+    "transfers_one": "{{count}} of them a transfer",
+    "transfers_other": "{{count}} of them transfers",
+    "daysAbroad": "Days abroad",
+    "daysAbroadOf": "from evidence",
+    "deltaYear_one": "+{{value}} this year",
+    "deltaYear_other": "+{{value}} this year",
+    "deltaInYear_one": "+{{value}} new in {{year}}",
+    "deltaInYear_other": "+{{value}} new in {{year}}",
+    "daysYear": "{{value}} of them this year",
+    "daysInYear": "in {{year}}",
+    "countriesInfo": "Visits, stays, destinations and shore leave – no plain transfers. 195 = UN states plus two observers.",
+    "continentsInfo": "Continents with at least one visited country.",
+    "airportsInfo": "Every airport flown. Transfer: used only to change planes.",
+    "airportsInfoTop": "Every airport flown. Transfer: used only to change planes. Most used: {{iata}}.",
+    "daysAbroadInfo": "Calendar days with evidence outside your home country."
+  },
+  "map": {
+    "title": "World map",
+    "info": "Coloured by evidence. Tap shows the country, a click opens its details.",
+    "legendLabel": "Legend",
+    "legend": {
+      "visited": "Visited",
+      "transfer": "Transfer only",
+      "review": "Review"
+    },
+    "loadError": "The world map could not be loaded. The list under “Countries” shows everything.",
+    "ariaLabel": "World map of your countries, coloured by evidence",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "firstLast": "{{first}} – {{last}}",
+    "open": "Open details"
+  },
+  "badge": {
+    "visited": "Confirmed",
+    "transfer": "Transfer",
+    "review": "Review",
+    "trackStay": "Track: stay"
+  },
+  "milestones": {
+    "title": "Milestones",
+    "info": "First times from your evidence, with date and source.",
+    "empty": "No milestones yet – they come from dated evidence.",
+    "kind": {
+      "firstOutsideEurope": "First country outside Europe",
+      "countryCount": "Country no. {{n}}",
+      "continent": "Continent no. {{n}}: {{continent}}",
+      "airportCount": "Airport no. {{n}}",
+      "longestTrip_one": "Longest trip: {{count}} day",
+      "longestTrip_other": "Longest trip: {{count}} days",
+      "farthestPoint": "Farthest point: {{km}} km from home"
+    },
+    "source": "Source: {{kind}}",
+    "trip": "Trip",
+    "openTrip": "Open trip “{{name}}”"
+  },
+  "continentName": {
+    "africa": "Africa",
+    "antarctica": "Antarctica",
+    "asia": "Asia",
+    "europe": "Europe",
+    "northAmerica": "North America",
+    "oceania": "Oceania",
+    "southAmerica": "South America"
+  },
+  "next": {
+    "title": "Still open",
+    "countryCount": "Country no. {{target}} – {{remaining}} to go",
+    "airportCount": "Airport no. {{target}} – {{remaining}} to go",
+    "continent": "Still missing: {{continents}}",
+    "none": "All reached."
+  },
+  "years": {
+    "title": "Countries over the years",
+    "info": "New visited countries per year.",
+    "bar": "{{year}}: {{count}} new",
+    "empty": "No dated visits yet."
+  },
+  "cards": {
+    "filterLabel": "Continent",
+    "filterAll": "All",
+    "sortLabel": "Sort",
+    "sort": {
+      "recent": "Last visited",
+      "days": "Most days",
+      "first": "First visit",
+      "name": "Name"
+    },
+    "trips": "Trips",
+    "days": "Days",
+    "places": "Places",
+    "first": "First",
+    "last": "Last",
+    "empty": "No countries in this selection.",
+    "viewLabel": "Display",
+    "viewCards": "Cards",
+    "viewTable": "Table"
+  },
+  "detail": {
+    "first": "First evidence",
+    "last": "Last evidence",
+    "reviewOnly": "Seen only in your location history. Confirm or dismiss the country under “Review”."
   }
 }

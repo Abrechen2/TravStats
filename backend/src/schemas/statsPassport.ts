@@ -99,3 +99,57 @@ export const passportCountrySchema = z.object({
     .nullable()
     .describe("The user's verdict on this country (forgejo#308); null when there is none"),
 });
+
+/** The per-country figures the passport page adds (passport-weltbilanz). */
+export const passportCountryExtras = {
+  firstDate: z.string().nullable().optional().describe("Earliest attested day in scope"),
+  lastDate: z.string().nullable().optional().describe("Latest attested day in scope"),
+  trips: z.number().int().optional().describe("Trips whose days hold an attested day here"),
+};
+
+const milestoneKind = z.enum([
+  "firstOutsideEurope",
+  "countryCount",
+  "continent",
+  "airportCount",
+  "longestTrip",
+  "farthestPoint",
+]);
+
+/** `services/stats/passportInsights.ts` — what the passport page tells beyond the list. */
+export const passportInsightsSchema = z
+  .object({
+    daysAbroad: z.number().int().describe("Distinct days with evidence outside the home countries"),
+    daysAbroadThisYear: z.number().int(),
+    newAirportsThisYear: z.number().int(),
+    newContinentsThisYear: z.number().int(),
+    transferAirports: z.number().int().describe("Airports where every use was a connection"),
+    topAirport: z.object({ iata: z.string(), uses: z.number().int() }).nullable(),
+    countriesByYear: z.array(z.object({ year: z.number().int(), count: z.number().int() })),
+    milestones: z.array(
+      z.object({
+        kind: milestoneKind,
+        n: z.number().int().nullable(),
+        date: z.string(),
+        countryCode: z.string().nullable(),
+        continent: continentSchema.nullable(),
+        iata: z.string().nullable(),
+        evidence: evidenceKindSchema.nullable(),
+        tripId: z.string().nullable(),
+        tripName: z.string().nullable(),
+        days: z.number().int().nullable(),
+        km: z.number().nullable(),
+      })
+    ),
+    next: z.array(
+      z.union([
+        z.object({
+          kind: z.enum(["countryCount", "airportCount"]),
+          target: z.number().int(),
+          current: z.number().int(),
+        }),
+        z.object({ kind: z.literal("continent"), continents: z.array(continentSchema) }),
+      ])
+    ),
+  })
+  .describe("Days abroad, milestones and the next ones still open (passport-weltbilanz)");

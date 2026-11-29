@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import type { Passport, PassportCountry } from "../../types/passport";
+
+vi.mock("../../components/Passport/PassportWorldMap", () => ({
+  default: () => <div data-testid="map-stub" />,
+}));
 
 vi.mock("../../hooks/useBetaFeatures", () => ({
   useBetaFeatureAccess: () => "allowed",
@@ -89,11 +93,7 @@ describe("PassportPage — dark like the rest of the app (T3)", () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByText("passport:summary.countries", { selector: "dt" })
-      ).toBeInTheDocument();
-    });
+    await screen.findByTestId("passport-kpis");
 
     expect(screen.queryByText(/Zurück/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /stats/i })).not.toBeInTheDocument();
@@ -108,11 +108,7 @@ describe("PassportPage — dark like the rest of the app (T3)", () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(
-        screen.getByText("passport:summary.countries", { selector: "dt" })
-      ).toBeInTheDocument();
-    });
+    await screen.findByTestId("passport-kpis");
 
     expect(container.querySelector(".ts-paper")).toBeNull();
   });

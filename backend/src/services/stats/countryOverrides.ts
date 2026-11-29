@@ -24,6 +24,7 @@
  * never invented, and only ever moves a year.
  */
 
+import { trackCountriesToReview } from "../../shared/countryEvidenceTrack";
 import { continentForCountry } from "../../utils/continents";
 import type { CountryTier, EvidenceKind } from "../../shared/countryEvidence";
 import type { Passport, PassportCountry } from "./passport";
@@ -199,6 +200,14 @@ export function applyCountryOverrides(
     countries,
     continents,
     stamps,
+    // A verdict of any kind settles a track country: it leaves the review list.
+    unconfirmedCountries: trackCountriesToReview(passport.unconfirmedCountries, byCode.keys()),
+    insights: {
+      ...passport.insights,
+      milestones: passport.insights.milestones.filter(
+        (m) => !m.countryCode || !excluded.has(m.countryCode)
+      ),
+    },
     excludedCountries: overrides
       .filter((o) => o.verdict === "excluded")
       .map((o) => ({ code: o.countryCode.toUpperCase(), note: o.note, day: o.day }))

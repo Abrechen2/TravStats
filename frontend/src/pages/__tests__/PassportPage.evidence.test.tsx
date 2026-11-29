@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 import type { Passport, PassportCountry } from "../../types/passport";
+
+vi.mock("../../components/Passport/PassportWorldMap", () => ({
+  default: () => <div data-testid="map-stub" />,
+}));
 
 vi.mock("../../hooks/useBetaFeatures", () => ({
   useBetaFeatureAccess: () => "allowed",
@@ -135,7 +139,8 @@ describe("PassportPage — headline, total and threshold", () => {
     const section = await screen.findByRole("region", { name: "passport:unconfirmed.title" });
     expect(within(section).getByText("Syria")).toBeInTheDocument();
     expect(section.querySelectorAll("time")).toHaveLength(2);
-    expect(within(screen.getByRole("table")).queryByText("Syria")).not.toBeInTheDocument();
+    // Observed, not counted: the headline stays at the one confirmed country.
+    expect(within(screen.getByTestId("kpi-countries")).getByText("1")).toBeInTheDocument();
   });
 
   it("renders the headline and the total distinctly, and names the threshold", async () => {
@@ -149,14 +154,10 @@ describe("PassportPage — headline, total and threshold", () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getAllByText("passport:summary.countries")[0]).toBeInTheDocument();
-    });
-
-    // Two different numbers, both on screen, labelled as what they are.
-    expect(screen.getByText("40")).toBeInTheDocument();
-    expect(screen.getByText(/43/)).toBeInTheDocument();
-    expect(screen.getAllByText("passport:summary.groundCountries")[0]).toBeInTheDocument();
+    // The headline is the visited count; the total with ground contact is named beside the rule.
+    const kpi = await screen.findByTestId("kpi-countries");
+    expect(within(kpi).getByText("40")).toBeInTheDocument();
+    expect(within(kpi).getByText("passport:kpi.countries")).toBeInTheDocument();
 
     // The rule between them is named rather than implied.
     expect(screen.getByText("passport:evidence.headlineNote")).toBeInTheDocument();
@@ -220,11 +221,10 @@ describe("PassportPage — headline, total and threshold", () => {
 
     // A headline of zero over three real rows must not become "you have never
     // travelled" — that would delete exactly the rows a reader needs to correct.
-    await waitFor(() => {
-      expect(screen.getByText("QA")).toBeInTheDocument();
-    });
+    fireEvent.click(await screen.findByRole("tab", { name: /passport:view\.tabs\.countries/ }));
+    expect(await screen.findByText("Qatar")).toBeInTheDocument();
     expect(screen.queryByText("passport:empty")).not.toBeInTheDocument();
-    expect(screen.getByText("ET")).toBeInTheDocument();
-    expect(screen.getByText("SG")).toBeInTheDocument();
+    expect(screen.getByText("Ethiopia")).toBeInTheDocument();
+    expect(screen.getByText("Singapore")).toBeInTheDocument();
   });
 });

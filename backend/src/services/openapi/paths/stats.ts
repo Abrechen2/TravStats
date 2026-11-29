@@ -10,7 +10,9 @@ import {
   continentSchema,
   countryTierSchema,
   evidenceKindSchema,
+  passportCountryExtras,
   passportCountrySchema,
+  passportInsightsSchema,
 } from "../../../schemas/statsPassport";
 import { lodgingStatsResponseSchema } from "../../../schemas/statsLodging";
 import { wrappedSchema } from "../../../schemas/statsWrapped";
@@ -290,7 +292,8 @@ const passportResponse = registry.register(
         byEvidence: z.record(evidenceKindSchema, z.number()),
         byTier: z.record(countryTierSchema, z.number()),
       }),
-      countries: z.array(passportCountrySchema),
+      countries: z.array(passportCountrySchema.extend(passportCountryExtras)),
+      insights: passportInsightsSchema,
       unconfirmedCountries: z
         .array(
           z.object({

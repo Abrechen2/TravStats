@@ -5,6 +5,10 @@ import { MemoryRouter } from "react-router-dom";
 
 import type { Passport, PassportCountry } from "../../types/passport";
 
+vi.mock("../../components/Passport/PassportWorldMap", () => ({
+  default: () => <div data-testid="map-stub" />,
+}));
+
 vi.mock("../../hooks/useBetaFeatures", () => ({
   useBetaFeatureAccess: () => "allowed",
   useBetaFeatures: () => ({ betaFeaturesEnabled: true, isFeatureVisible: () => true }),
@@ -110,6 +114,12 @@ const renderPage = () =>
 
 const dialog = () => screen.findByTestId("country-override-dialog");
 
+/** The correction lives on the table view of the "Länder" tab (passport-weltbilanz). */
+const openTable = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(await screen.findByRole("tab", { name: /passport:view\.tabs\.countries/ }));
+  await user.click(screen.getByRole("radio", { name: "passport:cards.viewTable" }));
+};
+
 describe("PassportPage — country overrides (forgejo#308)", () => {
   beforeEach(() => {
     getPassportMock.mockReset();
@@ -151,6 +161,7 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     );
     await waitFor(() => expect(screen.queryByTestId("country-override-dialog")).toBeNull());
     expect(getPassportMock).toHaveBeenCalledTimes(2);
+    await openTable(user);
     const row = (await screen.findByText("Portugal")).closest("tr")!;
     expect(within(row).getByTestId("override-label")).toHaveTextContent(
       "passport:overrides.labelManual"
@@ -183,6 +194,8 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     const user = userEvent.setup();
     renderPage();
 
+    await openTable(user);
+
     const row = (await screen.findByText("Germany")).closest("tr")!;
     expect(within(row).getByTestId("override-label")).toHaveTextContent(
       "passport:overrides.labelCorrected"
@@ -212,6 +225,8 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     const user = userEvent.setup();
     renderPage();
 
+    await openTable(user);
+
     const row = (await screen.findByText("Portugal")).closest("tr")!;
     await user.click(within(row).getByRole("button", { name: "passport:overrides.correct" }));
     await user.click(
@@ -227,6 +242,8 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     getPassportMock.mockResolvedValue(passport([country({})]));
     const user = userEvent.setup();
     renderPage();
+
+    await openTable(user);
 
     const row = (await screen.findByText("Germany")).closest("tr")!;
     await user.click(within(row).getByRole("button", { name: "passport:overrides.correct" }));
@@ -253,6 +270,8 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     const user = userEvent.setup();
     renderPage();
 
+    await openTable(user);
+
     const row = (await screen.findByText("Germany")).closest("tr")!;
     await user.click(within(row).getByRole("button", { name: "passport:overrides.correct" }));
     const d = await dialog();
@@ -271,6 +290,8 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     saveMock.mockResolvedValue({});
     const user = userEvent.setup();
     renderPage();
+
+    await openTable(user);
 
     const row = (await screen.findByText("Germany")).closest("tr")!;
     await user.click(within(row).getByRole("button", { name: "passport:overrides.correct" }));
@@ -298,6 +319,8 @@ describe("PassportPage — country overrides (forgejo#308)", () => {
     getCountryDetailMock.mockRejectedValue({ response: { status: 404 } });
     const user = userEvent.setup();
     renderPage();
+
+    await openTable(user);
 
     const row = (await screen.findByText("Portugal")).closest("tr")!;
     await user.click(within(row).getByRole("button", { name: "passport:countries.showRecords" }));
