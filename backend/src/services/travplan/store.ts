@@ -18,6 +18,7 @@ import {
   authorizeOperation,
   constrainUndo,
   summaryOf,
+  touchesSettings,
   visibleState,
 } from "./privacy";
 import { activeMemberIds, recordNotices, shareWithAllMembers } from "./members";
@@ -548,7 +549,8 @@ export async function writePlan(
         next = await linkActual(tx, userId, tripId, before, operation.id, operation.sourceId);
       } else {
         next = applyOperation(before, operation, row.revision);
-        if (operation.type === "settings" && operation.name) name = operation.name;
+        for (const op of operation.type === "batch" ? operation.operations : [operation])
+          if (op.type === "settings" && op.name) name = op.name;
       }
       // Kept originals belong to this account and this canonical trip.
       if (Buffer.byteLength(JSON.stringify(next)) > 1024 * 1024)
@@ -583,7 +585,7 @@ export async function writePlan(
           "PLAN_DOCUMENT_NOT_FOUND"
         );
       await synchronizeExecution(tx, userId, tripId, before, next, prepared);
-      if (operation.type === "settings" || operation.type === "undo")
+      if (touchesSettings(operation) || operation.type === "undo")
         await mirrorEmptyTrip(tx, tripId, next);
       await tx.travelPlan.update({ where: { id: row.id }, data: { state: asJson(next) } });
       if (name !== row.trip.name) await tx.trip.update({ where: { id: tripId }, data: { name } });

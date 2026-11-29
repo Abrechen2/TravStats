@@ -485,7 +485,9 @@ export type PlanOperation =
   | { type: "station_withdraw"; stationId: string }
   | { type: "execution"; id: string; execution: PlanItem["execution"] }
   | { type: "undo"; mutationId: string }
-  | { type: "proposal"; proposalId: string };
+  | { type: "proposal"; proposalId: string }
+  /** 1 to 10 plain edits applied as one step: one revision, one receipt, one undo. */
+  | { type: "batch"; operations: PlanOperation[] };
 export interface PlaceholderMatch {
   bookingId: string;
   score: number;

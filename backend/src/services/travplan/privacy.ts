@@ -42,6 +42,39 @@ const LOGBOOK_OPERATIONS = new Set([
   "station_withdraw",
 ]);
 
+/**
+ * What a batch may carry: plain edits of the plan document. Everything with its own transaction
+ * work (undo, executions, the logbook, packing on the trip's list, proposals, member notes) and
+ * a batch itself is refused, so a batch is one pure state change that one undo can restore.
+ */
+const BATCH_FORBIDDEN = new Set([
+  "batch",
+  "undo",
+  "execution",
+  "handover",
+  "station_handover",
+  "station_withdraw",
+  "proposal",
+  "member_note",
+  "refresh_existing",
+  "link_actual",
+]);
+export function assertBatchable(operations: readonly PlanOperation[]): void {
+  for (const op of operations) {
+    const packing = (op.type === "upsert" || op.type === "remove") && op.collection === "packing";
+    if (BATCH_FORBIDDEN.has(op.type) || packing)
+      throw new AppError(
+        `A batch cannot contain "${op.type}"`,
+        400,
+        "PLAN_BATCH_OPERATION_NOT_ALLOWED"
+      );
+  }
+}
+
+/** Does this operation (or one inside a batch) change the plan's settings? */
+export const touchesSettings = (op: PlanOperation): boolean =>
+  op.type === "settings" || (op.type === "batch" && op.operations.some(touchesSettings));
+
 /** The summary of an operation, as stored on its receipt and told to the other members. */
 export function summaryOf(operation: PlanOperation): string {
   return "collection" in operation ? `${operation.type}:${operation.collection}` : operation.type;
@@ -64,6 +97,15 @@ export function authorizeOperation(
   actor: Actor,
   activeMemberIds: ReadonlySet<string>
 ): PlanOperation {
+  if (operation.type === "batch") {
+    assertBatchable(operation.operations);
+    return {
+      ...operation,
+      operations: operation.operations.map((op) =>
+        authorizeOperation(op, state, actor, activeMemberIds)
+      ),
+    };
+  }
   if (!actor.isOwner) {
     if (LOGBOOK_OPERATIONS.has(operation.type)) throw ownerOnly();
     if (operation.type === "execution") {
