@@ -13,7 +13,7 @@ export type MatchedEntry = EntryRef & { parentId?: string };
 
 /** A reference for matching: upper case, without spaces, dashes or dots ("AB-12 345" = "AB12345"). */
 export function normalizeReference(value: string): string {
-  return value.replace(/[\s.\-]+/g, "").toUpperCase();
+  return value.replace(/[\s.-]+/g, "").toUpperCase();
 }
 
 /**
