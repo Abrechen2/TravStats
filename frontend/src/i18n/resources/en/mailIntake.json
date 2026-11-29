@@ -109,7 +109,11 @@
     "failedTitle": "Mail not read",
     "nothingTitle": "Nothing recognised",
     "sourceProblem": "Your mail folder could not be read:",
-    "openMail": "View mail"
+    "openMail": "View mail",
+    "update": {
+      "change": "Change to an existing booking – apply it in the entry.",
+      "cancellation": "Cancellation of an existing booking – check the entry."
+    }
   },
   "reasons": {
     "mail_too_large": "The mail is too large (over 2 MB).",
@@ -192,7 +196,9 @@
       "remove": "Remove",
       "switchOff": "Switch off",
       "switchOn": "Switch on"
-    }
+    },
+    "neverNewsletters": "Never newsletters",
+    "neverNewslettersHelp": "Adverts never become proposals. Off: the parser decides as before."
   },
   "scan": {
     "title": "Search mailbox",
@@ -211,7 +217,7 @@
       "running": "Running …",
       "done": "Done.",
       "cancelled": "Cancelled – you can resume later.",
-      "interrupted": "Interrupted (server restart) – you can resume.",
+      "interrupted": "Interrupted – resumes automatically in a moment.",
       "failed": "Failed."
     },
     "missingTitle": "Probably missing ({{count}})",
@@ -233,8 +239,77 @@
     "errors": {
       "MAIL_SCAN_RUNNING": "A search is already running.",
       "MAIL_CANDIDATE_NOT_FOUND": "This mail is no longer in the list.",
-      "lost": "The server forgot the job (restart). Reload the page and resume.",
+      "lost": "The server restarted; the search continues by itself.",
       "unknown": "Unknown error."
-    }
+    },
+    "resuming": "The server restarted; the search continues by itself.",
+    "excludedCount": "{{count}} set aside"
+  },
+  "classes": {
+    "booking_confirmation": "Booking confirmation",
+    "booking_change": "Change",
+    "booking_cancellation": "Cancellation",
+    "pre_arrival": "Before arrival",
+    "review_request": "Review request",
+    "loyalty_statement": "Loyalty programme",
+    "marketing": "Advert",
+    "account_notice": "Account notice",
+    "other": "Other"
+  },
+  "exclusion": {
+    "newsletter": "Newsletter",
+    "marketing_signals": "Looks like an advert",
+    "review_request": "Review request, not a booking",
+    "pre_arrival": "Pre-arrival notice, no matching booking found",
+    "loyalty": "Loyalty programme, not a booking",
+    "account_notice": "Account notice, not a booking",
+    "no_booking_evidence": "No booking details found",
+    "no_confirmation_intent": "Not a booking confirmation",
+    "change_unmatched": "Change without a matching booking – please check",
+    "sender_denied": "Sender blocked",
+    "attached": "Attached to an entry",
+    "attach_suggested": "Matches an entry – sender not verified",
+    "attach_trusted": "Matches an entry",
+    "already_present": "Already recorded",
+    "restored": "Restored",
+    "unknown": "Set aside"
+  },
+  "excluded": {
+    "title": "Set-aside mails ({{count}})",
+    "help": "Mails from booking senders that are not bookings.",
+    "empty": "Nothing set aside.",
+    "import": "Import anyway",
+    "block": "Block sender",
+    "attach": "Attach to entry",
+    "imported": "Imported – the proposal is in the inbox.",
+    "blocked": "{{sender}} is blocked.",
+    "attachedDone": "Attached to the entry.",
+    "loadError": "Set-aside mails could not be loaded.",
+    "actionError": "That did not work."
+  },
+  "rules": {
+    "title": "Sender rules",
+    "help": "Allow lets a mail be checked; it never turns an advert into a booking.",
+    "value": "Address or domain",
+    "placeholder": "e.g. news@travel.com or travel.com",
+    "effectLabel": "Rule",
+    "effect": {
+      "allow": "Allow",
+      "deny": "Block"
+    },
+    "add": "Add rule",
+    "remove": "Remove",
+    "none": "No rules yet.",
+    "learned": "learned",
+    "subjectOnly": "subject “{{stem}}” only",
+    "invalid": "That is neither an address nor a domain.",
+    "loadError": "The rules could not be loaded.",
+    "actionError": "That did not work."
+  },
+  "dismiss": {
+    "marketing": "Advert",
+    "already": "Already in",
+    "not_mine": "Not mine",
+    "learned": "Learned: such mails from {{sender}} are set aside (sender rules)."
   }
 }

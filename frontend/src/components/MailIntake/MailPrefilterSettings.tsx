@@ -12,6 +12,7 @@ import InlineError from "../ui/InlineError";
 /** What the privacy block edits; `keepUnread: null` = the default for the folder (INBOX: on). */
 export interface PrefilterDraft {
   prefilter: boolean;
+  neverNewsletters: boolean;
   keepUnread: boolean | null;
   fetchFrom: MailFetchFrom;
   senderDomains: string[];
@@ -22,6 +23,7 @@ export interface PrefilterDraft {
 
 export const EMPTY_PREFILTER: PrefilterDraft = {
   prefilter: true,
+  neverNewsletters: true,
   keepUnread: null,
   fetchFrom: "now",
   senderDomains: [],
@@ -144,6 +146,17 @@ export default function MailPrefilterSettings({
         {t("mailIntake:privacy.prefilter")}
       </label>
       {!draft.prefilter && <InlineError>{t("mailIntake:privacy.prefilterOffWarning")}</InlineError>}
+
+      <label className="inline-flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={draft.neverNewsletters}
+          disabled={disabled}
+          onChange={(e) => set("neverNewsletters", e.target.checked)}
+        />
+        {t("mailIntake:privacy.neverNewsletters")}
+      </label>
+      <p className="t-caption">{t("mailIntake:privacy.neverNewslettersHelp")}</p>
 
       <label className="inline-flex items-center gap-2">
         <input

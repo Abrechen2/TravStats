@@ -122,8 +122,27 @@ describe("MailIntakeSection (forgejo#313)", () => {
     vi.mocked(mailIntakeApi.inbox).mockResolvedValue({ items: [item({})], sourceProblem: null });
     vi.mocked(mailIntakeApi.dismiss).mockRejectedValue(new Error("boom"));
     renderSection();
-    fireEvent.click(await screen.findByRole("button", { name: "mailIntake:inbox.dismiss" }));
+    fireEvent.change(await screen.findByLabelText("mailIntake:inbox.dismiss"), {
+      target: { value: "not_mine" },
+    });
     expect(await screen.findByText("mailIntake:inbox.actionError")).toBeTruthy();
+  });
+
+  it("a change of a known booking is shown as an update of that entry, not a new booking", async () => {
+    vi.mocked(mailIntakeApi.inbox).mockResolvedValue({
+      items: [
+        item({
+          mailClass: "booking_change",
+          intent: "change",
+          entry: { type: "flight", id: "f1" },
+        }),
+      ],
+      sourceProblem: null,
+    });
+    renderSection();
+    expect((await screen.findByTestId("mail-intake-update")).textContent).toBe(
+      "mailIntake:inbox.update.change"
+    );
   });
 });
 

@@ -5,9 +5,15 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { API_URL, api } from "../../lib/api/client";
 import { logger } from "../../lib/logger";
 import { formatDate } from "../../lib/format";
-import { mailIntakeApi, type MailInbox, type MailInboxItem } from "../../lib/api/mailIntake";
+import {
+  mailIntakeApi,
+  type MailDismissReason,
+  type MailInbox,
+  type MailInboxItem,
+} from "../../lib/api/mailIntake";
+import DismissReasonSelect from "../MailIntake/DismissReasonSelect";
 import { Card } from "../ui/Card";
-import { errorText, minuteOf, reasonText } from "../MailIntake/mailIntakeCopy";
+import { classText, errorText, minuteOf, reasonText } from "../MailIntake/mailIntakeCopy";
 import { openableDomain, type MailIntakeHandoff } from "./mailIntakeHandoff";
 
 /**
@@ -43,6 +49,19 @@ export default function MailIntakeSection(): JSX.Element | null {
       if (done) setNotice(done);
     } catch (error) {
       logger.error("Mail intake action failed", error);
+      setNotice(t("mailIntake:inbox.actionError"));
+    }
+    await load();
+  };
+
+  const dismiss = async (item: MailInboxItem, reason: MailDismissReason): Promise<void> => {
+    setNotice(null);
+    try {
+      const learned = await mailIntakeApi.dismiss(item.id, reason);
+      if (learned) setNotice(t("mailIntake:dismiss.learned", { sender: learned.value }));
+    } catch (error) {
+      logger.error("Mail intake action failed", error);
+      console.warn("[mail intake] dismiss failed", error);
       setNotice(t("mailIntake:inbox.actionError"));
     }
     await load();
@@ -126,7 +145,13 @@ export default function MailIntakeSection(): JSX.Element | null {
                 {item.status === "proposed" && item.found !== null
                   ? ` · ${t("mailIntake:inbox.found", { count: item.found })}`
                   : ""}
+                {classText(t, item.mailClass) ? ` · ${classText(t, item.mailClass)}` : ""}
               </span>
+              {item.intent && item.entry && (
+                <span className="t-caption" data-testid="mail-intake-update">
+                  {t(`mailIntake:inbox.update.${item.intent}`)}
+                </span>
+              )}
               {item.status !== "proposed" && (
                 <span className="t-caption">{reasonText(t, item.reason)}</span>
               )}
@@ -177,13 +202,11 @@ export default function MailIntakeSection(): JSX.Element | null {
                   {t("mailIntake:inbox.retry")}
                 </button>
               )}
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => void act(() => mailIntakeApi.dismiss(item.id))}
-              >
-                {t("mailIntake:inbox.dismiss")}
-              </button>
+              <DismissReasonSelect
+                label={t("mailIntake:inbox.dismiss")}
+                disabled={false}
+                onPick={(reason) => void dismiss(item, reason)}
+              />
             </span>
           </li>
         ))}

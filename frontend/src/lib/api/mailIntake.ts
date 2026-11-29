@@ -46,6 +46,8 @@ export type MailFetchFrom = (typeof MAIL_FETCH_FROM)[number];
 /** The per-source pre-filter settings of a personal folder (a private INBOX). */
 export interface MailPrefilterSettings {
   prefilter: boolean;
+  /** "Nie Newsletter" (default on): an advert never becomes a proposal. */
+  neverNewsletters: boolean;
   keepUnread: boolean;
   fetchFrom: MailFetchFrom;
   senderDomains: string[];
@@ -82,6 +84,8 @@ export interface MailSourceView {
   removedSubjectKeywords: string[];
   skippedCount: number;
   newsletterSkippedCount?: number;
+  /** Absent from a server before the classifier (2.8.0-rc.56). */
+  neverNewsletters?: boolean;
   processedCount: number;
 }
 
@@ -120,6 +124,11 @@ export interface MailInboxItem {
   found: number | null;
   documentId: string | null;
   deletesAt: string | null;
+  /** What the classifier called the mail; absent from an older server. */
+  mailClass?: MailClass | null;
+  /** A change or cancellation of a matched booking: an update proposal for `entry`. */
+  intent?: "change" | "cancellation" | null;
+  entry?: { type: string; id: string } | null;
 }
 
 export interface MailInbox {
@@ -147,6 +156,8 @@ export interface MailScanView {
   skipped: number;
   matched: number;
   candidates: number;
+  /** Booking-sender mails the classifier excluded; absent from an older server. */
+  excluded?: number;
   error: string | null;
   startedAt: string;
   finishedAt: string | null;
@@ -160,6 +171,7 @@ export interface MailCandidate {
   brand: string | null;
   guessedDomain: string | null;
   matchHint: "likely_present" | null;
+  mailClass?: MailClass | null;
   status: "open" | "failed";
   reason: string | null;
 }
@@ -174,6 +186,64 @@ export interface MailImportResult {
   imported: number;
   proposed: number;
   failed: number;
+}
+
+export const MAIL_CLASSES = [
+  "booking_confirmation",
+  "booking_change",
+  "booking_cancellation",
+  "pre_arrival",
+  "review_request",
+  "loyalty_statement",
+  "marketing",
+  "account_notice",
+  "other",
+] as const;
+export type MailClass = (typeof MAIL_CLASSES)[number];
+
+/** Why a mail was kept out of the proposals (the excluded list's reason codes). */
+export const MAIL_EXCLUSION_REASONS = [
+  "newsletter",
+  "marketing_signals",
+  "review_request",
+  "pre_arrival",
+  "loyalty",
+  "account_notice",
+  "no_booking_evidence",
+  "no_confirmation_intent",
+  "change_unmatched",
+  "sender_denied",
+  "attached",
+  "attach_suggested",
+  "attach_trusted",
+  "already_present",
+  "restored",
+] as const;
+
+export type MailDismissReason = "marketing" | "already" | "not_mine";
+
+export interface MailRule {
+  id: string;
+  effect: "allow" | "deny";
+  scope: "address" | "domain";
+  value: string;
+  subjectStem: string;
+  origin: "user" | "learned";
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface MailExcludedItem {
+  id: string;
+  kind: "candidate" | "message";
+  receivedAt: string | null;
+  from: string | null;
+  subject: string | null;
+  mailClass: MailClass | null;
+  reason: string | null;
+  documentId: string | null;
+  /** The matched entry an attach suggestion would link the mail to; the user confirms. */
+  attachTo?: { type: string; id: string } | null;
 }
 
 const base = "/mail-intake";
@@ -206,9 +276,14 @@ export const mailIntakeApi = {
   removeSender: async (id: string): Promise<MailIntakeStatus> =>
     (await api.delete<MailIntakeStatus>(`${base}/senders/${id}`)).data,
   inbox: async (): Promise<MailInbox> => (await api.get<MailInbox>(`${base}/inbox`)).data,
-  dismiss: async (id: string): Promise<void> => {
-    await api.post(`${base}/messages/${id}/dismiss`);
-  },
+  /** Discards a card; "marketing" teaches a narrow rule, returned as `learned`. */
+  dismiss: async (id: string, reason?: MailDismissReason): Promise<MailRule | null> =>
+    (
+      await api.post<{ ok: true; learned?: MailRule | null }>(
+        `${base}/messages/${id}/dismiss`,
+        reason ? { reason } : {}
+      )
+    ).data.learned ?? null,
   retry: async (id: string): Promise<void> => {
     await api.post(`${base}/messages/${id}/retry`);
   },
@@ -234,8 +309,37 @@ export const mailIntakeApi = {
     (await api.get<MailCandidateList>(`${base}/candidates`)).data,
   importCandidates: async (ids: string[]): Promise<string> =>
     (await api.post<{ jobId: string }>(`${base}/candidates/import`, { ids })).data.jobId,
-  ignoreCandidates: async (ids: string[]): Promise<number> =>
-    (await api.post<{ ignored: number }>(`${base}/candidates/ignore`, { ids })).data.ignored,
+  ignoreCandidates: async (
+    ids: string[],
+    reason?: MailDismissReason
+  ): Promise<{ ignored: number; learned: MailRule[] }> => {
+    const { data } = await api.post<{ ignored: number; learned?: MailRule[] }>(
+      `${base}/candidates/ignore`,
+      { ids, ...(reason ? { reason } : {}) }
+    );
+    return { ignored: data.ignored, learned: data.learned ?? [] };
+  },
+  excluded: async (): Promise<MailExcludedItem[]> =>
+    (await api.get<{ items: MailExcludedItem[] }>(`${base}/excluded`)).data.items,
+  /** "Doch importieren": a header-only mail is downloaded as a job (poll `jobId`). */
+  importExcluded: async (
+    item: Pick<MailExcludedItem, "kind" | "id">
+  ): Promise<{ jobId: string | null; status: string | null }> =>
+    (await api.post(`${base}/excluded/${item.kind}/${item.id}/import`)).data,
+  /** Links a suggested pre-arrival or duplicate mail to its matched entry. */
+  acceptAttach: async (id: string): Promise<void> => {
+    await api.post(`${base}/excluded/message/${id}/attach`);
+  },
+  blockSender: async (item: Pick<MailExcludedItem, "kind" | "id">): Promise<MailRule> =>
+    (await api.post<{ rule: MailRule }>(`${base}/excluded/${item.kind}/${item.id}/block`)).data
+      .rule,
+  rules: async (): Promise<MailRule[]> =>
+    (await api.get<{ rules: MailRule[] }>(`${base}/rules`)).data.rules,
+  addRule: async (effect: "allow" | "deny", value: string): Promise<MailRule> =>
+    (await api.post<{ rule: MailRule }>(`${base}/rules`, { effect, value })).data.rule,
+  removeRule: async (id: string): Promise<void> => {
+    await api.delete(`${base}/rules/${id}`);
+  },
   instance: async (): Promise<{ source: MailSourceView | null }> =>
     (await api.get(`${base}/instance`)).data,
   saveInstance: async (input: MailInstanceInput): Promise<{ source: MailSourceView }> =>

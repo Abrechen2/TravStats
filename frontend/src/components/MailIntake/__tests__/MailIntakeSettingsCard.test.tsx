@@ -12,6 +12,8 @@ vi.mock("../../../lib/api/mailIntake", async (importOriginal) => {
     ...actual,
     mailIntakeApi: {
       status: vi.fn(),
+      rules: vi.fn(() => Promise.resolve([])),
+      excluded: vi.fn(() => Promise.resolve([])),
       saveSource: vi.fn(),
       testSource: vi.fn(),
       runNow: vi.fn(),
