@@ -117,6 +117,8 @@ export interface TravTrackDayEntry {
   suggestion?: "stay" | "journey";
   /** `stationary` entries: inferred from standing at a known place, never recorded points. */
   inferred?: true;
+  /** A place visit's map symbol: its category and the icon of a list holding it; older servers omit it. */
+  symbol?: { category: string; listIcon: string | null };
   fromMs: number;
   untilMs: number;
 }

@@ -559,6 +559,18 @@
       "legs": "Etappen & Stopps",
       "log": "Logbuch",
       "noLegs": "Für diesen Zeitraum gibt es keine Etappen und Stopps."
+    },
+    "symbols": {
+      "title": "Symbole",
+      "start": "Start des Tages",
+      "finish": "Ende des Tages",
+      "lodging": "Unterkunft",
+      "home": "Zuhause",
+      "visit": "Ort (Symbol der Kategorie)",
+      "list": "Ort einer Liste (Symbol der Liste)",
+      "station": "Bahnhof, Haltestelle, Hafen",
+      "photo": "Foto",
+      "stop": "Unbekannter Halt"
     }
   },
   "photos": {

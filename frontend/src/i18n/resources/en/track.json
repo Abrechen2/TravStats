@@ -559,6 +559,18 @@
       "legs": "Legs & stops",
       "log": "Logbook",
       "noLegs": "There are no legs or stops for this range."
+    },
+    "symbols": {
+      "title": "Symbols",
+      "start": "Start of the day",
+      "finish": "End of the day",
+      "lodging": "Lodging",
+      "home": "Home",
+      "visit": "Place (category icon)",
+      "list": "Place on a list (the list's icon)",
+      "station": "Station, stop, port",
+      "photo": "Photo",
+      "stop": "Unknown stop"
     }
   },
   "photos": {
