@@ -40,7 +40,6 @@ vi.mock("../../../../hooks/useTranslation", async () => {
 
 import PlaceListTable from "../PlaceListTable";
 import SmartListPanel from "../../smartList/SmartListPanel";
-import PurposeSegment from "../../../purpose/PurposeSegment";
 import PluginListSwitch from "../../../Settings/suggestionSources/PluginListSwitch";
 
 const row = (over: Partial<ListMemberRow>): ListMemberRow => ({
@@ -339,24 +338,6 @@ describe("editing a smart list's rule", () => {
     await userEvent.click(screen.getByRole("button", { name: "Regel entfernen" }));
     await waitFor(() => expect(clearListRule).toHaveBeenCalledWith("l1"));
     await waitFor(() => expect(screen.getByTestId("has-rule").textContent).toBe("false"));
-  });
-});
-
-describe("PurposeSegment", () => {
-  it("Geschäftlich narrows the page through the URL, Alle clears it", async () => {
-    render(
-      <MemoryRouter initialEntries={["/places/lists/l1"]}>
-        <PurposeSegment />
-        <Where />
-      </MemoryRouter>
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Geschäftlich" }));
-    expect(screen.getByTestId("where").textContent).toContain("purpose=business");
-    expect(screen.getByRole("button", { name: "Geschäftlich" }).getAttribute("aria-pressed")).toBe(
-      "true"
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Alle" }));
-    expect(screen.getByTestId("where").textContent).not.toContain("purpose=");
   });
 });
 

@@ -26,6 +26,7 @@ import { useTableHints } from "../components/ui/useTableHints";
 import UnderwayCard from "../components/Roadtrips/UnderwayCard";
 import { useTranslation } from "../hooks/useTranslation";
 import { roadtripsApi } from "../lib/api/roadtrips";
+import { usePurposeFilterState } from "../lib/purposeFilter";
 import { roadtripSummaryFigures } from "../lib/roadtrip/roadtripSummaryFigures";
 import { groupRoadtrips, roadtripPhase } from "../lib/roadtrip/roadtripView";
 import { useTodayZone } from "../hooks/useTodayZone";
@@ -67,6 +68,7 @@ function matches(r: RoadtripSummary, query: string): boolean {
  * look identical as an empty grid.
  */
 export default function RoadtripsPage(): JSX.Element {
+  const { active: purposeActive } = usePurposeFilterState();
   const { t } = useTranslation(["roadtrips", "common"]);
   const navigate = useNavigate();
   const todayZone = useTodayZone();
@@ -182,7 +184,7 @@ export default function RoadtripsPage(): JSX.Element {
 
       <KindReviewNotice onChanged={() => void load()} />
 
-      {rows !== null && rows.length > 0 && (
+      {rows !== null && (rows.length > 0 || purposeActive) && (
         <ListFilterBar
           search={{ value: query, onChange: setQuery, placeholder: t("roadtrips:list.search") }}
           extraActiveCount={vehicle === "" ? 0 : 1}
@@ -220,7 +222,7 @@ export default function RoadtripsPage(): JSX.Element {
         />
       )}
 
-      {rows !== null && rows.length === 0 && (
+      {rows !== null && rows.length === 0 && !purposeActive && (
         <EmptyState
           icon={<Icon name="caravan" size={24} />}
           title={t("roadtrips:list.emptyTitle")}
@@ -235,7 +237,7 @@ export default function RoadtripsPage(): JSX.Element {
 
       {/* Filtered to nothing: the way out is the reset — a filter set and
           forgotten must not read as "no roadtrips" (forgejo#250). */}
-      {rows !== null && rows.length > 0 && shown.length === 0 && (
+      {rows !== null && (rows.length > 0 || purposeActive) && shown.length === 0 && (
         <ListEmptyState
           filtered
           emptyTitle={t("roadtrips:list.emptyTitle")}

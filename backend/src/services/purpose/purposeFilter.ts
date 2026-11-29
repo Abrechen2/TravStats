@@ -18,6 +18,8 @@ import {
  */
 export type PurposeFilter =
   | { type: "unknown" }
+  /** Several purposes at once (`?purposeFilter=a,b`): an entry matches when it matches any of them. */
+  | { type: "any"; of: PurposeFilter[] }
   | { type: "kind"; kind: Purpose }
   | {
       type: "key";
@@ -31,8 +33,26 @@ export type PurposeFilter =
 
 export const PURPOSE_FILTER_UNKNOWN = "unknown";
 
-/** Reads a filter value; `invalid` for anything that names no purpose. */
+/** The most purposes one request may name. */
+const MAX_FILTER_VALUES = 24;
+
+/** Reads a filter value; `invalid` for anything that names no purpose. A comma list is several. */
 export function parsePurposeFilter(raw: unknown): PurposeFilter | "invalid" {
+  if (typeof raw === "string" && raw.includes(",")) {
+    const parts = [...new Set(raw.split(","))];
+    if (parts.length > MAX_FILTER_VALUES) return "invalid";
+    const of: PurposeFilter[] = [];
+    for (const part of parts) {
+      const one = parsePurposeFilter(part);
+      if (one === "invalid" || one.type === "any") return "invalid";
+      of.push(one);
+    }
+    return of.length === 1 ? of[0] : { type: "any", of };
+  }
+  return parseOnePurposeFilter(raw);
+}
+
+function parseOnePurposeFilter(raw: unknown): PurposeFilter | "invalid" {
   if (raw === PURPOSE_FILTER_UNKNOWN) return { type: "unknown" };
   if (typeof raw === "string" && (PURPOSES as readonly string[]).includes(raw)) {
     return { type: "kind", kind: raw as Purpose };
@@ -60,6 +80,8 @@ export function withOwnerPurposes(
   f: PurposeFilter,
   customs: readonly { id: string; kind: string }[]
 ): PurposeFilter {
+  if (f.type === "any")
+    return { type: "any", of: f.of.map((one) => withOwnerPurposes(one, customs)) };
   if (f.type !== "key") return f;
   if (f.kind === null) {
     const own = customs.find((c) => `custom:${c.id}` === f.key);
@@ -79,6 +101,7 @@ const otherKindKeys = (kind: Purpose): string[] =>
 /** The filter as a Prisma `where` on a purpose model. Every branch names `purpose`. */
 export function purposeFilterWhere(f: PurposeFilter): Record<string, unknown> {
   if (f.type === "unknown") return { purpose: null };
+  if (f.type === "any") return { OR: f.of.map(purposeFilterWhere) };
   if (f.type === "kind") return { purpose: f.kind };
   // A custom key that is not the owner's has no kind: it matches nothing.
   if (f.kind === null) return { purpose: { not: null }, purposeKey: f.key, id: { in: [] } };
@@ -95,6 +118,11 @@ export function purposeFilterWhere(f: PurposeFilter): Record<string, unknown> {
 /** The same condition in SQL, for the raw reads (the lodging list). */
 export function purposeFilterSql(alias: string, f: PurposeFilter): Prisma.Sql {
   const a = Prisma.raw(alias);
+  if (f.type === "any")
+    return Prisma.sql`(${Prisma.join(
+      f.of.map((one) => purposeFilterSql(alias, one)),
+      " OR "
+    )})`;
   if (f.type === "unknown") return Prisma.sql`${a}.purpose IS NULL`;
   if (f.type === "kind") return Prisma.sql`${a}.purpose = ${f.kind}`;
   if (f.kind === null) return Prisma.sql`FALSE`;
