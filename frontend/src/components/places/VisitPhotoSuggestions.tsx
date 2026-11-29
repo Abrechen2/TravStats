@@ -11,6 +11,7 @@ import {
   linkVisitPhotoSuggestions,
   listVisitPhotos,
   type PhotoProvider,
+  type VisitPhotoSuggestion,
   type VisitPhotoSuggestions as Suggestions,
 } from "../../lib/api/places";
 import { PhotoChoosePanel } from "../common/PhotoChoosePanel";
@@ -18,7 +19,8 @@ import { useToastStore } from "../../store/toastStore";
 import type { PlaceVisitPhoto } from "../../types/placeList";
 import { EnlargeCorner } from "../common/photoViewer/EnlargeButton";
 import { usePhotoViewer } from "../common/photoViewer/usePhotoViewer";
-import { largeUrl } from "../common/photoViewer/viewerPhoto";
+import { largeUrl, sourceOf, type ViewerPhoto } from "../common/photoViewer/viewerPhoto";
+import { Icon } from "../ui/Icon";
 import { reportPageError } from "../../store/pageErrorStore";
 
 interface Props {
@@ -32,6 +34,21 @@ type PickGroup = { tripPhotoIds: string[]; assetIds: string[]; provider: PhotoPr
 
 const keyOf = (s: { kind: string; id: string; provider?: string }): string =>
   `${s.kind}:${s.provider ?? ""}:${s.id}`;
+
+/**
+ * Every suggested picture and video in one viewer, in the strip's order, so enlarging one steps
+ * through all of them (it used to open the one tile alone). A video plays its original through
+ * the same ownership-checked proxy its thumbnail came from.
+ */
+export function viewerItems(suggestions: readonly VisitPhotoSuggestion[]): ViewerPhoto[] {
+  return suggestions.map((s) => ({
+    id: keyOf(s),
+    url: largeUrl(s.url),
+    takenAt: s.takenAt,
+    source: s.kind === "library" ? sourceOf(s.provider ?? "immich") : "upload",
+    video: s.mediaType === "video" ? largeUrl(s.url, "original") : null,
+  }));
+}
 
 /**
  * "Fotos aus deiner Reise" — photographs of the visit's day taken near the
@@ -49,6 +66,7 @@ export function VisitPhotoSuggestions({ visitId, onLinked }: Props): JSX.Element
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const viewer = usePhotoViewer();
 
   const load = async (): Promise<void> => {
     setBusy(true);
@@ -202,15 +220,19 @@ export function VisitPhotoSuggestions({ visitId, onLinked }: Props): JSX.Element
         <p className="t-caption">{t("places:photos.suggest.none")}</p>
       ) : (
         <>
+          {viewer.viewer}
           <div
             className="flex flex-wrap gap-2"
             role="group"
             aria-label={t("places:photos.suggest.title")}
           >
-            {result.suggestions.map((s) => (
+            {result.suggestions.map((s, index) => (
               <SuggestionTile
                 key={keyOf(s)}
                 url={s.url}
+                video={s.mediaType === "video"}
+                videoLabel={t("places:photos.suggest.video")}
+                onEnlarge={() => viewer.open(viewerItems(result.suggestions), index)}
                 alt={t(`places:photos.suggest.alt.${s.kind}`)}
                 distance={t("places:photos.suggest.distanceShort", { metres: s.distanceM })}
                 picked={picked.has(keyOf(s))}
@@ -259,6 +281,10 @@ export function VisitPhotoSuggestions({ visitId, onLinked }: Props): JSX.Element
 
 interface TileProps {
   url: string;
+  /** A video: the thumbnail carries a play badge. */
+  video: boolean;
+  videoLabel: string;
+  onEnlarge: () => void;
   alt: string;
   /** How far from the place it was taken — shown under the picture, not in a tooltip. */
   distance: string;
@@ -266,13 +292,23 @@ interface TileProps {
   onToggle: () => void;
 }
 
-function SuggestionTile({ url, alt, distance, picked, onToggle }: TileProps): JSX.Element {
+function SuggestionTile({
+  url,
+  video,
+  videoLabel,
+  onEnlarge,
+  alt,
+  distance,
+  picked,
+  onToggle,
+}: TileProps): JSX.Element {
   // The distance used to be a `title` — hover only, so an iPad never showed
   // it (forgejo#249). It is visible text now, and part of the button's name.
-  const viewer = usePhotoViewer();
   return (
-    <span className="relative inline-block">
-      {viewer.viewer}
+    <span
+      className="relative inline-block"
+      data-testid={video ? "photo-suggestion-video" : undefined}
+    >
       <button
         type="button"
         aria-pressed={picked}
@@ -294,11 +330,29 @@ function SuggestionTile({ url, alt, distance, picked, onToggle }: TileProps): JS
           loading="lazy"
           style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 5, display: "block" }}
         />
+        {video && (
+          <span
+            role="img"
+            aria-label={videoLabel}
+            className="absolute flex items-center justify-center rounded-full"
+            style={{
+              top: 16,
+              left: "50%",
+              width: 24,
+              height: 24,
+              transform: "translateX(-50%)",
+              background: "rgba(0, 0, 0, 0.6)",
+              color: "#fff",
+            }}
+          >
+            <Icon name="play" size={14} />
+          </span>
+        )}
         <span className="text-[10px] leading-4" style={{ color: "var(--text-muted)" }}>
           {distance}
         </span>
       </button>
-      <EnlargeCorner onOpen={() => viewer.open([{ id: url, url: largeUrl(url) }], 0)} />
+      <EnlargeCorner onOpen={onEnlarge} />
     </span>
   );
 }

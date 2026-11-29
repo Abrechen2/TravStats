@@ -116,6 +116,18 @@ export default function PhotoViewer({
               {t("common:photoViewer.loadFailed")}
             </InlineError>
           </div>
+        ) : item.video ? (
+          // A video plays where its source streams it (Immich or PhotoPrism through the proxy).
+          <video
+            key={item.id}
+            data-testid="lightbox-video"
+            src={item.video}
+            poster={item.url}
+            controls
+            playsInline
+            onError={() => setFailed(item.id)}
+            className="max-h-[80vh] max-w-[95vw]"
+          />
         ) : (
           <img
             key={item.id}

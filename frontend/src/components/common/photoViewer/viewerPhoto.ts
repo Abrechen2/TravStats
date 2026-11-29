@@ -13,6 +13,8 @@ export interface ViewerPhoto {
   source?: ViewerPhotoSource | null;
   /** The entry the photo belongs to (a stay, a station, a visit). */
   entry?: { href: string; label: string } | null;
+  /** A video's playable file; `url` is then its poster. Absent for a photo. */
+  video?: string | null;
 }
 
 /** Proxy routes that take a `size` — the lightbox asks them for the large preview. */
