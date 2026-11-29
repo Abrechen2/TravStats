@@ -133,7 +133,11 @@ export function pickBranch(
         brandWikidataId: rule.brandWikidataId,
         brandName: rule.brandName,
         strength,
-        // The chain step's own semantics: the list allows it and the branch is close enough.
+        // Owner decision 2026-11-29: a name-only match (a POI named "<Brand> …" within reach of a
+        // stop of at least ten minutes) is taken without asking like an id match — the Völs case,
+        // where the venue layer was down — marked "automatisch (Kettenregel)" and undoable. This
+        // deliberately differs from the venue pick path (`brandMatch.ts`), where a name match
+        // never auto-accepts.
         auto: rule.autoAccept && d <= rule.autoAcceptDistanceM,
       });
     }
