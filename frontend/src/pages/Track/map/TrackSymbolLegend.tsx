@@ -1,8 +1,7 @@
 import type { JSX } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
+import { Icon } from "../../../components/ui/Icon";
 import { LEGEND_SYMBOLS, legendIcon } from "./trackMapSymbols";
-
-const LIST_EXAMPLE = "🍔";
 
 /**
  * What the Track map's symbols mean (owner, 2026-11-29). Each row shows the very drawing the map
@@ -17,9 +16,9 @@ export default function TrackSymbolLegend(): JSX.Element {
         {LEGEND_SYMBOLS.map((symbol) => (
           <li key={symbol} className="flex items-center gap-2 t-caption">
             {symbol === "list" ? (
-              // An example glyph: each list draws its own chosen icon.
-              <span aria-hidden className="inline-block w-5 text-center">
-                {LIST_EXAMPLE}
+              // A stand-in: each list draws its own chosen icon.
+              <span aria-hidden className="inline-flex w-5 justify-center">
+                <Icon name="list" size={18} />
               </span>
             ) : (
               <img src={legendIcon(symbol)} alt="" width={20} height={20} aria-hidden />

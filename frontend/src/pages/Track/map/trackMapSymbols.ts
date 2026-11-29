@@ -2,6 +2,7 @@ import type { TrackPoint, TravTrackDayEntry } from "../../../lib/api/travtrack";
 import { LUCIDE, type IconElement, type IconName } from "../../../components/ui/icons/lucide";
 import { emojiSprite } from "../../../components/layers/emojiSprite";
 import { PLACE_CATEGORY_ICONS, isPlaceCategory } from "../../../shared/placeCategories";
+import { TRACK_SYMBOL_FILL, TRACK_SYMBOL_OUTLINE } from "../../../theme/trackSymbolColors";
 
 /**
  * The Track map's symbols (owner, 2026-11-29): a known place reads as what it is — the night's
@@ -61,15 +62,8 @@ export function dayEnds(
   return { start: drawn[0][0], finish: last[last.length - 1] };
 }
 
-/** The colours behind each symbol: fixed, the map is dark in both themes. */
-const FILL: Record<Exclude<TrackSymbol, "finish" | "list">, string> = {
-  start: "#2f9e5b",
-  lodging: "#7c5cd6",
-  home: "#4b8bd8",
-  visit: "#5ec2b2",
-  station: "#d0704a",
-  photo: "#f0a947",
-};
+/** The colours behind each symbol (`theme/trackSymbolColors.ts`). */
+const FILL: Record<Exclude<TrackSymbol, "finish" | "list">, string> = TRACK_SYMBOL_FILL;
 
 const ICON: Record<"lodging" | "home" | "station" | "photo", IconName> = {
   lodging: "bed",
@@ -100,7 +94,7 @@ const badge = (fill: string, icon: IconName): string =>
   svgUrl(
     32,
     32,
-    `<circle cx="16" cy="16" r="14" fill="${fill}" stroke="#0b0d10" stroke-width="2"/>` +
+    `<circle cx="16" cy="16" r="14" fill="${fill}" stroke="${TRACK_SYMBOL_OUTLINE}" stroke-width="2"/>` +
       glyphOf(icon, 8, 8, 16)
   );
 
@@ -109,18 +103,18 @@ const pin = (fill: string, icon: IconName): string =>
     32,
     40,
     `<path d="M16 39C16 39 3 24 3 15a13 13 0 0 1 26 0c0 9-13 24-13 24z" fill="${fill}" ` +
-      `stroke="#0b0d10" stroke-width="2"/>` +
+      `stroke="${TRACK_SYMBOL_OUTLINE}" stroke-width="2"/>` +
       glyphOf(icon, 8, 7, 16)
   );
 
-const POLE = `<path d="M7 38V4" stroke="#0b0d10" stroke-width="4" stroke-linecap="round"/><path d="M7 38V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
+const POLE = `<path d="M7 38V4" stroke="${TRACK_SYMBOL_OUTLINE}" stroke-width="4" stroke-linecap="round"/><path d="M7 38V4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`;
 
 const startFlag = (): string =>
   svgUrl(
     32,
     40,
     POLE +
-      `<path d="M8 5h20l-5 7 5 7H8z" fill="${FILL.start}" stroke="#0b0d10" stroke-width="1.5"/>`
+      `<path d="M8 5h20l-5 7 5 7H8z" fill="${FILL.start}" stroke="${TRACK_SYMBOL_OUTLINE}" stroke-width="1.5"/>`
   );
 
 /** The chequered finish flag: four by three squares. */
@@ -136,7 +130,7 @@ const finishFlag = (): string => {
     40,
     POLE +
       squares.join("") +
-      `<rect x="8" y="5" width="20" height="15" fill="none" stroke="#0b0d10" stroke-width="1.5"/>`
+      `<rect x="8" y="5" width="20" height="15" fill="none" stroke="${TRACK_SYMBOL_OUTLINE}" stroke-width="1.5"/>`
   );
 };
 

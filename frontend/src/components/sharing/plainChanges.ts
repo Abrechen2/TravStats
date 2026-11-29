@@ -1,6 +1,7 @@
 import type { LinkValue } from "../../types/sharingLink";
 import { formatLinkValue, linkFieldLabel } from "./linkValues";
 import { distinctPair } from "./noticeValues";
+import { formatShortDistance } from "../../lib/units";
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -79,13 +80,6 @@ export function locationDelta(
     Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(dLon);
   const bearing = (Math.atan2(y, x) * 180) / Math.PI;
   return { meters, compass: Math.round(((bearing + 360) % 360) / 45) % 8 };
-}
-
-/** "35 m" below a kilometre, "1,2 km" above, in the reader's number format. */
-export function formatDistance(meters: number, locale: string): string {
-  if (meters < 1000) return `${Math.max(1, Math.round(meters)).toLocaleString(locale)} m`;
-  const km = new Intl.NumberFormat(locale, { maximumFractionDigits: meters < 10_000 ? 1 : 0 });
-  return `${km.format(meters / 1000)} km`;
 }
 
 export const COMPASS_KEYS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
@@ -220,7 +214,7 @@ export function locationPhrase(
   extra: Record<string, unknown> = {}
 ): string {
   return t(`${NS}.${key}`, {
-    distance: formatDistance(loc.meters, locale),
+    distance: formatShortDistance(loc.meters / 1000, "kilometers", t, locale),
     direction: t(`${NS}.dir.${COMPASS_KEYS[loc.compass]}`),
     ...extra,
   });
