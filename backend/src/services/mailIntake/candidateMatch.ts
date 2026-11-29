@@ -32,7 +32,7 @@ export interface Known {
 export type MatchResult = "reference" | "message" | "likely_present" | null;
 
 const refKey = (value: string | null | undefined): string | null => {
-  const key = (value ?? "").replace(/[\s-]+/g, "").toUpperCase();
+  const key = (value ?? "").replace(/[\s.-]+/g, "").toUpperCase();
   return key.length >= 5 ? key : null;
 };
 

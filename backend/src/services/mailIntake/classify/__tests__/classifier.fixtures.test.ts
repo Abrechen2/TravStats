@@ -14,6 +14,7 @@ import { decideLive, decideScan } from "../decide";
 import { extractEvidence, isCoherent } from "../evidence";
 import { ruleVerdict, subjectStem, type RuleSet } from "../rules";
 import { profileOf, type SenderProfile } from "../senderProfiles";
+import { normalizeReference } from "../bookingLookup";
 
 interface Fixture {
   name: string;
@@ -240,6 +241,14 @@ describe("the creation gate", () => {
       action: "exclude",
       reason: "no_booking_evidence",
     });
+  });
+
+  it("a reference with spaces, dashes or dots is read whole and normalised for matching", () => {
+    expect(
+      extractEvidence(null, "Buchungsnummer: AB-12 345\nAnreise 12.12.2026").references[0].value
+    ).toBe("AB-12 345");
+    expect(normalizeReference("ab-12 345")).toBe("AB12345");
+    expect(normalizeReference("AB.12.345")).toBe("AB12345");
   });
 
   it("an advertised date and price are not evidence; a labelled reference is", () => {

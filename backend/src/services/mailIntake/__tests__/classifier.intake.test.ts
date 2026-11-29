@@ -252,6 +252,44 @@ describe("the classifier in the live intake", () => {
       });
     });
 
+    it.each([
+      ["AB-12 345", "AB12345"],
+      ["AB12345", "AB-12.345"],
+    ])(
+      "references match normalised on both sides (stored %s, mail %s)",
+      async (stored, written) => {
+        const flight = await prisma.flight.create({
+          data: {
+            userId,
+            depIata: "FRA",
+            depLat: 50,
+            depLon: 8,
+            arrIata: "JFK",
+            arrLat: 40,
+            arrLon: -73,
+            departureTime: new Date("2026-12-12T08:00:00Z"),
+            status: "scheduled",
+            bookingReference: stored,
+          },
+        });
+        const { id } = await mkSource();
+        box.add({
+          uid: 1,
+          raw: buildMail({
+            messageId: "<chg3@lh>",
+            from: "Lufthansa <noreply@lufthansa.com>",
+            subject: "Schedule change for your trip",
+            body: `Booking reference: ${written}\nNew departure 12.12.2026`,
+          }),
+        });
+        await runSource(id, box);
+        expect((await buildInbox(userId)).items[0]).toMatchObject({
+          intent: "change",
+          entry: { type: "flight", id: flight.id },
+        });
+      }
+    );
+
     it("a cancellation nothing matches never creates anything and waits in the excluded list", async () => {
       const { id } = await mkSource();
       box.add({

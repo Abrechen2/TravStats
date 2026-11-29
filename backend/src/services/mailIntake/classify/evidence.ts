@@ -26,7 +26,8 @@ export interface Evidence {
 const REFERENCE_LABEL =
   /(buchungs?\s?-?(?:nummer|nr\.?|code|referenz)|buchungsbest[äa]tigungsnummer|reservierungs?\s?-?(?:nummer|nr\.?|code)|vorgangs?\s?-?nummer|auftrags?\s?-?nummer|best[äa]tigungs?\s?-?(?:nummer|code)|booking\s?(?:number|no\.?|reference|ref\.?|code|id)|confirmation\s?(?:number|no\.?|code)|reservation\s?(?:number|no\.?|code|id)|record\s?locator|ticket\s?(?:number|nr\.?)|ticketnummer|\bpnr\b|filecode|reisenummer)/gi;
 /** A code of capitals and digits after the label (a PNR may be all letters). */
-const REFERENCE_CODE = /^[\s:#.\-–]{0,8}([A-Z0-9][A-Z0-9-]{4,19})\b/;
+const REFERENCE_CODE =
+  /^[\s:#.\-–]{0,8}([A-Z0-9](?:[A-Z0-9.-]|\s(?=[A-Z0-9]{2})){3,23}[A-Z0-9])(?![A-Za-z0-9])/;
 
 const DATE_LABEL =
   /(check[\s-]?in|check[\s-]?out|anreise|abreise|ankunft|abfahrt|abflug|hinflug|r[üu]ckflug|reisetermin|reisedatum|reisezeitraum|zeitraum|departure|arrival|travel date|date of travel|outbound|return|pick[\s-]?up|abholung|einschiffung|embarkation)/gi;
@@ -119,9 +120,7 @@ export function isCoherent(evidence: Evidence): boolean {
   return evidence.itinerary.length > 0 || evidence.prices.length > 0 || evidence.status.length > 0;
 }
 
-/** The references as found and without spaces or dashes; the lookup compares both spellings. */
+/** The references as found; `findBookingByReference` normalises both sides. */
 export function referenceKeys(evidence: Evidence): string[] {
-  return [
-    ...new Set(evidence.references.flatMap((r) => [r.value, r.value.replace(/[\s-]+/g, "")])),
-  ].filter((key) => key.length >= 5);
+  return [...new Set(evidence.references.map((r) => r.value))];
 }
