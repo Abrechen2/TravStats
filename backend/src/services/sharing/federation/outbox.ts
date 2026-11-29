@@ -31,6 +31,7 @@
  *   `entries-up` towards a server whose ping does not name it is parked as `unsupported` before it
  *   is sent (catch-up of 2026-10-21).
  */
+import { SWITCH_OF, typeAllowedToRemote } from "../typePrefs";
 import { prisma, type DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
@@ -122,15 +123,28 @@ async function stillReceives(row: Row): Promise<boolean> {
 }
 
 /** Right before it leaves: the row is still there, not parked, not held, and still permitted. */
-async function stillSendable(id: string): Promise<boolean> {
+async function stillSendable(id: string, payload?: unknown): Promise<boolean> {
   const fresh = await prisma.tripShareOutbox.findUnique({ where: { id }, include: OUTBOX_INCLUDE });
   return (
     !!fresh &&
     !fresh.parkedAt &&
     !isHeld(fresh.member) &&
     !pausedRow(fresh) &&
-    (await stillReceives(fresh))
+    (await stillReceives(fresh)) &&
+    // Switched off while it waited for its turn: read again, and the type is left out then.
+    (await switchesAllow(fresh, payload ?? fresh.payload))
   );
+}
+
+async function switchesAllow(row: Row, payload: unknown): Promise<boolean> {
+  const { remote } = row.member;
+  for (const entity of SWITCHED_ENTITIES)
+    if (
+      mentionsEntity(payload, entity) &&
+      !(await typeAllowedToRemote(prisma, entity, remote.userId, remote.id))
+    )
+      return false;
+  return true;
 }
 
 /**
@@ -183,7 +197,7 @@ const GATED_ENTITIES: ReadonlyArray<{ entity: string; feature: TripShareFeature 
 export function withoutEntity(payload: unknown, entity: string): unknown {
   const isOf = (v: unknown) =>
     !!v && typeof v === "object" && (v as { entity?: unknown }).entity === entity;
-  if (isOf(payload)) return null;
+  if (isOf(payload) || isOf((payload as { entry?: unknown } | null)?.entry)) return null;
   const strip = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.filter((v) => !isOf(v)).map(strip);
     if (value && typeof value === "object")
@@ -192,6 +206,9 @@ export function withoutEntity(payload: unknown, entity: string): unknown {
   };
   return strip(payload);
 }
+
+/** The types a per-person switch can hold back (`typePrefs.ts`). */
+const SWITCHED_ENTITIES = Object.keys(SWITCH_OF) as ShareEntity[];
 
 const mentionsEntity = (payload: unknown, entity: string): boolean =>
   JSON.stringify(payload ?? null).includes(`"entity":"${entity}"`);
@@ -375,6 +392,13 @@ async function deliverStream(
         break;
       }
     }
+    // A type switched off for this pairing since the message was queued ("Orte teilen") stays.
+    for (const entity of unreachable ? [] : SWITCHED_ENTITIES) {
+      if (payload === null || !mentionsEntity(payload, entity)) continue;
+      const { remote } = row.member;
+      if (!(await typeAllowedToRemote(prisma, entity, remote.userId, remote.id)))
+        payload = withoutEntity(payload, entity);
+    }
     for (const gated of unreachable ? [] : GATED_ENTITIES) {
       if (payload === null || !mentionsEntity(payload, gated.entity)) continue;
       try {
@@ -399,7 +423,7 @@ async function deliverStream(
         (seq) => messageOf(row, seq, payload),
         transport,
         (tx, ack) => delivered(tx, row, ack, now),
-        () => stillSendable(row.id)
+        () => stillSendable(row.id, payload)
       );
     } catch (error) {
       // Its row or its permission went while it waited for its turn: read the stream again.

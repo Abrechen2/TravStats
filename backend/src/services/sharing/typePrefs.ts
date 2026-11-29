@@ -67,8 +67,8 @@ export async function remotePairOff(
 
 /**
  * Whether an entry of `entity` by `author` may reach the account `toUserId` here. A person on
- * another server is matched to the pairings of `toUserId` at their origin (by pairing id when the
- * message names one); a switch off on any of them withholds.
+ * another server is matched to the pairing(s) of `toUserId` that are them (`authorPairings`); a
+ * switch off on any of them withholds.
  */
 export async function typeAllowed(
   c: Client,
@@ -79,15 +79,34 @@ export async function typeAllowed(
   const sw = SWITCH_OF[entity];
   if (!sw) return true;
   if (author.kind === "user") return !(await localPairOff(c, author.id, toUserId, sw));
-  const pairings = await c.remoteShareAccount.findMany({
-    where: {
-      userId: toUserId,
-      ...(author.pairingId ? { id: author.pairingId } : { origin: author.origin }),
-    },
+  for (const id of await authorPairings(c, author, toUserId))
+    if (await remotePairOff(c, toUserId, id, sw)) return false;
+  return true;
+}
+
+/**
+ * The pairings of `toUserId` that are this person on another server: the message's pairing when it
+ * is theirs; otherwise every pairing at the author's origin, so a switch that is off is never
+ * skipped (a person with two people on one server and one switch off loses visits from both).
+ */
+async function authorPairings(
+  c: Client,
+  author: Extract<ChangeAuthor, { kind: "remote" }>,
+  toUserId: string
+): Promise<string[]> {
+  if (author.pairingId) {
+    const own = await c.remoteShareAccount.findFirst({
+      where: { id: author.pairingId, userId: toUserId },
+      select: { id: true },
+    });
+    if (own) return [own.id];
+  }
+  // A name is no identity (it can be changed to another person's): every pairing there counts.
+  const atOrigin = await c.remoteShareAccount.findMany({
+    where: { userId: toUserId, origin: author.origin },
     select: { id: true },
   });
-  for (const p of pairings) if (await remotePairOff(c, toUserId, p.id, sw)) return false;
-  return true;
+  return atOrigin.map((p) => p.id);
 }
 
 /** Whether an entry of `entity` held by `fromUserId` may go to the pairing `remoteAccountId`. */

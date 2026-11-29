@@ -7,6 +7,7 @@ import { propagateWrite, shareSnapshot } from "../../services/sharing/propagate"
 import { resyncLinkedTrip } from "../../services/sharing/resyncMissing";
 import { resolveDuplicate } from "../../services/sharing/duplicateNotice";
 import { betterNote, settlePlan } from "../../services/sharing/linkResolve";
+import { withoutEntity } from "../../services/sharing/federation/outbox";
 import { setShareChangesMode } from "../../services/sharing/pending/mode";
 import { shareTrip } from "../../services/sharing/shareTrip";
 import {
@@ -275,6 +276,17 @@ describe("sharing — place visits, entry notes and the per-person switches", ()
     await resolveDuplicate(ben.id, notice.id, "link");
     const linked = await prisma.flight.findUniqueOrThrow({ where: { id: bens.id } });
     expect(linked.status).not.toBe("cancelled");
+  });
+});
+
+describe("the wire to a server from before place visits", () => {
+  it("drops an entry-create of a place visit and the visits of an entries list", () => {
+    expect(withoutEntity({ entry: { entity: "placeVisit", shareKey: "k" } }, "placeVisit")).toBe(
+      null
+    );
+    expect(
+      withoutEntity({ entries: [{ entity: "placeVisit" }, { entity: "flight" }] }, "placeVisit")
+    ).toEqual({ entries: [{ entity: "flight" }] });
   });
 });
 

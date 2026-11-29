@@ -151,3 +151,53 @@ it("a place visit stays on its server when the receiver switched places off for 
   while ((await a.outbox.runDeliveries()).sent > 0);
   expect(await b.prisma.placeVisit.count({ where: { userId: ben, tripId: benTrip } })).toBe(0);
 });
+
+it("a place visit queued before the sender switched places off does not leave its server", async () => {
+  const anna = await user(a, "Anna");
+  const ben = await user(b, "Ben");
+  const remote = await pairAcross(a, anna, b, ben);
+  const shared = await a.prisma.trip.create({ data: { userId: anna, name: "Braga" } });
+  const benTrip = await offerAndAccept(a, anna, shared.id, remote.id, b, ben);
+  const place = await a.prisma.place.create({
+    data: { userId: anna, name: "Bom Jesus", category: "sight", lat: 41.5546, lon: -8.3772 },
+  });
+  const visit = await a.prisma.placeVisit.create({
+    data: { userId: anna, placeId: place.id, tripId: shared.id },
+  });
+  await a.propagate.propagateWrite(a.prisma, anna, "placeVisit", visit.id);
+  // Switched off while the message waits in the outbox (an outage, say).
+  await a.prisma.shareTypePref.create({
+    data: { userId: anna, remoteAccountId: remote.id, places: false },
+  });
+  while ((await a.outbox.runDeliveries()).sent > 0);
+  expect(await b.prisma.placeVisit.count({ where: { userId: ben, tripId: benTrip } })).toBe(0);
+});
+
+it("a change to a place visit is not written once the receiver switched places off", async () => {
+  const anna = await user(a, "Anna");
+  const ben = await user(b, "Ben");
+  const remote = await pairAcross(a, anna, b, ben);
+  const shared = await a.prisma.trip.create({ data: { userId: anna, name: "Évora" } });
+  const benTrip = await offerAndAccept(a, anna, shared.id, remote.id, b, ben);
+  const place = await a.prisma.place.create({
+    data: { userId: anna, name: "Capela dos Ossos", category: "sight", lat: 38.5687, lon: -7.9087 },
+  });
+  const visit = await a.prisma.placeVisit.create({
+    data: { userId: anna, placeId: place.id, tripId: shared.id, notes: "first" },
+  });
+  await a.propagate.propagateWrite(a.prisma, anna, "placeVisit", visit.id);
+  while ((await a.outbox.runDeliveries()).sent > 0);
+  const copy = await b.prisma.placeVisit.findFirstOrThrow({
+    where: { userId: ben, tripId: benTrip },
+  });
+  const pairing = await b.prisma.remoteShareAccount.findFirstOrThrow({ where: { userId: ben } });
+  await b.prisma.shareTypePref.create({
+    data: { userId: ben, remoteAccountId: pairing.id, places: false },
+  });
+  const before = await a.propagate.shareSnapshot(a.prisma, "placeVisit", visit.id);
+  await a.prisma.placeVisit.update({ where: { id: visit.id }, data: { notes: "second" } });
+  await a.propagate.propagateWrite(a.prisma, anna, "placeVisit", visit.id, before);
+  while ((await a.outbox.runDeliveries()).sent > 0);
+  const after = await b.prisma.placeVisit.findUniqueOrThrow({ where: { id: copy.id } });
+  expect(after.notes).toBe("first");
+});

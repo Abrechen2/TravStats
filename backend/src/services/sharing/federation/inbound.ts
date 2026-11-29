@@ -190,6 +190,8 @@ async function applyFactUpdate(
 ): Promise<AckConflict[]> {
   const { entity, shareKey } = message;
   const adapter = ADAPTERS[entity];
+  // A type the recipient switched off for this person ("Orte teilen"): nothing is written.
+  if (!(await typeAllowed(tx, entity, s.author, s.recipient.userId))) return [];
   // Their copy is gone (deleted, or moved out): nothing to write, nobody to tell.
   const found = await ownCopy(tx, s, entity, shareKey);
   if (!found) {

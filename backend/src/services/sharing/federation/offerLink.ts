@@ -1,3 +1,4 @@
+import { typeAllowedToRemote } from "../typePrefs";
 import { createHash } from "crypto";
 
 import { prisma, type DbTransaction } from "../../../db";
@@ -106,7 +107,14 @@ export async function serveOfferPreview(
     if (!trip) return NOT_OFFERED;
     // Read only: the offer keyed the entries already (`buildOfferBody`).
     const read = await wireEntriesOf(tx, member.remote.userId, trip.id, { assign: false });
-    const readable = visits ? read : read.filter((e) => e.entity !== "placeVisit");
+    const readable: WireEntry[] = [];
+    for (const e of read)
+      if (
+        (visits || e.entity !== "placeVisit") &&
+        // A type switched off for this pairing ("Orte teilen") is not shown either.
+        (await typeAllowedToRemote(tx, e.entity, member.remote.userId, member.remoteId))
+      )
+        readable.push(e);
     const entries = notes ? readable : readable.map(withoutNotes);
     const where = { origin, groupId: group.id, entries: entries.length };
     if (entries.length > MAX_ENTRIES_PER_TRIP)
