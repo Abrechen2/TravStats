@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.55.** No new migration.
+
+### Fixed
+
+- **The background computation of time-at-places no longer slows the server.** Deriving stays from dense track points took quadratic time and blocked requests for seconds; it is now linear, reads points in pages and pauses between slices, backing off when the server is busy.
+- **Test and development instances never send usage statistics.** Only a production build whose admin consented reports; the public count now only includes installs seen on at least two days.
+
 **Upgrading to 2.8.0-rc.54.** No new migration. After the update the server builds time-at-places in the background on its own; the page shows its progress until it is done.
 
 ### Changed
