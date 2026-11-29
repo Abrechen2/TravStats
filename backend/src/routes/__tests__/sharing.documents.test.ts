@@ -33,6 +33,7 @@ describe("sharing — documents in linked trips", () => {
   });
   afterEach(() => {
     delete process.env.SHARE_DOCUMENT_QUOTA_MB;
+    delete process.env.SHARE_DOCUMENT_DAILY_MB;
   });
   afterAll(async () => {
     await wipeShareTestAccounts();
@@ -114,6 +115,44 @@ describe("sharing — documents in linked trips", () => {
     });
     expect(await prisma.document.count({ where: { userId: ben.id } })).toBe(0);
     expect((await bensPending())?.changes).toHaveLength(1);
+  });
+});
+
+describe("sharing — concurrent document confirmations share one budget", () => {
+  jest.setTimeout(60_000);
+  afterAll(() => {
+    delete process.env.SHARE_DOCUMENT_DAILY_MB;
+  });
+
+  it("lets one of two confirmations that exceed the daily budget together pass and refuses the other", async () => {
+    await wipeShareTestAccounts();
+    const anna = await makeAccount("anna-budget");
+    const ben = await makeAccount("ben-budget");
+    const pair = await sharedPair(anna, ben);
+    const file = (n: string) => Buffer.from(`%PDF-1.4\n% ${n} ${randomUUID()}\n%%EOF\n`);
+    const one = file("one");
+    for (const bytes of [one, file("two")])
+      await createDocument({
+        userId: anna.id,
+        buffer: bytes,
+        originalName: "Beleg.pdf",
+        declaredMime: "application/pdf",
+        entry: { type: "flight", id: pair.full.flight.id },
+      });
+    // Room for one file a day, not for two.
+    process.env.SHARE_DOCUMENT_DAILY_MB = String((one.length * 1.5) / (1024 * 1024));
+    const item = await prisma.sharePendingItem.findFirstOrThrow({
+      where: { userId: ben.id, handledAt: null },
+      include: { changes: { where: { entityType: "document" } } },
+    });
+    expect(item.changes).toHaveLength(2);
+    const results = await Promise.allSettled(
+      item.changes.map((ch) => decidePending(ben.id, item.id, "apply", [ch.id]))
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const refused = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toMatchObject({ code: "SHARE_DOCUMENT_BUDGET" });
+    expect(await prisma.document.count({ where: { userId: ben.id } })).toBe(1);
   });
 });
 

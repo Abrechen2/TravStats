@@ -15,7 +15,7 @@ import { mayReach } from "../federation/roster";
 import { ownCopyOf, readUpdate } from "./changes";
 import { closeIfEmpty, pendingSource } from "./record";
 import { pendingItemView, type PendingItemView } from "./view";
-import { prepareDocuments, settleStaged } from "../documents/transfer";
+import { oneAtATime, prepareDocuments, settleStaged } from "../documents/transfer";
 
 /**
  * Confirming or refusing held changes (owner, 2026-11-28). A confirmed change is written onto the
@@ -219,15 +219,19 @@ export async function decidePending(
   how: Decision,
   changeIds?: readonly string[]
 ): Promise<PendingDecisionResult> {
-  const staged = how === "apply" ? await prepareDocuments(userId, itemId, changeIds) : [];
-  let committed = false;
-  try {
-    const result = await decideInTransaction(userId, itemId, how, changeIds);
-    committed = true;
-    return result;
-  } finally {
-    await settleStaged(userId, staged, committed);
-  }
+  if (how !== "apply") return decideInTransaction(userId, itemId, how, changeIds);
+  // Held from the budget check to the commit: a second confirmation sees this one's bytes.
+  return oneAtATime(userId, async () => {
+    const staged = await prepareDocuments(userId, itemId, changeIds);
+    let committed = false;
+    try {
+      const result = await decideInTransaction(userId, itemId, how, changeIds);
+      committed = true;
+      return result;
+    } finally {
+      await settleStaged(userId, staged, committed);
+    }
+  });
 }
 
 async function decideInTransaction(

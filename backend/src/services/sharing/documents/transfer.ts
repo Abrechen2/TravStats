@@ -14,7 +14,7 @@ import { SHARE_DOC_TRANSPORT, messageHeader } from "../federation/transport";
 import { acceptedParties } from "../members";
 import { pendingSource } from "../pending/record";
 import { typeAllowed } from "../typePrefs";
-import { DAILY_BYTES, MESSAGE_BYTES, documentQuotaBytes } from "./limits";
+import { MESSAGE_BYTES, dailyBytes, documentQuotaBytes } from "./limits";
 import {
   dropStaged,
   isStaged,
@@ -36,7 +36,7 @@ import {
  *   anything a message named. The consent and the documents switch are checked here at that moment,
  *   and the other server checks its side before it answers.
  * - Bounded: each file by its format's limit, one confirmation by `MESSAGE_BYTES`, a day by
- *   `DAILY_BYTES`, the person's storage by the quota — checked before anything is fetched.
+ *   `dailyBytes()`, the person's storage by the quota — checked before anything is fetched.
  */
 
 type Facts = Pick<Prisma.DocumentGetPayload<object>, DocumentFactField>;
@@ -86,9 +86,12 @@ async function copyLocal(userId: string, senderId: string, facts: Facts): Promis
   await verifyAndStage(userId, facts as StagedFacts, bytes);
 }
 
-/** One preparation per account at a time, so two confirmations cannot both pass one budget. */
+/**
+ * One document confirmation per account at a time — prepare, transaction and settle — so two
+ * confirmations cannot both pass one budget before either commits (security review 2026-11-29).
+ */
 const preparing = new Map<string, Promise<unknown>>();
-async function oneAtATime<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+export async function oneAtATime<T>(userId: string, fn: () => Promise<T>): Promise<T> {
   const before = preparing.get(userId) ?? Promise.resolve();
   const run = before.catch(() => undefined).then(fn);
   const settled = run.catch(() => undefined);
@@ -108,7 +111,7 @@ async function assertBudgets(userId: string, adding: number): Promise<void> {
     where: { userId, source: "shared", createdAt: { gte: since } },
     _sum: { sizeBytes: true },
   });
-  if ((today._sum.sizeBytes ?? 0) + adding > DAILY_BYTES)
+  if ((today._sum.sizeBytes ?? 0) + adding > dailyBytes())
     throw refuse("SHARE_DOCUMENT_BUDGET", 429, "Daily document transfer budget reached");
   const quota = documentQuotaBytes();
   if (quota === null) return;
@@ -216,7 +219,7 @@ export async function prepareDocuments(
     if (!(await heldByPerson(userId, facts.sha256))) todo.push({ shareKey: row.entityKey, facts });
   }
   if (todo.length === 0 || !author) return [];
-  return oneAtATime(userId, async () => {
+  {
     await assertBudgets(
       userId,
       todo.reduce((n, t) => n + t.facts.sizeBytes, 0)
@@ -233,7 +236,7 @@ export async function prepareDocuments(
       throw error;
     }
     return staged;
-  });
+  }
 }
 
 /**
