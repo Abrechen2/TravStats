@@ -79,6 +79,17 @@ function byMonth(rows: readonly DayRow[]) {
 
 export type Period = { days: string[]; rows: Map<string, DayRow> };
 
+/**
+ * The days of an entry that lie in the period: a stay or trip across the year's
+ * edge is measured on its part inside the year, the only part whose rows were read.
+ */
+function clipToPeriod(p: Period, from: string, until: string): string[] {
+  if (p.days.length === 0) return [];
+  const lo = from > p.days[0] ? from : p.days[0];
+  const hi = until < p.days[p.days.length - 1] ? until : p.days[p.days.length - 1];
+  return lo <= hi ? daysOf(lo, hi) : [];
+}
+
 const inPeriod = (p: Period) => p.days.flatMap((d) => (p.rows.has(d) ? [p.rows.get(d)!] : []));
 
 export function officeFigure(p: Period, hasOffice: boolean, inZone: boolean) {
@@ -143,7 +154,7 @@ export type StayInput = {
 
 export function hotelsFigure(p: Period, stays: readonly StayInput[]) {
   const perStay = stays.map((s) => {
-    const days = daysOf(s.fromDay, s.untilDay);
+    const days = clipToPeriod(p, s.fromDay, s.untilDay);
     const rows = days.flatMap((d) => (p.rows.has(d) ? [p.rows.get(d)!] : []));
     return {
       stayId: s.id,
@@ -234,7 +245,7 @@ export type TripInput = {
 export function tripPrivateFigure(p: Period, trips: readonly TripInput[]) {
   const business = trips.filter((t) => t.category === "business");
   const perTrip = business.map((t) => {
-    const days = daysOf(t.fromDay, t.untilDay);
+    const days = clipToPeriod(p, t.fromDay, t.untilDay);
     const rows = days.flatMap((d) => (p.rows.has(d) ? [p.rows.get(d)!] : []));
     return {
       tripId: t.id,

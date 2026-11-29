@@ -174,6 +174,49 @@ function rowData(body: PlaceBody) {
   };
 }
 
+/**
+ * An update from a client that does not know the time-at-places fields leaves
+ * them out: they keep their stored values instead of being cleared. The
+ * address goes only when the coordinates moved (it would name another spot),
+ * the category only when the old `kind` now contradicts it.
+ */
+export function withStoredFields(body: PlaceBody, stored: FixedPlaceRow): PlaceBody {
+  const storedCategory = categoryOf(stored);
+  const sameSpot = stored.lat === body.lat && stored.lon === body.lon;
+  const category =
+    body.category ??
+    ((storedCategory === "office") === (body.kind === "work") ? storedCategory : undefined);
+  return {
+    ...body,
+    category,
+    categoryLabel:
+      body.categoryLabel !== undefined
+        ? body.categoryLabel
+        : category === "other"
+          ? (stored.categoryLabel ?? null)
+          : null,
+    address: body.address !== undefined ? body.address : sameSpot ? (stored.address ?? null) : null,
+    externalRef:
+      body.externalRef !== undefined
+        ? body.externalRef
+        : sameSpot
+          ? (stored.externalRef ?? null)
+          : null,
+    validFrom:
+      body.validFrom !== undefined
+        ? body.validFrom
+        : stored.validFrom
+          ? fromDbDate(stored.validFrom)
+          : null,
+    validUntil:
+      body.validUntil !== undefined
+        ? body.validUntil
+        : stored.validUntil
+          ? fromDbDate(stored.validUntil)
+          : null,
+  };
+}
+
 async function today(userId: string): Promise<string> {
   const { zone } = await profileZoneOf(userId);
   return localDay(dayAnchorNow(zone), zone);
@@ -219,7 +262,10 @@ export async function updatePlace(
 ): Promise<FixedPlace> {
   const found = await prisma.travTrackFixedPlace.findFirst({ where: { id, userId } });
   if (!found) throw notFound();
-  const row = await prisma.travTrackFixedPlace.update({ where: { id }, data: rowData(body) });
+  const row = await prisma.travTrackFixedPlace.update({
+    where: { id },
+    data: rowData(withStoredFields(body, found)),
+  });
   await invalidateTimeAtPlaces(userId);
   return toFixedPlace(row);
 }

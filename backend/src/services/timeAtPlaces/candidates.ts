@@ -77,6 +77,10 @@ async function stays(userId: string, w: Span) {
   }));
 }
 
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const homeOf = (fold: Awaited<ReturnType<typeof foldContextFor>>) =>
+  fold.places.find((p) => p.id === HOME_ID) ?? null;
+
 const windowCheck = (zone: string | null, window: FixedPlaceWindow | null) =>
   window && zone ? (ms: number) => insideWindow(ms, zone, window) : undefined;
 
@@ -86,19 +90,35 @@ async function fixedPlaces(userId: string, w: Span, day: string): Promise<FixedP
     prisma.travTrackFixedPlace.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
   ]);
   const out: FixedPlaceCandidate[] = [];
-  const home = fold.places.find((p) => p.id === HOME_ID);
-  if (home) {
+  // Home as valid on each day of the read: a move inside a chunk changes it from that day on.
+  type HomeRun = { home: NonNullable<ReturnType<typeof homeOf>>; from: string; until: string };
+  const runs: HomeRun[] = [];
+  for (let d = utcDay(w.fromMs); d <= utcDay(w.untilMs - 1); d = addDays(d, 1)) {
+    const h = d === day ? homeOf(fold) : homeOf(await foldContextFor(userId, w, d));
+    if (!h) continue;
+    const last = runs[runs.length - 1];
+    if (
+      last &&
+      last.home.lat === h.lat &&
+      last.home.lon === h.lon &&
+      addDays(last.until, 1) === d
+    ) {
+      last.until = d;
+    } else runs.push({ home: h, from: d, until: d });
+  }
+  for (const r of runs) {
     out.push({
       id: HOME_ID,
       category: "home",
-      name: home.name,
-      lat: home.lat,
-      lon: home.lon,
-      radiusM: home.radiusM,
-      zone: home.zone,
-      validFrom: null,
-      validUntil: null,
-      inWindow: windowCheck(home.zone, home.window),
+      name: r.home.name,
+      lat: r.home.lat,
+      lon: r.home.lon,
+      radiusM: r.home.radiusM,
+      zone: r.home.zone,
+      // One home for the whole read stays open-ended; several are bounded to their days.
+      validFrom: runs.length > 1 ? r.from : null,
+      validUntil: runs.length > 1 ? r.until : null,
+      inWindow: windowCheck(r.home.zone, r.home.window),
     });
   }
   for (const p of rows.map(toFixedPlace)) {

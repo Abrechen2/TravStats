@@ -268,4 +268,47 @@ describe("time at places — rebuild and statistics", () => {
     expect(s.office.value).toBeNull();
     expect(s.office.reason).toBe("noData");
   });
+
+  it("new points that extend yesterday's stay into today keep today's time (codex P2)", async () => {
+    await rebuildTimeAtPlaces(userId);
+    const more: typeof rows = [];
+    for (let t = at("2026-06-11", "00:00"); t <= at("2026-06-11", "06:00"); t += 5 * MIN) {
+      more.push({ t, ...HOME });
+    }
+    await prisma.travTrackPoint.createMany({
+      data: more.map((r, i) => ({
+        userId,
+        t: new Date(r.t),
+        tS: Math.floor(r.t / 1000),
+        lat: r.lat,
+        lon: r.lon,
+        accuracyM: 10,
+        origin: "companion:phone-1",
+        originRef: `more-${i}`,
+        deviceId: "phone-1",
+      })),
+      skipDuplicates: true,
+    });
+    await prisma.travTrackDirtyDay.update({
+      where: { userId_day: { userId, day: new Date("2026-06-11T00:00:00Z") } },
+      data: { done: 16, version: 2n },
+    });
+    await rebuildTimeAtPlaces(userId);
+    const day = await prisma.timeAtPlaceDay.findUnique({
+      where: { userId_day: { userId, day: new Date("2026-06-11T00:00:00Z") } },
+    });
+    expect((day!.totals as Record<string, number>)["cat:home"]).toBe(6 * 60 * MIN);
+  });
+
+  it("a capped read never replaces stored rows with part of them; the day is flagged (codex P1)", async () => {
+    const r = await rebuildTimeAtPlaces(userId, { readCap: 100 });
+    expect(r.truncated).toBe(true);
+    const state = await prisma.timeAtPlaceState.findUnique({ where: { userId } });
+    expect(state?.lastErrorKind).toBe("read");
+    // An idle run afterwards does not clear the warning.
+    await rebuildTimeAtPlaces(userId, { readCap: 100 });
+    expect((await prisma.timeAtPlaceState.findUnique({ where: { userId } }))?.lastErrorKind).toBe(
+      "read"
+    );
+  });
 });

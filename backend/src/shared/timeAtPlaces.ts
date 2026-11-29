@@ -326,10 +326,9 @@ const overlapMs = (a: Span, b: Span) =>
 function nearest<T>(items: Array<{ item: T; d: number; key: string }>) {
   if (items.length === 0) return null;
   const sorted = [...items].sort((a, b) => a.d - b.d);
-  const conflict =
-    sorted.length > 1 &&
-    sorted[1].key !== sorted[0].key &&
-    sorted[1].d - sorted[0].d < CONFLICT_MARGIN_M;
+  // The runner-up is the nearest candidate with ANOTHER key: a second visit of one place hides nothing.
+  const rival = sorted.find((x) => x.key !== sorted[0].key);
+  const conflict = !!rival && rival.d - sorted[0].d < CONFLICT_MARGIN_M;
   return { item: sorted[0].item, d: sorted[0].d, conflict };
 }
 
@@ -388,12 +387,14 @@ function winnerOf(session: DerivedSession, c: Candidates): Winner {
   const visit = nearest(visits);
   const stay = nearest(stays);
   // Visits and stays share one tier; the nearer one wins, an equally near different one conflicts.
+  // One tier: a visit and a stay equally near are equally plausible, so neither wins.
+  const crossTie = !!visit && !!stay && Math.abs(visit.d - stay.d) < CONFLICT_MARGIN_M;
   if (visit && (!stay || visit.d <= stay.d)) {
     const v = visit.item;
     const samePlace = visits.filter((x) => x.item.placeId === v.placeId).map((x) => x.item);
     return {
       ...empty("visit"),
-      conflict: visit.conflict,
+      conflict: visit.conflict || crossTie,
       label: v.name,
       category: "place",
       visitId: v.id,
@@ -409,7 +410,7 @@ function winnerOf(session: DerivedSession, c: Candidates): Winner {
     const s = stay.item;
     return {
       ...empty("lodging"),
-      conflict: stay.conflict,
+      conflict: stay.conflict || crossTie,
       label: s.name,
       category: "lodging",
       stayId: s.stayId,

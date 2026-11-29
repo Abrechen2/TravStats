@@ -112,7 +112,30 @@ const toCounted = (r: {
 
 const json = (v: unknown) => v as unknown as Prisma.InputJsonValue;
 
-async function rebuildChunk(userId: string, chunk: Pending[], profileZone: string) {
+/** The widest a zone's local day reaches past its UTC day: UTC+14 before, UTC-12 after. */
+const LOCAL_EARLY_MS = 14 * 3_600_000;
+const LOCAL_LATE_MS = 12 * 3_600_000;
+
+/** The local days every zone sees wholly inside `read`: their totals can be recomputed from it. */
+export function wholeDaysIn(read: { fromMs: number; untilMs: number }): Set<string> {
+  const out = new Set<string>();
+  const firstDay = new Date(read.fromMs).toISOString().slice(0, 10);
+  for (let d = firstDay; dayStartMs(d) < read.untilMs; d = addDays(d, 1)) {
+    const start = dayStartMs(d) - LOCAL_EARLY_MS;
+    const end = dayStartMs(d) + DAY_MS + LOCAL_LATE_MS;
+    if (start >= read.fromMs && end <= read.untilMs) out.add(d);
+  }
+  return out;
+}
+
+async function rebuildChunk(
+  userId: string,
+  chunk: Pending[],
+  profileZone: string,
+  /** Write even when the read hit its cap (a single day that cannot be split further). */
+  acceptTruncated = false,
+  readCap = READ_CAP
+): Promise<{ sessions: number; truncated: boolean; written: boolean }> {
   const first = chunk[0].day;
   const last = chunk[chunk.length - 1].day;
   let ownFrom = dayStartMs(first);
@@ -125,8 +148,10 @@ async function rebuildChunk(userId: string, chunk: Pending[], profileZone: strin
   });
   if (crossing) ownFrom = crossing.fromAt.getTime();
   const read = { fromMs: ownFrom - CONTEXT_MS, untilMs: ownUntil + CONTEXT_MS };
-  const safe = await readSafeTravTrack(userId, read, READ_CAP);
+  const safe = await readSafeTravTrack(userId, read, readCap);
   const truncated = safe.next !== null;
+  // A capped read must not replace stored rows with part of them: the caller splits the chunk.
+  if (truncated && !acceptTruncated) return { sessions: 0, truncated, written: false };
   const segments: Fix[][] = safe.segments.map((seg) =>
     seg.map(([tMs, lat, lon, accuracyM]) => ({ tMs, lat, lon, accuracyM: accuracyM ?? null }))
   );
@@ -134,6 +159,10 @@ async function rebuildChunk(userId: string, chunk: Pending[], profileZone: strin
     ...safe.deleted,
     ...safe.paused,
   ]);
+  // A session the new points extend from before the chunk into it is re-derived whole, too.
+  for (const s of derived) {
+    if (s.fromMs < ownFrom && s.untilMs > ownFrom && s.fromMs >= read.fromMs) ownFrom = s.fromMs;
+  }
   const candidates = await loadCandidates(userId, read, localDay(new Date(ownFrom), profileZone));
   const own = derived
     .filter((s) => s.fromMs >= ownFrom && s.fromMs < ownUntil)
@@ -171,9 +200,8 @@ async function rebuildChunk(userId: string, chunk: Pending[], profileZone: strin
       };
     });
 
-  // Local days [first - 1, last + 1] lie wholly inside the read in every zone.
-  const wanted = new Set<string>();
-  for (let d = addDays(first, -1); d <= addDays(last, 1); d = addDays(d, 1)) wanted.add(d);
+  // Totals are rewritten for every local day the read holds whole.
+  const wanted = wholeDaysIn(read);
   const coverage = measuredPieces(safe.segments.map((seg) => seg.map(([tMs]) => ({ tMs }))));
 
   await prisma.$transaction(async (tx) => {
@@ -207,7 +235,7 @@ async function rebuildChunk(userId: string, chunk: Pending[], profileZone: strin
          WHERE user_id = ${userId} AND day = ${p.day}::date AND version = ${p.version}`;
     }
   });
-  return { sessions: own.length, truncated };
+  return { sessions: own.length, truncated, written: true };
 }
 
 export type RebuildResult = { days: number; sessions: number; truncated: boolean; reset: boolean };
@@ -235,8 +263,9 @@ async function syncState(userId: string): Promise<boolean> {
 
 export async function rebuildTimeAtPlaces(
   userId: string,
-  opts: { maxDays?: number } = {}
+  opts: { maxDays?: number; readCap?: number } = {}
 ): Promise<RebuildResult> {
+  const cap = opts.readCap ?? READ_CAP;
   const reset = await syncState(userId);
   const { zone } = await profileZoneOf(userId);
   const days = await pendingDays(userId, opts.maxDays ?? DAYS_PER_RUN);
@@ -244,14 +273,27 @@ export async function rebuildTimeAtPlaces(
   let truncated = false;
   try {
     for (const chunk of chunksOf(days)) {
-      const r = await rebuildChunk(userId, chunk, zone);
+      let r = await rebuildChunk(userId, chunk, zone, false, cap);
+      if (!r.written) {
+        // Too many fixes for one read: day by day, and a single day that still overflows is
+        // written flagged (`provenance.truncated`, `lastErrorKind: read`) rather than looping forever.
+        for (const day of chunk) {
+          r = await rebuildChunk(userId, [day], zone, true, cap);
+          sessions += r.sessions;
+          truncated ||= r.truncated;
+        }
+        continue;
+      }
       sessions += r.sessions;
       truncated ||= r.truncated;
     }
-    await prisma.timeAtPlaceState.update({
-      where: { userId },
-      data: { lastRunAt: new Date(), lastErrorKind: truncated ? "read" : null },
-    });
+    // Only a run that rebuilt days speaks about the read; an idle run keeps the last verdict.
+    if (days.length > 0) {
+      await prisma.timeAtPlaceState.update({
+        where: { userId },
+        data: { lastRunAt: new Date(), lastErrorKind: truncated ? "read" : null },
+      });
+    }
   } catch (error) {
     await prisma.timeAtPlaceState
       .update({ where: { userId }, data: { lastRunAt: new Date(), lastErrorKind: "database" } })

@@ -193,5 +193,41 @@ describe("TravTrack — fixed places by address", () => {
       const row = await prisma.travTrackDirtyDay.findFirst({ where: { userId } });
       expect(row?.done).toBe(31);
     });
+
+    it("an update from an older client keeps address, category and validity (codex P2)", async () => {
+      const made = await call("post", "/places").send(body).expect(201);
+      const res = await call("put", `/places/${made.body.id}`)
+        .send({
+          name: "Kunde Müller",
+          kind: "custom",
+          lat: 52.52,
+          lon: 13.39,
+          radiusM: 100,
+          window: null,
+        })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        category: "customer",
+        address: "Friedrichstraße 1, Berlin",
+        validFrom: "2026-01-01",
+        validUntil: "2026-12-31",
+        radiusM: 100,
+      });
+    });
+
+    it("moving the coordinates drops the old address, which named another spot", async () => {
+      const made = await call("post", "/places").send(body).expect(201);
+      const res = await call("put", `/places/${made.body.id}`)
+        .send({
+          name: "Kunde Müller",
+          kind: "custom",
+          lat: 52.6,
+          lon: 13.39,
+          radiusM: 100,
+          window: null,
+        })
+        .expect(200);
+      expect(res.body.address).toBeNull();
+    });
   });
 });

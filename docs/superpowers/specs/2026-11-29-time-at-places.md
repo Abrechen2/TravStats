@@ -79,8 +79,9 @@ overlap: each instant is allocated once (`allocateOnce`).
 **Attribution precedence:** explicit user correction (a stop the owner named,
 `travtrack_stop_places`) > a time+space matched place visit or lodging stay >
 fixed-place geofence (radius + min(accuracy, radius), validity dates, window) >
-unnamed stop. Two equally plausible candidates of one tier leave the session
-unresolved (`conflict`).
+unnamed stop. Two equally plausible candidates of one tier — a visit and a stay
+included — leave the session unresolved (`conflict`). Home is resolved per day
+of the read, so a move inside a chunk counts from its day.
 
 **Annotations:** purpose from the winning visit/stay, else the trip's category
 (`purposeFromTripCategory`), else unknown; two disagreeing visits make it
@@ -176,6 +177,11 @@ Tier: TravTrack `held` for reads, `on` for the rebuild; 403
 | C2 | app | read-only "Zeit an Orten" summary | open for Companion |
 
 ## Open
+
+- A fixed place's weekly window and validity dates classify a whole session by
+  its midpoint (window) and start day (validity); a session crossing closing
+  time or the last valid day is not split. Splitting would need sessions that
+  change attribution mid-way (Codex review, P2, left for the owner).
 
 - Travel time in the budget: P1–P4 count dwell sessions; legs between sessions
   enter only the commute figure.

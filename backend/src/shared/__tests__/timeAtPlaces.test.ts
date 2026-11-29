@@ -236,6 +236,20 @@ describe("attribution precedence", () => {
     expect(a.conflict).toBe(true);
   });
 
+  it("a visit and a stay equally near are equally plausible: unresolved (codex P2)", () => {
+    const a = attribute(session, { ...none, visits: [visit], stays: [stay] });
+    expect(a.conflict).toBe(true);
+    expect(a.tier).toBe("unnamed");
+  });
+
+  it("a second visit of the same place does not hide an equally near other place (codex P2)", () => {
+    const a = attribute(session, {
+      ...none,
+      visits: [visit, { ...visit, id: "v2" }, { ...visit, id: "v3", placeId: "p2", name: "Bar" }],
+    });
+    expect(a.conflict).toBe(true);
+  });
+
   it("a trip's category annotates a visit without its own purpose", () => {
     const a = attribute(session, {
       ...none,
