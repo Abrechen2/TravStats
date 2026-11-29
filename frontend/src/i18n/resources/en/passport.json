@@ -122,7 +122,8 @@
     "dismiss": "Dismiss",
     "confirmNote": "Ground contact confirmed from location history",
     "dismissNote": "Dismissed from location history",
-    "actionError": "That could not be saved. Please try again."
+    "actionError": "That could not be saved. Please try again.",
+    "confirmHint": "Confirm = ground contact. For “visited”, add a trip or a place visit."
   },
   "countingRule": "Ground contact includes changes. A visit needs a recorded stay.",
   "overrides": {

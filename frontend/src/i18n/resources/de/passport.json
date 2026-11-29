@@ -122,7 +122,8 @@
     "dismiss": "Verwerfen",
     "confirmNote": "Bodenkontakt im Standortverlauf bestätigt",
     "dismissNote": "Im Standortverlauf verworfen",
-    "actionError": "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal."
+    "actionError": "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal.",
+    "confirmHint": "Bestätigen = Bodenkontakt. Für „besucht“ eine Reise oder einen Ortsbesuch eintragen."
   },
   "countingRule": "Bodenkontakt zählt Umstiege mit. Ein Besuch braucht einen belegten Aufenthalt.",
   "overrides": {

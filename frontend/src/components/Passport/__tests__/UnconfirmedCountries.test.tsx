@@ -46,6 +46,7 @@ describe("UnconfirmedCountries", () => {
     render(
       <UnconfirmedCountries countries={[row("TD", "travtrack")]} locale="de" onReview={onReview} />
     );
+    expect(screen.getByTestId("confirm-hint")).toHaveTextContent("Bestätigen = Bodenkontakt.");
     fireEvent.click(screen.getByRole("button", { name: "Bestätigen" }));
     await waitFor(() => expect(onReview).toHaveBeenCalledWith("TD", "ground", "2026-10-12"));
   });

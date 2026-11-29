@@ -43,6 +43,21 @@ describe("passport-weltbilanz: unconfirmed track countries", () => {
     });
   });
 
+  it("never raises the visited count from a track dwell, however long (owner 2026-11-29)", () => {
+    const days = ["2026-07-01", "2026-07-02", "2026-07-03"];
+    const p = build(
+      [],
+      days.map((d) => track(d, "TD")),
+      {
+        groundContacts: days.map((day) => ({ code: "TD", day, minutes: 1440 })),
+      }
+    );
+    expect(p.summary.visitedCountries).toBe(0);
+    expect(p.summary.groundCountries).toBe(1);
+    expect(p.insights.milestones).toEqual([]);
+    expect(p.countries[0]).toMatchObject({ code: "TD", visited: false, counted: false });
+  });
+
   it("keeps an overflight country (no ground contact) on the review list", () => {
     const p = build([], [track("2026-07-01", "TD")]);
     expect(p.countries).toEqual([]);

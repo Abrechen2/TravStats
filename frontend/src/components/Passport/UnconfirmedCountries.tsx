@@ -75,6 +75,11 @@ export default function UnconfirmedCountries({
             : "passport:unconfirmed.explanationLocation"
         )}
       </p>
+      {onReview && (
+        <p className="text-xs mb-4" style={{ color: token("muted") }} data-testid="confirm-hint">
+          {t("passport:unconfirmed.confirmHint")}
+        </p>
+      )}
       <ul className="space-y-3">
         {countries.map((country) => (
           <li
