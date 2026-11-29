@@ -300,15 +300,17 @@ describe("time at places — rebuild and statistics", () => {
     expect((day!.totals as Record<string, number>)["cat:home"]).toBe(6 * 60 * MIN);
   });
 
-  it("a capped read never replaces stored rows with part of them; the day is flagged (codex P1)", async () => {
+  it("a capped read never replaces stored rows with part of them; the day stays pending (codex P1)", async () => {
+    await rebuildTimeAtPlaces(userId);
+    expect(await prisma.timeAtPlaceSession.count({ where: { userId } })).toBe(7);
+    await prisma.$executeRaw`UPDATE travtrack_dirty_days SET done = 16 WHERE user_id = ${userId}`;
     const r = await rebuildTimeAtPlaces(userId, { readCap: 100 });
     expect(r.truncated).toBe(true);
+    expect(await prisma.timeAtPlaceSession.count({ where: { userId } })).toBe(7);
     const state = await prisma.timeAtPlaceState.findUnique({ where: { userId } });
     expect(state?.lastErrorKind).toBe("read");
-    // An idle run afterwards does not clear the warning.
-    await rebuildTimeAtPlaces(userId, { readCap: 100 });
-    expect((await prisma.timeAtPlaceState.findUnique({ where: { userId } }))?.lastErrorKind).toBe(
-      "read"
-    );
+    const s = await timeAtPlacesStats(userId, 2026);
+    expect(s.freshness.pendingDays).toBeGreaterThan(0);
+    expect(s.freshness.truncated).toBe(true);
   });
 });

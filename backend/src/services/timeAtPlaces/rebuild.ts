@@ -152,6 +152,11 @@ async function rebuildChunk(
   const truncated = safe.next !== null;
   // A capped read must not replace stored rows with part of them: the caller splits the chunk.
   if (truncated && !acceptTruncated) return { sessions: 0, truncated, written: false };
+  // Even one day: if the cap stopped the read before the day's end, nothing of it is replaced
+  // and the day stays pending (the context alone may have filled the cap).
+  if (truncated && safe.next && safe.next.getTime() < ownUntil) {
+    return { sessions: 0, truncated, written: false };
+  }
   const segments: Fix[][] = safe.segments.map((seg) =>
     seg.map(([tMs, lat, lon, accuracyM]) => ({ tMs, lat, lon, accuracyM: accuracyM ?? null }))
   );
@@ -281,6 +286,9 @@ export async function rebuildTimeAtPlaces(
           r = await rebuildChunk(userId, [day], zone, true, cap);
           sessions += r.sessions;
           truncated ||= r.truncated;
+          if (!r.written) {
+            logger.warn({ operation: "time_at_places_day_unreadable", userId, day: day.day });
+          }
         }
         continue;
       }
@@ -289,9 +297,15 @@ export async function rebuildTimeAtPlaces(
     }
     // Only a run that rebuilt days speaks about the read; an idle run keeps the last verdict.
     if (days.length > 0) {
+      // The warning stays while any stored session still rests on a capped read.
+      const flagged = truncated
+        ? 1
+        : await prisma.timeAtPlaceSession.count({
+            where: { userId, provenance: { path: ["truncated"], equals: true } },
+          });
       await prisma.timeAtPlaceState.update({
         where: { userId },
-        data: { lastRunAt: new Date(), lastErrorKind: truncated ? "read" : null },
+        data: { lastRunAt: new Date(), lastErrorKind: flagged > 0 ? "read" : null },
       });
     }
   } catch (error) {

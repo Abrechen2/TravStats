@@ -2,6 +2,7 @@ import { prisma } from "../../db";
 import { PLACE_RADIUS_DEFAULT_M } from "../../schemas/travtrackPlaces";
 import { fromDbDate } from "../../shared/time/localDate";
 import { isValidZone } from "../../shared/time/zonedParts";
+import { zoneOf } from "../../shared/time/zoneOf";
 import {
   addDays,
   localDayStartMs,
@@ -106,6 +107,10 @@ async function fixedPlaces(userId: string, w: Span, day: string): Promise<FixedP
       last.until = d;
     } else runs.push({ home: h, from: d, until: d });
   }
+  const open =
+    runs.length === 1 &&
+    runs[0].from === utcDay(w.fromMs) &&
+    runs[0].until === utcDay(w.untilMs - 1);
   for (const r of runs) {
     out.push({
       id: HOME_ID,
@@ -114,10 +119,11 @@ async function fixedPlaces(userId: string, w: Span, day: string): Promise<FixedP
       lat: r.home.lat,
       lon: r.home.lon,
       radiusM: r.home.radiusM,
-      zone: r.home.zone,
-      // One home for the whole read stays open-ended; several are bounded to their days.
-      validFrom: runs.length > 1 ? r.from : null,
-      validUntil: runs.length > 1 ? r.until : null,
+      // The fold leaves the zone null without a window; validity needs it either way.
+      zone: r.home.zone ?? zoneOf({ lat: r.home.lat, lon: r.home.lon }),
+      // Open-ended only when one home holds every day of the read; otherwise bounded to its days.
+      validFrom: open ? null : r.from,
+      validUntil: open ? null : r.until,
       inWindow: windowCheck(r.home.zone, r.home.window),
     });
   }
