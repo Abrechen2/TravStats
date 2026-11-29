@@ -68,7 +68,7 @@ export function portCallDays(call: { at: Date | null; until?: Date | null }): st
 }
 
 /** The days an evidence input attests — the same reading the fold and `visitSources` make. */
-const evidenceDays = (input: EvidenceInput): readonly string[] =>
+export const evidenceDays = (input: EvidenceInput): readonly string[] =>
   input.days ?? (input.at ? [input.at.toISOString().slice(0, 10)] : []);
 
 /**

@@ -31,7 +31,8 @@ import {
   flightEndZone,
   withDepartureClock,
 } from "./departureClock";
-import { buildPassport } from "./passport";
+import { buildPassport, type PassportExtras } from "./passport";
+import { loadGroundContacts, loadPassportTrips } from "./passportTrackGround";
 import { countableCruiseWhere } from "../../shared/cruiseCounting";
 import { classifyVisit } from "../../shared/placeCounting";
 import { localDay } from "../../shared/time/instant";
@@ -43,7 +44,7 @@ import { loadFerryEnds } from "./ferryEvidence";
 import { loadVisibleDomains } from "../domainVisibility";
 import { applyCountryOverrides } from "./countryOverrides";
 import { listCountryOverrides } from "./countryOverrideStore";
-import { clampPassportToYear, scopeOverrides } from "./passportYear";
+import { clampPassportToYear, dayInYear, scopeOverrides } from "./passportYear";
 
 /**
  * The airport codes a passport-shaped flight row touches, deduplicated.
@@ -296,6 +297,7 @@ export async function loadPassport(
   // One read of the settings row for both the home airports and the home
   // countries (forgejo#383, PERF-27).
   const homePeriods = loadHomePeriods(userId);
+  const tripsRead = loadPassportTrips(userId);
   // prettier-ignore
   const [airportCountries, portCalls, placeVisits, lodgings, homeIatas, countryDays, threshold, roadtripStations, railEnds, busEnds, homeCountries, ferryEnds, overrides] = await Promise.all([
     loadAirportCountries(passportAirportCodes(flights)),
@@ -402,68 +404,84 @@ export async function loadPassport(
     listCountryOverrides(userId),
   ]);
 
-  const automatic = buildPassport(
-    passportFlights,
-    airportCountries,
-    homeIatas,
-    new Date(),
-    portCalls.map((stop) => ({
-      country: stop.port?.country ?? null,
-      at: stop.arrivalTime ?? stop.date,
-      // Only ever used to tell an overnight call from a day in port. A stop
-      // with no departure time stays `visited`, which is what it can prove.
-      until: stop.departureTime,
-    })),
-    // A place's visits, flattened: each visit that HAS HAPPENED is its own
-    // evidence, and a place with none still proves the country through
-    // `visited`.
-    //
-    // The filter is the point. Every visit used to be passed through, so
-    // booking a visit for 2099 at a place already marked visited-but-undated
-    // moved the country's first year to 2099, counted a day of presence in it
-    // and cleared `hasUndatedEvidence` — while the place's own endpoint
-    // correctly reported zero actual visits and one planned (AUD-085). A
-    // place whose visits are ALL still ahead falls back to the undated branch,
-    // because that is exactly what it was before the booking.
-    placeVisits.flatMap((place) => {
-      const happened = place.visits.filter((v) => classifyVisit(v, now) === "visited");
-      return happened.length > 0
-        ? happened.map((v) => ({
-            isoCountryCode: place.isoCountryCode,
-            countryVisitKind: place.countryVisitKind,
-            category: place.category,
-            at: placeVisitAt(v),
-          }))
-        : [
-            {
+  const trackRows = countryDays.map((row) => ({
+    date: row.date.toISOString().slice(0, 10),
+    countryCode: row.countryCode,
+    pointCount: row.pointCount,
+    airportPointCount: row.airportPointCount,
+    partialWindow: row.partialWindow,
+    source: row.source,
+  }));
+  const extras: PassportExtras = { trips: await tripsRead };
+  const build = (): ReturnType<typeof buildPassport> =>
+    buildPassport(
+      passportFlights,
+      airportCountries,
+      homeIatas,
+      new Date(),
+      portCalls.map((stop) => ({
+        country: stop.port?.country ?? null,
+        at: stop.arrivalTime ?? stop.date,
+        // Only ever used to tell an overnight call from a day in port. A stop
+        // with no departure time stays `visited`, which is what it can prove.
+        until: stop.departureTime,
+      })),
+      // A place's visits, flattened: each visit that HAS HAPPENED is its own
+      // evidence, and a place with none still proves the country through
+      // `visited`.
+      //
+      // The filter is the point. Every visit used to be passed through, so
+      // booking a visit for 2099 at a place already marked visited-but-undated
+      // moved the country's first year to 2099, counted a day of presence in it
+      // and cleared `hasUndatedEvidence` — while the place's own endpoint
+      // correctly reported zero actual visits and one planned (AUD-085). A
+      // place whose visits are ALL still ahead falls back to the undated branch,
+      // because that is exactly what it was before the booking.
+      placeVisits.flatMap((place) => {
+        const happened = place.visits.filter((v) => classifyVisit(v, now) === "visited");
+        return happened.length > 0
+          ? happened.map((v) => ({
               isoCountryCode: place.isoCountryCode,
               countryVisitKind: place.countryVisitKind,
               category: place.category,
-              at: null,
-            },
-          ];
-    }),
-    lodgings,
-    threshold,
-    // The stored `date` is midnight UTC — the one clock a GPS fix carries — so
-    // it is read back as a UTC day and never through a local calendar, which
-    // would move a border crossing onto the neighbouring day.
-    countryDays.map((row) => ({
-      date: row.date.toISOString().slice(0, 10),
-      countryCode: row.countryCode,
-      pointCount: row.pointCount,
-      airportPointCount: row.airportPointCount,
-      partialWindow: row.partialWindow,
-      source: row.source,
-    })),
-    roadtripStations,
-    railEnds,
-    profile.zone,
-    busEnds,
-    homeCountries,
-    ferryEnds,
-    year
+              at: placeVisitAt(v),
+            }))
+          : [
+              {
+                isoCountryCode: place.isoCountryCode,
+                countryVisitKind: place.countryVisitKind,
+                category: place.category,
+                at: null,
+              },
+            ];
+      }),
+      lodgings,
+      threshold,
+      // The stored `date` is midnight UTC — the one clock a GPS fix carries — so
+      // it is read back as a UTC day and never through a local calendar, which
+      // would move a border crossing onto the neighbouring day.
+      trackRows,
+      roadtripStations,
+      railEnds,
+      profile.zone,
+      busEnds,
+      homeCountries,
+      ferryEnds,
+      year,
+      extras
+    );
+  let automatic = build();
+  // A track day no record confirms is classified on its own fixes (passport-weltbilanz):
+  // an hour's dwell on the ground confirms the country, an overflight does not.
+  const contacts = await loadGroundContacts(
+    userId,
+    year === undefined ? trackRows : trackRows.filter((r) => dayInYear(r.date, year)),
+    new Set([...automatic.countries.map((c) => c.code), ...overrides.map((o) => o.countryCode.toUpperCase())]) // prettier-ignore
   );
+  if (contacts.length > 0) {
+    extras.groundContacts = contacts;
+    automatic = build();
+  }
   if (year === undefined) {
     return applyCountryOverrides(
       automatic,

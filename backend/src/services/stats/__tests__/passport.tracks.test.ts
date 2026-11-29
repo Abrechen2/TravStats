@@ -68,7 +68,8 @@ describe("location observations stay outside country evidence (forgejo#299)", ()
       lastYear: null,
       hasUndatedEvidence: true,
     });
-    expect(p.unconfirmedCountries).toHaveLength(2);
+    // passport-weltbilanz: a country a record confirms leaves the review list.
+    expect(p.unconfirmedCountries.map((r) => r.code)).toEqual(["EE"]);
   });
 
   it.each([0, 29, 30])(
@@ -91,7 +92,8 @@ describe("location observations stay outside country evidence (forgejo#299)", ()
         kinds: ["flight"],
       });
       expect(p.summary.countriesTotal).toBe(3);
-      expect(p.unconfirmedCountries[0].code).toBe("QA");
+      // The connection already places QA on the ground, so nothing is left to review.
+      expect(p.unconfirmedCountries).toEqual([]);
     }
   );
 
@@ -127,9 +129,6 @@ describe("location observations stay outside country evidence (forgejo#299)", ()
       [day("2020-06-01", "DE"), day("2025-06-01", "DE")]
     );
     expect(p.countries[0]).toMatchObject({ firstYear: 2023, lastYear: 2023, daysPresent: 1 });
-    expect(p.unconfirmedCountries[0]).toMatchObject({
-      firstDate: "2020-06-01",
-      lastDate: "2025-06-01",
-    });
+    expect(p.unconfirmedCountries).toEqual([]);
   });
 });
