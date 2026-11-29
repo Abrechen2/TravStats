@@ -18,7 +18,7 @@ import {
 import { countReceivedOffers } from "../services/sharing/federation/offerInbox";
 import { countConnectionRequests } from "../services/sharing/federation/connections/view";
 import { countPlanInvites } from "../services/sharing/federation/plans/memberServe";
-import { inboxCount, listNotices, markNoticeRead } from "../services/sharing/notices";
+import { inboxCount, listNoticePage, markNoticeRead } from "../services/sharing/notices";
 import { listPendingItems, pendingItemCount } from "../services/sharing/pending/view";
 import { decidePending } from "../services/sharing/pending/decide";
 import {
@@ -447,7 +447,7 @@ router.post(
 router.get(
   "/notices",
   handle(async (req, res) => {
-    res.json({ success: true, data: { notices: await listNotices(req.userId!) } });
+    res.json({ success: true, data: await listNoticePage(req.userId!) });
   })
 );
 

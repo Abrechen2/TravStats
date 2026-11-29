@@ -200,5 +200,7 @@ export async function dismissProvenanceNotice(userId: string, id: string): Promi
 
 /** The inbox badge's number: stored pending rows only — one indexed count, no recomputation. */
 export async function countProvenanceNotices(userId: string): Promise<number> {
+  // The list syncs before it reads; a count that skipped it disagreed with the list (forgejo#441).
+  await syncProvenanceNotices(userId);
   return prisma.provenanceNotice.count({ where: { userId, status: "pending" } });
 }
