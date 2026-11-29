@@ -6,6 +6,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.54.** No new migration. After the update the server builds time-at-places in the background on its own; the page shows its progress until it is done.
+
+### Changed
+
+- **The passport is now a world balance:** countries of 195, continents of 7, airports with transfers and days abroad at the top, filtered by year; a world map coloured by evidence (visited, transfer only, to check); continent bars; milestones instead of stamps (first country outside Europe, 25th country, each new continent, 100th airport, longest trip, farthest point) with a link to the trip; new countries per year and the next milestones; and a "Länder" tab with one card per country.
+- **Nothing waits for a button:** time-at-places is computed after each update and within minutes after an upload or a change of a fixed place.
+- **TravTrack suggestion cards are one short line** with icon, name and time; details sit behind ⓘ.
+
+### Fixed
+
+- **Countries confirmed by a trip, stay or visit no longer appear as unconfirmed track days;** a long stop in a country counts as ground contact (never as a visit), overflights stay to check.
+- **The inbox count matches the list:** undone notices are not counted, and the list reports how many there are in total and unread.
+- **Newsletters in the mail intake are skipped** before parsing; booking confirmations and mail with attachments still go through.
+
+### Added
+
+- **TravPlan:** several plan steps can be applied as one, with one undo.
+
 **Upgrading to 2.8.0-rc.53.** Three new migrations, all additive: time-at-places sessions and day totals, per-person sharing switches with shared place visits, and shared document links. Nothing is deleted.
 
 ### Added
