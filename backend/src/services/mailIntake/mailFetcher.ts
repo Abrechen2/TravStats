@@ -163,7 +163,11 @@ export const imapFetcher: MailFetcher = {
             if (uids.length === 0) return [];
             const rows = await client.fetchAll(
               uidSet(uids),
-              { uid: true, envelope: true, headers: ["list-id"] },
+              {
+                uid: true,
+                envelope: true,
+                headers: ["list-id", "list-unsubscribe", "precedence", "auto-submitted"],
+              },
               { uid: true }
             );
             return rows.map((row) => {
@@ -174,7 +178,7 @@ export const imapFetcher: MailFetcher = {
                 subject: row.envelope?.subject ?? null,
                 date: validDate(row.envelope?.date),
                 messageId: row.envelope?.messageId ?? null,
-                hasListId: !!row.headers && /^list-id:/im.test(row.headers.toString("utf8")),
+                ...bulkFields(row.headers ? row.headers.toString("utf8") : ""),
               };
             });
           },
@@ -267,3 +271,23 @@ export const imapFetcher: MailFetcher = {
     }
   },
 };
+
+/** The mass-mail header fields of a fetched header block (unfolded, values trimmed). */
+export function bulkFields(block: string): {
+  hasListId: boolean;
+  listUnsubscribe: boolean;
+  precedence: string | null;
+  autoSubmitted: string | null;
+} {
+  const unfolded = block.replace(/\r?\n[ \t]+/g, " ");
+  const value = (name: string): string | null => {
+    const match = new RegExp(`^${name}:[ \\t]*(.*)$`, "im").exec(unfolded);
+    return match ? match[1].trim() : null;
+  };
+  return {
+    hasListId: value("list-id") !== null,
+    listUnsubscribe: !!value("list-unsubscribe"),
+    precedence: value("precedence"),
+    autoSubmitted: value("auto-submitted"),
+  };
+}

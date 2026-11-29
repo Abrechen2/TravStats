@@ -5,14 +5,19 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { logger } from "../../lib/logger";
 import { formatDate } from "../../lib/format";
 import { JobLostError, jobErrorCode, waitForJob } from "../../lib/api/jobs";
-import { errorText, scanFailureReason } from "../MailIntake/mailIntakeCopy";
+import { classText, errorText, scanFailureReason } from "../MailIntake/mailIntakeCopy";
+import DismissReasonSelect from "../MailIntake/DismissReasonSelect";
 import {
   mailIntakeApi,
   mailIntakeErrorCode,
   type MailCandidate,
   type MailCandidateList,
+  type MailDismissReason,
   type MailImportResult,
 } from "../../lib/api/mailIntake";
+
+/** How often the list re-reads the durable scan row while a scan runs without a job handle. */
+const DURABLE_POLL_MS = 3000;
 import { Card } from "../ui/Card";
 import InlineError from "../ui/InlineError";
 
@@ -58,6 +63,16 @@ export default function MailboxScanSection(): JSX.Element | null {
     void load();
   }, [load]);
 
+  // The server row is the record (owner, 2026-11-29: a restart lost the job handle). While it
+  // says running and this page holds no job of its own — after a reload, or after the server
+  // resumed the scan by itself — the list follows the row.
+  const followRow = !busy && list?.scan?.status === "running";
+  useEffect(() => {
+    if (!followRow) return undefined;
+    const timer = setInterval(() => void load(), DURABLE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [followRow, load]);
+
   const failText = (error: unknown): string => {
     const code =
       error instanceof JobLostError ? "lost" : (jobErrorCode(error) ?? mailIntakeErrorCode(error));
@@ -83,9 +98,16 @@ export default function MailboxScanSection(): JSX.Element | null {
       const text = done(result);
       if (text) setNotice({ ok: true, text });
     } catch (error) {
-      logger.error("Mailbox scan action failed", error);
-      console.warn("[mailbox scan] action failed", error);
-      setNotice({ ok: false, text: failText(error) });
+      if (error instanceof JobLostError) {
+        // The server restarted: the job handle is gone, the scan is not — the server resumes it
+        // from its cursor and the list follows the durable row.
+        logger.warn("Mailbox scan job lost; following the stored scan", error);
+        setNotice({ ok: true, text: t("mailIntake:scan.resuming") });
+      } else {
+        logger.error("Mailbox scan action failed", error);
+        console.warn("[mailbox scan] action failed", error);
+        setNotice({ ok: false, text: failText(error) });
+      }
     } finally {
       setBusy(false);
       setProgress(null);
@@ -121,11 +143,17 @@ export default function MailboxScanSection(): JSX.Element | null {
         })
     );
 
-  const ignoreIds = async (ids: string[]): Promise<void> => {
+  const ignoreIds = async (ids: string[], reason?: MailDismissReason): Promise<void> => {
     setNotice(null);
     try {
-      await mailIntakeApi.ignoreCandidates(ids);
+      const { learned } = await mailIntakeApi.ignoreCandidates(ids, reason);
       setSelected(new Set());
+      if (learned.length > 0) {
+        setNotice({
+          ok: true,
+          text: t("mailIntake:dismiss.learned", { sender: learned.map((r) => r.value).join(", ") }),
+        });
+      }
     } catch (error) {
       logger.error("Ignoring scan candidates failed", error);
       console.warn("[mailbox scan] ignore failed", error);
@@ -148,7 +176,7 @@ export default function MailboxScanSection(): JSX.Element | null {
   const missing = items.filter((i) => i.matchHint === null);
   const likely = items.filter((i) => i.matchHint !== null);
   const canResume = scan && (scan.status === "cancelled" || scan.status === "interrupted");
-  const running = busy && !!progress && scan?.status === "running";
+  const running = (busy && !!progress && scan?.status === "running") || followRow;
   const toggle = (id: string): void =>
     setSelected((s) => {
       const next = new Set(s);
@@ -188,6 +216,9 @@ export default function MailboxScanSection(): JSX.Element | null {
               : ""}
             {item.from && item.brand ? ` · ${item.from}` : ""}
           </span>
+          {classText(t, item.mailClass) && item.mailClass !== "booking_confirmation" && (
+            <span className="t-caption">{classText(t, item.mailClass)}</span>
+          )}
           {item.matchHint && <span className="t-caption">{t("mailIntake:scan.likelyHint")}</span>}
           {item.status === "failed" && item.reason && (
             <InlineError>
@@ -205,14 +236,11 @@ export default function MailboxScanSection(): JSX.Element | null {
         >
           {t("mailIntake:scan.import")}
         </button>
-        <button
-          type="button"
-          className="btn-secondary"
+        <DismissReasonSelect
+          label={t("mailIntake:scan.ignore")}
           disabled={busy}
-          onClick={() => void ignoreIds([item.id])}
-        >
-          {t("mailIntake:scan.ignore")}
-        </button>
+          onPick={(reason) => void ignoreIds([item.id], reason)}
+        />
       </span>
     </li>
   );
@@ -297,7 +325,11 @@ export default function MailboxScanSection(): JSX.Element | null {
                   candidates: scan.candidates,
                   matched: scan.matched,
                   skipped: scan.skipped,
-                })}`
+                })}${
+                  scan.excluded
+                    ? ` · ${t("mailIntake:scan.excludedCount", { count: scan.excluded })}`
+                    : ""
+                }`
               : ""}
           {ignoredCount > 0
             ? ` · ${t("mailIntake:scan.ignoredCount", { count: ignoredCount })}`
@@ -346,14 +378,11 @@ export default function MailboxScanSection(): JSX.Element | null {
           >
             {t("mailIntake:scan.importSelected", { count: ids.length })}
           </button>
-          <button
-            type="button"
-            className="btn-secondary"
+          <DismissReasonSelect
+            label={t("mailIntake:scan.ignoreSelected", { count: ids.length })}
             disabled={busy || ids.length === 0}
-            onClick={() => void ignoreIds(ids)}
-          >
-            {t("mailIntake:scan.ignoreSelected", { count: ids.length })}
-          </button>
+            onPick={(reason) => void ignoreIds(ids, reason)}
+          />
         </div>
       )}
       {missing.length > 0 && (

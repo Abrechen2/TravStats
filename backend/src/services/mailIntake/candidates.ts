@@ -17,6 +17,9 @@ import { imapFetcher, type MailFetcher, type MailSession } from "./mailFetcher";
 import { processMail } from "./pipeline";
 import { guardedConnection, isServiceOff, reportedKind } from "./runSource";
 import { getScan, type ScanView } from "./mailboxScan";
+import { learnFromDismissal, type DismissReason, type Rule } from "./classify/rules";
+import { profileFor } from "./classify/judge";
+import type { MailClass } from "./classify/cues";
 
 export type CandidateReason = "mail_gone" | "mail_too_large";
 
@@ -28,6 +31,7 @@ export interface CandidateView {
   brand: string | null;
   guessedDomain: string | null;
   matchHint: "likely_present" | null;
+  mailClass: MailClass | null;
   status: "open" | "failed";
   reason: string | null;
 }
@@ -57,18 +61,46 @@ export async function listCandidates(userId: string): Promise<{
       brand: r.brand,
       guessedDomain: r.guessedDomain,
       matchHint: r.matchHint === "likely_present" ? "likely_present" : null,
+      mailClass: r.mailClass as MailClass | null,
       status: r.status === "failed" ? "failed" : "open",
       reason: r.reason,
     })),
   };
 }
 
-export async function ignoreCandidates(userId: string, ids: string[]): Promise<number> {
+/**
+ * Ignores listed mails. With a reason, "Werbung" teaches a narrow rule per sender (exact
+ * address, and for a sender that also books things only this subject stem).
+ */
+export async function ignoreCandidates(
+  userId: string,
+  ids: string[],
+  reason?: DismissReason
+): Promise<{ ignored: number; learned: Rule[] }> {
+  const rows = reason
+    ? await prisma.mailIntakeCandidate.findMany({
+        where: { userId, id: { in: ids }, status: { in: ["open", "failed"] } },
+        select: { fromAddress: true, subject: true, source: true },
+      })
+    : [];
   const { count } = await prisma.mailIntakeCandidate.updateMany({
     where: { userId, id: { in: ids }, status: { in: ["open", "failed"] } },
-    data: { status: "ignored" },
+    data: { status: "ignored", ...(reason ? { reason: `dismissed_${reason}` } : {}) },
   });
-  return count;
+  const learned = new Map<string, Rule>();
+  for (const row of rows) {
+    const rule = await learnFromDismissal(
+      userId,
+      {
+        from: row.fromAddress,
+        subject: row.subject,
+        profile: profileFor(row.fromAddress, row.source),
+      },
+      reason!
+    );
+    if (rule) learned.set(rule.id, rule);
+  }
+  return { ignored: count, learned: [...learned.values()] };
 }
 
 export interface ImportResult {
@@ -81,7 +113,8 @@ export interface ImportResult {
 export async function startImport(
   userId: string,
   ids: string[],
-  fetcher: MailFetcher = imapFetcher
+  fetcher: MailFetcher = imapFetcher,
+  options: { includeExcluded?: boolean } = {}
 ): Promise<JobView> {
   const source = await prisma.mailIntakeSource.findUnique({ where: { userId } });
   if (!source) throw new AppError("No mailbox is set up", 404, "MAIL_SOURCE_NOT_FOUND");
@@ -89,7 +122,12 @@ export async function startImport(
     throw new AppError("Mail intake is switched off for this account", 409, "MAIL_INTAKE_OFF");
   }
   const rows = await prisma.mailIntakeCandidate.findMany({
-    where: { userId, sourceId: source.id, id: { in: ids }, status: { in: ["open", "failed"] } },
+    where: {
+      userId,
+      sourceId: source.id,
+      id: { in: ids },
+      status: { in: options.includeExcluded ? ["open", "failed", "excluded"] : ["open", "failed"] },
+    },
     orderBy: { uid: "asc" },
   });
   if (rows.length === 0) {
@@ -144,7 +182,9 @@ async function importOne(
   if ("tooLarge" in fetched) return fail(row, "mail_too_large");
   const outcome = await processMail(
     { id: source.id, userId: source.userId, kind: source.kind, authservId: source.authservId },
-    { uid: row.uid, uidValidity: session.uidValidity, ...fetched }
+    { uid: row.uid, uidValidity: session.uidValidity, ...fetched },
+    // The user picked exactly this mail: the classifier may not exclude it again.
+    { force: true }
   );
   // From here the mail is the intake's: a parser failure shows in the inbox with its retry.
   await session.markProcessed(row.uid, { keepUnread: source.keepUnread });

@@ -16,6 +16,8 @@ import MailPrefilterSettings, {
   EMPTY_PREFILTER,
   type PrefilterDraft,
 } from "./MailPrefilterSettings";
+import MailSenderRules from "./MailSenderRules";
+import MailExcludedList from "./MailExcludedList";
 
 interface Draft {
   host: string;
@@ -72,6 +74,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
         });
         setPrefs({
           prefilter: next.source.prefilter ?? true,
+          neverNewsletters: next.source.neverNewsletters ?? true,
           keepUnread: next.source.keepUnread ?? null,
           fetchFrom: next.source.fetchFrom ?? "now",
           senderDomains: next.source.senderDomains ?? [],
@@ -113,6 +116,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
         enabled: draft.enabled,
         ...(draft.password ? { password: draft.password } : {}),
         prefilter: prefs.prefilter,
+        neverNewsletters: prefs.neverNewsletters,
         fetchFrom: prefs.fetchFrom,
         senderDomains: prefs.senderDomains,
         removedSenderDomains: prefs.removedSenderDomains,
@@ -267,6 +271,12 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
                 disabled={isDemo || busy}
                 onChange={setPrefs}
               />
+            )}
+            {source && (
+              <>
+                <MailSenderRules disabled={isDemo || busy} />
+                <MailExcludedList disabled={isDemo || busy} />
+              </>
             )}
             <label className="inline-flex items-center gap-2">
               <input

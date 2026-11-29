@@ -49,6 +49,8 @@ export interface SourceView {
   processedCount: number;
   /** Newsletters left unparsed (bulk headers, no booking signal) — counted, never shown as mail. */
   newsletterSkippedCount: number;
+  /** "Nie Newsletter": an advert never becomes a proposal. */
+  neverNewsletters: boolean;
 }
 
 const iso = (date: Date | null): string | null => (date ? date.toISOString() : null);
@@ -86,6 +88,7 @@ export function viewOf(source: SourceRow, newsletterSkippedCount = 0): SourceVie
     skippedCount: source.skippedCount,
     processedCount: source.processedCount,
     newsletterSkippedCount,
+    neverNewsletters: source.neverNewsletters,
   };
 }
 
@@ -126,7 +129,13 @@ export async function forwardingAvailable(): Promise<boolean> {
 /** Mails of one source that were skipped as newsletters. */
 async function newsletterCount(sourceId: string): Promise<number> {
   return prisma.mailIntakeMessage.count({
-    where: { sourceId, status: "skipped", reason: "newsletter" },
+    where: {
+      sourceId,
+      OR: [
+        { status: "skipped", reason: "newsletter" },
+        { status: "excluded", classReason: "newsletter" },
+      ],
+    },
   });
 }
 
@@ -160,6 +169,7 @@ interface SourceInput {
   folder: string;
   enabled?: boolean;
   prefilter?: boolean;
+  neverNewsletters?: boolean;
   keepUnread?: boolean;
   fetchFrom?: FetchFrom;
   senderDomains?: string[];
@@ -224,6 +234,7 @@ export async function saveSource(userId: string | null, input: SourceInput): Pro
     fetchFrom,
     keepUnread,
     ...(input.prefilter !== undefined ? { prefilter: input.prefilter } : {}),
+    ...(input.neverNewsletters !== undefined ? { neverNewsletters: input.neverNewsletters } : {}),
     ...(input.senderDomains
       ? { senderDomains: uniq(input.senderDomains.map(normalizeDomain)) }
       : {}),

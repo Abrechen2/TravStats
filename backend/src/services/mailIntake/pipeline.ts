@@ -19,18 +19,28 @@ import { MAIL_INTAKE_SERVICE_ID, PARSE_TIMEOUT_MS } from "./constants";
 import type { MessageReason } from "./errors";
 import { tokensIn, userIdForToken } from "./addressToken";
 import { readHeaders, type MailHeaders } from "./mailHeaders";
-import { hasBookingSignal, hasBulkHeaders, senderOverrides } from "./newsletter";
+import { judgeMail, type Judgement } from "./classify/judge";
+import { CLASSIFIER_VERSION } from "./classify/classifier";
+import { recordExcludedCandidate } from "./excludedCandidate";
 
 export type MessageStatus =
-  "proposed" | "duplicate" | "nothing" | "rejected" | "failed" | "skipped";
+  "proposed" | "duplicate" | "nothing" | "rejected" | "failed" | "skipped" | "excluded";
 
 export interface SourceRef {
   id: string;
   userId: string | null;
   kind: string;
   authservId?: string | null;
-  /** The user's own booking-sender domains: a mail from one is never taken for a newsletter. */
+  /** The source's booking-sender list: its domains count as transactional senders. */
   senderDomains?: readonly string[];
+  removedSenderDomains?: readonly string[];
+  /** "Nie Newsletter" (default on): a mail classified as an advert is excluded outright. */
+  neverNewsletters?: boolean;
+}
+
+export interface ProcessOptions {
+  /** The user asked for exactly this mail ("Importieren", "doch importieren"): no exclusion. */
+  force?: boolean;
 }
 
 export interface MailInput {
@@ -91,6 +101,7 @@ interface Recorded {
   documentId?: string | null;
   domain?: string | null;
   summary?: Prisma.InputJsonValue;
+  judgement?: Judgement | null;
 }
 
 async function record(
@@ -112,6 +123,14 @@ async function record(
     summary: result.summary ?? Prisma.JsonNull,
     authResult: headers?.dmarc ?? null,
     dismissedAt: null,
+    excludedFrom: null,
+    ...(result.judgement
+      ? {
+          mailClass: result.judgement.classification.mailClass,
+          classReason: result.judgement.decision.reason,
+          classifierVersion: CLASSIFIER_VERSION,
+        }
+      : {}),
   };
   // The key is (source, Message-ID, user): the same forwarded mail reaching two
   // accounts is two mails, and a rejected one that arrives again (the sender has
@@ -167,23 +186,11 @@ function failureReason(error: unknown): MessageReason {
   return /timeout|timed out|abort|etimedout/i.test(text) ? "parser_timeout" : "parse_failed";
 }
 
-function isNewsletter(source: SourceRef, headers: MailHeaders, raw: Buffer): boolean {
-  if (!hasBulkHeaders(headers.message)) return false;
-  if (senderOverrides(headers.from, source.senderDomains ?? [])) return false;
-  try {
-    const extracted = extractEmailFromFile(raw, "mail.eml");
-    // A ticket, voucher or calendar file travels as an attachment: the parser reads it, so a
-    // mail carrying one is never taken for a newsletter.
-    if ((extracted.attachments?.length ?? 0) > 0) return false;
-    return !hasBookingSignal(headers.subject, extracted.text);
-  } catch (error) {
-    // Unreadable body: it goes the normal way, where the failure is recorded and shown.
-    logger.warn({ operation: "mail_intake_newsletter_check_failed", err: error });
-    return false;
-  }
-}
-
-export async function processMail(source: SourceRef, input: MailInput): Promise<MailOutcome> {
+export async function processMail(
+  source: SourceRef,
+  input: MailInput,
+  options: ProcessOptions = {}
+): Promise<MailOutcome> {
   let headers: MailHeaders;
   try {
     headers = readHeaders(input.raw, source.authservId ?? null);
@@ -204,8 +211,10 @@ export async function processMail(source: SourceRef, input: MailInput): Promise<
   });
   // A mail already taken is skipped. A mail that was only REJECTED is judged again:
   // the sender may have been allowed since, and a forward that keeps its Message-ID
-  // must not be silenced by its own earlier rejection.
-  if (seen && (seen.status !== "rejected" || "reason" in verdict)) {
+  // must not be silenced by its own earlier rejection. An EXCLUDED one is read again when the
+  // user asks for exactly it.
+  const again = seen?.status === "rejected" || (seen?.status === "excluded" && options.force);
+  if (seen && (!again || "reason" in verdict)) {
     return { status: "skipped", reason: null };
   }
   if ("reason" in verdict) {
@@ -226,13 +235,30 @@ export async function processMail(source: SourceRef, input: MailInput): Promise<
     });
   }
 
-  // A mass mailing without any booking signal is skipped before it is kept or parsed; it is
-  // counted ("Newsletter übersprungen") and never shown as a proposal or a failure.
-  if (isNewsletter(source, headers, input.raw)) {
-    return record(source, input, headers, messageId, {
-      status: "skipped",
-      reason: "newsletter",
+  // The classifier decides before anything is kept from a private folder: a mail that is not
+  // a booking leaves a header-only row in the excluded list ("doch importieren" downloads it
+  // again), never a stored copy. A forward to the instance mailbox was sent on purpose and is
+  // kept, so "doch importieren" can read it from the document.
+  const judgement = options.force ? null : await judgeMail(source, userId, headers, input.raw);
+  const excluded = judgement?.decision.action === "exclude";
+  if (excluded && source.kind === "imap_folder") {
+    await recordExcludedCandidate({
+      sourceId: source.id,
       userId,
+      uidValidity: input.uidValidity,
+      uid: input.uid,
+      messageId: headers.messageId,
+      receivedAt: headers.sentAt ?? input.internalDate,
+      from: headers.from,
+      subject: headers.subject,
+      mailClass: judgement!.classification.mailClass,
+      reason: judgement!.decision.reason,
+    });
+    return record(source, input, headers, messageId, {
+      status: "excluded",
+      reason: null,
+      userId,
+      judgement,
     });
   }
 
@@ -277,7 +303,33 @@ export async function processMail(source: SourceRef, input: MailInput): Promise<
       documentId,
     });
   }
-  return parseKept(source, input, headers, messageId, userId, documentId);
+  if (excluded) {
+    return record(source, input, headers, messageId, {
+      status: "excluded",
+      userId,
+      documentId,
+      judgement,
+    });
+  }
+  if (judgement?.decision.action === "attach" && judgement.entry) {
+    // Never linked on its own: a linked document reaches shared trips, and a sender can be
+    // forged. The mail waits in the excluded list as an attach suggestion the user confirms;
+    // an authenticated (DMARC pass) booking or allowed sender is marked trusted, nothing more.
+    return record(source, input, headers, messageId, {
+      status: "excluded",
+      userId,
+      documentId,
+      summary: { attachTo: judgement.entry } as unknown as Prisma.InputJsonValue,
+      judgement: {
+        ...judgement,
+        decision: {
+          action: "attach",
+          reason: judgement.trusted ? "attach_trusted" : "attach_suggested",
+        },
+      },
+    });
+  }
+  return parseKept(source, input, headers, messageId, userId, documentId, judgement);
 }
 
 /** Parses the kept mail and records the proposal. Also the retry path. */
@@ -287,7 +339,8 @@ export async function parseKept(
   headers: MailHeaders,
   messageId: string,
   userId: string,
-  documentId: string
+  documentId: string,
+  judgement: Judgement | null = null
 ): Promise<MailOutcome> {
   const outcome = await classifyKept(
     userId,
@@ -295,7 +348,34 @@ export async function parseKept(
     headers.sentAt ?? input.internalDate,
     documentId
   );
-  return record(source, input, headers, messageId, { userId, documentId, ...outcome });
+  // A change or cancellation of a matched booking is an UPDATE proposal: the card names the
+  // entry it belongs to, and nothing new is created from it on its own.
+  const update =
+    judgement?.decision.action === "propose_update" &&
+    judgement.entry &&
+    outcome.status === "proposed"
+      ? {
+          summary: {
+            ...((outcome.summary as Record<string, unknown> | undefined) ?? {}),
+            intent:
+              judgement.classification.mailClass === "booking_cancellation"
+                ? "cancellation"
+                : "change",
+            entry: {
+              type: judgement.entry.type,
+              id: judgement.entry.id,
+              ...(judgement.entry.parentId ? { parentId: judgement.entry.parentId } : {}),
+            },
+          } as Prisma.InputJsonValue,
+        }
+      : {};
+  return record(source, input, headers, messageId, {
+    userId,
+    documentId,
+    ...outcome,
+    ...update,
+    judgement,
+  });
 }
 
 export interface Classified {

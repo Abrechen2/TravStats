@@ -109,7 +109,12 @@
     "failedTitle": "Mail nicht gelesen",
     "nothingTitle": "Nichts erkannt",
     "sourceProblem": "Dein Mail-Ordner konnte nicht gelesen werden:",
-    "openMail": "Mail ansehen"
+    "openMail": "Mail ansehen",
+    "update": {
+      "change": "Änderung einer bestehenden Buchung – im Eintrag übernehmen.",
+      "cancellation": "Stornierung einer bestehenden Buchung – im Eintrag prüfen."
+    },
+    "openEntry": "Eintrag öffnen"
   },
   "reasons": {
     "mail_too_large": "Die Mail ist zu groß (mehr als 2 MB).",
@@ -192,7 +197,9 @@
       "remove": "Entfernen",
       "switchOff": "Ausschalten",
       "switchOn": "Einschalten"
-    }
+    },
+    "neverNewsletters": "Nie Newsletter",
+    "neverNewslettersHelp": "Werbung wird nie zum Vorschlag. Aus: der Parser entscheidet wie früher."
   },
   "scan": {
     "title": "Postfach durchsuchen",
@@ -211,7 +218,7 @@
       "running": "Läuft …",
       "done": "Fertig.",
       "cancelled": "Abgebrochen – du kannst später fortsetzen.",
-      "interrupted": "Unterbrochen (Neustart des Servers) – du kannst fortsetzen.",
+      "interrupted": "Unterbrochen – wird gleich automatisch fortgesetzt.",
       "failed": "Fehlgeschlagen."
     },
     "missingTitle": "Wahrscheinlich fehlend ({{count}})",
@@ -233,8 +240,77 @@
     "errors": {
       "MAIL_SCAN_RUNNING": "Eine Durchsuchung läuft bereits.",
       "MAIL_CANDIDATE_NOT_FOUND": "Diese Mail ist nicht mehr in der Liste.",
-      "lost": "Der Server hat den Auftrag vergessen (Neustart). Lade die Seite neu und setze fort.",
+      "lost": "Der Server wurde neu gestartet; die Durchsuchung läuft von selbst weiter.",
       "unknown": "Unbekannter Fehler."
-    }
+    },
+    "resuming": "Der Server wurde neu gestartet; die Durchsuchung läuft von selbst weiter.",
+    "excludedCount": "{{count}} aussortiert"
+  },
+  "classes": {
+    "booking_confirmation": "Buchungsbestätigung",
+    "booking_change": "Änderung",
+    "booking_cancellation": "Stornierung",
+    "pre_arrival": "Vor der Anreise",
+    "review_request": "Bewertungsanfrage",
+    "loyalty_statement": "Bonusprogramm",
+    "marketing": "Werbung",
+    "account_notice": "Kontohinweis",
+    "other": "Sonstiges"
+  },
+  "exclusion": {
+    "newsletter": "Newsletter",
+    "marketing_signals": "Sieht nach Werbung aus",
+    "review_request": "Bewertungsanfrage, keine Buchung",
+    "pre_arrival": "Hinweis vor der Anreise, keine passende Buchung gefunden",
+    "loyalty": "Bonusprogramm, keine Buchung",
+    "account_notice": "Kontohinweis, keine Buchung",
+    "no_booking_evidence": "Keine Buchungsdaten gefunden",
+    "no_confirmation_intent": "Keine Buchungsbestätigung",
+    "change_unmatched": "Änderung ohne passende Buchung – bitte prüfen",
+    "sender_denied": "Absender gesperrt",
+    "attached": "An Eintrag angehängt",
+    "attach_suggested": "Passt zu einem Eintrag – Absender nicht bestätigt",
+    "attach_trusted": "Passt zu einem Eintrag",
+    "already_present": "Schon erfasst",
+    "restored": "Wiederhergestellt",
+    "unknown": "Aussortiert"
+  },
+  "excluded": {
+    "title": "Aussortierte Mails ({{count}})",
+    "help": "Mails von Buchungsabsendern, die keine Buchung sind.",
+    "empty": "Nichts aussortiert.",
+    "import": "Doch importieren",
+    "block": "Absender sperren",
+    "attach": "An Eintrag anhängen",
+    "imported": "Importiert – der Vorschlag steht im Posteingang.",
+    "blocked": "{{sender}} ist gesperrt.",
+    "attachedDone": "An den Eintrag angehängt.",
+    "loadError": "Aussortierte Mails konnten nicht geladen werden.",
+    "actionError": "Das hat nicht geklappt."
+  },
+  "rules": {
+    "title": "Absender-Regeln",
+    "help": "Erlauben lässt prüfen, macht aber keine Werbung zur Buchung.",
+    "value": "Adresse oder Domain",
+    "placeholder": "z. B. news@reise.de oder reise.de",
+    "effectLabel": "Regel",
+    "effect": {
+      "allow": "Erlauben",
+      "deny": "Sperren"
+    },
+    "add": "Regel hinzufügen",
+    "remove": "Entfernen",
+    "none": "Noch keine Regeln.",
+    "learned": "gelernt",
+    "subjectOnly": "nur Betreff „{{stem}}“",
+    "invalid": "Das ist keine Adresse und keine Domain.",
+    "loadError": "Die Regeln konnten nicht geladen werden.",
+    "actionError": "Das hat nicht geklappt."
+  },
+  "dismiss": {
+    "marketing": "Werbung",
+    "already": "Schon drin",
+    "not_mine": "Nicht meins",
+    "learned": "Gelernt: solche Mails von {{sender}} werden aussortiert (Absender-Regeln)."
   }
 }

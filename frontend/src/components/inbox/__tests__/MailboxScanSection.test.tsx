@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from "@testing-library/rea
 
 import MailboxScanSection from "../MailboxScanSection";
 import { mailIntakeApi, type MailCandidateList } from "../../../lib/api/mailIntake";
-import { waitForJob } from "../../../lib/api/jobs";
+import { JobLostError, waitForJob } from "../../../lib/api/jobs";
 import { scanFailureReason } from "../../MailIntake/mailIntakeCopy";
 
 vi.mock("../../../lib/api/mailIntake", async (importOriginal) => {
@@ -107,17 +107,45 @@ describe("MailboxScanSection (Postfach durchsuchen)", () => {
     expect(await screen.findByText("mailIntake:scan.importResult")).toBeTruthy();
   });
 
-  it("bulk-ignores the selection", async () => {
-    vi.mocked(mailIntakeApi.ignoreCandidates).mockResolvedValue(1);
+  it("bulk-ignores the selection with a reason, and says what a 'Werbung' dismissal learned", async () => {
+    vi.mocked(mailIntakeApi.ignoreCandidates).mockResolvedValue({
+      ignored: 1,
+      learned: [
+        {
+          id: "r1",
+          effect: "deny",
+          scope: "address",
+          value: "keine-antwort@berge-meer.de",
+          subjectStem: "angebote der woche",
+          origin: "learned",
+          reason: "marketing",
+          createdAt: "2026-11-29T10:00:00Z",
+        },
+      ],
+    });
     render(<MailboxScanSection />);
     await screen.findAllByTestId("mail-scan-candidate");
     fireEvent.click(screen.getByText("mailIntake:scan.selectAll"));
-    fireEvent.click(screen.getByText("mailIntake:scan.ignoreSelected"));
+    fireEvent.change(screen.getByLabelText("mailIntake:scan.ignoreSelected"), {
+      target: { value: "marketing" },
+    });
     await waitFor(() =>
-      expect(mailIntakeApi.ignoreCandidates).toHaveBeenCalledWith([
-        "11111111-1111-4111-8111-111111111111",
-      ])
+      expect(mailIntakeApi.ignoreCandidates).toHaveBeenCalledWith(
+        ["11111111-1111-4111-8111-111111111111"],
+        "marketing"
+      )
     );
+    expect(await screen.findByText("mailIntake:dismiss.learned")).toBeTruthy();
+  });
+
+  it("a scan the server resumed after a restart is followed from the stored row, not reported lost", async () => {
+    vi.mocked(mailIntakeApi.startScan).mockResolvedValue("job-9");
+    vi.mocked(waitForJob).mockRejectedValue(new JobLostError());
+    render(<MailboxScanSection />);
+    await screen.findAllByTestId("mail-scan-candidate");
+    fireEvent.click(screen.getAllByText("mailIntake:scan.start").slice(-1)[0]);
+    expect(await screen.findByText("mailIntake:scan.resuming")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("a failed scan start says why, visibly", async () => {

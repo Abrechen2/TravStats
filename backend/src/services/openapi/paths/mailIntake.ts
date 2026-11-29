@@ -21,8 +21,17 @@ import {
   scanBodySchema,
   candidateIdsBodySchema,
   candidateListSchema,
-  ignoredResultSchema,
   jobStartedBareSchema,
+  ignoreBodySchema,
+  ignoredLearnedSchema,
+  dismissBodySchema,
+  learnedResultSchema,
+  ruleBodySchema,
+  ruleListSchema,
+  excludedListSchema,
+  excludedParamsSchema,
+  restoreResultSchema,
+  blockResultSchema,
 } from "../../../schemas/mailIntake";
 import { errorContent } from "./shared";
 
@@ -144,9 +153,10 @@ op(
   "post",
   "/messages/{id}/dismiss",
   "Hide a card",
-  "The mail stays an unfiled document until the sweep.",
-  okSchema,
-  undefined,
+  "The mail stays an unfiled document until the sweep. `reason: marketing` teaches a narrow, " +
+    "reversible deny rule and returns it as `learned`.",
+  learnedResultSchema,
+  dismissBodySchema,
   true
 );
 op(
@@ -263,7 +273,98 @@ op(
   "post",
   "/candidates/ignore",
   "Ignore listed mails",
-  "Remembered: a later scan does not list them again.",
-  ignoredResultSchema,
-  candidateIdsBodySchema
+  "Remembered: a later scan does not list them again. `reason: marketing` teaches a narrow, " +
+    "reversible deny rule (exact address; for a sender that also books, one subject stem only).",
+  ignoredLearnedSchema,
+  ignoreBodySchema
+);
+
+const withParams = (
+  method: "get" | "post" | "delete",
+  path: string,
+  summary: string,
+  description: string,
+  response: import("zod").ZodType,
+  params: import("zod").ZodObject,
+  body?: import("zod").ZodType
+) =>
+  registry.registerPath({
+    method,
+    path: `/mail-intake${path}`,
+    summary,
+    description,
+    tags,
+    request: { params, ...(body ? { body: { content: json(body) } } : {}) },
+    responses: {
+      200: { description: summary, content: json(response) },
+      400: { description: "VALIDATION_FAILED or MAIL_RULE_INVALID", content: errorContent },
+      404: {
+        description: "MAIL_MESSAGE_NOT_FOUND, MAIL_CANDIDATE_NOT_FOUND or MAIL_RULE_NOT_FOUND",
+        content: errorContent,
+      },
+      409: { description: "MAIL_INTAKE_OFF or MAIL_DOCUMENT_GONE", content: errorContent },
+    },
+  });
+
+op(
+  "get",
+  "/excluded",
+  "Mails the classifier kept out of the proposals",
+  "Booking-sender mails classified as newsletter, review request, pre-arrival, loyalty " +
+    "statement, account notice, unmatched change or lacking booking evidence — each with its " +
+    "class and reason. Nothing here is deleted.",
+  excludedListSchema
+);
+withParams(
+  "post",
+  "/excluded/{kind}/{id}/import",
+  "Import an excluded mail anyway",
+  "A header-only mail is downloaded as a job (`jobId`); a kept one returns to its proposal or " +
+    "is read from its original (`status`). The classifier does not exclude it again.",
+  restoreResultSchema,
+  excludedParamsSchema
+);
+op(
+  "post",
+  "/excluded/message/{id}/attach",
+  "Attach a suggested mail to its matched entry",
+  "Pre-arrival and duplicate mails are never linked on their own (a sender can be forged, and " +
+    "a linked document reaches shared trips): the link is written only on this confirmation.",
+  okSchema,
+  undefined,
+  true
+);
+withParams(
+  "post",
+  "/excluded/{kind}/{id}/block",
+  "Block the sender of an excluded mail",
+  "Adds an exact-address deny rule, removable under the sender rules.",
+  blockResultSchema,
+  excludedParamsSchema
+);
+op(
+  "get",
+  "/rules",
+  "The account's sender rules",
+  "Allow lets a sender's mail be inspected, never past the evidence gate. Precedence: exact " +
+    "address with subject stem, exact address, domain; deny beats allow at the same level.",
+  ruleListSchema
+);
+op(
+  "post",
+  "/rules",
+  "Add a sender rule",
+  "`value` is an exact address or a domain (also its subdomains). The opposite rule at the " +
+    "same place is replaced.",
+  blockResultSchema,
+  ruleBodySchema
+);
+op(
+  "delete",
+  "/rules/{id}",
+  "Remove a sender rule",
+  "Learned rules too.",
+  okSchema,
+  undefined,
+  true
 );

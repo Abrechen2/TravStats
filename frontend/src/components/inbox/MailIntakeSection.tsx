@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { entryHref } from "../documents/documentLinkUi";
+import type { DocumentEntryInfo } from "../../lib/api/documents";
 
 import { useTranslation } from "../../hooks/useTranslation";
 import { API_URL, api } from "../../lib/api/client";
 import { logger } from "../../lib/logger";
 import { formatDate } from "../../lib/format";
-import { mailIntakeApi, type MailInbox, type MailInboxItem } from "../../lib/api/mailIntake";
+import {
+  mailIntakeApi,
+  type MailDismissReason,
+  type MailInbox,
+  type MailInboxItem,
+} from "../../lib/api/mailIntake";
+import DismissReasonSelect from "../MailIntake/DismissReasonSelect";
 import { Card } from "../ui/Card";
-import { errorText, minuteOf, reasonText } from "../MailIntake/mailIntakeCopy";
+import { classText, errorText, minuteOf, reasonText } from "../MailIntake/mailIntakeCopy";
 import { openableDomain, type MailIntakeHandoff } from "./mailIntakeHandoff";
 
 /**
@@ -43,6 +51,19 @@ export default function MailIntakeSection(): JSX.Element | null {
       if (done) setNotice(done);
     } catch (error) {
       logger.error("Mail intake action failed", error);
+      setNotice(t("mailIntake:inbox.actionError"));
+    }
+    await load();
+  };
+
+  const dismiss = async (item: MailInboxItem, reason: MailDismissReason): Promise<void> => {
+    setNotice(null);
+    try {
+      const learned = await mailIntakeApi.dismiss(item.id, reason);
+      if (learned) setNotice(t("mailIntake:dismiss.learned", { sender: learned.value }));
+    } catch (error) {
+      logger.error("Mail intake action failed", error);
+      console.warn("[mail intake] dismiss failed", error);
       setNotice(t("mailIntake:inbox.actionError"));
     }
     await load();
@@ -126,7 +147,13 @@ export default function MailIntakeSection(): JSX.Element | null {
                 {item.status === "proposed" && item.found !== null
                   ? ` · ${t("mailIntake:inbox.found", { count: item.found })}`
                   : ""}
+                {classText(t, item.mailClass) ? ` · ${classText(t, item.mailClass)}` : ""}
               </span>
+              {item.intent && item.entry && (
+                <span className="t-caption" data-testid="mail-intake-update">
+                  {t(`mailIntake:inbox.update.${item.intent}`)}
+                </span>
+              )}
               {item.status !== "proposed" && (
                 <span className="t-caption">{reasonText(t, item.reason)}</span>
               )}
@@ -137,23 +164,35 @@ export default function MailIntakeSection(): JSX.Element | null {
               )}
             </span>
             <span className="flex flex-wrap items-center gap-2">
-              {item.status === "proposed" && openableDomain(item.domain) && (
+              {item.intent && item.entry && (
+                // An update of a recorded booking: the import dialog would create a second one,
+                // so the card leads to the entry it changes.
+                <Link
+                  className="btn-primary"
+                  to={entryHref(item.entry as Pick<DocumentEntryInfo, "type" | "id" | "parentId">)}
+                >
+                  {t("mailIntake:inbox.openEntry")}
+                </Link>
+              )}
+              {item.status === "proposed" && !item.intent && openableDomain(item.domain) && (
                 <button type="button" className="btn-primary" onClick={() => void review(item)}>
                   {t("mailIntake:inbox.review")}
                 </button>
               )}
-              {item.status === "proposed" && !openableDomain(item.domain) && item.documentId && (
-                // Package, place, bus and ferry readings have no dialog to take the mail:
-                // show the original so the booking can be entered by hand.
-                <a
-                  href={`${API_URL}/api/v1/documents/${item.documentId}/file?view=text`}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ color: "var(--ts-accent)", textDecoration: "underline" }}
-                >
-                  {t("mailIntake:inbox.openMail")}
-                </a>
-              )}
+              {item.status === "proposed" &&
+                (!openableDomain(item.domain) || !!item.intent) &&
+                item.documentId && (
+                  // Package, place, bus and ferry readings have no dialog to take the mail:
+                  // show the original so the booking can be entered by hand.
+                  <a
+                    href={`${API_URL}/api/v1/documents/${item.documentId}/file?view=text`}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: "var(--ts-accent)", textDecoration: "underline" }}
+                  >
+                    {t("mailIntake:inbox.openMail")}
+                  </a>
+                )}
               {item.reason === "sender_not_allowed" && item.from && (
                 <button
                   type="button"
@@ -177,13 +216,11 @@ export default function MailIntakeSection(): JSX.Element | null {
                   {t("mailIntake:inbox.retry")}
                 </button>
               )}
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => void act(() => mailIntakeApi.dismiss(item.id))}
-              >
-                {t("mailIntake:inbox.dismiss")}
-              </button>
+              <DismissReasonSelect
+                label={t("mailIntake:inbox.dismiss")}
+                disabled={false}
+                onPick={(reason) => void dismiss(item, reason)}
+              />
             </span>
           </li>
         ))}

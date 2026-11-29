@@ -1,7 +1,13 @@
 type TFunction = (key: string, options?: Record<string, unknown>) => string;
 
 import { profileWallClock } from "../../lib/profileInstant";
-import { MAIL_REASONS, MAIL_SOURCE_ERRORS, mailIntakeErrorCode } from "../../lib/api/mailIntake";
+import {
+  MAIL_CLASSES,
+  MAIL_EXCLUSION_REASONS,
+  MAIL_REASONS,
+  MAIL_SOURCE_ERRORS,
+  mailIntakeErrorCode,
+} from "../../lib/api/mailIntake";
 
 /** ISO instant → "2026-11-02 14:05" on the profile clock. */
 export function minuteOf(iso: string): string {
@@ -45,4 +51,18 @@ export function scanFailureReason(t: TFunction, code: string | null): string {
   return t(`mailIntake:scan.errors.${code ?? "unknown"}`, {
     defaultValue: t("mailIntake:scan.errors.unknown"),
   });
+}
+
+/** What the classifier called a mail, in words; null for an unknown or missing class. */
+export function classText(t: TFunction, mailClass: string | null | undefined): string | null {
+  return mailClass && (MAIL_CLASSES as readonly string[]).includes(mailClass)
+    ? t(`mailIntake:classes.${mailClass}`)
+    : null;
+}
+
+/** Why a mail was kept out of the proposals, in words. */
+export function exclusionText(t: TFunction, reason: string | null): string {
+  return reason && (MAIL_EXCLUSION_REASONS as readonly string[]).includes(reason)
+    ? t(`mailIntake:exclusion.${reason}`)
+    : t("mailIntake:exclusion.unknown");
 }
