@@ -7,6 +7,7 @@ import { ingestTokenAuth, type IngestTokenRequest } from "../../middleware/inges
 import { LOCATION_MAX_POINTS } from "../../schemas/travtrack";
 import { travTrackAcceptsBefore } from "../../services/locationProvider/provider";
 import { ingestPoints, type IngestResult } from "../../services/travtrack/ingest";
+import { scheduleVisitRunAfterUpload } from "../../services/travtrack/visits/backgroundRuns";
 import { mapOverland, overlandBodySchema } from "../../services/travtrack/sources/overland";
 import { mapOwnTracks } from "../../services/travtrack/sources/owntracks";
 import type { IngestTokenKind } from "../../services/travtrack/sources/ingestTokens";
@@ -109,6 +110,7 @@ async function ingestAll(
     totals.duplicate += result.duplicate;
     totals.dropped += result.dropped;
   }
+  if (totals.stored > 0) scheduleVisitRunAfterUpload(userId);
   return totals;
 }
 

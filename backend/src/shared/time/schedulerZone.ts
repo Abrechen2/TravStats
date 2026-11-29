@@ -44,6 +44,7 @@ export type SchedulerJob =
   | "travTrackOrphanLinks"
   | "travTrackProjections"
   | "travTrackTrips"
+  | "travTrackVisitsNightly"
   | "webdavSync"
   | "stayFxBackfill"
   | "usageStats"
