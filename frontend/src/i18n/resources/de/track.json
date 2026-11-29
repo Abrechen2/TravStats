@@ -571,6 +571,10 @@
       "list": "Ort einer Liste (Symbol der Liste)",
       "station": "Bahnhof, Haltestelle, Hafen",
       "photo": "Foto",
+      "startHome": "Start: zu Hause",
+      "assumed": "angenommen, nicht aufgezeichnet",
+      "startFinishHome": "Start und Ziel: zu Hause",
+      "finishHome": "Ziel: zu Hause",
       "stop": "Unbekannter Halt"
     }
   },

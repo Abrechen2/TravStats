@@ -571,6 +571,10 @@
       "list": "Place on a list (the list's icon)",
       "station": "Station, stop, port",
       "photo": "Photo",
+      "startHome": "Start: at home",
+      "assumed": "assumed, not recorded",
+      "startFinishHome": "Start and finish: at home",
+      "finishHome": "Finish: at home",
       "stop": "Unknown stop"
     }
   },

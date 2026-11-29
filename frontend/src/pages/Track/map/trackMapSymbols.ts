@@ -62,6 +62,34 @@ export function dayEnds(
   return { start: drawn[0][0], finish: last[last.length - 1] };
 }
 
+/** A day entry that says the user was at home: a home stay, or a silence spent at the home place. */
+export const isHomeEntry = (e: TravTrackDayEntry): boolean =>
+  e.anchor !== null && (e.kind === "home" || (e.kind === "stationary" && e.id === "home"));
+
+/** A home presence this near the first or last drawn fix still counts as the day beginning or ending there. */
+const HOME_EDGE_MS = 60 * 60 * 1000;
+
+/**
+ * Where the day began and ended, from what is known (owner, 2026-11-29): a home entry reaching
+ * the first drawn fix (or ending right before it) means the day started at home, one reaching the
+ * last fix means it ended there. The home position is the entry's own anchor, never a route vertex.
+ */
+export function dayHomeEnds(
+  context: readonly TravTrackDayEntry[],
+  ends: { start: TrackPoint; finish: TrackPoint } | null
+): { start: { lat: number; lon: number } | null; finish: { lat: number; lon: number } | null } {
+  const homes = context.filter(isHomeEntry);
+  if (!ends) return { start: null, finish: null };
+  const at = (e: TravTrackDayEntry) => ({ lat: e.anchor!.lat, lon: e.anchor!.lon });
+  const start = homes.find(
+    (e) => e.fromMs <= ends.start[0] && e.untilMs + HOME_EDGE_MS >= ends.start[0]
+  );
+  const finish = homes.find(
+    (e) => e.untilMs >= ends.finish[0] && e.fromMs - HOME_EDGE_MS <= ends.finish[0]
+  );
+  return { start: start ? at(start) : null, finish: finish ? at(finish) : null };
+}
+
 /** The colours behind each symbol (`theme/trackSymbolColors.ts`). */
 const FILL: Record<Exclude<TrackSymbol, "finish" | "list">, string> = TRACK_SYMBOL_FILL;
 

@@ -26,6 +26,12 @@ export default function TrackSymbolLegend(): JSX.Element {
             <span>{t(`track:map.symbols.${symbol}`)}</span>
           </li>
         ))}
+        {(["startHome", "finishHome"] as const).map((key) => (
+          <li key={key} className="flex items-center gap-2 t-caption">
+            <img src={legendIcon("home")} alt="" width={20} height={20} aria-hidden />
+            <span>{t(`track:map.symbols.${key}`)}</span>
+          </li>
+        ))}
         <li className="flex items-center gap-2 t-caption">
           <span
             aria-hidden

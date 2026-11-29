@@ -38,7 +38,7 @@ import type { SafeSpan, Span } from "./readSafe";
  * Map anchors: the record's own pin, or — for a record without one, a home
  * stretch, a moving stretch — the first privacy-safe vertex of its stretch.
  * A pin inside a privacy circle is not replaced by anything: the entry is
- * listed without an anchor. A trip frames the day and has none.
+ * listed without an anchor — except Home, which is anchored at the home place itself. A trip frames the day and has none.
  */
 
 export type DayContextKind = DomainKey | "trip" | "home" | "suggestion" | "movement" | "stationary";
@@ -178,6 +178,14 @@ async function homeContext(
   read: SafeSpan,
   stops: readonly Stop[]
 ): Promise<DayContextEntry[]> {
+  const { zone } = await profileZoneOf(userId);
+  const fold = await foldContextFor(userId, window, localDay(new Date(window.fromMs), zone));
+  const home = fold.places.find((p) => p.id === HOME_ID);
+  // The house marks the home itself, never a route vertex: a vertex beside a privacy zone sits on
+  // the village street, not at the door. The day view is the owner's own and only the track's
+  // points are hidden by a zone, so the home place's own position is the anchor.
+  const homePin = (fallback: Pin | null): Pin | null =>
+    home ? { lat: home.lat, lon: home.lon } : fallback;
   const out = stops
     .filter((s) => s.place?.source === "fixed" && s.place.placeId === HOME_ID)
     .filter((s) => s.untilMs > s.fromMs)
@@ -186,14 +194,11 @@ async function homeContext(
       id: null,
       label: s.place?.name ?? "",
       href: null,
-      anchor: s.anchor,
+      anchor: homePin(s.anchor),
       unlabelled: false,
       fromMs: s.fromMs,
       untilMs: s.untilMs,
     }));
-  const { zone } = await profileZoneOf(userId);
-  const fold = await foldContextFor(userId, window, localDay(new Date(window.fromMs), zone));
-  const home = fold.places.find((p) => p.id === HOME_ID);
   if (!home) return out;
   const covered = (run: StoredPoint[]) =>
     out.some((e) => e.fromMs <= run[run.length - 1][0] && run[0][0] <= e.untilMs);
@@ -206,7 +211,7 @@ async function homeContext(
           id: null,
           label: home.name,
           href: null,
-          anchor: { lat: run[0][1], lon: run[0][2] },
+          anchor: homePin({ lat: run[0][1], lon: run[0][2] }),
           unlabelled: false,
           fromMs: run[0][0],
           untilMs: run[run.length - 1][0],
