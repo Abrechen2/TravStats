@@ -49,18 +49,12 @@ export default function PendingChangesSection({
   const load = useCallback(async () => {
     try {
       let list = await sharingApi.listPending();
-      // An open item whose every change makes no visible difference has nothing for the person to
-      // decide: close it on the server (apply: nothing a person can see changes) rather than leave
-      // it pending with no controls. A failure keeps it listed in "Erledigt" and is logged.
-      const moot = list.filter((i) => {
-        const { rows, hiddenIds } = pendingRows(i, locale, t);
-        return i.decidedAt === null && rows.length === 0 && hiddenIds.length > 0;
-      });
+      // The SERVER says an item is moot (equal facts, a point under 100 m away). Closing it keeps
+      // the person's own values (reject): this load never applies anything to their entries.
+      const moot = list.filter((i) => i.decidedAt === null && i.moot === true);
       if (moot.length > 0) {
         const closed = await Promise.allSettled(
-          moot.map((i) =>
-            sharingApi.decidePending(i.id, "apply", pendingRows(i, locale, t).hiddenIds)
-          )
+          moot.map((i) => sharingApi.decidePending(i.id, "reject"))
         );
         closed.forEach((r) => {
           if (r.status === "rejected")

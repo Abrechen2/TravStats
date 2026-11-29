@@ -5,6 +5,7 @@ import { groupValue, shortValue, type LinkValue } from "../linkPreview";
 import { remoteActorOf, type RemoteActorView } from "../notices";
 import { PERSON_SELECT, toPerson, type SharePerson } from "../people";
 import { ownCopyOf, readUpdate } from "./changes";
+import { isMootGroup } from "./moot";
 
 /**
  * The pending items as the inbox shows them (owner, 2026-11-28): one per trip and sender —
@@ -34,6 +35,8 @@ export interface PendingChangeView {
   conflict: boolean;
   /** delete: why the entry left the sender's trip. */
   reason: "deleted" | "movedOut" | null;
+  /** update: nothing a person could see (equal facts, or a point under 100 m away); server-judged. */
+  moot: boolean;
 }
 
 export interface PendingItemView {
@@ -47,6 +50,8 @@ export interface PendingItemView {
   decidedAt: string | null;
   applied: number;
   rejected: number;
+  /** Open, and every change moot: the inbox closes it by keeping the reader's own values. */
+  moot: boolean;
   changes: PendingChangeView[];
 }
 
@@ -69,6 +74,7 @@ const base = (row: ChangeRow) => ({
   downgrade: false,
   conflict: false,
   reason: null,
+  moot: false,
 });
 
 async function changeViews(
@@ -101,6 +107,11 @@ async function changeViews(
       exact: { here: shortValue(copy.facts[first]), there: shortValue(read.merged[first]) },
       downgrade: g.downgrade,
       conflict: g.conflict,
+      moot:
+        !g.downgrade &&
+        !g.conflict &&
+        g.group.group.kind !== "line" &&
+        isMootGroup(g.group.group.fields as readonly string[], copy.facts, read.merged),
     };
   });
 }
@@ -146,6 +157,7 @@ async function viewsOf(c: DbTransaction, items: ItemRow[]): Promise<PendingItemV
       decidedAt: item.handledAt?.toISOString() ?? null,
       applied: item.applied,
       rejected: item.rejected,
+      moot: !item.handledAt && changes.length > 0 && changes.every((c) => c.moot),
       changes,
     });
   }
