@@ -89,7 +89,7 @@ router.get(
         throw new AppError("notFound", 404);
       }
 
-      await streamAsset(res, source, assetId.data, size.data, etag);
+      await streamAsset(res, source, assetId.data, size.data, etag, req.headers.range);
     } catch (error) {
       if (error instanceof ImmichError) {
         logger.warn({ message: "immich_proxy_upstream_failure", context: { kind: error.kind } });
@@ -157,7 +157,14 @@ router.get(
         return;
       }
 
-      await streamAsset(res, createPhotoSource("immich", conn), assetId, size.data, etag);
+      await streamAsset(
+        res,
+        createPhotoSource("immich", conn),
+        assetId,
+        size.data,
+        etag,
+        req.headers.range
+      );
     } catch (error) {
       if (error instanceof ImmichError) {
         logger.warn({ message: "immich_proxy_upstream_failure", context: { kind: error.kind } });

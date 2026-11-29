@@ -294,7 +294,8 @@ router.get(
           createPhotoSource(provider, conn),
           photo.immichAssetId,
           size.data,
-          etag
+          etag,
+          req.headers.range
         );
         return;
       }

@@ -210,6 +210,48 @@ describe("place-visit photo suggestions", () => {
     expect(fetchAssetStream).toHaveBeenCalledTimes(1);
   });
 
+  it("answers a Range request with 206 and exactly those bytes, and an unsatisfiable one with 416 (iPad Safari video)", async () => {
+    fetchAssetStream.mockImplementation(async () => ({
+      stream: Readable.from([Buffer.from("immi"), Buffer.from("ch-bytes")]),
+      contentType: "video/mp4",
+      contentLength: 12,
+    }));
+    const base = `/api/v1/places/visits/${visitId}/photo-suggestions/library`;
+    await request(app)
+      .get(`/api/v1/places/visits/${visitId}/photo-suggestions`)
+      .set("Cookie", cookie);
+    const part = await request(app)
+      .get(`${base}/${NEAR_ASSET}/file?size=original`)
+      .set("Cookie", cookie)
+      .set("Range", "bytes=2-5")
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(part.status).toBe(206);
+    expect(part.headers["content-range"]).toBe("bytes 2-5/12");
+    expect(part.headers["accept-ranges"]).toBe("bytes");
+    expect(part.headers["content-length"]).toBe("4");
+    expect(part.headers["cache-control"]).toMatch(/^private/);
+    expect((part.body as Buffer).toString()).toBe("mich");
+
+    const beyond = await request(app)
+      .get(`${base}/${NEAR_ASSET}/file?size=original`)
+      .set("Cookie", cookie)
+      .set("Range", "bytes=50-");
+    expect(beyond.status).toBe(416);
+    expect(beyond.headers["content-range"]).toBe("bytes */12");
+
+    // The grant still decides first: a stranger's Range request is a 404 like any other.
+    const stranger = await request(app)
+      .get(`${base}/${NEAR_ASSET}/file?size=original`)
+      .set("Cookie", strangerCookie)
+      .set("Range", "bytes=0-1");
+    expect(stranger.status).toBe(404);
+  });
+
   it("proves a thumbnail only against a listing already made, never by searching", async () => {
     // A thumbnail request is cheap to repeat; a day search is not, and the
     // connection may be a shared one. Without a listing there is no proof.

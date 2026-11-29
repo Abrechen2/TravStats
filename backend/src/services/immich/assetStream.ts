@@ -8,10 +8,12 @@
  * see the asset; everything after that decision must not differ at all.
  */
 import type { Response } from "express";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import logger from "../../utils/logger";
 import type { PhotoSourceProvider } from "../photoSource/types";
+import { parseByteRange, sliceStream } from "./byteRange";
 
 const CACHE_CONTROL = "private, max-age=86400, immutable";
 
@@ -47,6 +49,11 @@ function isClientAbort(error: unknown): boolean {
   );
 }
 
+function destroyUpstream(stream: NodeJS.ReadableStream | Readable): void {
+  const d = (stream as { destroy?: () => void }).destroy;
+  if (typeof d === "function") d.call(stream);
+}
+
 /**
  * Stream one asset to the response, once the caller's right to it is settled.
  *
@@ -59,7 +66,9 @@ export async function streamAsset(
   source: PhotoSourceProvider,
   assetId: string,
   size: "thumbnail" | "preview" | "original",
-  etag: string
+  etag: string,
+  /** The request's `Range` header: a video plays on iPad Safari only from a 206. */
+  rangeHeader?: string
 ): Promise<void> {
   const upstream =
     size === "original"
@@ -69,9 +78,27 @@ export async function streamAsset(
   res.setHeader("Content-Type", upstream.contentType);
   res.setHeader("Cache-Control", CACHE_CONTROL);
   res.setHeader("ETag", etag);
-  if (upstream.contentLength !== null) {
-    res.setHeader("Content-Length", String(upstream.contentLength));
+  const total = upstream.contentLength;
+  // Ranges need the whole length to name; a body of unknown length is served whole.
+  const range = total !== null ? parseByteRange(rangeHeader, total) : null;
+  if (total !== null) res.setHeader("Accept-Ranges", "bytes");
+  if (range === "unsatisfiable") {
+    destroyUpstream(upstream.stream);
+    res.status(416);
+    res.setHeader("Content-Range", `bytes */${total}`);
+    res.end();
+    return;
   }
+  if (range) {
+    res.status(206);
+    res.setHeader("Content-Range", `bytes ${range.start}-${range.end}/${total}`);
+    res.setHeader("Content-Length", String(range.end - range.start + 1));
+  } else if (total !== null) {
+    res.setHeader("Content-Length", String(total));
+  }
+  const body = range
+    ? Readable.from(sliceStream(upstream.stream as AsyncIterable<Buffer>, range))
+    : upstream.stream;
 
   // `pipeline()` (over a bare `.pipe()`) propagates destruction in both
   // directions: if the client disconnects mid-download, `res` closes and
@@ -81,7 +108,7 @@ export async function streamAsset(
   // comment). It also gives one place to distinguish a routine client abort
   // from a genuine upstream failure.
   try {
-    await pipeline(upstream.stream, res);
+    await pipeline(body, res);
   } catch (pipeError) {
     if (isClientAbort(pipeError)) return;
 

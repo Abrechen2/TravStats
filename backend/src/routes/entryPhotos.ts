@@ -332,7 +332,7 @@ async function sendAsset(
     res.status(409).json({ error: "notConfigured" });
     return;
   }
-  await streamAsset(res, createPhotoSource(provider, conn), assetId, size, etag);
+  await streamAsset(res, createPhotoSource(provider, conn), assetId, size, etag, req.headers.range);
 }
 
 function handleStreamError(error: unknown, res: Response, next: NextFunction): void {
