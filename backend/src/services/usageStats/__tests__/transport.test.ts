@@ -3,6 +3,7 @@ jest.mock("../consent", () => ({
   getStatsBaseUrl: jest.fn(),
   getInstallId: jest.fn(),
 }));
+jest.mock("../blocker", () => ({ usageStatsBlockedReason: jest.fn(() => null) }));
 jest.mock("../payload", () => ({ buildUsagePayload: jest.fn() }));
 
 import { sendPing, sendErasure, usageStatsTick } from "../transport";
@@ -81,5 +82,15 @@ describe("usageStatsTick", () => {
   it("never throws when payload construction blows up", async () => {
     (buildUsagePayload as jest.Mock).mockRejectedValue(new Error("db down"));
     await expect(usageStatsTick()).resolves.toBeUndefined();
+  });
+});
+
+describe("usageStatsTick in a blocked environment", () => {
+  it("sends nothing and mints no install id when the guard blocks, even with consent granted", async () => {
+    const { usageStatsBlockedReason } = jest.requireMock("../blocker");
+    usageStatsBlockedReason.mockReturnValueOnce("test environment");
+    await usageStatsTick();
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(buildUsagePayload).not.toHaveBeenCalled();
   });
 });

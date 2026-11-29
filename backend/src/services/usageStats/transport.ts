@@ -1,4 +1,5 @@
 import logger from "../../utils/logger";
+import { usageStatsBlockedReason } from "./blocker";
 import { getConsent, getStatsBaseUrl } from "./consent";
 import { buildUsagePayload, type UsagePayload } from "./payload";
 
@@ -54,6 +55,11 @@ export async function sendErasure(installId: string, baseUrl: string): Promise<b
  */
 export async function usageStatsTick(): Promise<void> {
   try {
+    const blocked = usageStatsBlockedReason();
+    if (blocked) {
+      logger.debug({ blocked }, "usage-stats: sending disabled");
+      return;
+    }
     if ((await getConsent()) !== "granted") return;
     const baseUrl = getStatsBaseUrl();
     if (!baseUrl) return;
