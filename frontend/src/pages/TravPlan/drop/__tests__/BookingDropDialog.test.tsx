@@ -6,7 +6,8 @@ import type { PlanCtx } from "../../planContext";
 import { routePlan } from "../../route/__tests__/routeFixture";
 import type { PlanBooking } from "../../../../lib/api/travplan";
 
-const mocks = vi.hoisted(() => ({ read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), named: vi.fn() }));
+vi.mock("../../route/nearbyPlaces", () => ({ namedPlace: mocks.named }));
 vi.mock("../readBooking", () => ({ readBooking: mocks.read, MAX_PASTE_CHARS: 1000 }));
 vi.mock("../../../../hooks/useTranslation", () => ({
   useTranslation: () => ({
@@ -35,6 +36,7 @@ const setup = (hint = null) => {
     plan,
     state: plan.state,
     busy: false,
+    days: ["2026-05-01", "2026-05-12"],
     runStep,
     onError: vi.fn(),
   } as unknown as PlanCtx;
@@ -78,6 +80,56 @@ describe("BookingDropDialog", () => {
       collection: "stations",
       value: { id: "c", night: { kind: "booked", bookingId: "new" } },
     });
+  });
+
+  it("creates a booked night for a stay that fits nowhere", async () => {
+    mocks.read.mockResolvedValue({
+      drafts: [draft({ kind: "hotel", day: "2026-05-09", endDay: "2026-05-11", place: "Bergen" })],
+      note: null,
+    });
+    mocks.named.mockResolvedValue({
+      name: "Bergen",
+      lat: 60.39,
+      lon: 5.32,
+      country: "NO",
+      zone: "Europe/Oslo",
+      ref: null,
+    });
+    const runStep = setup();
+    await userEvent.type(screen.getByLabelText("drop.paste"), "hotel mail");
+    await userEvent.click(screen.getByRole("button", { name: "drop.read" }));
+    expect(await screen.findByText("drop.none")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "drop.create" }));
+    await waitFor(() => expect(runStep).toHaveBeenCalledTimes(1));
+    const [step, label] = runStep.mock.calls[0];
+    expect(step.ops[0]).toMatchObject({ collection: "bookings", value: { id: "new" } });
+    expect(step.ops).toContainEqual(
+      expect.objectContaining({
+        collection: "stations",
+        value: expect.objectContaining({
+          title: "Bergen",
+          nights: 2,
+          night: { kind: "booked", bookingId: "new" },
+        }),
+      })
+    );
+    expect(label).toBe("drop.created:Bergen");
+  });
+
+  it("says when the stay's place is unknown or the search failed, and writes nothing", async () => {
+    mocks.read.mockResolvedValue({
+      drafts: [draft({ kind: "hotel", day: "2026-05-09", place: "Nowhere" })],
+      note: null,
+    });
+    mocks.named.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("down"));
+    const runStep = setup();
+    await userEvent.type(screen.getByLabelText("drop.paste"), "hotel mail");
+    await userEvent.click(screen.getByRole("button", { name: "drop.read" }));
+    await userEvent.click(await screen.findByRole("button", { name: "drop.create" }));
+    expect(await screen.findByText("drop.noPlace:Nowhere")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "drop.create" }));
+    expect(await screen.findByText("drop.placeFailed")).toBeInTheDocument();
+    expect(runStep).not.toHaveBeenCalled();
   });
 
   it("says when nothing was read and stays open", async () => {

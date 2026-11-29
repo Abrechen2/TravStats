@@ -877,6 +877,10 @@
     "journey": "{{from}} → {{to}} ({{day}})",
     "attach": "Booking",
     "attachTo": "Add a booking for {{target}}",
-    "undoStale": "The plan has changed since; this can no longer be undone."
+    "undoStale": "The plan has changed since; this can no longer be undone.",
+    "create": "Create new",
+    "created": "Night in {{place}} created",
+    "noPlace": "“{{place}}” was not found. Please add the night by hand.",
+    "placeFailed": "The place search failed."
   }
 }

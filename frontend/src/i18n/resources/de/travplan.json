@@ -877,6 +877,10 @@
     "journey": "{{from}} → {{to}} ({{day}})",
     "attach": "Buchung",
     "attachTo": "Buchung für {{target}} ablegen",
-    "undoStale": "Der Plan wurde inzwischen geändert; Rückgängig ist nicht mehr möglich."
+    "undoStale": "Der Plan wurde inzwischen geändert; Rückgängig ist nicht mehr möglich.",
+    "create": "Neu anlegen",
+    "created": "Übernachtung in {{place}} angelegt",
+    "noPlace": "„{{place}}“ wurde nicht gefunden. Bitte die Übernachtung von Hand anlegen.",
+    "placeFailed": "Die Ortssuche ist fehlgeschlagen."
   }
 }

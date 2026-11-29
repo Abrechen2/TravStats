@@ -67,3 +67,13 @@ export async function resolvePlace(place: PlanPlace, language: "de" | "en"): Pro
     return place;
   }
 }
+
+/**
+ * The place a booking names, through the plan's own place search: its first hit, or null when the
+ * search knows none. A failing search throws, so the caller can say it failed rather than "unknown".
+ */
+export async function namedPlace(name: string, language: "de" | "en"): Promise<PlanPlace | null> {
+  if (!name.trim()) return null;
+  const { places } = await travplanApi.places(name.trim(), language);
+  return places[0]?.place ?? null;
+}

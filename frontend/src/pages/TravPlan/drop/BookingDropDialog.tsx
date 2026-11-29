@@ -10,6 +10,8 @@ import { PlanActions, PlanNotice } from "../planLayout";
 import { PlanCheck } from "../PlanParts";
 import { stationDays } from "../route/routeModel";
 import { assignBooking, keepBooking, updateBooking, type Step } from "./assignBooking";
+import { canCreateNight, createNight } from "./createFromBooking";
+import { namedPlace } from "../route/nearbyPlaces";
 import { matchBooking, targetsFor, type DropTarget } from "./matchBooking";
 import { MAX_PASTE_CHARS, readBooking } from "./readBooking";
 
@@ -49,7 +51,8 @@ export function BookingDropDialog({
   initialFile: File | null;
   onClose: () => void;
 }) {
-  const { t } = useTranslation("travplan"),
+  const { t, i18n } = useTranslation("travplan"),
+    language = i18n?.language?.startsWith("en") ? "en" : "de",
     uid = useId(),
     label = useTargetLabel(ctx),
     { isEnabled } = useEnabledDomains(),
@@ -105,6 +108,31 @@ export function BookingDropDialog({
       setError("");
       setQueue((q) => q?.slice(1) ?? null);
     }
+  }
+  // "Neu anlegen": the stay becomes its own night at the place it names.
+  async function create(b: PlanBooking) {
+    const name = b.place || b.title;
+    setWriting(true);
+    setError("");
+    let place;
+    try {
+      place = await namedPlace(name, language);
+    } catch (cause) {
+      ctx.onError(cause);
+      setError(t("drop.placeFailed"));
+      setWriting(false);
+      return;
+    }
+    setWriting(false);
+    if (!place) {
+      setError(t("drop.noPlace", { place: name }));
+      return;
+    }
+    const lastDay = ctx.days[ctx.days.length - 1] ?? state.endDay ?? b.endDay ?? b.day!;
+    void apply(
+      createNight(state, plan.schedule, b, place, lastDay),
+      t("drop.created", { place: place.name })
+    );
   }
   const take = (b: PlanBooking, target: DropTarget) => {
     const step = assignBooking(state, plan.schedule, b, target);
@@ -261,6 +289,17 @@ export function BookingDropDialog({
                   {t("drop.assign")}
                 </Button>
               )}
+              {(verdict?.kind === "none" || verdict?.kind === "ask") &&
+                !other &&
+                canCreateNight(current) && (
+                  <Button
+                    variant={verdict.kind === "none" ? "primary" : "secondary"}
+                    disabled={busy}
+                    onClick={() => void create(current)}
+                  >
+                    {t("drop.create")}
+                  </Button>
+                )}
               {verdict?.kind === "duplicate" && (
                 <Button
                   variant="primary"

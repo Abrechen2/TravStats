@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ reverse: vi.fn(), places: vi.fn() }));
 vi.mock("../../../../lib/api/geo", () => ({ reversePlaces: mocks.reverse }));
 vi.mock("../../../../lib/api/travplan", () => ({ travplanApi: { places: mocks.places } }));
 
-import { nearbyPlaces, resolvePlace } from "../nearbyPlaces";
+import { namedPlace, nearbyPlaces, resolvePlace } from "../nearbyPlaces";
 
 const cefalu = { name: "Cefalù", lat: 38.04, lon: 14.02, country: "IT", zone: null, ref: null };
 
@@ -67,5 +67,27 @@ describe("resolvePlace", () => {
   it("keeps the place when the search fails", async () => {
     mocks.places.mockRejectedValue(new Error("down"));
     expect(await resolvePlace(cefalu, "de")).toEqual(cefalu);
+  });
+});
+
+describe("namedPlace", () => {
+  it("takes the search's first hit for the name a booking gives", async () => {
+    mocks.places.mockResolvedValue({
+      places: [{ source: "geocoder", visits: null, place: cefalu }],
+      unavailable: [],
+    });
+    expect(await namedPlace(" Cefalù ", "de")).toEqual(cefalu);
+    expect(mocks.places).toHaveBeenCalledWith("Cefalù", "de");
+  });
+
+  it("knows nothing for an empty name and asks nobody", async () => {
+    mocks.places.mockClear();
+    expect(await namedPlace("  ", "de")).toBeNull();
+    expect(mocks.places).not.toHaveBeenCalled();
+  });
+
+  it("lets a failing search fail", async () => {
+    mocks.places.mockRejectedValue(new Error("down"));
+    await expect(namedPlace("Cefalù", "de")).rejects.toThrow("down");
   });
 });
