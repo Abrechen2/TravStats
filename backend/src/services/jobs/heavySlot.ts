@@ -64,7 +64,13 @@ export class HeavySlot {
 
   private release(): void {
     this.holder = null;
-    this.queue.shift()?.wake();
+    const next = this.queue.shift();
+    if (!next) return;
+    // The turn changes hands through the check phase: requests queued behind the previous job
+    // (and their I/O) run before the next job's first synchronous stretch. Held meanwhile, so a
+    // new caller cannot slip past the waiting job.
+    this.holder = { name: next.name, since: this.now() };
+    setImmediate(next.wake);
   }
 
   /**

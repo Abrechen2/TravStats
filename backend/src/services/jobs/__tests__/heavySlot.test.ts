@@ -38,6 +38,23 @@ describe("the heavy-job slot", () => {
     expect(slot.state()).toEqual({ running: null, waiting: [] });
   });
 
+  it("hands the turn over through the event loop: a request queued meanwhile runs first (RC incident 2026-11-29)", async () => {
+    const slot = new HeavySlot();
+    const order: string[] = [];
+    const a = slot.run("timeAtPlaces", async () => {
+      order.push("a:start");
+      await Promise.resolve();
+      // An HTTP request's callback queued while the first job still holds the turn.
+      setImmediate(() => order.push("request"));
+    });
+    const b = slot.run("visits", async () => {
+      order.push("b:start");
+    });
+    await Promise.all([a, b]);
+    expect(order).toEqual(["a:start", "request", "b:start"]);
+    expect(slot.state()).toEqual({ running: null, waiting: [] });
+  });
+
   it("skips a job whose previous run is still going (overlap guard)", async () => {
     const slot = new HeavySlot();
     const hold = deferred();

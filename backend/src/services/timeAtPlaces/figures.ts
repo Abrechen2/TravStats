@@ -73,7 +73,11 @@ const monthOf = (day: string) => day.slice(0, 7);
 
 function byMonth(rows: readonly DayRow[]) {
   const months = new Map<string, DayRow[]>();
-  for (const r of rows) months.set(monthOf(r.day), [...(months.get(monthOf(r.day)) ?? []), r]);
+  for (const r of rows) {
+    const list = months.get(monthOf(r.day));
+    if (list) list.push(r);
+    else months.set(monthOf(r.day), [r]);
+  }
   return [...months.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
 
