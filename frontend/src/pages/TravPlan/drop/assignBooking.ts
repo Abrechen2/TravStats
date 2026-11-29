@@ -37,7 +37,11 @@ function heldPlaceholder(state: PlanState, bookingId: string | null) {
   return state.bookings.find((b) => b.id === bookingId && b.placeholder) ?? null;
 }
 
-/** Writes the booking (into the placeholder when there is one) and returns its id and inverse. */
+/**
+ * Writes the booking (into the placeholder when there is one) and returns its id and inverse. The
+ * plan never deletes a booking (the server refuses it), so a new booking's inverse is to keep it
+ * unlinked; an existing one's inverse is its previous record.
+ */
 function writeBooking(state: PlanState, booking: PlanBooking, holder: string | null) {
   const placeholder = heldPlaceholder(state, holder);
   const value = { ...booking, placeholder: false };
@@ -51,10 +55,11 @@ function writeBooking(state: PlanState, booking: PlanBooking, holder: string | n
       } as PlanOperation,
       undo: upsert("bookings", placeholder),
     };
+  const before = state.bookings.find((b) => b.id === booking.id);
   return {
     id: booking.id,
     op: upsert("bookings", value),
-    undo: { type: "remove", collection: "bookings", id: booking.id } as PlanOperation,
+    undo: upsert("bookings", before ?? { ...value, stageId: null }),
   };
 }
 
@@ -75,6 +80,8 @@ function blocker(
 ): PlanStation | null {
   let day = departs;
   for (const s of state.stations.slice(index + 1)) {
+    // An overnight crossing arrives a day after it leaves.
+    if (state.stages.some((g) => g.toStationId === s.id && g.overnight)) day = addDays(day, 1);
     if (fixed(state, s)) {
       const due = s.pinnedDay ?? stationDays(schedule, s.id).arrive;
       return due && day > due ? s : null;
@@ -102,8 +109,9 @@ function toNight(
   const placed: PlanStation = {
     ...station,
     nights,
-    // The ticket's date wins: a place that would start on another day is pinned to it.
-    pinnedDay: booking.day && booking.day !== arrive ? booking.day : station.pinnedDay,
+    // The ticket's date wins and holds: a booked stay is pinned to its check-in, so a change to
+    // an earlier place never moves it off the dates it is paid for.
+    pinnedDay: booking.day ?? station.pinnedDay,
     night: { kind: "booked", bookingId: written.id },
   };
   return {
@@ -144,23 +152,33 @@ export function assignBooking(
     : toStage(state, booking, target.stageId);
 }
 
-/** A booking the plan already has, read again: its facts are updated, its links kept. */
-export function updateBooking(state: PlanState, twinId: string, booking: PlanBooking): Step {
+/**
+ * A booking the plan already has, read again: its facts are updated, its links kept, and the night
+ * or journey it is on follows its new dates.
+ */
+export function updateBooking(
+  state: PlanState,
+  schedule: RouteSchedule | undefined,
+  twinId: string,
+  booking: PlanBooking
+): Step {
   const twin = state.bookings.find((b) => b.id === twinId)!;
-  const value = {
+  const value: PlanBooking = {
     ...booking,
     id: twin.id,
     stageId: twin.stageId,
     documentIds: [...new Set([...twin.documentIds, ...booking.documentIds])],
   };
+  const night = state.stations.find(
+    (s) => s.night.kind === "booked" && s.night.bookingId === twin.id
+  );
+  if (night) return toNight(state, schedule, value, night.id);
+  const stage = state.stages.find((g) => g.bookingId === twin.id);
+  if (stage) return toStage(state, value, stage.id);
   return { ops: [upsert("bookings", value)], undo: [upsert("bookings", twin)], conflict: null };
 }
 
-/** Keeps a booking in the plan without putting it on a row. */
+/** Keeps a booking without putting it on a row; nothing to take back, bookings stay. */
 export function keepBooking(booking: PlanBooking): Step {
-  return {
-    ops: [upsert("bookings", booking)],
-    undo: [{ type: "remove", collection: "bookings", id: booking.id }],
-    conflict: null,
-  };
+  return { ops: [upsert("bookings", booking)], undo: [], conflict: null };
 }

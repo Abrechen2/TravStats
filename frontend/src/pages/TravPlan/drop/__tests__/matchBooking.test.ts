@@ -72,11 +72,22 @@ describe("matchBooking", () => {
     expect(verdict.kind).toBe("none");
   });
 
-  it("knows a booking it already has by its reference", () => {
-    expect(matchBooking(state, schedule, booking({ reference: " stena-9 " }))).toEqual({
+  it("knows a booking it already has by its reference, day and places", () => {
+    const again = booking({
+      reference: " stena-9 ",
+      day: "2026-05-03",
+      place: "Gothenburg",
+      originPlace: undefined,
+    });
+    expect(matchBooking(state, schedule, again)).toEqual({
       kind: "duplicate",
       bookingId: "bk-booked",
     });
+  });
+
+  it("takes a return leg under the same reference as a booking of its own", () => {
+    const back = booking({ kind: "ferry", reference: "STENA-9", day: "2026-05-07", place: "Kiel" });
+    expect(matchBooking(state, schedule, back).kind).not.toBe("duplicate");
   });
 });
 

@@ -173,6 +173,8 @@ export function usePlan(tripId: string | undefined) {
     mutate,
     runSteps,
     quiet,
+    /** The revision of the plan as last written or read, without waiting for a render. */
+    revision: useCallback(() => planRef.current?.revision ?? null, []),
     message,
   };
 }

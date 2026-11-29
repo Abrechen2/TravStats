@@ -144,9 +144,19 @@ export function matchBooking(
   booking: PlanBooking,
   hint?: DropTarget | null
 ): MatchVerdict {
+  // The same ticket read again, as the server sees it: a return leg shares the reference but
+  // not its day and ports, and is a booking of its own.
   const ref = booking.reference?.trim().toUpperCase();
   const twin =
-    ref && state.bookings.find((b) => !b.placeholder && b.reference?.trim().toUpperCase() === ref);
+    ref &&
+    state.bookings.find(
+      (b) =>
+        !b.placeholder &&
+        b.reference?.trim().toUpperCase() === ref &&
+        b.day === booking.day &&
+        (b.originPlace ?? "") === (booking.originPlace ?? "") &&
+        b.place === booking.place
+    );
   if (twin) return { kind: "duplicate", bookingId: twin.id };
   const matches = targetsFor(state, booking)
     .map((target): Match | null => {

@@ -27,10 +27,13 @@ describe("assignBooking to a journey", () => {
       departTime: "18:30",
       overnight: false,
     });
-    expect(step.undo).toEqual([
-      { type: "upsert", collection: "stages", value: state.stages[0] },
-      { type: "remove", collection: "bookings", id: "new" },
-    ]);
+    // The plan never deletes a booking: taking the step back leaves it kept, unlinked.
+    expect(step.undo[0]).toEqual({ type: "upsert", collection: "stages", value: state.stages[0] });
+    expect(step.undo[1]).toMatchObject({
+      type: "upsert",
+      collection: "bookings",
+      value: { id: "new", stageId: null },
+    });
   });
 
   it("marks an overnight crossing", () => {
@@ -65,7 +68,8 @@ describe("assignBooking to a night", () => {
     expect(value(step.ops[1])).toMatchObject({
       id: "c",
       nights: 2,
-      pinnedDay: null,
+      // Pinned even on the day it would start anyway: a booked stay never moves.
+      pinnedDay: "2026-05-04",
       night: { kind: "booked", bookingId: "new" },
     });
   });
@@ -87,6 +91,19 @@ describe("assignBooking to a night", () => {
     expect(step).toEqual({ ops: [], undo: [], conflict: "Oslo" });
   });
 
+  it("counts the day an overnight crossing takes", () => {
+    const s: PlanState = {
+      ...state,
+      stations: state.stations.map((x) => (x.id === "c" ? { ...x, pinnedDay: "2026-05-05" } : x)),
+      stages: state.stages.map((g) => (g.id === "g2" ? { ...g, overnight: true } : g)),
+    };
+    // Gothenburg two nights from the 3rd leaves on the 5th, the crossing lands on the 6th.
+    const hotel = booking({ kind: "hotel", day: "2026-05-03", endDay: "2026-05-05" });
+    expect(assignBooking(s, schedule, hotel, { kind: "night", stationId: "b" }).conflict).toBe(
+      "Oslo"
+    );
+  });
+
   it("lets flexible places move along", () => {
     const hotel = booking({ kind: "hotel", day: "2026-05-03", endDay: "2026-05-06" });
     expect(
@@ -99,8 +116,14 @@ describe("other steps", () => {
   it("updates a booking read again and keeps its links and documents", () => {
     const again = booking({ amount: 210, documentIds: ["doc-2"] });
     const twin = { ...state.bookings[0], documentIds: ["doc-1"], stageId: "g1" };
-    const s: PlanState = { ...state, bookings: [twin, state.bookings[1]] };
-    const step = updateBooking(s, "bk-booked", again);
+    const s: PlanState = {
+      ...state,
+      stations: state.stations.map((x) =>
+        x.id === "a" ? { ...x, night: { kind: "spontaneous" as const } } : x
+      ),
+      bookings: [twin, state.bookings[1]],
+    };
+    const step = updateBooking(s, schedule, "bk-booked", again);
     expect(value(step.ops[0])).toMatchObject({
       id: "bk-booked",
       amount: 210,
@@ -110,9 +133,22 @@ describe("other steps", () => {
     expect(step.undo).toEqual([{ type: "upsert", collection: "bookings", value: twin }]);
   });
 
-  it("keeps a booking without a row", () => {
-    expect(keepBooking(booking({})).undo).toEqual([
-      { type: "remove", collection: "bookings", id: "new" },
-    ]);
+  it("moves the booked night along when a hotel booking is read again with new dates", () => {
+    const step = updateBooking(
+      state,
+      schedule,
+      "bk-booked",
+      booking({ kind: "hotel", day: "2026-05-01", endDay: "2026-05-02" })
+    );
+    expect(value(step.ops[1])).toMatchObject({ id: "a", nights: 1, pinnedDay: "2026-05-01" });
+    expect(step.undo[1]).toEqual({
+      type: "upsert",
+      collection: "bookings",
+      value: state.bookings[0],
+    });
+  });
+
+  it("keeps a booking without a row, with nothing to take back", () => {
+    expect(keepBooking(booking({})).undo).toEqual([]);
   });
 });

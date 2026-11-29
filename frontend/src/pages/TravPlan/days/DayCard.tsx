@@ -93,6 +93,8 @@ export function DayCard({
 }) {
   const { t } = useTranslation("travplan"),
     night = row.night,
+    // An overnight crossing is the night: nothing left to find for it.
+    aboard = night ? null : (row.legs.find((l) => l.stage.overnight) ?? null),
     // A file dropped on the day aims at its night, else at its first journey.
     hint: DropTarget | null = night
       ? { kind: "night", stationId: night.id }
@@ -206,6 +208,10 @@ export function DayCard({
                 </span>
               )}
             </>
+          ) : aboard ? (
+            <span className="t-body">
+              {t("days.aboard", { mode: t("route.mode." + aboard.stage.mode) })}
+            </span>
           ) : (
             <>
               <span className="t-body" style={{ color: "var(--ts-warn)" }}>

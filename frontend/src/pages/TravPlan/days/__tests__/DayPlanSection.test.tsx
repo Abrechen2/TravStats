@@ -75,6 +75,38 @@ describe("DayPlanSection", () => {
     expect(within(card("2026-05-07")).queryByRole("button", { name: "days.addNight" })).toBeNull();
   });
 
+  it("takes an overnight crossing as the day's night instead of asking for one", () => {
+    const base = routePlan();
+    // Kiel ends on the 3rd; nothing is planned for the night of the 7th but the ferry onwards.
+    const overnight = {
+      ...base,
+      state: {
+        ...base.state,
+        stages: base.state.stages.map((g) =>
+          g.id === "g2" ? { ...g, mode: "ferry" as const, overnight: true } : g
+        ),
+        stations: base.state.stations.map((s) => (s.id === "b" ? { ...s, nights: 0 } : s)),
+      },
+      schedule: {
+        ...base.schedule!,
+        stations: [
+          { stationId: "a", arriveDay: "2026-05-01", departDay: "2026-05-03" },
+          { stationId: "b", arriveDay: "2026-05-03", departDay: "2026-05-03" },
+          { stationId: "c", arriveDay: "2026-05-04", departDay: "2026-05-07" },
+        ],
+        stages: [
+          { stageId: "g1", departDay: "2026-05-03", arriveDay: "2026-05-03" },
+          { stageId: "g2", departDay: "2026-05-03", arriveDay: "2026-05-04" },
+        ],
+      },
+    };
+    show(ctx(overnight));
+    expect(
+      within(card("2026-05-03")).getByText("days.aboard:route.mode.ferry")
+    ).toBeInTheDocument();
+    expect(within(card("2026-05-03")).queryByText("days.open")).toBeNull();
+  });
+
   it("asks for dates when the trip has none", () => {
     show(ctx(routePlan(), []));
     expect(screen.getByText("days.noDates")).toBeInTheDocument();

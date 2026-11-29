@@ -826,7 +826,8 @@
     "addNightTitle": "Overnight from day {{n}} ({{day}})",
     "nights": "Nights",
     "nightSearch": "Search a place or campsite",
-    "nightOf": "Night {{index}} of {{of}}"
+    "nightOf": "Night {{index}} of {{of}}",
+    "aboard": "Night on board ({{mode}})"
   },
   "backToDays": "← Back to the days",
   "dropBooking": "Add a booking",
@@ -841,7 +842,7 @@
     "nothing": "No booking was found in this document.",
     "failed": "The document could not be read.",
     "assigning": "Assigning …",
-    "assigned": "{{title}} → {{target}}",
+    "assigned": "Assigned: {{target}}",
     "ask": "Does this belong to {{target}}?",
     "yes": "Yes",
     "other": "Another part",
@@ -860,6 +861,7 @@
     "nightAt": "Night in {{place}} ({{day}})",
     "journey": "{{from}} → {{to}} ({{day}})",
     "attach": "Booking",
-    "attachTo": "Add a booking for {{target}}"
+    "attachTo": "Add a booking for {{target}}",
+    "undoStale": "The plan has changed since; this can no longer be undone."
   }
 }

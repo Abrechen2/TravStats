@@ -267,7 +267,7 @@ export function BookingDropDialog({
                   disabled={busy}
                   onClick={() =>
                     void apply(
-                      updateBooking(state, verdict.bookingId, current),
+                      updateBooking(state, plan.schedule, verdict.bookingId, current),
                       t("drop.updated", { title: current.title })
                     )
                   }

@@ -826,7 +826,8 @@
     "addNightTitle": "Übernachtung ab Tag {{n}} ({{day}})",
     "nights": "Nächte",
     "nightSearch": "Ort oder Campingplatz suchen",
-    "nightOf": "Nacht {{index}} von {{of}}"
+    "nightOf": "Nacht {{index}} von {{of}}",
+    "aboard": "Nacht an Bord ({{mode}})"
   },
   "backToDays": "← Zurück zu den Tagen",
   "dropBooking": "Buchung ablegen",
@@ -841,7 +842,7 @@
     "nothing": "In diesem Dokument wurde keine Buchung gefunden.",
     "failed": "Das Dokument konnte nicht gelesen werden.",
     "assigning": "Wird zugeordnet …",
-    "assigned": "{{title}} → {{target}}",
+    "assigned": "Zugeordnet: {{target}}",
     "ask": "Gehört das zu {{target}}?",
     "yes": "Ja",
     "other": "Anderer Abschnitt",
@@ -860,6 +861,7 @@
     "nightAt": "Übernachtung in {{place}} ({{day}})",
     "journey": "{{from}} → {{to}} ({{day}})",
     "attach": "Buchung",
-    "attachTo": "Buchung für {{target}} ablegen"
+    "attachTo": "Buchung für {{target}} ablegen",
+    "undoStale": "Der Plan wurde inzwischen geändert; Rückgängig ist nicht mehr möglich."
   }
 }
