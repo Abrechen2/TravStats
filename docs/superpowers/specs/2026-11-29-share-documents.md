@@ -5,7 +5,7 @@ entry notes, the per-person switches) is on `feat/share-visits-docs-notes`.
 
 ## Design
 
-- **Shareable row.** A document's *link* to a shared entry, or to the shared trip itself, is the
+- **Shareable row.** A document's _link_ to a shared entry, or to the shared trip itself, is the
   share type `document` (last in `SHARE_ENTITIES`, delegate `documentLink`). `document_links` gains
   `share_key` and `user_id` (filled by a trigger from the document; unique `(user_id, share_key)`).
   A receipt filed with an expense stays private (expenses are not shared).
@@ -21,15 +21,16 @@ entry notes, the per-person switches) is on `feat/share-visits-docs-notes`.
   The inbox shows "Dokument: Rechnung.pdf (PDF, 230 KB)" (`document` on the change view).
 - **Bytes on apply.** `decidePending` first runs `documents/transfer.prepareDocuments` outside the
   transaction:
-  - same bytes held by the receiver → reused (no copy, no quota); same bytes anywhere on this
-    server (files are named by content) → the new row names the same file: the local case, no
-    network hop;
+  - same bytes held by the receiver → reused (no copy, no quota); a sender on this server → the
+    bytes are read from the sender's own document with that hash (the local case, no network hop)
+    and checked like fetched ones; another account's file is never named on a hash alone;
   - otherwise a signed `share-doc-get` (feature `share-documents`) to the server the document came
     from, as the receiver's own pairing there (its admitted origin, never an address from a
     message). The receiver checks consent and its `documents` switch at that moment; the server
     answers only for a member that takes messages with a consent that holds and its own person's
-    switch on, and only with a document linked under that key on a trip of that group whose hash
-    is the one asked for (`documents/serve.ts`).
+    switch on, and only with a document that person filed themselves under that key on a trip of
+    that group (not another member's, not a received copy, not an expense receipt) whose hash is
+    the one asked for (`documents/serve.ts`).
   - Bounds: per file the upload's format limits (10 MB max), per confirmation 50 MB, per account
     and day 200 MB, plus the storage quota (`SHARE_DOCUMENT_QUOTA_MB`, default 2048, 0 = off).
   - The bytes land in quarantine (`uploads/.share-incoming/<user>/<sha256>`, outside the store and
@@ -57,7 +58,10 @@ entry notes, the per-person switches) is on `feat/share-visits-docs-notes`.
 
 ## Open
 
-- A relayed document (author on server A, received through the home B) is fetched from B; B serves
-  it only once a member there holds a copy (applied). Until then the apply answers
-  `SHARE_DOCUMENT_UNAVAILABLE`.
+- A relayed document (author on server A, received through the home B) is asked for at B, and B
+  serves only documents its own person filed themselves — never another member's copy, never a
+  received copy (security review 2026-11-29). So a relayed document answers
+  `SHARE_DOCUMENT_UNAVAILABLE` until a relay rule is decided.
+- The daily budget counts the shared documents kept in the last 24 h; one deleted meanwhile no
+  longer counts (no transfer ledger).
 - No prefetch into quarantine: the bytes are fetched on apply only.

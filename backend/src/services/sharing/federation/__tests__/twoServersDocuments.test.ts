@@ -134,3 +134,84 @@ it("hub forward: an entry withheld from the home's person by their switch still 
   expect(await a.prisma.placeVisit.count({ where: { userId: anna } })).toBe(0);
   expect(await c.prisma.placeVisit.count({ where: { userId: cleo, tripId: cleoTrip } })).toBe(1);
 });
+
+describe("the byte read serves only the pairing's own person's own documents", () => {
+  /** Ben on B files a document; it reaches Anna (home A) and, relayed, Cleo on C — both pending. */
+  async function bensRelayedDocument() {
+    const trio = await threeServerTrip(a, b, c);
+    const bytes = pdf();
+    const sha256 = sha256Hex(bytes);
+    const storedName = storedNameFor(sha256, ".pdf");
+    fs.writeFileSync(documentPath(storedName), bytes);
+    const doc = await b.prisma.document.create({
+      data: {
+        userId: trio.ben,
+        storedName,
+        originalName: "Ben.pdf",
+        mimetype: "application/pdf",
+        sizeBytes: bytes.length,
+        sha256,
+        format: "pdf",
+      },
+    });
+    const link = await b.prisma.documentLink.create({
+      data: { documentId: doc.id, tripId: trio.benTrip, role: "primary", provenance: "user" },
+    });
+    await b.propagate.propagateWrite(b.prisma, trio.ben, "document", link.id);
+    while ((await b.outbox.runDeliveries()).sent > 0);
+    while ((await a.outbox.runDeliveries()).sent > 0);
+    const shareKey = (await b.prisma.documentLink.findUniqueOrThrow({ where: { id: link.id } }))
+      .shareKey as string;
+    return { ...trio, doc, storedName, shareKey };
+  }
+
+  it("a received copy is not served onward", async () => {
+    const { anna, cleo, doc } = await bensRelayedDocument();
+    // Anna takes it: her copy is fetched from B and is now a received copy on A.
+    const annas = await pendingOn(a, anna);
+    await a.pendingDecide.decidePending(anna, annas!.id, "apply");
+    expect(await a.prisma.document.count({ where: { userId: anna, sha256: doc.sha256 } })).toBe(1);
+    const cleos = await pendingOn(c, cleo);
+    expect(cleos?.changes).toHaveLength(1);
+    await expect(c.pendingDecide.decidePending(cleo, cleos!.id, "apply")).rejects.toMatchObject({
+      code: "SHARE_DOCUMENT_UNAVAILABLE",
+    });
+    expect(await c.prisma.document.count({ where: { userId: cleo } })).toBe(0);
+  });
+
+  it("another member's document under the same key is not served for the pairing's person", async () => {
+    const { anna, cleo, doc, storedName, shareKey, trip } = await bensRelayedDocument();
+    const group = await a.prisma.trip.findUniqueOrThrow({ where: { id: trip.id } });
+    // Dora, another account on A in the same group, holds a document under that key.
+    const dora = await user(a, "Dora");
+    const doraTrip = await a.prisma.trip.create({
+      data: { userId: dora, name: "Lissabon", shareGroupId: group.shareGroupId },
+    });
+    const doras = await a.prisma.document.create({
+      data: {
+        userId: dora,
+        storedName,
+        originalName: "Dora.pdf",
+        mimetype: "application/pdf",
+        sizeBytes: doc.sizeBytes,
+        sha256: doc.sha256,
+        format: "pdf",
+      },
+    });
+    await a.prisma.documentLink.create({
+      data: {
+        documentId: doras.id,
+        tripId: doraTrip.id,
+        role: "primary",
+        provenance: "user",
+        shareKey,
+      },
+    });
+    expect(await a.prisma.document.count({ where: { userId: anna } })).toBe(0);
+    const cleos = await pendingOn(c, cleo);
+    await expect(c.pendingDecide.decidePending(cleo, cleos!.id, "apply")).rejects.toMatchObject({
+      code: "SHARE_DOCUMENT_UNAVAILABLE",
+    });
+    expect(await c.prisma.document.count({ where: { userId: cleo } })).toBe(0);
+  });
+});

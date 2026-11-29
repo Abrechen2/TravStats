@@ -1,5 +1,3 @@
-import fs from "fs";
-
 import type { DbTransaction } from "../../../db";
 import type { Document } from "../../../prisma";
 import {
@@ -7,7 +5,7 @@ import {
   detectDocumentFormat,
   type DocumentFormat,
 } from "../../documents/documentFormats";
-import { documentPath, storedNameFor, writeDocumentFile } from "../../documents/documentStore";
+import { storedNameFor, writeDocumentFile } from "../../documents/documentStore";
 import { sanitizeOriginalName } from "../../documents/documentService";
 import { targetColumns } from "../../documents/documentLinks";
 import type { DocumentFactField } from "../facts";
@@ -18,10 +16,10 @@ import { readStaged, refuse } from "./stage";
  * The receiver's own document for a shared one (2026-11-29), inside the confirming transaction:
  *
  * 1. one it already holds with the same bytes (same sha256) is used — no second copy, no quota;
- * 2. bytes already on this server (another account here holds the same content: the store names
- *    files by content) are named by a new row — the local case, without a network hop;
- * 3. else the bytes quarantined by `transfer.ts` before this transaction become the file;
- * 4. else the confirmation is refused (`SHARE_DOCUMENT_UNAVAILABLE`) and nothing is written.
+ * 2. else the bytes `transfer.ts` quarantined before this transaction — fetched and verified, or
+ *    for a sender on this server copied from the sender's own file — become the file. Another
+ *    account's file is never named on a hash alone: a hash proves nothing about who may read it;
+ * 3. else the confirmation is refused (`SHARE_DOCUMENT_UNAVAILABLE`) and nothing is written.
  *
  * A new row counts against the receiver's storage quota; over it, the whole confirmation is
  * refused (`SHARE_DOCUMENT_QUOTA`) and rolls back.
@@ -51,34 +49,23 @@ export async function receiverDocument(
   });
   if (own) return own.id;
   await assertQuota(c, userId, facts.sizeBytes);
-  const local = await c.document.findFirst({
-    where: { sha256: facts.sha256 },
-    select: { storedName: true, pageCount: true },
-  });
-  let storedName: string;
-  let pageCount: number | null = null;
-  if (local && fs.existsSync(documentPath(local.storedName))) {
-    storedName = local.storedName;
-    pageCount = local.pageCount;
-  } else {
-    const bytes = await readStaged(userId, facts.sha256);
-    if (!bytes) throw refuse("SHARE_DOCUMENT_UNAVAILABLE", 409, "Document bytes not available");
-    const detected = detectDocumentFormat(bytes, facts.originalName ?? undefined, facts.mimetype);
-    if (!detected || detected.format !== formatOf(facts.format))
-      throw refuse("SHARE_DOCUMENT_TYPE_REFUSED", 415, "Document type refused");
-    storedName = storedNameFor(facts.sha256, detected.extension);
-    // On a rollback the caller releases it again (`transfer.ts`): no row names it then.
-    await writeDocumentFile(storedName, bytes);
-  }
+  const bytes = await readStaged(userId, facts.sha256);
+  if (!bytes) throw refuse("SHARE_DOCUMENT_UNAVAILABLE", 409, "Document bytes not available");
+  const detected = detectDocumentFormat(bytes, facts.originalName ?? undefined, facts.mimetype);
+  if (!detected || detected.format !== formatOf(facts.format) || bytes.length !== facts.sizeBytes)
+    throw refuse("SHARE_DOCUMENT_TYPE_REFUSED", 415, "Document type refused");
+  const storedName = storedNameFor(facts.sha256, detected.extension);
+  // On a rollback the caller releases it again (`transfer.ts`): no row names it then.
+  await writeDocumentFile(storedName, bytes);
   const row = await c.document.create({
     data: {
       userId,
       storedName,
       originalName: sanitizeOriginalName(facts.originalName ?? undefined),
-      mimetype: facts.mimetype,
+      mimetype: detected.mimetype,
       sizeBytes: facts.sizeBytes,
       sha256: facts.sha256,
-      pageCount,
+      pageCount: null,
       format: formatOf(facts.format),
       kind: facts.kind,
       issuedOn: facts.issuedOn ? new Date(facts.issuedOn) : null,

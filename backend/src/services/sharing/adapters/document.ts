@@ -169,6 +169,9 @@ export const documentAdapter: EntityAdapter = {
       await c.documentLink.update({ where: { id: same.id }, data: { shareKey: source.shareKey } });
       return same.id;
     }
+    // Filed there already under another shared link (two links that both fall back to the trip):
+    // that link stands for it — a second link to the same target cannot exist.
+    if (same) return same.id;
     const primary = await c.documentLink.count({ where: { documentId, role: "primary" } });
     const link = await c.documentLink.create({
       data: {
@@ -200,7 +203,13 @@ export const documentAdapter: EntityAdapter = {
     });
     if (twin) {
       await c.documentLink.delete({ where: { id: link.id } });
-      await c.documentLink.update({ where: { id: twin.id }, data: { shareKey: link.shareKey } });
+      // A twin that is itself a shared link keeps its own key; an unkeyed one takes this one.
+      const twinKey = await c.documentLink.findUnique({
+        where: { id: twin.id },
+        select: { shareKey: true },
+      });
+      if (!twinKey?.shareKey)
+        await c.documentLink.update({ where: { id: twin.id }, data: { shareKey: link.shareKey } });
     } else await c.documentLink.update({ where: { id: link.id }, data: column });
     await projectPrimary(c, link.documentId);
   },

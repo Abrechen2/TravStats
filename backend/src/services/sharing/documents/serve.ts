@@ -18,8 +18,9 @@ const reply = (status: "notMember" | "unavailable" | "withheld"): ShareDocReply 
  * Serve a shared document's bytes to a person on another server (2026-11-29). Bound to the
  * group, the pairing that asks and the document's key: answered only for a membership that takes
  * messages with a consent that holds (`answerable`, the resync's gate), with the documents switch
- * of the person here on, and only with a document linked under that key on a trip of that group
- * whose content is the hash asked for. The file is read from the store by its stored name only.
+ * of the person here on, and only with a document that person filed themselves under that key on
+ * a trip of that group (never another member's, never a received copy) whose content is the hash
+ * asked for. The file is read from the store by its stored name only.
  */
 export async function serveShareDocGet(
   origin: string,
@@ -30,12 +31,20 @@ export async function serveShareDocGet(
     if (!at) return null;
     if (!(await typeAllowedToRemote(tx, "document", at.pairing.userId, at.pairing.id)))
       return "withheld" as const;
-    const links = await tx.documentLink.findMany({
-      where: { shareKey: body.shareKey, ...documentLinkInGroup(at.group.id) },
+    // Only the pairing's own person's link, and only a document they shared themselves: never
+    // another member's copy (their consent is not this pairing's), never a received copy served
+    // onward, never an expense receipt.
+    const own = await tx.documentLink.findFirst({
+      where: {
+        shareKey: body.shareKey,
+        userId: at.pairing.userId,
+        tripExpenseId: null,
+        provenance: { not: "shared" },
+        document: { userId: at.pairing.userId, source: { not: "shared" } },
+        ...documentLinkInGroup(at.group.id),
+      },
       include: { document: { select: { storedName: true, sha256: true, sizeBytes: true } } },
     });
-    // The person's own copy first; at a home, another member's copy of the same key serves too.
-    const own = links.find((l) => l.userId === at.pairing.userId) ?? links[0];
     return own?.document ?? "unavailable";
   });
   if (found === null) return reply("notMember");

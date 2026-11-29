@@ -5,7 +5,7 @@ import type { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
 import { exchange } from "../../federation/security";
 import { detectDocumentFormat } from "../../documents/documentFormats";
-import { documentPath, storedNameFor } from "../../documents/documentStore";
+import { documentPath, storedNameFor, writeDocumentFile } from "../../documents/documentStore";
 import { releaseDocumentFiles } from "../../documents/documentService";
 import { shareDocReplySchema } from "../../../schemas/tripSharePeerResync";
 import type { DocumentFactField } from "../facts";
@@ -64,13 +64,40 @@ function authorOf(item: Item): ChangeAuthor | null {
   return null;
 }
 
-/** Whether the bytes are on this server already (held by the person, or anyone, by content). */
-async function presentHere(userId: string, sha256: string): Promise<boolean> {
+/** Whether the person holds these bytes already (their own document, or quarantined for them). */
+async function heldByPerson(userId: string, sha256: string): Promise<boolean> {
   if (await prisma.document.findFirst({ where: { userId, sha256 }, select: { id: true } }))
     return true;
-  if (isStaged(userId, sha256)) return true;
-  const any = await prisma.document.findFirst({ where: { sha256 }, select: { storedName: true } });
-  return !!any && fs.existsSync(documentPath(any.storedName));
+  return isStaged(userId, sha256);
+}
+
+/**
+ * A sender on this server: the bytes are read from the SENDER's own document with that hash — the
+ * local case, without a network hop — and checked like fetched ones. Never another account's.
+ */
+async function copyLocal(userId: string, senderId: string, facts: Facts): Promise<void> {
+  const own = await prisma.document.findFirst({
+    where: { userId: senderId, sha256: facts.sha256 },
+    select: { storedName: true },
+  });
+  if (!own || !fs.existsSync(documentPath(own.storedName)))
+    throw refuse("SHARE_DOCUMENT_UNAVAILABLE", 409, "Document no longer on this server");
+  const bytes = await fs.promises.readFile(documentPath(own.storedName));
+  await verifyAndStage(userId, facts as StagedFacts, bytes);
+}
+
+/** One preparation per account at a time, so two confirmations cannot both pass one budget. */
+const preparing = new Map<string, Promise<unknown>>();
+async function oneAtATime<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const before = preparing.get(userId) ?? Promise.resolve();
+  const run = before.catch(() => undefined).then(fn);
+  const settled = run.catch(() => undefined);
+  preparing.set(userId, settled);
+  try {
+    return await run;
+  } finally {
+    if (preparing.get(userId) === settled) preparing.delete(userId);
+  }
 }
 
 async function assertBudgets(userId: string, adding: number): Promise<void> {
@@ -186,31 +213,34 @@ export async function prepareDocuments(
     // The switch, at this moment, on this side: off withholds (the other side checks its own).
     if (!author || !(await typeAllowed(prisma, "document", author, userId)))
       throw refuse("SHARE_DOCUMENT_UNAVAILABLE", 409, "Documents are switched off for this person");
-    if (!(await presentHere(userId, facts.sha256))) todo.push({ shareKey: row.entityKey, facts });
+    if (!(await heldByPerson(userId, facts.sha256))) todo.push({ shareKey: row.entityKey, facts });
   }
-  if (todo.length === 0) return [];
-  await assertBudgets(
-    userId,
-    todo.reduce((n, t) => n + t.facts.sizeBytes, 0)
-  );
-  const staged: StagedDocument[] = [];
-  try {
-    for (const t of todo) {
-      if (author?.kind !== "remote")
-        throw refuse("SHARE_DOCUMENT_UNAVAILABLE", 409, "Document no longer on this server");
-      await fetchRemote(userId, item.groupId, author, t.shareKey, t.facts);
-      staged.push({ sha256: t.facts.sha256 });
+  if (todo.length === 0 || !author) return [];
+  return oneAtATime(userId, async () => {
+    await assertBudgets(
+      userId,
+      todo.reduce((n, t) => n + t.facts.sizeBytes, 0)
+    );
+    const staged: StagedDocument[] = [];
+    try {
+      for (const t of todo) {
+        if (author.kind === "user") await copyLocal(userId, author.id, t.facts);
+        else await fetchRemote(userId, item.groupId, author, t.shareKey, t.facts);
+        staged.push({ sha256: t.facts.sha256 });
+      }
+    } catch (error) {
+      await settleStaged(userId, staged, false);
+      throw error;
     }
-  } catch (error) {
-    await settleStaged(userId, staged, false);
-    throw error;
-  }
-  return staged;
+    return staged;
+  });
 }
 
 /**
  * After the confirming transaction: quarantine is emptied. When it rolled back, a file it had
- * already written into the store is released again — no row names it.
+ * already written into the store is released again — no row names it. When it committed, the file
+ * is written once more (a no-op when present): a rollback elsewhere may have released the same
+ * content between this write and the commit, as `createDocument` guards against too.
  */
 export async function settleStaged(
   userId: string,
@@ -218,10 +248,12 @@ export async function settleStaged(
   committed: boolean
 ): Promise<void> {
   for (const s of staged) {
-    if (!committed) {
-      const bytes = await readStaged(userId, s.sha256);
-      const detected = bytes ? detectDocumentFormat(bytes, undefined, undefined) : null;
-      if (detected) await releaseDocumentFiles([storedNameFor(s.sha256, detected.extension)]);
+    const bytes = await readStaged(userId, s.sha256);
+    const detected = bytes ? detectDocumentFormat(bytes, undefined, undefined) : null;
+    if (bytes && detected) {
+      const name = storedNameFor(s.sha256, detected.extension);
+      if (committed) await writeDocumentFile(name, bytes);
+      else await releaseDocumentFiles([name]);
     }
     await dropStaged(userId, s.sha256);
   }
