@@ -4,11 +4,12 @@
  *
  * Live intake and import (headers + text):
  * - a confirmation that passes the gate becomes a proposal; one whose reference an entry
- *   already carries is attached to that entry instead (the duplicate match);
+ *   already carries becomes an attach suggestion for that entry instead (the duplicate match);
  * - a change or cancellation becomes an update proposal for a matched booking only; an
  *   unmatched one waits in the excluded list for review — never a new booking;
- * - pre-arrival mail ("Meldeschein", "upcoming stay") is attached to a matched booking and
- *   never creates one;
+ * - pre-arrival mail ("Meldeschein", "upcoming stay") becomes an attach suggestion for a
+ *   matched booking and never creates one. "attach" never links on its own: the user confirms
+ *   (`exclusions.acceptAttach`), because a sender can be forged and a link reaches shared trips;
  * - review requests, loyalty statements, account notices and adverts are excluded, with the
  *   reason shown.
  *

@@ -324,6 +324,16 @@ withParams(
   restoreResultSchema,
   excludedParamsSchema
 );
+op(
+  "post",
+  "/excluded/message/{id}/attach",
+  "Attach a suggested mail to its matched entry",
+  "Pre-arrival and duplicate mails are never linked on their own (a sender can be forged, and " +
+    "a linked document reaches shared trips): the link is written only on this confirmation.",
+  okSchema,
+  undefined,
+  true
+);
 withParams(
   "post",
   "/excluded/{kind}/{id}/block",

@@ -22,7 +22,6 @@ import { readHeaders, type MailHeaders } from "./mailHeaders";
 import { judgeMail, type Judgement } from "./classify/judge";
 import { CLASSIFIER_VERSION } from "./classify/classifier";
 import { recordExcludedCandidate } from "./excludedCandidate";
-import { addLinks } from "../documents/documentEntryLinks";
 
 export type MessageStatus =
   "proposed" | "duplicate" | "nothing" | "rejected" | "failed" | "skipped" | "excluded";
@@ -313,30 +312,24 @@ export async function processMail(
     });
   }
   if (judgement?.decision.action === "attach" && judgement.entry) {
-    await attachTo(userId, documentId, judgement.entry);
+    // Never linked on its own: a linked document reaches shared trips, and a sender can be
+    // forged. The mail waits in the excluded list as an attach suggestion the user confirms;
+    // an authenticated (DMARC pass) booking or allowed sender is marked trusted, nothing more.
     return record(source, input, headers, messageId, {
       status: "excluded",
       userId,
       documentId,
-      judgement,
+      summary: { attachTo: judgement.entry } as unknown as Prisma.InputJsonValue,
+      judgement: {
+        ...judgement,
+        decision: {
+          action: "attach",
+          reason: judgement.trusted ? "attach_trusted" : "attach_suggested",
+        },
+      },
     });
   }
   return parseKept(source, input, headers, messageId, userId, documentId, judgement);
-}
-
-/** Links the kept mail to the matched entry; a link that exists already is fine. */
-async function attachTo(
-  userId: string,
-  documentId: string,
-  entry: NonNullable<Judgement["entry"]>
-): Promise<void> {
-  try {
-    await addLinks(userId, documentId, [{ entry }]);
-  } catch (error) {
-    if (error instanceof AppError && error.code === "DOCUMENT_LINK_EXISTS") return;
-    // The mail stays kept and listed as excluded with its reason; the link is only lost.
-    logger.warn({ operation: "mail_intake_attach_failed", err: error });
-  }
 }
 
 /** Parses the kept mail and records the proposal. Also the retry path. */

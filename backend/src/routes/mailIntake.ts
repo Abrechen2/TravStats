@@ -27,7 +27,12 @@ import {
   ruleBodySchema,
   excludedParamsSchema,
 } from "../schemas/mailIntake";
-import { blockSenderOf, listExcluded, restoreExcluded } from "../services/mailIntake/exclusions";
+import {
+  acceptAttach,
+  blockSenderOf,
+  listExcluded,
+  restoreExcluded,
+} from "../services/mailIntake/exclusions";
 import { addRule, deleteRule, listRules } from "../services/mailIntake/classify/rules";
 import { cancelScan, startScan } from "../services/mailIntake/mailboxScan";
 import { ignoreCandidates, listCandidates, startImport } from "../services/mailIntake/candidates";
@@ -274,6 +279,14 @@ router.post(
     await assertAllowed(req.userId!);
     const { kind, id } = excludedParamsSchema.parse(req.params);
     res.json(await restoreExcluded(req.userId!, kind, id));
+  })
+);
+
+router.post(
+  "/excluded/message/:id/attach",
+  wrap(async (req, res) => {
+    await acceptAttach(req.userId!, idParamsSchema.parse(req.params).id);
+    res.json({ ok: true });
   })
 );
 

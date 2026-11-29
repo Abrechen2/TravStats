@@ -15,7 +15,7 @@ import { updatePolicy } from "../../externalServices/policy";
 import { clearJobs, settleAllJobs } from "../../jobs/jobRegistry";
 import { runSource } from "../runSource";
 import { buildStatus } from "../sourceSettings";
-import { blockSenderOf, listExcluded, restoreExcluded } from "../exclusions";
+import { acceptAttach, blockSenderOf, listExcluded, restoreExcluded } from "../exclusions";
 import { addRule, listRules } from "../classify/rules";
 import { buildInbox } from "../inbox";
 import { buildMail, FakeMailbox } from "./helpers";
@@ -251,26 +251,58 @@ describe("the classifier in the live intake", () => {
       ]);
     });
 
-    it("a Meldeschein for a known booking is attached to it, never proposed", async () => {
+    const meldeschein = (from: string, authResults?: string) =>
+      buildMail({
+        messageId: "<mld@lh>",
+        from,
+        subject: "Bitte Meldeschein vor der Anreise ausfüllen",
+        body: "Buchungsnummer: XK7Q2P",
+        ...(authResults ? { authResults } : {}),
+      });
+
+    it("a Meldeschein from a spoofed sender becomes an attach suggestion, never a link", async () => {
+      const flight = await mkFlight();
+      const { id } = await mkSource();
+      // no Authentication-Results: DMARC never vouched for the From address
+      box.add({ uid: 1, raw: meldeschein("Lufthansa <noreply@lufthansa.com>") });
+      await runSource(id, box);
+      expect(parseDocument).not.toHaveBeenCalled();
+      expect(await prisma.documentLink.count({ where: { flightId: flight.id } })).toBe(0);
+      expect((await buildInbox(userId)).items).toHaveLength(0);
+      expect((await listExcluded(userId)).items).toMatchObject([
+        {
+          kind: "message",
+          mailClass: "pre_arrival",
+          reason: "attach_suggested",
+          attachTo: { type: "flight", id: flight.id },
+        },
+      ]);
+    });
+
+    it("an authenticated booking sender is a trusted suggestion; the link — and with it any share — waits for the user", async () => {
       const flight = await mkFlight();
       const { id } = await mkSource();
       box.add({
         uid: 1,
-        raw: buildMail({
-          messageId: "<mld@lh>",
-          from: "Lufthansa <noreply@lufthansa.com>",
-          subject: "Bitte Meldeschein vor der Anreise ausfüllen",
-          body: "Buchungsnummer: XK7Q2P",
-        }),
+        raw: meldeschein(
+          "Lufthansa <noreply@lufthansa.com>",
+          "mx.example.org; dmarc=pass header.from=lufthansa.com"
+        ),
       });
       await runSource(id, box);
-      expect(parseDocument).not.toHaveBeenCalled();
-      const link = await prisma.documentLink.findFirst({ where: { flightId: flight.id } });
-      expect(link).not.toBeNull();
-      expect((await buildInbox(userId)).items).toHaveLength(0);
+      const [item] = (await listExcluded(userId)).items;
+      expect(item).toMatchObject({ reason: "attach_trusted" });
+      // not linked, so nothing can propagate to a shared trip before the user accepts
+      expect(await prisma.documentLink.count({ where: { flightId: flight.id } })).toBe(0);
+
+      await acceptAttach(userId, item.id);
+      expect(await prisma.documentLink.count({ where: { flightId: flight.id } })).toBe(1);
       expect((await listExcluded(userId)).items).toMatchObject([
-        { kind: "message", mailClass: "pre_arrival", reason: "attached" },
+        { reason: "attached", attachTo: null },
       ]);
+      await expect(acceptAttach(userId, item.id)).rejects.toMatchObject({
+        code: "MAIL_MESSAGE_NOT_FOUND",
+      });
     });
   });
 });

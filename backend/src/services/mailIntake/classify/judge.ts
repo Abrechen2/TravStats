@@ -27,6 +27,11 @@ export interface Judgement {
   decision: LiveDecision;
   entry: EntryRef | null;
   profile: SenderProfile;
+  /**
+   * DMARC vouched for the From address AND it is a booking sender of this source or one the
+   * user allowed. Marks an attach suggestion as trusted; it never links anything on its own.
+   */
+  trusted: boolean;
 }
 
 export function bulkHeadersOf(message: MimeMessage): BulkHeaders {
@@ -87,6 +92,7 @@ export async function judgeMail(
       decision: { action: "exclude", reason: "sender_denied" },
       entry: null,
       profile,
+      trusted: false,
     };
   }
   const evidence = classification.evidence;
@@ -98,5 +104,9 @@ export async function judgeMail(
           matched: !!entry,
           neverNewsletters: source.neverNewsletters ?? true,
         });
-  return { classification, decision, entry, profile };
+  const trusted =
+    headers.dmarc === "pass" &&
+    (!!brandOf(headers.from, prefilterRulesOf(source)) ||
+      ruleVerdict(rules, headers.from, headers.subject) === "allow");
+  return { classification, decision, entry, profile, trusted };
 }

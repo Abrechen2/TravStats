@@ -281,8 +281,10 @@ export const excludedListSchema = z.object({
       subject: z.string().nullable(),
       mailClass: z.enum(MAIL_CLASSES).nullable(),
       reason: z.string().nullable(),
-      /** The entry a pre-arrival or duplicate mail was attached to. */
+      /** The kept original, for a kept mail; null for a header-only one. */
       documentId: z.string().nullable(),
+      /** The matched entry an attach suggestion would link the mail to once the user confirms. */
+      attachTo: z.object({ type: z.string(), id: z.string() }).nullable(),
     })
   ),
 });

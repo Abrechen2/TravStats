@@ -12,6 +12,8 @@ import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import { addRule, type Rule } from "./classify/rules";
 import { startImport } from "./candidates";
+import { addLinks } from "../documents/documentEntryLinks";
+import type { EntryRef } from "../documents/documentLinks";
 import type { MailFetcher } from "./mailFetcher";
 import { readKept } from "./keptOriginal";
 import { classifyKept } from "./pipeline";
@@ -26,6 +28,15 @@ export interface ExcludedView {
   mailClass: MailClass | null;
   reason: string | null;
   documentId: string | null;
+  /** The matched entry an attach suggestion would link the mail to (the user confirms). */
+  attachTo: EntryRef | null;
+}
+
+function attachTargetOf(summary: unknown): EntryRef | null {
+  const target = (summary as { attachTo?: { type?: unknown; id?: unknown } } | null)?.attachTo;
+  return target && typeof target.type === "string" && typeof target.id === "string"
+    ? ({ type: target.type, id: target.id } as EntryRef)
+    : null;
 }
 
 const LIST_LIMIT = 500;
@@ -55,6 +66,7 @@ export async function listExcluded(userId: string): Promise<{ items: ExcludedVie
       mailClass: r.mailClass as MailClass | null,
       reason: r.classReason,
       documentId: null,
+      attachTo: null,
     })),
     ...messages.map((r) => ({
       id: r.id,
@@ -65,6 +77,7 @@ export async function listExcluded(userId: string): Promise<{ items: ExcludedVie
       mailClass: r.mailClass as MailClass | null,
       reason: r.classReason,
       documentId: r.documentId,
+      attachTo: r.classReason === "attached" ? null : attachTargetOf(r.summary),
     })),
   ];
   items.sort((a, b) => (b.receivedAt ?? "").localeCompare(a.receivedAt ?? ""));
@@ -112,6 +125,27 @@ export async function restoreExcluded(
     },
   });
   return { jobId: null, status: outcome.status };
+}
+
+/**
+ * "Anhängen": the user confirms an attach suggestion, and only now is the mail linked to the
+ * matched entry — so only now can it reach a shared trip (a sender may be forged).
+ */
+export async function acceptAttach(userId: string, id: string): Promise<void> {
+  const row = await prisma.mailIntakeMessage.findFirst({
+    where: { id, userId, status: "excluded" },
+  });
+  const target = row ? attachTargetOf(row.summary) : null;
+  if (!row || !target || row.classReason === "attached") {
+    throw new AppError("No such suggestion", 404, "MAIL_MESSAGE_NOT_FOUND");
+  }
+  if (!row.documentId) throw new AppError("The kept original is gone", 409, "MAIL_DOCUMENT_GONE");
+  try {
+    await addLinks(userId, row.documentId, [{ entry: target }]);
+  } catch (error) {
+    if (!(error instanceof AppError && error.code === "DOCUMENT_LINK_EXISTS")) throw error;
+  }
+  await prisma.mailIntakeMessage.update({ where: { id }, data: { classReason: "attached" } });
 }
 
 /** "Absender sperren": an exact-address deny rule, reversible in the settings. */
