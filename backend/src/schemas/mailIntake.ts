@@ -84,6 +84,8 @@ export const sourceViewSchema = z.object({
   /** Mails the header pre-filter left untouched, and mails read — counts only. */
   skippedCount: z.number(),
   processedCount: z.number(),
+  /** Newsletters skipped before parsing (bulk headers, no booking signal). */
+  newsletterSkippedCount: z.number(),
 });
 
 export const mailIntakeStatusSchema = z.object({

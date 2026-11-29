@@ -1073,6 +1073,7 @@
     "autoLine": "{{date}} at {{time}} · {{minutes}} min. · detected by TravTrack ({{distance}} m)",
     "undo": "Undo",
     "undoFailed": "The place could not be put back.",
+    "detailsSubject": "Details of this suggestion",
     "placeSectionTitle": "Were you here?",
     "question": "Were you here on {{date}} at {{time}}?",
     "reason": "{{minutes}} min. — detected by TravTrack ({{distance}} m)",

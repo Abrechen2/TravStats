@@ -230,7 +230,13 @@ async function takeMail(
     await recordTooLarge(source.id, source.userId, item.uid, session.uidValidity);
   } else if (fetched) {
     const outcome = await processMail(
-      { id: source.id, userId: source.userId, kind: source.kind, authservId: source.authservId },
+      {
+        id: source.id,
+        userId: source.userId,
+        kind: source.kind,
+        authservId: source.authservId,
+        senderDomains: source.senderDomains,
+      },
       { uid: item.uid, uidValidity: session.uidValidity, ...fetched }
     );
     if (outcome.status === "proposed") result.proposed += 1;

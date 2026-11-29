@@ -14,6 +14,8 @@ import { stopEvidenceView } from "../../lib/stopEvidenceView";
 import StayCalendarEvidence from "./StayCalendarEvidence";
 import StayPluginCandidates from "./StayPluginCandidates";
 import type { StayPluginEvidence } from "../../lib/api/dawarichStays";
+import StayCompactHeader from "./StayCompactHeader";
+import { uncertaintyKey } from "../../lib/stayUncertainty";
 
 type Purpose = "private" | "business" | "";
 
@@ -42,6 +44,11 @@ export default function StayReviewCard({
   const travtrack = row.evidence.source === "travtrack";
   // The section of the history behind it — TravTrack findings only.
   const section = staySectionProps(row);
+  // A stop-based finding is one short line (icon, place, time span, actions); everything else is
+  // behind its ⓘ (owner, 2026-11-29: "Warst du heute in …?" showed raw text and tokens).
+  const compact = travtrack && !!row.evidence.visit;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const showDetails = !compact || detailsOpen;
   // Mid-accept is still a question: a claim a crash left is taken over.
   const open = row.status === "pending" || row.status === "accepting";
   const [name, setName] = useState(row.name ?? "");
@@ -154,133 +161,150 @@ export default function StayReviewCard({
   };
   return (
     <Card>
-      {travtrack && <p className="t-caption">{text("source.travtrack")}</p>}
-      {travtrack && row.beforeSourceSwitch && (
-        <p className="t-caption">{text("beforeSourceSwitch")}</p>
-      )}
-      {row.evidence.kind === "market" && <p className="t-caption">{text("markets.venue")}</p>}
-      {row.evidence.kind === "venue" && (
-        <p className="t-caption">
-          {text(`venues.types.${row.evidence.market?.venueType ?? "unknown"}`)}
-        </p>
-      )}
-      <h3 className="t-heading-sm">{row.name || text("unnamed")}</h3>
-      <p className="t-body">
-        {(
-          row.times?.sourceStartAt?.local ?? toLocal(row.sourceStartAt, row.evidence.zone).local
-        ).replace("T", " ")}{" "}
-        –{" "}
-        {(
-          row.times?.sourceEndAt?.local ?? toLocal(row.sourceEndAt, row.evidence.zone).local
-        ).replace("T", " ")}{" "}
-        ({row.evidence.zone})
-      </p>
-      <p className="t-caption">
-        {/* A finding read from a stop has no run of positions to count: its explanation says the minutes. */}
-        {row.evidence.visit
-          ? null
-          : `${t("trips:dawarichStays.evidence", {
-              count: row.pointCount,
-              gap: row.evidence.maxGapMinutes,
-            })} · `}
-        {row.sourceLat.toFixed(5)}, {row.sourceLon.toFixed(5)}
-      </p>
-      {travtrack && row.evidence.explanation && (
-        <p className="t-caption">
-          {t(
-            `trips:dawarichStays.explanation.${row.evidence.explanation.code}`,
-            row.evidence.explanation.params
-          )}
-        </p>
-      )}
-      {row.evidence.visit?.brandMatches?.map((m) => (
-        <p key={m.ruleId} className="t-caption" data-testid="stay-brand-match">
-          {t("places:smartList.fitsList", { lists: m.listName })}
-          {m.strength === "name" && ` · ${t("places:smartList.weaker")}`}
-        </p>
-      ))}
-      {travtrack && <StopEvidenceBadge view={stopEvidenceView(row.evidence)} />}
-      {row.evidence.calendar && (
-        <StayCalendarEvidence evidence={row.evidence.calendar} zone={row.evidence.zone} />
-      )}
-      {travtrack &&
-      open &&
-      (row.evidence.plugins?.length ||
-        row.evidence.pluginsPending?.length ||
-        row.evidence.pluginsAsked?.length) ? (
-        <StayPluginCandidates
-          stayId={row.id}
-          plugins={row.evidence.plugins ?? []}
-          pending={(row.evidence.pluginsPending?.length ?? 0) > 0}
-          picked={picked ? `${picked.pluginId}:${picked.externalRef ?? picked.name}` : null}
-          onPick={busy ? undefined : pickPlugin}
+      {compact && (
+        <StayCompactHeader
+          row={row}
+          open={detailsOpen}
+          onToggle={() => setDetailsOpen((v) => !v)}
+          nameOverride={name}
         />
-      ) : null}
-      {section && <TrackSectionPanel {...section} />}
-      <StayIdentityPanel
-        stayId={row.id}
-        lat={row.lat}
-        lon={row.lon}
-        onPickName={open && !placeId && !busy ? pickName : undefined}
-        onIdentity={(identity) => {
-          // Prefill an empty, untouched name with a specific place — an address
-          // or a nearby place, never just the photos' city. It sits in the field,
-          // visible and editable, until the user accepts.
-          const probable = identity.probable;
-          if (!open || nameTouched || placeId || name) return;
-          if (probable && probable.source !== "photos") setName(probable.name);
-        }}
-      />
-      <ul className="list-disc pl-5 my-3">
-        {row.evidence.uncertainties.map((reason) => (
-          <li key={reason}>{text(`uncertainty.${reason}`)}</li>
-        ))}
-      </ul>
-      {open && row.evidence.matchingVisitId && <p>{text("existingVisit")}</p>}
-      <details>
-        <summary>{text("provenance")}</summary>
-        <p className="break-all">
-          {travtrack ? "TravTrack" : "Dawarich"} · {row.id}
-        </p>
-        {row.evidence.market && (
-          <div>
-            <p>
+      )}
+      {showDetails && (
+        <div data-testid={compact ? "stay-details" : undefined}>
+          {travtrack && <p className="t-caption">{text("source.travtrack")}</p>}
+          {travtrack && row.beforeSourceSwitch && (
+            <p className="t-caption">{text("beforeSourceSwitch")}</p>
+          )}
+          {row.evidence.kind === "market" && <p className="t-caption">{text("markets.venue")}</p>}
+          {row.evidence.kind === "venue" && (
+            <p className="t-caption">
+              {text(`venues.types.${row.evidence.market?.venueType ?? "unknown"}`)}
+            </p>
+          )}
+          {!compact && <h3 className="t-heading-sm">{row.name || text("unnamed")}</h3>}
+          <p className="t-body">
+            {(
+              row.times?.sourceStartAt?.local ?? toLocal(row.sourceStartAt, row.evidence.zone).local
+            ).replace("T", " ")}{" "}
+            –{" "}
+            {(
+              row.times?.sourceEndAt?.local ?? toLocal(row.sourceEndAt, row.evidence.zone).local
+            ).replace("T", " ")}{" "}
+            ({row.evidence.zone})
+          </p>
+          <p className="t-caption">
+            {/* A finding read from a stop has no run of positions to count: its explanation says the minutes. */}
+            {row.evidence.visit
+              ? null
+              : `${t("trips:dawarichStays.evidence", {
+                  count: row.pointCount,
+                  gap: row.evidence.maxGapMinutes,
+                })} · `}
+            {row.sourceLat.toFixed(5)}, {row.sourceLon.toFixed(5)}
+          </p>
+          {travtrack && row.evidence.explanation && (
+            <p className="t-caption">
               {t(
-                `trips:dawarichStays.${row.evidence.kind === "venue" ? "venues" : "markets"}.interior`,
-                {
-                  count: row.evidence.market.interiorPointCount,
-                }
+                `trips:dawarichStays.explanation.${row.evidence.explanation.code}`,
+                row.evidence.explanation.params
               )}
             </p>
-            <ul>
-              {row.evidence.market.sourceUrls
-                .filter((url) =>
-                  /^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/\d+$/.test(url)
-                )
-                .map((url) => (
-                  <li key={url}>
-                    <a className="underline" href={url} target="_blank" rel="noopener noreferrer">
-                      {text(row.evidence.kind === "venue" ? "venues.source" : "markets.source")}
-                    </a>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        )}
-        <p>
-          {text("detected")}: {row.detectedAt}
-        </p>
-        {row.resolvedAt && (
-          <p>
-            {text("resolved")}: {row.resolvedAt}
-          </p>
-        )}
-        {row.evidence.pointIds && (
-          <p className="break-all">
-            {text("points")}: {row.evidence.pointIds.join(", ")}
-          </p>
-        )}
-      </details>
+          )}
+          {row.evidence.visit?.brandMatches?.map((m) => (
+            <p key={m.ruleId} className="t-caption" data-testid="stay-brand-match">
+              {t("places:smartList.fitsList", { lists: m.listName })}
+              {m.strength === "name" && ` · ${t("places:smartList.weaker")}`}
+            </p>
+          ))}
+          {travtrack && <StopEvidenceBadge view={stopEvidenceView(row.evidence)} />}
+          {row.evidence.calendar && (
+            <StayCalendarEvidence evidence={row.evidence.calendar} zone={row.evidence.zone} />
+          )}
+          {travtrack &&
+          open &&
+          (row.evidence.plugins?.length ||
+            row.evidence.pluginsPending?.length ||
+            row.evidence.pluginsAsked?.length) ? (
+            <StayPluginCandidates
+              stayId={row.id}
+              plugins={row.evidence.plugins ?? []}
+              pending={(row.evidence.pluginsPending?.length ?? 0) > 0}
+              picked={picked ? `${picked.pluginId}:${picked.externalRef ?? picked.name}` : null}
+              onPick={busy ? undefined : pickPlugin}
+            />
+          ) : null}
+          {section && <TrackSectionPanel {...section} />}
+          <StayIdentityPanel
+            stayId={row.id}
+            lat={row.lat}
+            lon={row.lon}
+            onPickName={open && !placeId && !busy ? pickName : undefined}
+            onIdentity={(identity) => {
+              // Prefill an empty, untouched name with a specific place — an address
+              // or a nearby place, never just the photos' city. It sits in the field,
+              // visible and editable, until the user accepts.
+              const probable = identity.probable;
+              if (!open || nameTouched || placeId || name) return;
+              if (probable && probable.source !== "photos") setName(probable.name);
+            }}
+          />
+          <ul className="list-disc pl-5 my-3">
+            {row.evidence.uncertainties.map((reason) => (
+              <li key={reason}>{text(`uncertainty.${uncertaintyKey(reason)}`)}</li>
+            ))}
+          </ul>
+          {open && row.evidence.matchingVisitId && <p>{text("existingVisit")}</p>}
+          <details>
+            <summary>{text("provenance")}</summary>
+            <p className="break-all">
+              {travtrack ? "TravTrack" : "Dawarich"} · {row.id}
+            </p>
+            {row.evidence.market && (
+              <div>
+                <p>
+                  {t(
+                    `trips:dawarichStays.${row.evidence.kind === "venue" ? "venues" : "markets"}.interior`,
+                    {
+                      count: row.evidence.market.interiorPointCount,
+                    }
+                  )}
+                </p>
+                <ul>
+                  {row.evidence.market.sourceUrls
+                    .filter((url) =>
+                      /^https:\/\/www\.openstreetmap\.org\/(node|way|relation)\/\d+$/.test(url)
+                    )
+                    .map((url) => (
+                      <li key={url}>
+                        <a
+                          className="underline"
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {text(row.evidence.kind === "venue" ? "venues.source" : "markets.source")}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
+            <p>
+              {text("detected")}: {row.detectedAt}
+            </p>
+            {row.resolvedAt && (
+              <p>
+                {text("resolved")}: {row.resolvedAt}
+              </p>
+            )}
+            {row.evidence.pointIds && (
+              <p className="break-all">
+                {text("points")}: {row.evidence.pointIds.join(", ")}
+              </p>
+            )}
+          </details>
+        </div>
+      )}
       {open ? (
         <form
           className="grid gap-3 mt-4"
@@ -289,136 +313,140 @@ export default function StayReviewCard({
             void submit(true);
           }}
         >
-          <label>
-            {text("place")}
-            <select
-              className="input"
-              value={placeId}
-              disabled={busy}
-              onChange={(e) => {
-                setPlaceId(e.target.value);
-                const p = choices.places.find((p) => p.id === e.target.value);
-                if (p) {
-                  setName(p.name);
-                  setLat(String(p.lat));
-                  setLon(String(p.lon));
-                }
-              }}
-            >
-              <option value="">{text("newPlace")}</option>
-              {choices.places.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {text("name")}
-            <input
-              className="input"
-              required
-              maxLength={200}
-              value={name}
-              disabled={busy || !!placeId}
-              onChange={(e) => pickName(e.target.value)}
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label>
-              {text("latitude")}
-              <input
-                className="input"
-                type="number"
-                min={-90}
-                max={90}
-                step="any"
-                required
-                disabled={busy || !!placeId}
-                value={lat}
-                onChange={(e) => setLat(e.target.value)}
-              />
-            </label>
-            <label>
-              {text("longitude")}
-              <input
-                className="input"
-                type="number"
-                min={-180}
-                max={180}
-                step="any"
-                required
-                disabled={busy || !!placeId}
-                value={lon}
-                onChange={(e) => setLon(e.target.value)}
-              />
-            </label>
-          </div>
-          <p className="t-caption">{text("localTime")}</p>
-          <label>
-            {text("start")}
-            <DateField
-              inline
-              className="input"
-              kind="datetime-local"
-              required
-              value={start}
-              disabled={busy}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </label>
-          <label>
-            {text("end")}
-            <DateField
-              inline
-              className="input"
-              kind="datetime-local"
-              required
-              value={end}
-              disabled={busy}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-          </label>
-          <label>
-            {t("purpose:field.legend")}
-            <select
-              className="input"
-              value={purpose}
-              disabled={busy}
-              onChange={(e) => {
-                setPurposeTouched(true);
-                setPurpose(e.target.value as Purpose);
-              }}
-              data-testid="stay-purpose"
-            >
-              <option value="">{t("purpose:field.unknown")}</option>
-              <option value="private">{t("purpose:field.private")}</option>
-              <option value="business">{t("purpose:field.business")}</option>
-            </select>
-          </label>
-          {row.evidence.suggestedPurpose && (
-            <p className="t-caption">
-              {t("suggestionSources:inbox.purposeSuggested", {
-                purpose: t(`purpose:field.${row.evidence.suggestedPurpose}`),
-              })}
-            </p>
+          {showDetails && (
+            <>
+              <label>
+                {text("place")}
+                <select
+                  className="input"
+                  value={placeId}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setPlaceId(e.target.value);
+                    const p = choices.places.find((p) => p.id === e.target.value);
+                    if (p) {
+                      setName(p.name);
+                      setLat(String(p.lat));
+                      setLon(String(p.lon));
+                    }
+                  }}
+                >
+                  <option value="">{text("newPlace")}</option>
+                  {choices.places.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {text("name")}
+                <input
+                  className="input"
+                  required
+                  maxLength={200}
+                  value={name}
+                  disabled={busy || !!placeId}
+                  onChange={(e) => pickName(e.target.value)}
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label>
+                  {text("latitude")}
+                  <input
+                    className="input"
+                    type="number"
+                    min={-90}
+                    max={90}
+                    step="any"
+                    required
+                    disabled={busy || !!placeId}
+                    value={lat}
+                    onChange={(e) => setLat(e.target.value)}
+                  />
+                </label>
+                <label>
+                  {text("longitude")}
+                  <input
+                    className="input"
+                    type="number"
+                    min={-180}
+                    max={180}
+                    step="any"
+                    required
+                    disabled={busy || !!placeId}
+                    value={lon}
+                    onChange={(e) => setLon(e.target.value)}
+                  />
+                </label>
+              </div>
+              <p className="t-caption">{text("localTime")}</p>
+              <label>
+                {text("start")}
+                <DateField
+                  inline
+                  className="input"
+                  kind="datetime-local"
+                  required
+                  value={start}
+                  disabled={busy}
+                  onChange={(e) => setStart(e.target.value)}
+                />
+              </label>
+              <label>
+                {text("end")}
+                <DateField
+                  inline
+                  className="input"
+                  kind="datetime-local"
+                  required
+                  value={end}
+                  disabled={busy}
+                  onChange={(e) => setEnd(e.target.value)}
+                />
+              </label>
+              <label>
+                {t("purpose:field.legend")}
+                <select
+                  className="input"
+                  value={purpose}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setPurposeTouched(true);
+                    setPurpose(e.target.value as Purpose);
+                  }}
+                  data-testid="stay-purpose"
+                >
+                  <option value="">{t("purpose:field.unknown")}</option>
+                  <option value="private">{t("purpose:field.private")}</option>
+                  <option value="business">{t("purpose:field.business")}</option>
+                </select>
+              </label>
+              {row.evidence.suggestedPurpose && (
+                <p className="t-caption">
+                  {t("suggestionSources:inbox.purposeSuggested", {
+                    purpose: t(`purpose:field.${row.evidence.suggestedPurpose}`),
+                  })}
+                </p>
+              )}
+              <label>
+                {text("trip")}
+                <select
+                  className="input"
+                  value={tripId}
+                  disabled={busy}
+                  onChange={(e) => setTripId(e.target.value)}
+                >
+                  <option value="">{text("noTrip")}</option>
+                  {choices.trips.map((trip) => (
+                    <option key={trip.id} value={trip.id}>
+                      {trip.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
           )}
-          <label>
-            {text("trip")}
-            <select
-              className="input"
-              value={tripId}
-              disabled={busy}
-              onChange={(e) => setTripId(e.target.value)}
-            >
-              <option value="">{text("noTrip")}</option>
-              {choices.trips.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.name}
-                </option>
-              ))}
-            </select>
-          </label>
           <div className="flex flex-wrap gap-3">
             <button className="btn-primary" disabled={busy} type="submit">
               {text("accept")}

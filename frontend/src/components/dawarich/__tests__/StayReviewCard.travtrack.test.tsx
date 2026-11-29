@@ -117,6 +117,9 @@ describe("a TravTrack finding on the review card", () => {
         },
       },
     });
+    // One short line first; the explanation sits behind the ⓘ.
+    expect(screen.queryByText(/trips:dawarichStays\.explanation\./)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("stay-details-toggle"));
     expect(
       screen.getByText(/trips:dawarichStays\.explanation\.stay\.stop .*"observedMinutes":20/)
     ).toBeInTheDocument();

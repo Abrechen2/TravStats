@@ -1,6 +1,7 @@
 import { prisma } from "../../db";
 import type { DbTransaction } from "../../db";
 import { TIME_AT_PLACES_BIT } from "../travtrack/dirtyDays";
+import { scheduleTimeAtPlacesRun } from "./backgroundRuns";
 
 /**
  * Time at places (spec 2026-11-29): an input that is not a point changed — a
@@ -15,6 +16,8 @@ export async function invalidateTimeAtPlaces(
   await db.$executeRaw`
     UPDATE travtrack_dirty_days SET done = done & ~${TIME_AT_PLACES_BIT}::int
      WHERE user_id = ${userId} AND (done & ${TIME_AT_PLACES_BIT}) <> 0`;
+  // The debounce outlasts the caller's transaction; the rebuild starts minutes later, not tonight.
+  scheduleTimeAtPlacesRun(userId);
 }
 
 /**

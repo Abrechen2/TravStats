@@ -19,6 +19,7 @@ import { deletedPointDigest, deletedPointDigests } from "./deletedPoints";
 import { clipSpan, parseGaps, type ParsedGap, type RejectedGap } from "./gaps";
 import { addLinks, entryKey, resolveEntries } from "./links";
 import { scheduleVisitRunAfterUpload } from "./visits/backgroundRuns";
+import { scheduleTimeAtPlacesRun } from "../timeAtPlaces/backgroundRuns";
 import { markTravTrackDaysDirty, neighbourDaysOf, utcDaysOf } from "./dirtyDays";
 import { takeTravTrackLock } from "./lock";
 
@@ -450,6 +451,9 @@ export async function ingestTravTrackPoints(input: {
 }): Promise<{ result: IngestResult; replayed: boolean }> {
   const done = await ingestPoints({ ...input, origin: `companion:${input.deviceId}` });
   // Stops become suggestions without the day being opened (visits/backgroundRuns.ts).
-  if (done.result.stored > 0) scheduleVisitRunAfterUpload(input.userId);
+  if (done.result.stored > 0) {
+    scheduleVisitRunAfterUpload(input.userId);
+    scheduleTimeAtPlacesRun(input.userId);
+  }
   return done;
 }

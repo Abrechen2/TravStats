@@ -124,6 +124,7 @@
     "parse_failed": "An error occurred while reading.",
     "document_not_kept": "The mail could not be stored.",
     "service_off": "Mail intake is switched off for this account.",
+    "newsletter": "Newsletter without a booking – skipped.",
     "from_invalid": "The mail has no single, clear sender."
   },
   "domains": {
@@ -163,6 +164,7 @@
       "days_365": "The last 365 days"
     },
     "counters": "Read: {{processed}} · skipped: {{skipped}}",
+    "newsletters": "Newsletters skipped: {{count}}",
     "senders": {
       "title": "Booking senders",
       "help": "Mails from these domains count as bookings. Newsletters also need a subject word.",

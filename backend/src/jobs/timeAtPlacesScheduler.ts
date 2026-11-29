@@ -11,6 +11,7 @@ import type { ScheduledTask } from "node-cron";
 
 import { runHeavyJob } from "../services/jobs/heavySlot";
 import { rebuildAllTimeAtPlaces } from "../services/timeAtPlaces/rebuild";
+import { queueStartupBackfill } from "../services/timeAtPlaces/backgroundRuns";
 import logger from "../utils/logger";
 import { schedulerZone } from "../shared/time/schedulerZone";
 
@@ -29,6 +30,8 @@ export async function runTimeAtPlacesRebuild(): Promise<void> {
 }
 
 export function startTimeAtPlacesScheduler(): void {
+  // Once per process: whatever is owed (first build, a rule version bump) is built before anyone looks.
+  queueStartupBackfill();
   if (schedulerTask) return;
   schedulerTask = cron.schedule(
     CRON_EXPRESSION,

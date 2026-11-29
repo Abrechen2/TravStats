@@ -1073,6 +1073,7 @@
     "autoLine": "{{date}} um {{time}} · {{minutes}} Min. · erkannt durch TravTrack ({{distance}} m)",
     "undo": "Zurücknehmen",
     "undoFailed": "Der Ort konnte nicht zurückgelegt werden.",
+    "detailsSubject": "Details zum Vorschlag",
     "placeSectionTitle": "Warst du hier?",
     "question": "Warst du am {{date}} um {{time}} hier?",
     "reason": "{{minutes}} Min. — erkannt durch TravTrack ({{distance}} m)",

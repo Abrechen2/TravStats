@@ -64,6 +64,9 @@ describe("PlaceVisitSuggestions", () => {
     const answered = vi.fn();
     render(<PlaceVisitSuggestions placeId="place-1" onAnswered={answered} />);
     expect(await screen.findByText(/Warst du am .* um .* hier\?/)).toBeInTheDocument();
+    // The reason and the list sit behind the ⓘ, not on the line.
+    expect(screen.queryByText(/erkannt durch TravTrack/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Details zum Vorschlag/ }));
     expect(screen.getByText(/25 Min\. — erkannt durch TravTrack \(14 m\)/)).toBeInTheDocument();
     expect(screen.getByText("Passt zu Liste Maccis")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Bestätigen" }));
@@ -101,6 +104,7 @@ describe("PlaceVisitSuggestions", () => {
   it("flags a brand-string-only match as weaker", async () => {
     listPlaceSuggestions.mockResolvedValue([{ ...suggestion, strength: "name" }]);
     render(<PlaceVisitSuggestions placeId="place-1" onAnswered={vi.fn()} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Details zum Vorschlag/ }));
     expect(await screen.findByText(/schwächerer Treffer/)).toBeInTheDocument();
   });
 });

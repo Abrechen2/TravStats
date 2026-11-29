@@ -44,6 +44,7 @@ import {
 import { buildPendingZoneRasters } from "../services/travtrack/explored/zoneCells";
 import { adaptivePacer, type Pace } from "../services/travtrack/imports/importPacing";
 import { projectDaySources, SOURCE_DAYS_PER_RUN } from "../services/travtrack/bestSource/store";
+import { scheduleTimeAtPlacesRun } from "../services/timeAtPlaces/backgroundRuns";
 import logger from "../utils/logger";
 import { schedulerZone } from "../shared/time/schedulerZone";
 
@@ -278,6 +279,8 @@ async function runAccount(
       maxDays: Math.min(SOURCE_DAYS_PER_RUN, maxDays - spent - visitDays),
       pace: options.pace,
     });
+    // Scored days are eligible for the time-at-places rebuild: queue it, minutes not a night away.
+    if (sourced.days > 0) scheduleTimeAtPlacesRun(userId);
     if (projected.projected > 0) {
       await prisma.travTrackDerivationState.update({
         where: { userId },
