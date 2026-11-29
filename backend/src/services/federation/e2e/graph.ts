@@ -328,6 +328,10 @@ export const NON_TRAVEL_RELATIONS = [
   "travTrackZoneCells",
   "travTrackMonthValues",
   "travTrackYearSummaries",
+  // Time at places (spec 2026-11-29): projections of the private history; never published.
+  "timeAtPlaceSessions",
+  "timeAtPlaceDays",
+  "timeAtPlaceState",
   "travTrackDaySources",
   // Smoothing choices and road-matched stretches of the private history (rc46 extras C).
   "travTrackCleanups",

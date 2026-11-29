@@ -555,3 +555,139 @@ export const dayIsMeasured = (coveredMs: number) => coveredMs >= MIN_DAY_COVERED
 
 /** The median of a list, or null for none (never 0). */
 export const medianOf = median;
+
+// ---------------------------------------------------------------------------
+// Dimensions and day totals
+
+/** A stored session as the day totals read it. */
+export type CountedSession = {
+  id: string;
+  fromMs: number;
+  untilMs: number;
+  pieces: Piece[];
+  zone: string;
+  tier: Tier;
+  category: string | null;
+  fixedPlaceId: string | null;
+  placeId: string | null;
+  stayId: string | null;
+  customer: string | null;
+  purpose: string | null;
+  purposeKey: string | null;
+  tripId: string | null;
+};
+
+/**
+ * The exclusive dimensions a session's time counts in. Each session lands in
+ * exactly one key per dimension (place category, purpose), so a day's
+ * `purpose:*` keys add up to its `all` — every instant allocated once.
+ */
+export function sessionKeys(s: CountedSession): string[] {
+  const cat = s.category ?? (s.tier === "explicit" ? "named" : "unnamed");
+  const keys = ["all", `tier:${s.tier}`, `cat:${cat}`];
+  keys.push(`purpose:${s.purpose ?? "unknown"}`);
+  if (s.purposeKey) keys.push(`purposeKey:${s.purposeKey}`);
+  if (s.fixedPlaceId) keys.push(`fixed:${s.fixedPlaceId}`);
+  if (s.placeId) keys.push(`place:${s.placeId}`);
+  if (s.stayId) keys.push(`stay:${s.stayId}`);
+  if (s.customer) keys.push(`customer:${s.customer}`);
+  if (s.tripId) {
+    keys.push(`trip:${s.tripId}`);
+    if (s.purpose === "private") keys.push(`tripPrivate:${s.tripId}`);
+  }
+  return keys;
+}
+
+/** A home↔office leg longer than this is not a commute. */
+export const COMMUTE_MAX_GAP_MS = 3 * 3_600_000;
+/** A leg counts only when at least this share of it was measured. */
+export const COMMUTE_MIN_MEASURED_SHARE = 0.5;
+
+export type CommuteLeg = { fromMs: number; untilMs: number; fromId: string; toId: string };
+
+/** Home→office and office→home legs between consecutive sessions, measured enough to count. */
+export function commuteLegs(
+  sessions: readonly CountedSession[],
+  coverage: readonly Piece[]
+): CommuteLeg[] {
+  const sorted = [...sessions].sort((a, b) => a.fromMs - b.fromMs);
+  const legs: CommuteLeg[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const a = sorted[i - 1];
+    const b = sorted[i];
+    const pair = new Set([a.category, b.category]);
+    if (
+      !(pair.has("home") && pair.has("office")) ||
+      a.tier !== "fixedPlace" ||
+      b.tier !== "fixedPlace"
+    )
+      continue;
+    const gap = b.fromMs - a.untilMs;
+    if (gap <= 0 || gap > COMMUTE_MAX_GAP_MS) continue;
+    const measured = sumPieces(clipPieces(coverage, a.untilMs, b.fromMs));
+    if (measured / gap < COMMUTE_MIN_MEASURED_SHARE) continue;
+    legs.push({ fromMs: a.untilMs, untilMs: b.fromMs, fromId: a.id, toId: b.id });
+  }
+  return legs;
+}
+
+export type DayTotals = {
+  coveredMs: number;
+  totals: Record<string, number>;
+  sessionIds: Record<string, string[]>;
+};
+
+/**
+ * The totals of the wanted local days: session time split in each session's
+ * zone, the day's measured coverage and the commute legs in `profileZone`.
+ * `max:cat:office` holds the day's longest uninterrupted office piece (a
+ * maximum, not a sum).
+ */
+export function dayTotals(
+  sessions: readonly CountedSession[],
+  coverage: readonly Piece[],
+  profileZone: string,
+  wanted: ReadonlySet<string>
+): Map<string, DayTotals> {
+  const out = new Map<string, DayTotals>();
+  const at = (day: string) => {
+    let row = out.get(day);
+    if (!row) {
+      row = { coveredMs: 0, totals: {}, sessionIds: {} };
+      out.set(day, row);
+    }
+    return row;
+  };
+  const addKey = (row: DayTotals, key: string, ms: number, id: string) => {
+    row.totals[key] = (row.totals[key] ?? 0) + ms;
+    const ids = (row.sessionIds[key] ??= []);
+    if (!ids.includes(id)) ids.push(id);
+  };
+  for (const [day, ms] of splitPiecesByDay(coverage, profileZone)) {
+    if (wanted.has(day)) at(day).coveredMs += ms;
+  }
+  for (const s of sessions) {
+    const keys = sessionKeys(s);
+    for (const [day, ms] of splitPiecesByDay(s.pieces, s.zone)) {
+      if (!wanted.has(day) || ms <= 0) continue;
+      const row = at(day);
+      for (const k of keys) addKey(row, k, ms, s.id);
+    }
+    if (s.category === "office" && s.tier === "fixedPlace") {
+      for (const [day, ms] of longestPieceByDay(s.pieces, s.zone)) {
+        if (!wanted.has(day)) continue;
+        const row = at(day);
+        row.totals["max:cat:office"] = Math.max(row.totals["max:cat:office"] ?? 0, ms);
+      }
+    }
+  }
+  for (const leg of commuteLegs(sessions, coverage)) {
+    const day = localDay(new Date(leg.fromMs), profileZone);
+    if (wanted.has(day))
+      addKey(at(day), "commute:homeOffice", leg.untilMs - leg.fromMs, `${leg.fromId}>${leg.toId}`);
+  }
+  return out;
+}
+
+/** A day counts as an office day when at least this much office time was measured on it. */
+export const OFFICE_DAY_MIN_MS = 30 * 60_000;

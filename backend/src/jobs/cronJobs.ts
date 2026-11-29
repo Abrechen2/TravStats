@@ -204,6 +204,12 @@ export const CRON_JOBS: CronJob[] = [
     stop: async () =>
       (await import("./travTrackOrphanLinkScheduler")).stopTravTrackOrphanLinkScheduler(),
   },
+  // Time at places: sessions and day totals of dirty days, nightly 04:40 (spec 2026-11-29).
+  {
+    name: "time_at_places",
+    start: async () => (await import("./timeAtPlacesScheduler")).startTimeAtPlacesScheduler(),
+    stop: async () => (await import("./timeAtPlacesScheduler")).stopTimeAtPlacesScheduler(),
+  },
   // TravTrack country days and country questions, every 15 min (TravTrack plan E6).
   {
     name: "travtrack_projections",
