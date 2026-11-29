@@ -98,6 +98,44 @@ describe("track map symbols", () => {
       expect(a.some((x) => x.of?.symbol === "start" || x.of?.symbol === "finish")).toBe(false);
     });
 
+    it("joins the house to the first and last fix by an assumed line and drops the standing-at-home dot", () => {
+      const a = dayAnchors(
+        {
+          context: [
+            home({ fromMs: -3_600_000, untilMs: -1_000 }),
+            home({ fromMs: 660_000, untilMs: 4_000_000 }),
+          ],
+          segments: [seg(0)],
+        },
+        t
+      );
+      const house = a.find((x) => x.of?.symbol === "home")!;
+      expect(house.joins).toEqual([
+        { lat: 47.1, lon: 11.1 },
+        { lat: 47.2, lon: 11.2 },
+      ]);
+      expect(house.joinText).toBe("track:map.symbols.assumed");
+      expect(a.filter((x) => x.kind === "stationary")).toHaveLength(0);
+      const layers = buildTrackLayers({
+        layers: Object.fromEntries(
+          TRACK_LAYERS.map((id) => [id, true])
+        ) as TrackLayerInput["layers"],
+        color: "speed",
+        opacity: 0.8,
+        lines: [],
+        segments: [seg(0)],
+        points: [],
+        anchors: a,
+        replay: [],
+        onPoint: vi.fn(),
+        photos: [],
+        onPhoto: vi.fn(),
+        countries: [],
+      });
+      const joined = layers.find((l) => l.id === "track-assumed");
+      expect(joined?.props.data).toHaveLength(2);
+    });
+
     it("keeps the house off the route when only one end is at home", () => {
       const a = dayAnchors(
         { context: [home({ fromMs: -3_600_000, untilMs: -1_000 })], segments: [seg(0)] },

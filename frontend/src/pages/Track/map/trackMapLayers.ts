@@ -44,6 +44,16 @@ export interface MapAnchor {
   open: boolean;
   /** A known kind's symbol (`trackMapSymbols.ts`); absent, the plain dot. */
   of?: SymbolOf;
+  /** Fixes this anchor is joined to by an assumed (never recorded) dashed line: the house to the route. */
+  joins?: readonly { lat: number; lon: number }[];
+  /** The hover of those lines: they are assumed, not recorded. */
+  joinText?: string;
+}
+
+/** One assumed stretch from a house to the nearest visible fix; `text` is its hover. */
+export interface MapConnector {
+  path: LonLat[];
+  text: string;
 }
 
 const VISIT_KINDS = new Set(["home", "lodging", "poi"]);
@@ -100,14 +110,28 @@ export function dayAnchors(day: Pick<TravTrackDay, "context" | "segments">, t: T
   const same = (a: { lat: number; lon: number }, b: { lat: number; lon: number } | null) =>
     b !== null && a.lat === b.lat && a.lon === b.lon;
   const sameSpot = home.start !== null && same(home.start, home.finish);
+  const fix = (p: TrackPoint | undefined) => (p ? [{ lat: p[1], lon: p[2] }] : []);
+  const house = (p: { lat: number; lon: number }, key: string, joins: ReturnType<typeof fix>) => ({
+    ...at(p, key, { symbol: "home" }, "home"),
+    joins,
+    joinText: t("track:map.symbols.assumed"),
+  });
   const houses = sameSpot
-    ? [at(home.start!, "startFinishHome", { symbol: "home" }, "home")]
+    ? [house(home.start!, "startFinishHome", [...fix(ends?.start), ...fix(ends?.finish)])]
     : [
-        ...(home.start ? [at(home.start, "startHome", { symbol: "home" }, "home")] : []),
-        ...(home.finish ? [at(home.finish, "finishHome", { symbol: "home" }, "home")] : []),
+        ...(home.start ? [house(home.start, "startHome", fix(ends?.start))] : []),
+        ...(home.finish ? [house(home.finish, "finishHome", fix(ends?.finish))] : []),
       ];
+  // The inferred "standing at home" dot would sit under the house: one marker is enough.
+  const underHouse = (e: TravTrackDayEntry) =>
+    e.kind === "stationary" &&
+    e.anchor !== null &&
+    (same(e.anchor, home.start) || same(e.anchor, home.finish));
   return [
-    ...mapAnchors(day.context, t),
+    ...mapAnchors(
+      day.context.filter((e) => !underHouse(e)),
+      t
+    ),
     ...houses,
     ...(ends && !home.start ? [flag(ends.start, "start")] : []),
     ...(ends && !home.finish ? [flag(ends.finish, "finish")] : []),
@@ -233,6 +257,23 @@ export interface TrackLayerInput {
 
 /** The dash of an estimated stretch, in pixels: dash, gap. */
 const ESTIMATED_DASH: [number, number] = [6, 6];
+/** The house's assumed joins read as a finer dash than a recorded silence. */
+const ASSUMED_DASH: [number, number] = [2, 4];
+
+/** The assumed lines from each house to its route's first or last visible fix. */
+const connectorsOf = byRef((anchors: readonly MapAnchor[]): MapConnector[] =>
+  anchors.flatMap((a) =>
+    (a.joins ?? [])
+      .filter((p) => p.lat !== a.lat || p.lon !== a.lon)
+      .map((p) => ({
+        path: [
+          [a.lon, a.lat],
+          [p.lon, p.lat],
+        ] as LonLat[],
+        text: a.joinText ?? "",
+      }))
+  )
+);
 
 /** The open flight's line: bright, over the span's line, never joined across its own breaks. */
 const HIGHLIGHT_RGB: [number, number, number] = [244, 236, 224];
@@ -421,6 +462,23 @@ export function buildTrackLayers(input: TrackLayerInput): Layer[] {
         widthUnits: "pixels",
         wrapLongitude: false,
         pickable: false,
+      })
+    );
+  }
+  const connectors = on.routes ? connectorsOf(input.anchors) : [];
+  if (connectors.length > 0) {
+    out.push(
+      new PathLayer<MapConnector, PathStyleExtensionProps<MapConnector>>({
+        id: "track-assumed",
+        data: connectors,
+        getPath: (d) => d.path,
+        getColor: [...TRACK_RGB, 200],
+        getWidth: 2,
+        widthUnits: "pixels",
+        getDashArray: ASSUMED_DASH,
+        dashJustified: true,
+        extensions: [new PathStyleExtension({ dash: true })],
+        pickable: true,
       })
     );
   }
