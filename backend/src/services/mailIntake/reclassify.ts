@@ -2,8 +2,9 @@
  * Re-judges the stored mail proposals with the current classifier, once per classifier
  * version (the rows carry the version that judged them). Runs after boot.
  *
- * - An open scan candidate (header fields only) whose headers now show a non-booking class
- *   moves to the excluded list.
+ * - An open scan candidate (header fields only) is decided again exactly as a fresh scan would
+ *   (`decideScan`): a non-booking or unclear class, no travel evidence, or a flight or stay
+ *   already entered moves it to the excluded list.
  * - A pending inbox proposal (a kept mail the parser found something in) moves to the
  *   excluded list only when the classifier calls it a non-booking class — a review request,
  *   a Meldeschein, an advert. Missing evidence alone never moves a proposal: the parser
@@ -21,6 +22,9 @@ import { CLASSIFIER_VERSION, classifyMail } from "./classify/classifier";
 import { NON_BOOKING_CLASSES, type MailClass } from "./classify/cues";
 import { judgeMail } from "./classify/judge";
 import { profileOf } from "./classify/senderProfiles";
+import { decideScan } from "./classify/decide";
+import { hasTravelEvidence } from "./classify/travelEvidence";
+import { isPresent, loadPresence, type Presence } from "./candidatePresence";
 
 const BATCH = 200;
 
@@ -38,25 +42,49 @@ function excludes(mailClass: MailClass, neverNewsletters: boolean): boolean {
 }
 
 async function reclassifyCandidates(result: ReclassifyResult): Promise<void> {
+  const presenceOf = new Map<string, Presence>();
   for (;;) {
     const rows = await prisma.mailIntakeCandidate.findMany({
       where: { status: "open", classifierVersion: { lt: CLASSIFIER_VERSION } },
       include: { source: true },
+      // Oldest first, as a scan reads them: a stay is claimed by the first confirmation of it.
+      orderBy: [{ receivedAt: "asc" }, { uid: "asc" }],
       take: BATCH,
     });
     if (rows.length === 0) return;
     for (const row of rows) {
       const rules = buildRules(row.source);
-      const profile = profileOf(row.fromAddress, !!brandOf(row.fromAddress, rules));
+      const sender = brandOf(row.fromAddress, rules);
+      const profile = profileOf(row.fromAddress, !!sender);
       // The scan kept no mass-mail headers for old rows; the subject and sender decide.
       const c = classifyMail({ from: row.fromAddress, subject: row.subject, bulk: {}, profile });
-      const out = excludes(c.mailClass, row.source.neverNewsletters);
+      let presence = presenceOf.get(row.userId);
+      if (!presence) {
+        presence = await loadPresence(row.userId);
+        presenceOf.set(row.userId, presence);
+      }
+      // The same decision a fresh scan makes, so a deploy leaves no "other" in the list.
+      const travel = hasTravelEvidence({
+        subject: row.subject,
+        from: row.fromAddress,
+        // A sender added to the catalogue since the scan counts too.
+        kind: row.guessedDomain ?? sender?.kind ?? null,
+      });
+      const decision = decideScan(c, {
+        neverNewsletters: row.source.neverNewsletters,
+        travel,
+        present:
+          travel &&
+          c.mailClass === "booking_confirmation" &&
+          isPresent(row.subject, row.receivedAt, presence),
+      });
+      const out = decision.action === "exclude";
       await prisma.mailIntakeCandidate.update({
         where: { id: row.id },
         data: {
           mailClass: c.mailClass,
           classifierVersion: CLASSIFIER_VERSION,
-          ...(out ? { status: "excluded", classReason: c.reason } : {}),
+          ...(out ? { status: "excluded", classReason: decision.reason } : {}),
         },
       });
       result.candidatesJudged += 1;
@@ -66,6 +94,7 @@ async function reclassifyCandidates(result: ReclassifyResult): Promise<void> {
 }
 
 async function reclassifyProposals(result: ReclassifyResult): Promise<void> {
+  const presenceOf = new Map<string, Presence>();
   let cursor: string | undefined;
   for (;;) {
     const rows = await prisma.mailIntakeMessage.findMany({
@@ -87,7 +116,12 @@ async function reclassifyProposals(result: ReclassifyResult): Promise<void> {
       try {
         const raw = await readKept(row.userId!, row.documentId!);
         const headers = readHeaders(raw, row.source.authservId);
-        const judged = await judgeMail(row.source, row.userId!, headers, raw);
+        let presence = presenceOf.get(row.userId!);
+        if (!presence) {
+          presence = await loadPresence(row.userId!);
+          presenceOf.set(row.userId!, presence);
+        }
+        const judged = await judgeMail(row.source, row.userId!, headers, raw, undefined, presence);
         const c = judged.classification;
         const out = excludes(c.mailClass, row.source.neverNewsletters);
         await prisma.mailIntakeMessage.update({
