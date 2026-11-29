@@ -202,13 +202,13 @@ const normalizeName = (s: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** Whether a suggestion's name sits inside the lodging's name (or the other way round). */
+/** Whether a suggestion's name sits inside the lodging's name (never the other way round). */
 export function namesLodging(suggestion: string | null | undefined, lodging: string): boolean {
   if (!suggestion) return false;
   const a = normalizeName(suggestion);
   const b = normalizeName(lodging);
   if (a.length < MIN_NAME_LENGTH || b.length < MIN_NAME_LENGTH) return false;
-  return ` ${b} `.includes(` ${a} `) || ` ${a} `.includes(` ${b} `);
+  return ` ${b} `.includes(` ${a} `);
 }
 
 /** An entry on another trip than the one the suggestion names does not cover it. */
@@ -366,6 +366,8 @@ export async function loadCoverContext(
         trip: { userId },
         lat: { not: null },
         lon: { not: null },
+        // A route correction is geometry, not a stop the trip recorded.
+        viaPoint: false,
         startDate: { lte: hi },
         OR: [{ endDate: { gte: lo } }, { endDate: null, startDate: { gte: lo } }],
       },

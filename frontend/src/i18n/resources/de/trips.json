@@ -909,7 +909,8 @@
     "coveredBy": {
       "visit": "Bereits erfasst als Besuch: {{name}}",
       "lodging": "Bereits erfasst als Unterkunft: {{name}}",
-      "flight": "Bereits erfasst als Flug: {{name}}"
+      "flight": "Bereits erfasst als Flug: {{name}}",
+      "stop": "Bereits in der Reise: {{name}}"
     },
     "uncertainty": {
       "staleMapData": "Die verwendeten Ortsflächen sind älter.",

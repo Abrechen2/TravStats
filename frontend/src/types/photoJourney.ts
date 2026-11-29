@@ -19,7 +19,7 @@ export type PhotoJourneyStatus = "pending" | "accepted" | "dismissed" | "covered
 
 /** The entry that already holds a finding — the server's shared matcher (forgejo#439). */
 export interface SuggestionCoveredBy {
-  kind: "visit" | "lodging" | "flight";
+  kind: "visit" | "lodging" | "flight" | "stop";
   id: string;
   placeId?: string;
   lodgingId?: string;
