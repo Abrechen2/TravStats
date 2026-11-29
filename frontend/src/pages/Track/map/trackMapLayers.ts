@@ -97,7 +97,6 @@ export function dayAnchors(day: Pick<TravTrackDay, "context" | "segments">, t: T
   });
   const flag = (p: TrackPoint, symbol: "start" | "finish"): MapAnchor =>
     at({ lat: p[1], lon: p[2] }, symbol, { symbol }, symbol);
-  // The ends' house replaces a plain home entry at the same spot, so one house is drawn there.
   const same = (a: { lat: number; lon: number }, b: { lat: number; lon: number } | null) =>
     b !== null && a.lat === b.lat && a.lon === b.lon;
   const sameSpot = home.start !== null && same(home.start, home.finish);
@@ -107,11 +106,8 @@ export function dayAnchors(day: Pick<TravTrackDay, "context" | "segments">, t: T
         ...(home.start ? [at(home.start, "startHome", { symbol: "home" }, "home")] : []),
         ...(home.finish ? [at(home.finish, "finishHome", { symbol: "home" }, "home")] : []),
       ];
-  const labels = mapAnchors(day.context, t).filter(
-    (a) => !(a.kind === "home" && (same(a, home.start) || same(a, home.finish)))
-  );
   return [
-    ...labels,
+    ...mapAnchors(day.context, t),
     ...houses,
     ...(ends && !home.start ? [flag(ends.start, "start")] : []),
     ...(ends && !home.finish ? [flag(ends.finish, "finish")] : []),
