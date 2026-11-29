@@ -108,7 +108,8 @@ describe("TravTrack — fixed places", () => {
       const res = await call("get", "/places").expect(200);
       expect(res.body).toEqual({
         places: [
-          {
+          // Time at places (spec 2026-11-29) added fields beside these; the old ones are unchanged.
+          expect.objectContaining({
             id: "home",
             name: "Home",
             kind: "home",
@@ -116,7 +117,8 @@ describe("TravTrack — fixed places", () => {
             lon: LON0,
             radiusM: 150,
             window: null,
-          },
+            category: "home",
+          }),
         ],
         lodgingAsPlace: { enabled: false, radiusM: 150 },
         lodgingSkipped: 0,

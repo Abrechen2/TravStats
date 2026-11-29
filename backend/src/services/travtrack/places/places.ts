@@ -4,7 +4,8 @@ import { AppError } from "../../../middleware/errorHandler";
 import { PLACE_RADIUS_DEFAULT_M, fixedPlaceWindowSchema } from "../../../schemas/travtrackPlaces";
 import { dayAnchorNow } from "../../../shared/time/clock";
 import { localDay } from "../../../shared/time/instant";
-import { toDbDate } from "../../../shared/time/localDate";
+import { fromDbDate, toDbDate } from "../../../shared/time/localDate";
+import { invalidateTimeAtPlaces } from "../../timeAtPlaces/invalidate";
 import { profileZoneOf } from "../../../shared/time/profileZone";
 import { zoneOf } from "../../../shared/time/zoneOf";
 import { stayNamesExactDays } from "../../../shared/lodgingTiming";
@@ -24,6 +25,8 @@ export const HOME_ID = "home";
 
 export type FixedPlaceKind = "home" | "work" | "custom";
 
+export type FixedPlaceCategory = "home" | "office" | "customer" | "other";
+
 export type FixedPlace = {
   id: string;
   name: string;
@@ -32,6 +35,14 @@ export type FixedPlace = {
   lon: number | null;
   radiusM: number;
   window: FixedPlaceWindow | null;
+  /** Time at places (spec 2026-11-29): what the place is, and how it was entered. */
+  category: FixedPlaceCategory;
+  categoryLabel: string | null;
+  address: string | null;
+  externalRef: string | null;
+  zone: string | null;
+  validFrom: string | null;
+  validUntil: string | null;
 };
 
 export type LodgingSetting = { enabled: boolean; radiusM: number };
@@ -43,6 +54,12 @@ export type PlaceBody = {
   lon: number;
   radiusM: number;
   window: FixedPlaceWindow | null;
+  category?: "office" | "customer" | "other";
+  categoryLabel?: string | null;
+  address?: string | null;
+  externalRef?: string | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
 };
 
 const notFound = () => new AppError("Fixed place not found", 404, "TRAVTRACK_PLACE_NOT_FOUND");
@@ -87,10 +104,17 @@ async function homeEntry(
     lon: home?.lon ?? null,
     radiusM: settings.homeRadiusM,
     window: settings.homeWindow,
+    category: "home",
+    categoryLabel: null,
+    address: home?.name ?? null,
+    externalRef: null,
+    zone: home ? zoneOf({ lat: home.lat, lon: home.lon }) : null,
+    validFrom: null,
+    validUntil: null,
   };
 }
 
-const toFixedPlace = (r: {
+type FixedPlaceRow = {
   id: string;
   name: string;
   kind: string;
@@ -98,7 +122,23 @@ const toFixedPlace = (r: {
   lon: number;
   radiusM: number;
   window: unknown;
-}): FixedPlace => ({
+  category?: string | null;
+  categoryLabel?: string | null;
+  address?: string | null;
+  externalRef?: string | null;
+  zone?: string | null;
+  validFrom?: Date | null;
+  validUntil?: Date | null;
+};
+
+/** A row older than the category reads it from `kind`: work = office, custom = other. */
+function categoryOf(r: FixedPlaceRow): "office" | "customer" | "other" {
+  if (r.category === "office" || r.category === "customer" || r.category === "other")
+    return r.category;
+  return r.kind === "work" ? "office" : "other";
+}
+
+export const toFixedPlace = (r: FixedPlaceRow): FixedPlace => ({
   id: r.id,
   name: r.name,
   kind: r.kind === "work" ? "work" : "custom",
@@ -106,7 +146,33 @@ const toFixedPlace = (r: {
   lon: r.lon,
   radiusM: r.radiusM,
   window: windowOf(r.window),
+  category: categoryOf(r),
+  categoryLabel: r.categoryLabel ?? null,
+  address: r.address ?? null,
+  externalRef: r.externalRef ?? null,
+  zone: r.zone ?? zoneOf({ lat: r.lat, lon: r.lon }),
+  validFrom: r.validFrom ? fromDbDate(r.validFrom) : null,
+  validUntil: r.validUntil ? fromDbDate(r.validUntil) : null,
 });
+
+/** The stored columns of a body: the category defaults from `kind`, the zone from the coordinates. */
+function rowData(body: PlaceBody) {
+  return {
+    name: body.name,
+    kind: body.kind,
+    lat: body.lat,
+    lon: body.lon,
+    radiusM: body.radiusM,
+    window: asJson(body.window),
+    category: body.category ?? (body.kind === "work" ? "office" : "other"),
+    categoryLabel: body.category === "other" ? (body.categoryLabel ?? null) : null,
+    address: body.address ?? null,
+    externalRef: body.externalRef ?? null,
+    zone: zoneOf({ lat: body.lat, lon: body.lon }),
+    validFrom: body.validFrom ? toDbDate(body.validFrom) : null,
+    validUntil: body.validUntil ? toDbDate(body.validUntil) : null,
+  };
+}
 
 async function today(userId: string): Promise<string> {
   const { zone } = await profileZoneOf(userId);
@@ -141,9 +207,8 @@ export async function listPlaces(userId: string) {
 }
 
 export async function createPlace(userId: string, body: PlaceBody): Promise<FixedPlace> {
-  const row = await prisma.travTrackFixedPlace.create({
-    data: { userId, ...body, window: asJson(body.window) },
-  });
+  const row = await prisma.travTrackFixedPlace.create({ data: { userId, ...rowData(body) } });
+  await invalidateTimeAtPlaces(userId);
   return toFixedPlace(row);
 }
 
@@ -154,16 +219,15 @@ export async function updatePlace(
 ): Promise<FixedPlace> {
   const found = await prisma.travTrackFixedPlace.findFirst({ where: { id, userId } });
   if (!found) throw notFound();
-  const row = await prisma.travTrackFixedPlace.update({
-    where: { id },
-    data: { ...body, window: asJson(body.window) },
-  });
+  const row = await prisma.travTrackFixedPlace.update({ where: { id }, data: rowData(body) });
+  await invalidateTimeAtPlaces(userId);
   return toFixedPlace(row);
 }
 
 export async function deletePlace(userId: string, id: string): Promise<void> {
   const { count } = await prisma.travTrackFixedPlace.deleteMany({ where: { id, userId } });
   if (count === 0) throw notFound();
+  await invalidateTimeAtPlaces(userId);
 }
 
 export async function updateHome(
@@ -176,6 +240,7 @@ export async function updateHome(
     create: { userId, ...data },
     update: data,
   });
+  await invalidateTimeAtPlaces(userId);
   return homeEntry(userId, await today(userId), await settingsOf(userId));
 }
 
@@ -189,6 +254,7 @@ export async function setLodgingSetting(
     create: { userId, ...data },
     update: data,
   });
+  await invalidateTimeAtPlaces(userId);
   return body;
 }
 
@@ -196,7 +262,11 @@ export async function setLodgingSetting(
 const zoneForWindow = (p: { lat: number; lon: number }, window: FixedPlaceWindow | null) =>
   window === null ? null : zoneOf({ lat: p.lat, lon: p.lon });
 
-async function lodgingsIn(userId: string, window: Span, radiusM: number): Promise<FoldLodging[]> {
+export async function lodgingsIn(
+  userId: string,
+  window: Span,
+  radiusM: number
+): Promise<FoldLodging[]> {
   const adapter = ENTRY_WINDOW_ADAPTERS.lodging;
   if ("none" in adapter) return [];
   const entries = await adapter.read(userId, window);

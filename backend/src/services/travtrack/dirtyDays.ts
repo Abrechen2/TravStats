@@ -22,6 +22,13 @@ export const VISITS_BIT = 8;
 /** `done` bit of the best-source resolution (`bestSource/store.ts`): the day's sources were scored. */
 export const SOURCES_BIT = 16;
 
+/**
+ * `done` bit of the time-at-places rebuild (`services/timeAtPlaces/`, spec 2026-11-29). Kept OUT
+ * of `ALL_PROJECTION_BITS` on purpose: it runs nightly in the heavy slot, not in the 15-minute
+ * projection, which would otherwise see a day as unfinished all day long.
+ */
+export const TIME_AT_PLACES_BIT = 32;
+
 /** Every projection's bit: a day with any of them unset still has work. */
 export const ALL_PROJECTION_BITS =
   COUNTRY_DAYS_BIT | EXPLORED_BIT | MONTHS_BIT | VISITS_BIT | SOURCES_BIT;

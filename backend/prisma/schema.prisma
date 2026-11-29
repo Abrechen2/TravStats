@@ -146,6 +146,9 @@ model User {
   webdavSync                      UserWebdavSync?
   calendarSources                 CalendarSource[]
   calendarRules                   CalendarRule[]
+  timeAtPlaceSessions             TimeAtPlaceSession[]
+  timeAtPlaceDays                 TimeAtPlaceDay[]
+  timeAtPlaceState                TimeAtPlaceState?
   customPurposes                  CustomPurpose[]
   suggestionPlugins               SuggestionPlugin[]
   pluginMaintenanceCaches         PluginMaintenanceCache[]
@@ -7327,6 +7330,21 @@ model TravTrackFixedPlace {
   lon       Float
   radiusM   Int      @map("radius_m")
   window    Json?
+  /// Time at places (spec 2026-11-29-time-at-places): what the place is —
+  /// `office` | `customer` | `other`; null on rows older than the field (read
+  /// from `kind`: work = office, custom = other). `kind` stays for old clients.
+  category      String?  @map("category")
+  /// The user's own kind ("Werkstatt"), only beside `other`.
+  categoryLabel String?  @map("category_label")
+  /// The geocoder's normalised address the place was picked from; null = typed coordinates.
+  address       String?
+  /// The geocoder hit's identity, `osm:<type>/<id>`.
+  externalRef   String?  @map("external_ref")
+  /// IANA zone of the coordinates, resolved on save.
+  zone          String?
+  /// Local dates in the place's zone, inclusive; null = open.
+  validFrom     DateTime? @map("valid_from") @db.Date
+  validUntil    DateTime? @map("valid_until") @db.Date
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -8749,4 +8767,86 @@ model CustomPurpose {
 
   @@index([userId])
   @@map("custom_purposes")
+}
+
+/// Time at places (spec 2026-11-29-time-at-places): one dwell session derived
+/// from the best-source TravTrack points by `shared/timeAtPlaces.ts`. UTC,
+/// half-open `[fromAt, untilAt)`; `pieces` are the measured sub-intervals
+/// (`[[fromMs, untilMs]]`), the rest of the span is unknown. Derived and
+/// rebuilt for dirty ranges; deleting rows only costs a rebuild.
+model TimeAtPlaceSession {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  fromAt        DateTime @map("from_at")
+  untilAt       DateTime @map("until_at")
+  pieces        Json
+  measuredMs    Int      @map("measured_ms")
+  /// `measuredMs` over the span, 0..1.
+  coverage      Float
+  zone          String
+  lat           Float
+  lon           Float
+  /// `explicit | visit | lodging | fixedPlace | unnamed`.
+  tier          String
+  conflict      Boolean  @default(false)
+  /// `home | office | customer | other | lodging | place` or null (unnamed).
+  category      String?
+  label         String?
+  fixedPlaceId  String?  @map("fixed_place_id")
+  placeId       String?  @map("place_id")
+  visitId       String?  @map("visit_id")
+  stayId        String?  @map("stay_id")
+  customer      String?
+  /// `private | business | mixed` or null (unknown).
+  purpose       String?
+  purposeKey    String?  @map("purpose_key")
+  purposeSource String?  @map("purpose_source")
+  tripId        String?  @map("trip_id")
+  fixCount      Int      @map("fix_count")
+  confidence    Float
+  /// `{ medianAccuracyM, rule }`: what the session rests on.
+  provenance    Json
+  ruleVersion   Int      @map("rule_version")
+  builtAt       DateTime @default(now()) @map("built_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, fromAt])
+  @@index([userId, untilAt])
+  @@map("time_at_place_sessions")
+}
+
+/// Time at places: one local day of an account (the session's zone decides the
+/// day). `coveredMs` is how much of the day was measured at all; `totals` holds
+/// milliseconds per dimension key (`cat:office`, `fixed:<id>`, `stay:<id>`,
+/// `purpose:business`, …) and `sessionIds` the distinct sessions behind each
+/// key, so a month counts sessions once. A day without points has no row.
+model TimeAtPlaceDay {
+  userId      String   @map("user_id")
+  day         DateTime @db.Date
+  coveredMs   Int      @map("covered_ms")
+  totals      Json
+  sessionIds  Json     @map("session_ids")
+  ruleVersion Int      @map("rule_version")
+  builtAt     DateTime @default(now()) @map("built_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("time_at_place_days")
+}
+
+/// Time at places: per account the rule version and input fingerprint the
+/// stored rows were built with; a change of either rebuilds every day.
+model TimeAtPlaceState {
+  userId      String    @id @map("user_id")
+  ruleVersion Int       @default(0) @map("rule_version")
+  fingerprint String    @default("")
+  lastRunAt   DateTime? @map("last_run_at")
+  /// `database | read` or null; a closed vocabulary, never a message.
+  lastErrorKind String? @map("last_error_kind")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("time_at_place_state")
 }
