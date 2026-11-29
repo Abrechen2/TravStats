@@ -6,6 +6,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.53.** Three new migrations, all additive: time-at-places sessions and day totals, per-person sharing switches with shared place visits, and shared document links. Nothing is deleted.
+
+### Added
+
+- **Zeit an Orten:** fixed places are set by address (with a pick list when several match) and a kind — office, customer or your own. A new page shows office days and hours, time at home, hotel presence beside nights, time at customers, business vs. private time, private time on business trips, chain-list habits, commute time per office hour and recovery between trips; every figure says how many days it was measured on and links them.
+- **Linked trips now also share place visits, documents and entry notes,** each through the confirmation in the inbox; the journal and photos stay private. "Orte teilen" and "Dokumente teilen" switch it per person; a document's file is fetched only when you take it, checked for type, size and checksum, and counted to your storage.
+- **New chain branches are found by themselves:** a stop of 10 minutes or more next to a place named like one of your chain rules is entered automatically (undoable), and stops are worked out right after each phone upload.
+- **Track map symbols:** a camera for photos, the list's icon for chain places, flags for each day's start and end, and own markers for hotels, visits and stops. Photo suggestions show every photo and video, and videos play on iPad.
+- **The achievements leaderboard covers connected servers** ("Dieser Server" / "Verbundene Server"); a name opens the friends comparison.
+
+### Changed
+
+- **Sharing notices say plainly what happens:** one sentence per change, coordinates as one "Lage" line with distance and direction, both values on the conflict buttons, and tiny differences counted instead of listed.
+- **The trip page is tidier:** provenance and purpose transfer moved to "Mehr", the cover suggestion to "Bearbeiten", a linked person shows once with open changes, and "Verknüpfung lösen…" offers unlinking or deleting your copy with the consequences spelled out.
+- **The purpose filter sits in every list's filter bar,** with several purposes at once.
+- **"Fragwürdige Tage" lists only days with a real choice;** single-source import days are marked "ungenau".
+
+### Fixed
+
+- **No suggestions for places already in the trip,** including a campsite the geocoder named after its neighbourhood; stored ones close as "Bereits in der Reise".
+
 **Upgrading to 2.8.0-rc.52.** One new migration, additive: pending changes for shared trips and a per-account setting for them. Nothing is deleted.
 
 ### Changed
