@@ -29,11 +29,12 @@ import { tripForStay } from "../../dawarich/stays/tripMatch";
 import { explanation } from "../../locationEvidence/envelope";
 import { STAY_ALGORITHM } from "../../locationEvidence/types";
 import { BRAND_RULE } from "../../places/brandRules";
-import { TRIP_SPAN_SELECT } from "../../places/visitTrip";
 import { judgeCover, loadCoverContext } from "../../suggestions/covered";
 import type { Stop } from "../legs";
 import { STOP_SHAPE } from "../stopPlaces/identity";
 import { ownerStopName } from "../stopPlaces/ownerName";
+import { inPrivacyZone } from "../classify";
+import type { CircleSet } from "../privacyCircles";
 import type { BrandMatch, BrandRuleInput } from "./brandMatch";
 import { osmCategory } from "./osmCategory";
 import { publish } from "./publish";
@@ -185,22 +186,59 @@ export async function findChainBranch(
   };
 }
 
-/** What the visit projection hands the step; its own run context satisfies it. */
+/** What the visit projection hands the step; its own run context satisfies it (and is updated). */
 export interface ChainRunContext {
   userId: string;
   rev: number;
   immich: boolean;
   profileZone: string;
   brandRules: BrandRuleInput[];
-  trips: Awaited<ReturnType<typeof loadTrips>>;
+  trips: Parameters<typeof tripForStay>[0];
+  circles: CircleSet;
   deps: { resolve?: ResolveDeps };
-  result: { created: number; autoAccepted: number; autoFailed: number };
+  /** The run's budgets: a chain lookup and a chain finding count like the projection's own. */
+  lookupsLeft: number;
+  findingsLeft: number;
+  /** Stops left waiting on a lookup that failed in this run (the day's backoff). */
+  waiting: number;
+  result: {
+    created: number;
+    autoAccepted: number;
+    autoFailed: number;
+    deferred: number;
+    interrupted: boolean;
+  };
 }
 
-const loadTrips = (userId: string) =>
-  prisma.trip.findMany({ where: { userId }, select: TRIP_SPAN_SELECT });
+export type ChainOutcome =
+  "accepted" | "suggested" | "covered" | "none" | "failed" | "deferred" | "stale";
 
-export type ChainOutcome = "accepted" | "suggested" | "covered" | "none" | "failed" | "stale";
+/**
+ * The step as the projection's stop handler reads it: a verdict for the stop, or null to carry
+ * on as before. A failed lookup holds the day (its backoff) where nothing else will
+ * (`holdOnFailure`); the budget running out leaves the stop for the next run.
+ */
+export async function chainForStop(
+  ctx: ChainRunContext,
+  stop: Stop,
+  args: Parameters<typeof chainStep>[2] & { holdOnFailure: boolean }
+): Promise<{ open: boolean; go: boolean } | null> {
+  const out = await chainStep(ctx, stop, args);
+  if (out === "accepted" || out === "suggested") return { open: false, go: true };
+  if (out === "stale") {
+    ctx.result.interrupted = true;
+    return { open: true, go: false };
+  }
+  if (out === "deferred" && args.holdOnFailure) {
+    ctx.result.deferred++;
+    return { open: true, go: true };
+  }
+  if (out === "failed" && args.holdOnFailure) {
+    ctx.waiting++;
+    return { open: true, go: true };
+  }
+  return null;
+}
 
 /**
  * One stop. `existing` is a nameless plain stay finding already holding the stop (pending,
@@ -245,6 +283,8 @@ export async function chainStep(
   if (missedAt !== undefined && Date.now() - missedAt < MISS_MEMORY_MS) return "none";
   const span = { fromMs: stop.fromMs, untilMs: stop.untilMs };
   if (await ownerStopName(userId, span)) return "none";
+  if (ctx.lookupsLeft <= 0 || ctx.findingsLeft <= 0) return "deferred";
+  ctx.lookupsLeft--;
   const found = await findChainBranch(userId, { ...stop.anchor, ...span }, ctx.brandRules, {
     immich: ctx.immich,
     deps: ctx.deps.resolve,
@@ -260,6 +300,8 @@ export async function chainStep(
     return found.kind;
   }
   const { hit } = found;
+  // A branch inside or beside a privacy zone is never offered, whatever the stop's own anchor.
+  if (inPrivacyZone(hit, ctx.circles(stop.fromMs))) return "none";
   const startAt = new Date(stop.fromMs);
   const endAt = new Date(stop.untilMs);
   const startDay = localDay(startAt, ctx.profileZone);
@@ -340,7 +382,10 @@ export async function chainStep(
   });
   if (written === "stale" || written === "revoked") return "stale";
   if (written === "duplicate" || !rowId) return "none";
-  if (!existing) ctx.result.created++;
+  if (!existing) {
+    ctx.result.created++;
+    ctx.findingsLeft--;
+  }
   if (!hit.auto) return "suggested";
   try {
     await acceptStay(

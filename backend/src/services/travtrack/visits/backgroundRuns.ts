@@ -100,6 +100,8 @@ export async function runNightlyVisits(): Promise<{ accounts: number; failed: nu
       });
     } finally {
       running.delete(id);
+      // An upload that arrived during the night's run still earns its own run.
+      if (owedAgain.delete(id)) scheduleVisitRunAfterUpload(id);
     }
   }
   return { accounts: rows.length, failed };

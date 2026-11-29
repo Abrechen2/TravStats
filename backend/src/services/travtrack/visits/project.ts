@@ -67,7 +67,7 @@ import { createFromEnrichment, enrichKnown, type KnownRow } from "./stopFindings
 import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from "./enrich";
 import { catchUpOnly, catchUpWriter } from "./catchUp";
 import { autoAcceptDwellBrands } from "./dwellBrands";
-import { chainStep } from "./chainBranch";
+import { chainForStop } from "./chainBranch";
 import type { AskDeps } from "../../plugins/ask";
 
 export const VISIT_DAYS_PER_RUN = 5;
@@ -370,11 +370,9 @@ async function handleStop(
   if (near.length > 0) {
     const grow = growable(near, stop);
     // A nameless plain stay finding is not an answer: a chain branch there still names it.
-    const existingIds = near.map((r) => r.id);
-    const chain = grow
-      ? "none"
-      : await chainStep(ctx, stop, { generation, zone, key, existingIds });
-    if (chain === "accepted" || chain === "suggested") return { open: false, go: true };
+    const args = { generation, zone, key, existingIds: near.map((r) => r.id), holdOnFailure: true };
+    const chain = grow ? null : await chainForStop(ctx, stop, args);
+    if (chain) return chain;
     if (!grow) {
       result.known++;
       outcome("known");
@@ -454,11 +452,12 @@ async function handleStop(
     return { open: true, go: true };
   }
   // No venue named, or the venue layer down: the geocoder's POIs may still name a chain branch.
+  const failed = resolution.kind === "failed";
   const chained =
-    resolution.kind === "failed" || (resolution.kind === "none" && resolution.why === "noVenue")
-      ? await chainStep(ctx, stop, { generation, zone, key })
-      : "none";
-  if (chained === "accepted" || chained === "suggested") return { open: false, go: true };
+    failed || (resolution.kind === "none" && resolution.why === "noVenue")
+      ? await chainForStop(ctx, stop, { generation, zone, key, holdOnFailure: !failed })
+      : null;
+  if (chained) return chained;
   if (resolution.kind === "failed") {
     ctx.lookupsLeft--;
     ctx.outage = true;

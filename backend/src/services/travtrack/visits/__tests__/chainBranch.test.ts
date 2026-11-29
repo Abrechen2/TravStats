@@ -124,6 +124,7 @@ describe("chain branches from POI data (the Völs replay)", () => {
     await prisma.placeList.deleteMany({ where: { userId } });
     await prisma.placeVisit.deleteMany({ where: { userId } });
     await prisma.place.deleteMany({ where: { userId } });
+    await prisma.travTrackPrivacyZone.deleteMany({ where: { userId } });
     await wipeTravTrack([userId]);
     await prisma.travTrackDirtyDay.deleteMany({ where: { userId } });
     clearVisitRetry();
@@ -201,6 +202,35 @@ describe("chain branches from POI data (the Völs replay)", () => {
     await run();
     expect(identity).not.toHaveBeenCalled();
     expect(await prisma.place.count({ where: { userId, name: "McDonald's Völs" } })).toBe(0);
+  });
+
+  it("never offers a branch inside a privacy zone, though the stop stood outside it", async () => {
+    const inside = { lat: VOELS.lat + 0.0005, lon: VOELS.lon };
+    identity.mockImplementation(async () => {
+      const view = geocoderView();
+      return { ...view, candidates: [{ ...view.candidates[0], ...inside, distanceM: 55 }] };
+    });
+    await prisma.travTrackPrivacyZone.create({
+      data: { userId, name: "Freunde", ...inside, radiusM: 25 },
+    });
+    await stand(38);
+    await run();
+    expect(await prisma.place.count({ where: { userId, name: "McDonald's Völs" } })).toBe(0);
+    await prisma.travTrackPrivacyZone.deleteMany({ where: { userId } });
+  });
+
+  it("keeps the day open when the geocoder is down, so the nameless stop is asked again", async () => {
+    identity.mockImplementation(async () => ({ ...geocoderView(), candidatesState: "degraded" }));
+    await stand(38);
+    const plain = await plainFinding(38);
+    await run();
+    expect((await prisma.dawarichStay.findUniqueOrThrow({ where: { id: plain.id } })).status).toBe(
+      "pending"
+    );
+    const day = await prisma.travTrackDirtyDay.findFirstOrThrow({
+      where: { userId, day: new Date(`${DAY}T00:00:00Z`) },
+    });
+    expect(day.done & 8).toBe(0);
   });
 
   it("leaves a stop alone that a visit of the day already holds", async () => {
