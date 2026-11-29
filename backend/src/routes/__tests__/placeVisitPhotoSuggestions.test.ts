@@ -144,6 +144,25 @@ describe("place-visit photo suggestions", () => {
     expect(range.takenBefore.toISOString()).toBe("2024-05-01T21:59:59.999Z");
   });
 
+  it("offers a video of the day as a video, so the strip shows a play badge and the viewer plays it", async () => {
+    const VIDEO = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    searchAssetsByDate.mockResolvedValue({
+      assets: [
+        libraryAsset(NEAR_ASSET, 41.9011, 12.4835),
+        { ...libraryAsset(VIDEO, 41.9011, 12.4835), type: "VIDEO", mimeType: "video/mp4" },
+      ],
+      truncated: false,
+    });
+    const res = await request(app)
+      .get(`/api/v1/places/visits/${visitId}/photo-suggestions`)
+      .set("Cookie", cookie);
+    const library = res.body.data.suggestions.filter((s: { kind: string }) => s.kind === "library");
+    expect(library.map((s: { id: string; mediaType: string }) => [s.id, s.mediaType])).toEqual([
+      [NEAR_ASSET, "image"],
+      [VIDEO, "video"],
+    ]);
+  });
+
   it("reads a Companion visit's day on the place's clock, not the legacy column's UTC date", async () => {
     // 00:30 on 2 May in Rome, written by the Companion as a real instant: the
     // mixed legacy column's UTC date says 1 May (ADR 0002, Q4).
