@@ -22,7 +22,8 @@ export type LinkEntity =
   | "roadtrip"
   | "placeVisit"
   | "tour"
-  | "stop";
+  | "stop"
+  | "document";
 
 export interface LinkTripView {
   id: string;

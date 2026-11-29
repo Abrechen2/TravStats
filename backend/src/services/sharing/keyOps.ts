@@ -70,6 +70,8 @@ export function delegateOf(c: DbTransaction, delegate: ShareDelegate): KeyedDele
       return c.tripRoute as unknown as KeyedDelegate;
     case "tripStop":
       return c.tripStop as unknown as KeyedDelegate;
+    case "documentLink":
+      return c.documentLink as unknown as KeyedDelegate;
     default: {
       const unknownDelegate: never = delegate;
       throw new Error(`No delegate for ${String(unknownDelegate)}`);
@@ -95,14 +97,37 @@ const kindOf = (entity: ShareEntity): Where =>
 const onlyShareable = (entity: ShareEntity): Where =>
   entity === "stop" ? TIMELINE_STOP : kindOf(entity);
 
+/**
+ * A document link belongs to a trip through its target: the trip itself, or an entry filed on it
+ * (`documentLinkOnTrips`). An expense's receipt stays private: expenses are not shared.
+ */
+export function documentLinkOnTrips(tripIds: readonly string[]): Where {
+  const on = { tripId: { in: [...tripIds] } };
+  return {
+    OR: [
+      on,
+      { flight: on },
+      { cruise: on },
+      { lodgingStay: on },
+      { placeVisit: on },
+      { railJourney: on },
+      { rentalBooking: on },
+      { busJourney: on },
+      { ferryJourney: on },
+      { tripRoute: on },
+    ],
+  };
+}
+
 /** The owner's rows of `entity` filed on `tripId` (every stop of the trip for `stop`). */
 function ownedOnTrip(entity: ShareEntity, ownerId: string, tripId: string): Where {
+  if (entity === "document") return { userId: ownerId, ...documentLinkOnTrips([tripId]) };
   return entity === "stop" ? { tripId } : { tripId, userId: ownerId };
 }
 
 /** Every delegate a timeline stop may wrap (`sourceId` / `lodgingStayId`). */
 export const REF_DELEGATES: readonly ShareDelegate[] = SHARE_ENTITIES.filter(
-  (e) => e !== "stop" && !isRouteEntity(e)
+  (e) => e !== "stop" && e !== "document" && !isRouteEntity(e)
 ).map((e) => SHARE_TYPES[e].delegate);
 
 /** Key the unkeyed rows of one type on the owner's trip; one uuid per row. */
@@ -235,15 +260,28 @@ export async function sharedIdsOf(
   entity: ShareEntity
 ): Promise<string[]> {
   const owned = entity === "stop" ? { trip: { userId } } : { userId };
+  const shared =
+    entity === "document"
+      ? await documentLinkOnSharedTrips(c, userId)
+      : { trip: { shareGroupId: { not: null } } };
   const rows = await keyedDelegate(c, entity).findMany({
     where: {
       ...owned,
       ...kindOf(entity),
-      OR: [{ shareKey: { not: null } }, { trip: { shareGroupId: { not: null } } }],
+      OR: [{ shareKey: { not: null } }, shared],
     },
     select: { id: true, shareKey: true },
   });
   return rows.map((r) => r.id);
+}
+
+/** The filter for a user's document links on one of their shared trips. */
+async function documentLinkOnSharedTrips(c: DbTransaction, userId: string): Promise<Where> {
+  const trips = await c.trip.findMany({
+    where: { userId, shareGroupId: { not: null } },
+    select: { id: true },
+  });
+  return documentLinkOnTrips(trips.map((t) => t.id));
 }
 
 /** Ids of one type filed on any of `tripIds` — what a merge moves. */
@@ -252,8 +290,10 @@ export async function idsOnTrips(
   entity: ShareEntity,
   tripIds: readonly string[]
 ): Promise<string[]> {
+  const on =
+    entity === "document" ? documentLinkOnTrips(tripIds) : { tripId: { in: [...tripIds] } };
   const rows = await keyedDelegate(c, entity).findMany({
-    where: { tripId: { in: [...tripIds] }, ...kindOf(entity) },
+    where: { ...on, ...kindOf(entity) },
     select: { id: true, shareKey: true },
   });
   return rows.map((r) => r.id);

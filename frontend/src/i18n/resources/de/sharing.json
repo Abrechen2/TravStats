@@ -305,7 +305,8 @@
     "roadtrip": "den Roadtrip",
     "tour": "die Tour",
     "placeVisit": "den Ortsbesuch",
-    "stop": "den Stopp"
+    "stop": "den Stopp",
+    "document": "das Dokument"
   },
   "values": {
     "yes": "ja",
@@ -495,7 +496,15 @@
     "visitedZone": "Zeitzone des Besuchs",
     "visitedPrecision": "Genauigkeit des Besuchs",
     "purpose": "Zweck",
-    "purposeKey": "Zweck (Detail)"
+    "purposeKey": "Zweck (Detail)",
+    "originalName": "Name",
+    "format": "Dateityp",
+    "mimetype": "MIME-Typ",
+    "sizeBytes": "Größe",
+    "sha256": "Prüfsumme",
+    "kind": "Dokumentart",
+    "issuedOn": "Datum",
+    "entryRef": "Eintrag"
   },
   "links": {
     "button": "Als Link teilen",
@@ -1069,7 +1078,7 @@
       "documents": {
         "label": "Dokumente teilen"
       },
-      "typesNote": "Ortsbesuche verknüpfter Reisen reisen mit. Aus hält sie in beide Richtungen zurück.",
+      "typesNote": "Ortsbesuche und Dokumente verknüpfter Reisen reisen mit. Aus hält sie in beide Richtungen zurück.",
       "typesError": "Die Einstellung konnte nicht gespeichert werden.",
       "totals": {
         "label": "Sieht meine Summen"
@@ -1359,6 +1368,17 @@
       "loadFailed": "Die Vorschläge konnten nicht geladen werden.",
       "declineFailed": "Das Ablehnen hat nicht geklappt.",
       "proposeFailed": "Der Vorschlag konnte nicht gesendet werden."
+    }
+  },
+  "sharedDocument": {
+    "label": "Dokument: {{name}} ({{format}}, {{size}})",
+    "errors": {
+      "SHARE_DOCUMENT_TOO_LARGE": "Das Dokument ist zu groß oder hat nicht die angekündigte Größe.",
+      "SHARE_DOCUMENT_TYPE_REFUSED": "Dieser Dateityp wird nicht angenommen.",
+      "SHARE_DOCUMENT_HASH_MISMATCH": "Die Datei stimmt nicht mit der angekündigten überein und wurde verworfen.",
+      "SHARE_DOCUMENT_UNAVAILABLE": "Die Datei ist gerade nicht abrufbar (Dokumente teilen aus oder Server nicht erreichbar).",
+      "SHARE_DOCUMENT_BUDGET": "Zu viele Dokumente auf einmal oder heute – bitte später erneut versuchen.",
+      "SHARE_DOCUMENT_QUOTA": "Dein Speicherplatz reicht nicht für dieses Dokument. Nichts wurde übernommen."
     }
   }
 }

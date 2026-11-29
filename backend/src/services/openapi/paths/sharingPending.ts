@@ -63,6 +63,13 @@ const changeSchema = z.object({
     .enum(["deleted", "movedOut"])
     .nullable()
     .describe("delete: why it left the sender's trip"),
+  document: z
+    .object({ name: z.string().nullable(), format: z.string(), sizeBytes: z.number().int() })
+    .nullable()
+    .optional()
+    .describe(
+      "create of a shared document (2026-11-29): what it is. Its bytes are fetched only on apply"
+    ),
 });
 
 const itemSchema = z.object({

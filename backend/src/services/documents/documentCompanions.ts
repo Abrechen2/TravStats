@@ -65,6 +65,7 @@ export async function assignLinkCompanion(
       if (!companion) throw new AppError("Companion not found", 404, "COMPANION_NOT_FOUND");
     }
     // `user` even on null: "this one is mine" is a decision a parse must keep.
+    // share-exempt: the companion a document is for is private
     await tx.documentLink.update({
       where: { id: link.id },
       data: { companionId, companionSource: "user" },
@@ -155,6 +156,7 @@ export async function autoAssignInTx(
   const companionId = verdict.kind === "companion" ? verdict.companionId : null;
   let facts = 0;
   for (const link of links) {
+    // share-exempt: the companion a document is for is private
     await tx.documentLink.update({
       where: { id: link.id },
       data: { companionId, companionSource: "auto" },

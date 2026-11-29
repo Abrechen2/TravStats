@@ -159,6 +159,7 @@ const GATED_FACTS: ReadonlyArray<{ key: string; feature: TripShareFeature }> = [
   { key: "notes", feature: "entry-notes" },
   // An offer's count of place visits (rc.53): a server from before them has a strict count shape.
   { key: "placeVisits", feature: "place-visits" },
+  { key: "documents", feature: "share-documents" },
 ];
 
 /**
@@ -191,6 +192,7 @@ export function withoutFact(payload: unknown, key: string): unknown {
  */
 const GATED_ENTITIES: ReadonlyArray<{ entity: string; feature: TripShareFeature }> = [
   { entity: "placeVisit", feature: "place-visits" },
+  { entity: "document", feature: "share-documents" },
 ];
 
 /** The payload without any entry of `entity`; null when the message is about one. */

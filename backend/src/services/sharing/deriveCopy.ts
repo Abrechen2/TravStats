@@ -104,4 +104,6 @@ export const DERIVE: Readonly<Record<ShareEntity, DeriveCopy>> = {
   async tour() {},
   // A timeline stop caches nothing.
   async stop() {},
+  // A document caches nothing; its page count stays what the receiver knew of the bytes.
+  async document() {},
 };

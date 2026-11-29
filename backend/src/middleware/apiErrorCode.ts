@@ -573,6 +573,18 @@ export type ApiErrorCode =
   | "SHARE_NOTICE_NOT_FOUND"
   /** No open held-change item (or change) of this caller under that id (404). */
   | "SHARE_PENDING_NOT_FOUND"
+  /** A shared document (2026-11-29): larger than allowed, or not the size announced (413). */
+  | "SHARE_DOCUMENT_TOO_LARGE"
+  /** A shared document's bytes are no accepted type, or not the type announced (415). */
+  | "SHARE_DOCUMENT_TYPE_REFUSED"
+  /** A shared document's bytes do not match the announced sha256 (422). */
+  | "SHARE_DOCUMENT_HASH_MISMATCH"
+  /** A shared document's bytes cannot be had from the sender now (409). */
+  | "SHARE_DOCUMENT_UNAVAILABLE"
+  /** A confirmation or the day's transfer budget would carry too many bytes (429). */
+  | "SHARE_DOCUMENT_BUDGET"
+  /** Keeping the shared document would exceed the account's storage quota (413). */
+  | "SHARE_DOCUMENT_QUOTA"
   /** Public share links (forgejo#281). Every public failure — unknown,
    *  malformed, expired, revoked, switch off, target gone — is this one 404,
    *  so a guesser cannot tell a dead link from one that never existed. Also

@@ -157,6 +157,7 @@ describe("cross-purpose over the wire", () => {
         "share-resync",
         "entry-notes",
         "place-visits",
+        "share-documents",
       ],
     });
   });

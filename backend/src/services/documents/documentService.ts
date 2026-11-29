@@ -26,6 +26,8 @@ import {
 import type { ExtractedValues } from "./documentValues";
 import { storedReading } from "./storedReading";
 import { countPdfPages } from "../pdfPageCount";
+import { documentShareBefore } from "../sharing/documents/propagateLinks";
+import { propagateDeletes, SHARE_TX_TIMEOUT_MS } from "../sharing/propagate";
 import { sweepUploadDir } from "../files/uploadSweep";
 import {
   assertEntryOwnedIn,
@@ -77,7 +79,14 @@ export type { EntryRef } from "./documentLinks";
  * (the receipt upload, see receipts.ts) are the server's own; a client may say
  * `upload` or `companion`, nothing else.
  */
-export const DOCUMENT_SOURCES = ["upload", "companion", "parse", "receipt", "mail"] as const;
+export const DOCUMENT_SOURCES = [
+  "upload",
+  "companion",
+  "parse",
+  "receipt",
+  "mail",
+  "shared",
+] as const;
 export type DocumentSource = (typeof DOCUMENT_SOURCES)[number];
 
 /**
@@ -218,7 +227,7 @@ export interface CreateDocumentResult {
   created: boolean;
 }
 
-function sanitizeOriginalName(name: string | undefined): string | null {
+export function sanitizeOriginalName(name: string | undefined): string | null {
   if (!name) return null;
   const base = [...name]
     .filter((c) => c.charCodeAt(0) >= 0x20)
@@ -600,12 +609,21 @@ export async function deleteDocument(userId: string, id: string): Promise<void> 
   // A receipt is named by its entry's `receiptUrl`; left behind, the link
   // would show a receipt that answers 404.
   const receiptUrl = `/api/v1/documents/${document.id}/file`;
-  await prisma.$transaction([
-    // share-exempt: clears a receipt URL — private
-    prisma.flight.updateMany({ where: { userId, receiptUrl }, data: { receiptUrl: null } }),
-    prisma.lodgingStay.updateMany({ where: { userId, receiptUrl }, data: { receiptUrl: null } }),
-    prisma.document.delete({ where: { id: document.id } }),
-  ]);
+  await prisma.$transaction(
+    async (tx) => {
+      // A shared document's links are reported gone to the trip's members (their copies stay).
+      const before = await documentShareBefore(tx, [document.id]);
+      // share-exempt: clears a receipt URL — private
+      await tx.flight.updateMany({ where: { userId, receiptUrl }, data: { receiptUrl: null } });
+      await tx.lodgingStay.updateMany({
+        where: { userId, receiptUrl },
+        data: { receiptUrl: null },
+      });
+      await tx.document.delete({ where: { id: document.id } });
+      await propagateDeletes(tx, userId, [...before.values()]);
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
   await releaseDocumentFiles([document.storedName]);
   logger.info(
     { operation: "document_deleted", documentId: document.id, format: document.format },

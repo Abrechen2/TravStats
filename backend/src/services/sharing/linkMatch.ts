@@ -200,6 +200,8 @@ const SAME: Record<ShareEntity, (a: FactRecord, b: FactRecord) => boolean> = {
     sameNonEmpty(norm(a.name), norm(b.name)) && dateDay(a.tourDate) === dateDay(b.tourDate),
   placeVisit: samePlaceVisit,
   stop: sameStop,
+  // A document is the same document by its bytes.
+  document: (a, b) => typeof a.sha256 === "string" && a.sha256 === b.sha256,
 };
 
 /** Whether two entries of one type are the same journey or stay, by the link's identity rules. */
@@ -219,6 +221,7 @@ const TIME_FACT: Record<ShareEntity, string> = {
   tour: "tourDate",
   placeVisit: "visitedAtUtc",
   stop: "startUtc",
+  document: "issuedOn",
 };
 
 /** When an entry happens, as an ISO instant, or null. */

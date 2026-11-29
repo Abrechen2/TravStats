@@ -21,6 +21,8 @@ export interface PendingChange {
   /** Both edited it: the person picks one of the two values. */
   conflict: boolean;
   reason: "deleted" | "movedOut" | null;
+  /** create of a shared document: its name, format and size; the bytes come on apply. */
+  document?: { name: string | null; format: string; sizeBytes: number } | null;
 }
 
 export interface PendingItem {

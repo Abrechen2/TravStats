@@ -19,6 +19,7 @@ export const TYPE_SWITCHES: readonly TypeSwitch[] = ["places", "documents"];
 /** The switch a type answers to; a type not listed travels by consent alone. */
 export const SWITCH_OF: Readonly<Partial<Record<ShareEntity, TypeSwitch>>> = {
   placeVisit: "places",
+  document: "documents",
 };
 
 export interface TypePrefs {

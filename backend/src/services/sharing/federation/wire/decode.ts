@@ -49,6 +49,7 @@ const PASSTHROUGH: Readonly<Record<ShareEntity, readonly string[]>> = {
   roadtrip: [],
   tour: [],
   stop: [],
+  document: [],
 };
 
 /** The status a received entry starts from before this server derives its own. */
@@ -279,6 +280,9 @@ const DECODERS: Readonly<
   stop: {
     sourceRef: ["sourceRef", (v) => localRef(v)],
     lodgingStayRef: ["lodgingStayRef", (v) => localRef(v)],
+  },
+  document: {
+    entryRef: ["entryRef", (v) => localRef(v)],
   },
 };
 

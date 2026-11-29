@@ -75,7 +75,8 @@ it("an entry of every shareable type created in a linked trip arrives on the oth
     },
   });
   const moved = new Map<ShareEntity, string[]>();
-  for (const entity of SHARE_ENTITIES) {
+  // A document waits for confirmation on the receiving side (`twoServersDocuments.test.ts`).
+  for (const entity of SHARE_ENTITIES.filter((e) => e !== "document")) {
     const delegate = keyedDelegate(a.prisma as never, entity);
     const where =
       entity === "stop"

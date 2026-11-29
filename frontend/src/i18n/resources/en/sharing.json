@@ -305,7 +305,8 @@
     "roadtrip": "the roadtrip",
     "tour": "the tour",
     "placeVisit": "the place visit",
-    "stop": "the stop"
+    "stop": "the stop",
+    "document": "the document"
   },
   "values": {
     "yes": "yes",
@@ -495,7 +496,15 @@
     "visitedZone": "Visit time zone",
     "visitedPrecision": "Visit precision",
     "purpose": "Purpose",
-    "purposeKey": "Purpose (detail)"
+    "purposeKey": "Purpose (detail)",
+    "originalName": "Name",
+    "format": "File type",
+    "mimetype": "MIME type",
+    "sizeBytes": "Size",
+    "sha256": "Checksum",
+    "kind": "Document kind",
+    "issuedOn": "Date",
+    "entryRef": "Entry"
   },
   "links": {
     "button": "Share as link",
@@ -1069,7 +1078,7 @@
       "documents": {
         "label": "Share documents"
       },
-      "typesNote": "Place visits of linked trips travel along. Off holds them back both ways.",
+      "typesNote": "Place visits and documents of linked trips travel along. Off holds them back both ways.",
       "typesError": "The setting could not be saved.",
       "totals": {
         "label": "Sees my totals"
@@ -1359,6 +1368,17 @@
       "loadFailed": "The proposals could not be loaded.",
       "declineFailed": "Declining did not work.",
       "proposeFailed": "The proposal could not be sent."
+    }
+  },
+  "sharedDocument": {
+    "label": "Document: {{name}} ({{format}}, {{size}})",
+    "errors": {
+      "SHARE_DOCUMENT_TOO_LARGE": "The document is too large or not the size announced.",
+      "SHARE_DOCUMENT_TYPE_REFUSED": "This file type is not accepted.",
+      "SHARE_DOCUMENT_HASH_MISMATCH": "The file does not match the one announced and was discarded.",
+      "SHARE_DOCUMENT_UNAVAILABLE": "The file cannot be fetched right now (sharing documents is off or the server is unreachable).",
+      "SHARE_DOCUMENT_BUDGET": "Too many documents at once or today – please try again later.",
+      "SHARE_DOCUMENT_QUOTA": "Your storage is not enough for this document. Nothing was taken over."
     }
   }
 }

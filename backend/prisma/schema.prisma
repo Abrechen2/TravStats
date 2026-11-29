@@ -4979,6 +4979,14 @@ model DocumentLink {
   companionId     String?  @map("companion_id")
   /// user | auto (set from a parsed passenger name). Null while unassigned.
   companionSource String?  @map("companion_source")
+  /// The document's account, copied from `documents.user_id` by the trigger
+  /// `document_links_user_id` on insert (a document never changes owner). It is
+  /// what a share key is unique within, and what the share-key operations filter on.
+  userId          String?  @map("user_id")
+  /// Trip sharing (2026-11-29): a link of a document to a shared entry, or to the
+  /// shared trip itself, is the shareable row of a document — the same key in
+  /// every member's account names the same document there.
+  shareKey        String?  @map("share_key")
   createdAt       DateTime @default(now()) @map("created_at")
 
   companion     Companion?     @relation(fields: [companionId], references: [id], onDelete: SetNull)
@@ -5006,6 +5014,7 @@ model DocumentLink {
   @@unique([documentId, ferryJourneyId])
   @@unique([documentId, tripExpenseId])
   @@unique([documentId, tripRouteId])
+  @@unique([userId, shareKey])
   /// At most one primary per document.
   @@unique([documentId], map: "document_links_one_primary_key", where: raw("role = 'primary'"))
   @@index([companionId])

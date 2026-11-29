@@ -10,7 +10,8 @@ import type { DomainKey } from "../../shared/domains";
  * share key in the recipient's account, so that entry must exist first. A
  * roadtrip sits just before them for the same reason: its stations name a stay
  * and its legs a ferry crossing, both resolved by share key. A tour sits in the
- * same table as a roadtrip and is told apart by `kind` (`routeKind` below).
+ * same table as a roadtrip and is told apart by `kind` (`routeKind` below). A document comes after
+ * everything: its link names the entry it is filed with by share key (2026-11-29).
  *
  * `shareTypes.test.ts` holds this list against the database (every table with
  * a `share_key` column), against `DOMAIN_KEYS` and against the inbox labels.
@@ -27,6 +28,7 @@ export const SHARE_ENTITIES = [
   "roadtrip",
   "tour",
   "stop",
+  "document",
 ] as const;
 export type ShareEntity = (typeof SHARE_ENTITIES)[number];
 
@@ -41,14 +43,15 @@ export type ShareDelegate =
   | "rentalBooking"
   | "placeVisit"
   | "tripRoute"
-  | "tripStop";
+  | "tripStop"
+  | "documentLink";
 
 /** The entry kinds of a `.travstats` file (`trip/exchange/format.ts`). */
 export type ExchangeKind =
   "flight" | "stay" | "cruise" | "rail" | "bus" | "ferry" | "rental" | "roadtrip" | "stop";
 
 export interface ShareTypeMeta {
-  /** The domain whose entries these are; null for a timeline stop, which belongs to no domain. */
+  /** The domain whose entries these are; null for a timeline stop and a document (no domain). */
   readonly domain: DomainKey | null;
   readonly delegate: ShareDelegate;
   /** The SQL table (`@@map`), as `information_schema` names it. */
@@ -147,6 +150,15 @@ export const SHARE_TYPES = {
     table: "trip_stops",
     countKey: "stops",
     exchangeKind: "stop",
+  },
+  // A document's shareable row is its LINK to a shared entry or trip (2026-11-29); the bytes
+  // travel on their own (`documents/transfer.ts`), after the receiver confirms.
+  document: {
+    domain: null,
+    delegate: "documentLink",
+    table: "document_links",
+    countKey: "documents",
+    exchangeKind: null,
   },
 } as const satisfies Readonly<Record<ShareEntity, ShareTypeMeta>>;
 

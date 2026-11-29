@@ -150,7 +150,8 @@ export type ShareEntityType =
   | "roadtrip"
   | "placeVisit"
   | "tour"
-  | "stop";
+  | "stop"
+  | "document";
 
 /**
  * One side of a changed fact, already in the API's time shapes (ADR 0002 D3):

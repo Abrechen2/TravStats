@@ -85,6 +85,7 @@ export async function serveOfferPreview(
   // place visit.
   const notes = await peerSupports(origin, "entry-notes").catch(() => false);
   const visits = await peerSupports(origin, "place-visits").catch(() => false);
+  const documents = await peerSupports(origin, "share-documents").catch(() => false);
   return prisma.$transaction(async (tx) => {
     const group = await tx.tripShareGroup.findFirst({
       where: { federatedRef: body.groupRef, homeOrigin: null },
@@ -111,6 +112,7 @@ export async function serveOfferPreview(
     for (const e of read)
       if (
         (visits || e.entity !== "placeVisit") &&
+        (documents || e.entity !== "document") &&
         // A type switched off for this pairing ("Orte teilen") is not shown either.
         (await typeAllowedToRemote(tx, e.entity, member.remote.userId, member.remoteId))
       )

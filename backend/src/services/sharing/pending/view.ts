@@ -34,6 +34,8 @@ export interface PendingChangeView {
   conflict: boolean;
   /** delete: why the entry left the sender's trip. */
   reason: "deleted" | "movedOut" | null;
+  /** create of a shared document (2026-11-29): its name, format and size; the bytes come on apply. */
+  document?: { name: string | null; format: string; sizeBytes: number } | null;
 }
 
 export interface PendingItemView {
@@ -71,13 +73,32 @@ const base = (row: ChangeRow) => ({
   reason: null,
 });
 
+/** What a pending document create shows: "Dokument: Rechnung.pdf (PDF, 230 KB)". */
+function documentOf(row: ChangeRow): PendingChangeView["document"] {
+  const facts = asObject(asObject(row.after).facts as Prisma.JsonValue);
+  return {
+    name: typeof facts.originalName === "string" ? facts.originalName : null,
+    format: typeof facts.format === "string" ? facts.format : "",
+    sizeBytes: typeof facts.sizeBytes === "number" ? facts.sizeBytes : 0,
+  };
+}
+
 async function changeViews(
   c: DbTransaction,
   item: ItemRow,
   row: ChangeRow
 ): Promise<PendingChangeView[]> {
   const entity = row.entityType as ShareEntity;
-  if (row.kind === "create") return [{ ...base(row), id: row.id, kind: "create", entryId: null }];
+  if (row.kind === "create")
+    return [
+      {
+        ...base(row),
+        id: row.id,
+        kind: "create",
+        entryId: null,
+        ...(entity === "document" ? { document: documentOf(row) } : {}),
+      },
+    ];
   const copy = await ownCopyOf(c, item.userId, item.groupId, entity, row.entityKey);
   if (row.kind === "delete") {
     // Their own copy is gone already: nothing left to decide.

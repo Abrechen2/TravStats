@@ -1,4 +1,5 @@
 import { busAdapter } from "./bus";
+import { documentAdapter } from "./document";
 import { cruiseAdapter } from "./cruise";
 import { ferryAdapter } from "./ferry";
 import { flightAdapter, railAdapter, rentalAdapter } from "./flat";
@@ -23,4 +24,5 @@ export const ADAPTERS: Readonly<Record<ShareEntity, EntityAdapter>> = {
   roadtrip: roadtripAdapter,
   tour: tourAdapter,
   stop: stopAdapter,
+  document: documentAdapter,
 };

@@ -61,7 +61,7 @@ export async function tripKeyRefs(
 }
 
 /** The pairing, its member row and the person's trip — or null for anything not answerable. */
-async function answerable(
+export async function answerable(
   tx: DbTransaction,
   origin: string,
   body: { groupRef: string; from: string; to: string }

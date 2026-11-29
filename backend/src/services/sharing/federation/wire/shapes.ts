@@ -13,6 +13,7 @@
 import { z } from "../../../../schemas/zod";
 import { SHARE_ENTITIES, type ShareEntity } from "../../shareTypes";
 import type {
+  DocumentFactField,
   BusFactField,
   CruiseFactField,
   CruiseLegFactField,
@@ -36,6 +37,8 @@ import type {
 import { lat, lon, portRef, shipRef } from "../../../trip/exchange/publicHalf";
 import * as C from "./codec";
 import type { Codec } from "./codec";
+import { DOCUMENT_FORMATS, DOCUMENT_KINDS } from "../../../documents/documentFormats";
+import { SHARE_DOCUMENT_MAX_BYTES } from "../../documents/limits";
 
 /** The sender's catalogue ids per entity, and the reference that replaces each on the wire. */
 export const CATALOGUE_REFS = {
@@ -50,6 +53,7 @@ export const CATALOGUE_REFS = {
   roadtrip: {},
   tour: {},
   stop: {},
+  document: {},
 } as const satisfies Readonly<Record<ShareEntity, Readonly<Record<string, string>>>>;
 export const CRUISE_STOP_REFS = { portId: "port" } as const;
 export const CRUISE_LEG_REFS = { fromPortId: "fromPort", toPortId: "toPort" } as const;
@@ -491,6 +495,33 @@ export const TOUR_SHAPE = {
   notes: C.note,
 } as const satisfies Shape<TourFactField | "stations" | "routeLegs" | "tracks">;
 
+/**
+ * A document's entry on the wire (2026-11-29): any entry type but a stop or a document. Its own
+ * enum, newer than `entryRef`'s, because it travels only to a server that names `share-documents`.
+ */
+export const documentEntryRef = z.strictObject({
+  entity: z.enum(
+    SHARE_ENTITIES.filter((e) => e !== "stop" && e !== "document") as [
+      ShareEntity,
+      ...ShareEntity[],
+    ]
+  ),
+  shareKey: z.string().uuid(),
+});
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** A document's facts (`DOCUMENT_FACT_FIELDS`): what the receiver is shown and checks the bytes by. */
+export const DOCUMENT_SHAPE = {
+  originalName: C.optText(200),
+  format: C.readOnly(z.enum(DOCUMENT_FORMATS)),
+  mimetype: C.text(120),
+  sizeBytes: C.readOnly(z.number().int().min(1).max(SHARE_DOCUMENT_MAX_BYTES)),
+  sha256: C.readOnly(z.string().regex(SHA256_HEX)),
+  kind: C.readOnly(z.enum(DOCUMENT_KINDS).nullable()),
+  issuedOn: C.optDay,
+  entryRef: C.readOnly(documentEntryRef.nullable()),
+} as const satisfies Shape<DocumentFactField | "entryRef">;
+
 /** The trip's own facts, as an offer carries them (`TRIP_FACT_FIELDS`). */
 export const TRIP_SHAPE = {
   name: C.name(200),
@@ -545,6 +576,7 @@ export const ENTRY_SHAPES: Readonly<Record<ShareEntity, Readonly<Record<string, 
   roadtrip: ROADTRIP_SHAPE,
   tour: TOUR_SHAPE,
   stop: STOP_SHAPE,
+  document: DOCUMENT_SHAPE,
 };
 
 const shareKey = z.string().uuid();

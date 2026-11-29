@@ -96,6 +96,7 @@ const GROUPS: Record<ShareEntity, readonly FactGroup[]> = {
     timeGroup("startUtc", ["startUtc", "startDate", "precision"]),
     timeGroup("endUtc", ["endUtc", "endDate"]),
   ],
+  document: [],
 };
 
 /**

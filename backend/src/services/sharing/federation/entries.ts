@@ -46,7 +46,7 @@ import { userRef } from "./rosterRef";
 import logger from "../../../utils/logger";
 import { rejectWith, serveOnce, takeSeq } from "./streams";
 import { linkSkipKeys } from "./linkState";
-import { applyResync, type ResyncRecipient } from "./resyncApply";
+import { applyResync, holdIncomingDocument, type ResyncRecipient } from "./resyncApply";
 import { BODY_BUDGET, wireBytes } from "./transport";
 
 /** Room left in a message for its header and the envelope's quoting of the body. */
@@ -366,6 +366,15 @@ export function serveEntries(origin: string, message: EntriesMessage): Promise<T
         );
         for (const { row } of ofType) {
           if (held.has(row.shareKey as string)) continue;
+          if (entity === "document") {
+            // Confirm-first: a document waits for its person; the bytes come on confirmation.
+            await holdIncomingDocument(
+              tx,
+              { groupId: group.id, origin, recipient, rows: [], authorOf },
+              row
+            );
+            continue;
+          }
           const copy = await copyInto(tx, entity, row, recipient);
           // A join is recorded (so "delete yours too" keeps it), and a copy of something the
           // recipient holds on another trip is told, never silent.

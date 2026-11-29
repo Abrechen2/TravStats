@@ -177,6 +177,22 @@ describe("PeopleSection", () => {
     );
   });
 
+  it("draws 'Dokumente teilen' next to 'Orte teilen' and switches it off on its own", async () => {
+    share.setTypePrefs.mockResolvedValue({ places: true, documents: false });
+    setup({ companions: [companion({ linkedUser: jonasAccount })], outgoing: [consent({})] });
+    const row = await switches("c:c1");
+    const docs = await row.findByRole("switch", { name: /switches\.documents\.label/ });
+    await waitFor(() => expect((docs as HTMLInputElement).checked).toBe(true));
+    await waitFor(() => expect((docs as HTMLInputElement).disabled).toBe(false));
+    await userEvent.click(docs);
+    await waitFor(() =>
+      expect(share.setTypePrefs).toHaveBeenCalledWith(
+        { kind: "local", id: "u1" },
+        { documents: false }
+      )
+    );
+  });
+
   it("says a failed 'Orte teilen' save beside the switch", async () => {
     share.setTypePrefs.mockRejectedValue(new Error("down"));
     setup({ companions: [companion({ linkedUser: jonasAccount })], outgoing: [consent({})] });

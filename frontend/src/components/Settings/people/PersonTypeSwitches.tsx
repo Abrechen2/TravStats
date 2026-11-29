@@ -8,9 +8,9 @@ import { Switch } from "../../ui/Field";
 const NS = "sharing:friends.switches";
 
 /**
- * "Orte teilen" for one sharing person (owner, 2026-11-29): on for every connection until switched
- * off; off holds that person's place visits back in both directions on this server. Documents do
- * not travel yet, so their switch is not drawn. A failed load or save says so beside the switch.
+ * "Orte teilen" and "Dokumente teilen" for one sharing person (owner, 2026-11-29): on for every
+ * connection until switched off; off holds that person's place visits (or documents) back in both
+ * directions on this server. A failed load or save says so beside the switches.
  */
 export function PersonTypeSwitches({
   person,
@@ -34,7 +34,7 @@ export function PersonTypeSwitches({
         const read = await sharingApi.typePrefs({ kind, id });
         if (live) setPrefs(read);
       } catch (error) {
-        logger.warn("Loading the place-sharing switch failed", error);
+        logger.warn("Loading the type-sharing switches failed", error);
         if (live) setFailed(true);
       }
     };
@@ -44,13 +44,13 @@ export function PersonTypeSwitches({
     };
   }, [kind, id]);
 
-  const toggle = async (on: boolean): Promise<void> => {
+  const toggle = async (key: keyof ShareTypePrefs, on: boolean): Promise<void> => {
     setSaving(true);
     setFailed(false);
     try {
-      setPrefs(await sharingApi.setTypePrefs({ kind, id }, { places: on }));
+      setPrefs(await sharingApi.setTypePrefs({ kind, id }, { [key]: on }));
     } catch (error) {
-      logger.warn("Saving the place-sharing switch failed", error);
+      logger.warn("Saving a type-sharing switch failed", error);
       setFailed(true);
     } finally {
       setSaving(false);
@@ -64,7 +64,14 @@ export function PersonTypeSwitches({
         checked={prefs?.places ?? true}
         disabled={disabled || saving || prefs === null}
         label={t(`${NS}.places.label`)}
-        onChange={(on) => void toggle(on)}
+        onChange={(on) => void toggle("places", on)}
+      />
+      <Switch
+        id={`${idPrefix}-documents`}
+        checked={prefs?.documents ?? true}
+        disabled={disabled || saving || prefs === null}
+        label={t(`${NS}.documents.label`)}
+        onChange={(on) => void toggle("documents", on)}
       />
       <p className="t-caption">{t(`${NS}.typesNote`)}</p>
       {failed && (

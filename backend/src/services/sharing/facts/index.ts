@@ -17,3 +17,4 @@ export { pickFacts, jsonForWrite } from "./pick";
 export * from "./roadtrip";
 export * from "./tour";
 export * from "./placeVisit";
+export * from "./document";

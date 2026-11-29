@@ -127,7 +127,8 @@ async function copyMissingInto(
       const twin = await proposeTwin(tx, entity, source, to, groupId, author);
       if (twin.kind === "proposed") tally.proposed += 1;
       if (twin.kind !== "none") continue;
-      if (holds) {
+      // A document always waits for confirmation: its bytes come then (2026-11-29).
+      if (holds || entity === "document") {
         await holdCreate(tx, {
           recipient: to,
           groupId,
