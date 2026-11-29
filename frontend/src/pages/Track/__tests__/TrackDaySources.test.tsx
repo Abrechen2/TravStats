@@ -34,6 +34,7 @@ const summary = (over: Partial<DaySourceSummary> = {}): DaySourceSummary => ({
   clockOffset: null,
   truncated: false,
   questionable: true,
+  inaccurate: false,
   ...over,
 });
 const day = (sources: DaySourceSummary, extra: Partial<TravTrackDay> = {}): TravTrackDay => ({
@@ -134,6 +135,21 @@ describe("TrackDaySources — which source the day is drawn from", () => {
     await waitFor(() =>
       expect(choose).toHaveBeenCalledWith("2026-08-10", { outlierDecision: "keep" })
     );
+  });
+
+  it("marks a single low-score import day as imprecise without offering a decision", () => {
+    const sparse = summary({
+      sources: [summary().sources[0]],
+      mixed: false,
+      questionable: false,
+      inaccurate: true,
+      bestScore: 0.2,
+    });
+    render(<TrackDaySources day={day(sparse)} onChanged={vi.fn()} />);
+    expect(screen.getByTestId("track-day-sources-inaccurate").textContent).toBe(
+      "track:daySources.inaccurate"
+    );
+    expect(screen.queryByTestId("track-day-sources-select")).toBeNull();
   });
 
   it("stays out of the way on a clean single-source day, and says when a day is not rated yet", () => {

@@ -100,7 +100,7 @@ describe("TravTrack — best source per day (routes)", () => {
     ]);
   });
 
-  it("the day view names the source in use and lists a mixed day as questionable", async () => {
+  it("the day view names the source in use and keeps a mixed day with a clear winner out of the questionable list", async () => {
     await walk("companion:phone-1", D10 + 8 * H, D10 + 12 * H, 1);
     await walk("gpx:takeout", D10 + 8 * H, D10 + 12 * H, 15, 0.01);
     const day = await request(app)
@@ -111,7 +111,8 @@ describe("TravTrack — best source per day (routes)", () => {
     expect(day.body.sources).toMatchObject({
       scored: true,
       mixed: true,
-      questionable: true,
+      questionable: false,
+      inaccurate: false,
       segments: [{ source: "companion:phone-1" }],
     });
     expect(day.body.sources.sources.map((s: { kind: string }) => s.kind)).toEqual([
@@ -124,12 +125,9 @@ describe("TravTrack — best source per day (routes)", () => {
       .get("/api/v1/travtrack/day-sources/questionable")
       .set("Cookie", cookie);
     expect(list.status).toBe(200);
-    expect(list.body).toEqual({
-      total: 1,
-      days: [expect.objectContaining({ date: "2026-08-10", reasons: ["mixed"] })],
-    });
+    expect(list.body).toEqual({ total: 0, days: [] });
 
-    // Choosing a source settles the day.
+    // A choice stays possible, and the day stays out of the list.
     const put = await request(app)
       .put("/api/v1/travtrack/day-sources/2026-08-10")
       .set("Cookie", cookie)

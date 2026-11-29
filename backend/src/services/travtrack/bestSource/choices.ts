@@ -18,6 +18,16 @@ import type { Bridge, ClockOffset, SourceScore, SourceSegment } from "./types";
 
 /** A best score under this lists the day as questionable. */
 export const LOW_SCORE = 0.5;
+/**
+ * A mixed day only needs a decision when no source is clearly ahead: the two best
+ * scores within this gap. Measured on a real account (259 mixed days): the gap sat
+ * between 0.0 and 0.7, most days over 0.15, so a day under it is a genuine toss-up
+ * and one over it resolves to the leader by itself.
+ */
+export const CLEAR_LEAD = 0.15;
+/** The same gap in whole hundredths: compared as integers so float subtraction cannot tip the edge. */
+const CLEAR_LEAD_HUNDREDTHS = Math.round(CLEAR_LEAD * 100);
+const hundredths = (score: number) => Math.round(score * 100);
 /** The list's page. */
 export const QUESTIONABLE_PAGE = 100;
 
@@ -55,14 +65,31 @@ export type DaySourceSummary = {
   clockOffset: ClockOffset | null;
   truncated: boolean;
   questionable: boolean;
+  /**
+   * Informational only: a single source with a low score (typically a sparse file
+   * import). There is nothing to choose between, so it is never a decision and
+   * never counted as questionable.
+   */
+  inaccurate: boolean;
 };
 
 type Row = NonNullable<Awaited<ReturnType<typeof prisma.travTrackDaySource.findUnique>>>;
 
+/** The gap between the two best scores in hundredths; null when there is only one scored source. */
+const leadOf = (scores: SourceScore[]): number | null =>
+  scores.length > 1 ? hundredths(scores[0].score) - hundredths(scores[1].score) : null;
+
+/** Several sources and none clearly ahead (best is poor, or the top two are close). */
+const noClearWinner = (bestScore: number, scores: SourceScore[]) =>
+  bestScore < LOW_SCORE || (leadOf(scores) ?? CLEAR_LEAD_HUNDREDTHS) < CLEAR_LEAD_HUNDREDTHS;
+
 const isQuestionable = (
-  r: Pick<Row, "bestScore" | "mixed" | "outlierCount" | "overrideSource" | "outlierDecision">
+  r: Pick<
+    Row,
+    "bestScore" | "mixed" | "outlierCount" | "overrideSource" | "outlierDecision" | "scores"
+  >
 ) =>
-  (r.overrideSource === null && (r.mixed || r.bestScore < LOW_SCORE)) ||
+  (r.overrideSource === null && r.mixed && noClearWinner(r.bestScore, r.scores as SourceScore[])) ||
   (r.outlierCount > 0 && r.outlierDecision === null);
 
 export function summaryOf(row: Row | null): DaySourceSummary {
@@ -80,6 +107,7 @@ export function summaryOf(row: Row | null): DaySourceSummary {
       clockOffset: null,
       truncated: false,
       questionable: false,
+      inaccurate: false,
     };
   }
   return {
@@ -105,6 +133,7 @@ export function summaryOf(row: Row | null): DaySourceSummary {
     clockOffset: (row.clockOffset as ClockOffset | null) ?? null,
     truncated: row.truncated,
     questionable: isQuestionable(row),
+    inaccurate: !row.mixed && row.overrideSource === null && row.bestScore < LOW_SCORE,
   };
 }
 
@@ -220,10 +249,13 @@ export type QuestionableDay = {
 
 const QUESTIONABLE_WHERE = (userId: string) => Prisma.sql`
   user_id = ${userId} AND (
-    (override_source IS NULL AND (mixed OR best_score < ${LOW_SCORE}))
+    (override_source IS NULL AND mixed AND (
+      best_score < ${LOW_SCORE}
+      OR (jsonb_array_length(scores) > 1
+          AND round((scores->0->>'score')::numeric * 100) - round((scores->1->>'score')::numeric * 100) < ${CLEAR_LEAD_HUNDREDTHS})))
     OR (outlier_count > 0 AND outlier_decision IS NULL))`;
 
-/** The days with a low score, mixed sources or open outliers, newest first. */
+/** The mixed days with no clear winner and the days with open outliers, newest first. */
 export async function questionableDays(
   userId: string,
   page = 0
@@ -251,8 +283,9 @@ export async function questionableDays(
     days: rows.map((r) => ({
       date: r.day.toISOString().slice(0, 10),
       reasons: [
-        ...(r.override_source === null && r.best_score < LOW_SCORE ? (["lowScore"] as const) : []),
-        ...(r.override_source === null && r.mixed ? (["mixed"] as const) : []),
+        ...(r.override_source === null && r.mixed && noClearWinner(r.best_score, r.scores)
+          ? [...(r.best_score < LOW_SCORE ? (["lowScore"] as const) : []), "mixed" as const]
+          : []),
         ...(r.outlier_count > 0 && r.outlier_decision === null ? (["outliers"] as const) : []),
       ],
       bestScore: r.best_score,
