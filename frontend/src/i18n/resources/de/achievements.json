@@ -94,8 +94,9 @@
     "federatedEmpty": "Noch niemand teilt Erfolge mit dir.",
     "notSharing_one": "{{count}} verbundene Person teilt keine Erfolge",
     "notSharing_other": "{{count}} verbundene Personen teilen keine Erfolge",
-    "unreachable_one": "{{count}} Server antwortet nicht",
-    "unreachable_other": "{{count}} Server antworten nicht",
+    "unreachable_one": "{{count}} verbundene Person nicht erreichbar",
+    "unreachable_other": "{{count}} verbundene Personen nicht erreichbar",
+    "otherCatalogue": "anderer Erfolgskatalog",
     "asOf": "Stand {{age}}"
   },
   "empty": {

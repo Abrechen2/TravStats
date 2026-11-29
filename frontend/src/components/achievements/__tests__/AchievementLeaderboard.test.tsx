@@ -93,6 +93,26 @@ describe("connected-servers board", () => {
     expect(board.entries.find((e) => e.name === "Fresh")?.staleSince).toBeNull();
   });
 
+  it("flags a person whose badge catalogue differs from the reader's", () => {
+    const withCat = (r: LeaderboardRow, catalogue: string): LeaderboardRow => ({
+      ...r,
+      achievements: { catalogue, items: [] },
+    });
+    const board = buildFederatedBoard(
+      [
+        withCat(rows[0], "a".repeat(16)),
+        withCat(rows[1], "b".repeat(16)),
+        withCat(rows[2], "a".repeat(16)),
+      ],
+      NOW
+    );
+    expect(board.entries.map((e) => [e.name, e.otherCatalogue])).toEqual([
+      ["Vater", true],
+      ["Dennis", false],
+      ["Ben", false],
+    ]);
+  });
+
   it("renders the tab, the hint without names, the age, and a name link that opens the friend's comparison", async () => {
     const old = new Date(NOW.getTime() - 5 * 3_600_000).toISOString();
     const withAge = rows.map((r) =>

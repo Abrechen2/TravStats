@@ -21,6 +21,8 @@ export interface BoardEntry {
   rank: number;
   /** The snapshot's time, set only when it is older than STALE_AFTER_MS. */
   staleSince: string | null;
+  /** Both sides sent a badge catalogue and the two differ: the points are not strictly like for like. */
+  otherCatalogue: boolean;
 }
 
 export interface FederatedBoard {
@@ -43,6 +45,7 @@ function hostOf(origin: string | null): string | null {
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 export function buildFederatedBoard(rows: readonly LeaderboardRow[], now: Date): FederatedBoard {
+  const ownCatalogue = rows.find((r) => r.person.kind === "self")?.achievements?.catalogue;
   const entries: Omit<BoardEntry, "rank">[] = [];
   let notSharing = 0;
   let unreachable = 0;
@@ -68,6 +71,11 @@ export function buildFederatedBoard(rows: readonly LeaderboardRow[], now: Date):
       host: hostOf(row.person.origin),
       unlocked,
       points,
+      otherCatalogue:
+        !isSelf &&
+        !!ownCatalogue &&
+        !!row.achievements?.catalogue &&
+        row.achievements.catalogue !== ownCatalogue,
       staleSince: !isSelf && age > STALE_AFTER_MS ? (row.snapshot?.asOf ?? null) : null,
     });
   }

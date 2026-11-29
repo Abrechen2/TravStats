@@ -69,6 +69,12 @@ export default function AchievementFederatedBoard({
                 )}
                 <span className="t-caption">
                   {t("achievements:leaderboard.achievementCount", { count: e.unlocked })}
+                  {e.otherCatalogue && (
+                    <span data-testid="federated-catalogue">
+                      {" · "}
+                      {t("achievements:leaderboard.otherCatalogue")}
+                    </span>
+                  )}
                   {e.staleSince && (
                     <span data-testid="federated-age">
                       {" · "}
