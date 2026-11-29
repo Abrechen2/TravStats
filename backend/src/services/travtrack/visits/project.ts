@@ -725,15 +725,13 @@ export async function projectVisitSuggestions(
     );
     const horizon = now.getTime() - VISIT_HORIZON_DAYS * DAY_MS;
     for (const [i, dirty] of days.entries()) {
-      // Each day is one slice; between slices the requests get the event loop back.
+      // Each day is a slice: requests get the loop back; a switch is asked before every day.
       if (i > 0) await yieldToRequests();
-      // Asked before every day: a switch stops the run, not the next one.
       if ((await travTrackDerivationAllowed(userId)) !== "ok" || !(await permitted(userId))) {
         result.interrupted = true;
         break;
       }
-      // Every day read counts against the tick's budget, answered or not: a day left open
-      // cost its derivation all the same.
+      // Every day read counts against the tick's budget, answered or not (it cost its derivation).
       result.days++;
       if (utcMidnight(dirty.day).getTime() < horizon) {
         await ack(userId, dirty);
