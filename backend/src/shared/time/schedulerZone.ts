@@ -37,6 +37,7 @@ export type SchedulerJob =
   | "placeAddressBackfill"
   | "statusSweep"
   | "elapsedPlanSweep"
+  | "suggestionReconcile"
   | "syncRetention"
   | "changeHistoryRetention"
   | "publicUrlCheck"

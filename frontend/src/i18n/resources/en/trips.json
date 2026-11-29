@@ -909,7 +909,8 @@
     "coveredBy": {
       "visit": "Already recorded as a visit: {{name}}",
       "lodging": "Already recorded as a stay: {{name}}",
-      "flight": "Already recorded as a flight: {{name}}"
+      "flight": "Already recorded as a flight: {{name}}",
+      "stop": "Already in the trip: {{name}}"
     },
     "uncertainty": {
       "staleMapData": "Some venue boundaries are older.",

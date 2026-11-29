@@ -100,7 +100,7 @@ export interface DawarichStay {
     matchingVisitId?: string | null;
     /** Set when the finding was resolved because a recorded visit or hotel stay already holds it. */
     coveredBy?: {
-      kind: "visit" | "lodging" | "flight";
+      kind: "visit" | "lodging" | "flight" | "stop";
       id: string;
       placeId?: string;
       lodgingId?: string;
