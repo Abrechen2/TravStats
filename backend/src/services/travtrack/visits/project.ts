@@ -453,13 +453,15 @@ async function handleStop(
   }
   // No venue named, or the venue layer down: the geocoder's POIs may still name a chain branch.
   const failed = resolution.kind === "failed";
+  const noVenue = resolution.kind === "none" && resolution.why === "noVenue";
+  // The lookup just made is charged before the chain fallback may spend another.
+  if (failed || noVenue) ctx.lookupsLeft--;
   const chained =
-    failed || (resolution.kind === "none" && resolution.why === "noVenue")
+    failed || noVenue
       ? await chainForStop(ctx, stop, { generation, zone, key, holdOnFailure: !failed })
       : null;
   if (chained) return chained;
   if (resolution.kind === "failed") {
-    ctx.lookupsLeft--;
     ctx.outage = true;
     ctx.waiting++;
     result.failed[resolution.reason]++;
@@ -468,7 +470,6 @@ async function handleStop(
   }
   const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor };
   if (resolution.kind === "none") {
-    if (resolution.why !== "lodging") ctx.lookupsLeft--;
     // No venue, address only: a calendar event naming a place beside the stop still makes it a
     // suggestion (the business-park case). An own lodging beside it stays nothing.
     const e =
