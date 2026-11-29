@@ -325,7 +325,13 @@ export function isPresent(
   const named = (s: KnownStay): boolean =>
     subjectKey.includes(s.nameKey) || (tail !== null && s.nameKey.includes(tail));
   if (day !== null) {
-    return presence.stays.some((s) => named(s) && Math.abs(s.at - day) <= DATE_SLACK_MS);
+    const i = presence.stays.findIndex((s) => named(s) && Math.abs(s.at - day) <= DATE_SLACK_MS);
+    if (i < 0) return false;
+    // A dated match accounts for its stay too, so a later dateless mail cannot reuse it.
+    if (received !== null && !presence.claims.has(i)) {
+      presence.claims.set(i, Math.floor(received / DAY_MS));
+    }
+    return true;
   }
   if (received === null) return false;
   const mailDay = Math.floor(received / DAY_MS);
