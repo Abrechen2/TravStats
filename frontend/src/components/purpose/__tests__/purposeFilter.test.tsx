@@ -5,7 +5,12 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 import PurposeFilterControl from "../PurposeFilterControl";
 import { purposeApi } from "../../../lib/api/purpose";
-import { purposeFilterFor, purposeFilterOf, setPurposeFilter } from "../../../lib/purposeFilter";
+import {
+  purposeFilterFor,
+  purposeFilterOf,
+  purposeFilterValuesOf,
+  setPurposeFilter,
+} from "../../../lib/purposeFilter";
 
 vi.mock("../../../lib/api/purpose", () => ({
   purposeApi: { usage: vi.fn(), catalogue: vi.fn() },
@@ -126,6 +131,22 @@ describe("PurposeFilterControl", () => {
     vi.mocked(purposeApi.usage).mockResolvedValue({});
     at("/settings");
     expect(screen.queryByTestId("purpose-filter")).toBeNull();
+  });
+});
+
+describe("purpose filter limit", () => {
+  it("a filter at the server's limit leaves the other chips off instead of dropping to 'Alle'", async () => {
+    vi.mocked(purposeApi.usage).mockResolvedValue({});
+    const custom = Array.from(
+      { length: 24 },
+      (_, i) => `custom:00000000-0000-4000-8000-${String(i).padStart(12, "0")}`
+    ).join(",");
+    expect(
+      purposeFilterValuesOf({ pathname: "/flights", search: `?purpose=${custom}` })
+    ).toHaveLength(24);
+    expect(
+      purposeFilterValuesOf({ pathname: "/flights", search: `?purpose=${custom},unknown` })
+    ).toEqual([]);
   });
 });
 

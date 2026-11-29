@@ -267,6 +267,12 @@ export default function TripsTab({
           </div>
         )}
 
+        {!showFilters && (
+          <div className="mb-5 flex">
+            <PurposeFilterControl />
+          </div>
+        )}
+
         {showFilters && (
           <div className="mb-5 flex flex-wrap items-center gap-2">
             <div className="flex max-w-full gap-2 overflow-x-auto scrollbar-none">

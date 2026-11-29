@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from "react";
-import { useInRouterContext, useLocation, useSearchParams } from "react-router-dom";
+import { useInRouterContext, useLocation } from "react-router-dom";
+import { useQuerySetter } from "../../hooks/useQueryState";
 import { useTranslation } from "../../hooks/useTranslation";
 import { purposeApi } from "../../lib/api/purpose";
 import { logger } from "../../lib/logger";
@@ -7,6 +8,7 @@ import { describePurpose } from "../../lib/purposeDisplay";
 import {
   PURPOSE_FILTER_PARAM,
   PURPOSE_FILTER_UNKNOWN,
+  MAX_PURPOSE_VALUES,
   joinPurposeFilter,
   pageTakesPurposeFilter,
   purposeFilterValuesOf,
@@ -62,7 +64,7 @@ function RoutedPurposeFilterControl({
 }): JSX.Element | null {
   const { t, i18n } = useTranslation(["purpose"]);
   const location = useLocation();
-  const [params, setParams] = useSearchParams();
+  const writeQuery = useQuerySetter();
   const catalogue = usePurposeCatalogue();
   const [usage, setUsage] = useState<Record<string, number> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -132,14 +134,20 @@ function RoutedPurposeFilterControl({
   );
 
   const write = (next: string[]): void => {
-    const updated = new URLSearchParams(params);
     const joined = joinPurposeFilter(next);
-    if (joined) updated.set(PURPOSE_FILTER_PARAM, joined);
-    else updated.delete(PURPOSE_FILTER_PARAM);
-    setParams(updated, { replace: true });
+    writeQuery((params) => {
+      if (joined) params.set(PURPOSE_FILTER_PARAM, joined);
+      else params.delete(PURPOSE_FILTER_PARAM);
+    });
   };
-  const toggle = (key: string): void =>
-    write(values.includes(key) ? values.filter((v) => v !== key) : [...values, key]);
+  // The server takes at most MAX_PURPOSE_VALUES; past that a chip stays off instead of the whole
+  // filter silently falling back to "Alle".
+  const atLimit = values.length >= MAX_PURPOSE_VALUES;
+  const toggle = (key: string): void => {
+    if (values.includes(key)) write(values.filter((v) => v !== key));
+    else if (!atLimit) write([...values, key]);
+  };
+  const full = (key: string): boolean => atLimit && !values.includes(key);
 
   const labelOf = (key: string): string => {
     if (key === PURPOSE_FILTER_UNKNOWN) return t("purpose:field.unknown");
@@ -160,7 +168,12 @@ function RoutedPurposeFilterControl({
           className="flex flex-wrap gap-2"
         >
           <span className="t-caption w-full">{t(`purpose:kind.${kind}`)}</span>
-          <Chip active={values.includes(kind)} onClick={() => toggle(kind)} meta={kindCount(kind)}>
+          <Chip
+            active={values.includes(kind)}
+            disabled={full(kind)}
+            onClick={() => toggle(kind)}
+            meta={kindCount(kind)}
+          >
             {t(`purpose:filter.allOfKind.${kind}`)}
           </Chip>
           {[
@@ -172,6 +185,7 @@ function RoutedPurposeFilterControl({
               <Chip
                 key={key}
                 active={values.includes(key)}
+                disabled={full(key)}
                 onClick={() => toggle(key)}
                 meta={countOf(key)}
               >
@@ -184,6 +198,7 @@ function RoutedPurposeFilterControl({
       <div className="flex flex-wrap gap-2">
         <Chip
           active={values.includes(PURPOSE_FILTER_UNKNOWN)}
+          disabled={full(PURPOSE_FILTER_UNKNOWN)}
           onClick={() => toggle(PURPOSE_FILTER_UNKNOWN)}
           meta={countOf(PURPOSE_FILTER_UNKNOWN)}
         >

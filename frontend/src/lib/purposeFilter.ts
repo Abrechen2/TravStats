@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
-import { useInRouterContext, useLocation, useSearchParams, type Location } from "react-router-dom";
+import { useInRouterContext, useLocation, type Location } from "react-router-dom";
+import { useQuerySetter } from "../hooks/useQueryState";
 import { PURPOSES } from "../shared/purpose";
 import { isPurposeValue } from "../shared/purposeCatalogue";
 
@@ -62,14 +63,11 @@ const startsWithPrefix = (path: string, prefixes: readonly string[]): boolean =>
 const isSingleValue = (v: string): boolean =>
   v === PURPOSE_FILTER_UNKNOWN || (PURPOSES as readonly string[]).includes(v) || isPurposeValue(v);
 
-/** The most purposes one filter names (the server refuses more). */
-const MAX_VALUES = 24;
-
 /** The values of a filter string: several purposes are comma-joined (`a,b`); [] when invalid. */
 export function splitPurposeFilter(v: string | null): string[] {
   if (!v) return [];
   const parts = [...new Set(v.split(","))];
-  return parts.length <= MAX_VALUES && parts.every(isSingleValue) ? parts : [];
+  return parts.length <= MAX_PURPOSE_VALUES && parts.every(isSingleValue) ? parts : [];
 }
 
 /** Is this a value the filter takes: one purpose, or several comma-joined? */
@@ -84,12 +82,8 @@ export const joinPurposeFilter = (values: readonly string[]): string | null =>
 export const purposeFilterValuesOf = (location: Pick<Location, "pathname" | "search">): string[] =>
   splitPurposeFilter(purposeFilterOf(location));
 
-/** `params` without the purpose filter — what "Filter zurücksetzen" does to the URL. */
-export function withoutPurposeFilter(params: URLSearchParams): URLSearchParams {
-  const next = new URLSearchParams(params);
-  next.delete(PURPOSE_FILTER_PARAM);
-  return next;
-}
+/** The most purposes one filter names (the server refuses more). */
+export const MAX_PURPOSE_VALUES = 24;
 
 /** Does the page at `pathname` take a purpose filter? */
 export const pageTakesPurposeFilter = (pathname: string): boolean =>
@@ -149,9 +143,10 @@ const NO_PURPOSE_FILTER = { active: false, clear: (): void => undefined };
 
 function useRoutedPurposeFilter(): { active: boolean; clear: () => void } {
   const location = useLocation();
-  const [, setSearchParams] = useSearchParams();
+  // The list's shared query writer: a reset that also clears status or year must not overwrite it.
+  const write = useQuerySetter();
   return {
     active: purposeFilterOf(location) !== null,
-    clear: () => setSearchParams((prev) => withoutPurposeFilter(prev), { replace: true }),
+    clear: () => write((params) => params.delete(PURPOSE_FILTER_PARAM)),
   };
 }
