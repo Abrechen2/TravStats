@@ -30,6 +30,9 @@ import { MemberNoteCard, MemberNotices } from "./MemberPanels";
 import { PlanHandover } from "./PlanHandover";
 import { PlanDocumentsPanel } from "./PlanDocumentsPanel";
 import { planRange } from "./format";
+import { toast } from "../../store/toastStore";
+import { BookingDropDialog } from "./drop/BookingDropDialog";
+import type { DropTarget } from "./drop/matchBooking";
 
 export const PLAN_SECTIONS = [
   "days",
@@ -75,7 +78,9 @@ export default function PlanContent({
   remote?: boolean;
 }) {
   const { t } = useTranslation("travplan"),
-    { plan, setPlan, loading, busy, error, setError, refresh, mutate, message } = usePlan(tripId),
+    { plan, setPlan, loading, busy, error, setError, refresh, mutate, runSteps, quiet, message } =
+      usePlan(tripId),
+    [dropping, setDropping] = useState<{ hint: DropTarget | null; file: File | null } | null>(null),
     [editor, setEditor] = useState<EditorState | null>(null),
     [day, setDay] = useState<string | null>(null),
     [query, setQuery] = useState(""),
@@ -85,15 +90,21 @@ export default function PlanContent({
     [deleting, setDeleting] = useState(false),
     [members, setMembers] = useState(false),
     navigate = useNavigate();
-  useMutationUndoToast(plan?.lastMutationId, plan !== null, (mutationId) => {
-    // A save in flight: keep the toast, the undo is still on offer.
-    if (busy) return false;
-    void mutate({ type: "undo", mutationId });
-  });
+  useMutationUndoToast(
+    plan?.lastMutationId,
+    plan !== null,
+    (mutationId) => {
+      // A save in flight: keep the toast, the undo is still on offer.
+      if (busy) return false;
+      void mutate({ type: "undo", mutationId });
+    },
+    quiet
+  );
   const onError = useCallback((e: unknown) => setError(message(e)), [message, setError]);
   const { collab, reload, markRead } = useCollab(tripId, plan?.revision ?? 0, onError);
   useEffect(() => {
     setEditor(null);
+    setDropping(null);
     setQuery("");
     setDay(null);
     setSuggestions([]);
@@ -201,6 +212,18 @@ export default function PlanContent({
     suggestions,
     setSuggestions,
     members: collab?.members ?? [],
+    runStep: async (step, label) => {
+      const ok = await runSteps(step.ops, step.undo);
+      if (ok)
+        toast.undoable({
+          label,
+          onUndo: () => {
+            void runSteps(step.undo, []);
+          },
+        });
+      return ok;
+    },
+    dropBooking: remote ? undefined : (hint, file) => setDropping({ hint, file: file ?? null }),
   };
   return (
     <>
@@ -212,7 +235,11 @@ export default function PlanContent({
           .join(" · ")}
         actions={
           <>
-            {!remote && <PlanLink to={prefix + "/import"}>{t("dropBooking")}</PlanLink>}
+            {!remote && (
+              <Button variant="primary" onClick={() => setDropping({ hint: null, file: null })}>
+                {t("dropBooking")}
+              </Button>
+            )}
             <PlanMenu
               entries={[
                 ...MENU_SECTIONS.filter((s) => !remote || !REMOTE_HIDDEN.includes(s)).map((s) => ({
@@ -320,6 +347,14 @@ export default function PlanContent({
         />
       )}
       {section === "actual" && !remote && <PlanActualPanel ctx={ctx} />}
+      {dropping && (
+        <BookingDropDialog
+          ctx={ctx}
+          hint={dropping.hint}
+          initialFile={dropping.file}
+          onClose={() => setDropping(null)}
+        />
+      )}
       {editor && (
         <PlanEditor
           key={editor.value.id ? String(editor.value.id) : "settings"}

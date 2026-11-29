@@ -829,5 +829,37 @@
     "nightOf": "Night {{index}} of {{of}}"
   },
   "backToDays": "← Back to the days",
-  "dropBooking": "Add a booking"
+  "dropBooking": "Add a booking",
+  "drop": {
+    "title": "Add a booking",
+    "zone": "Drop a mail or PDF here",
+    "file": "Choose a file",
+    "paste": "Or paste text",
+    "ferry": "Read as a ferry ticket",
+    "read": "Read",
+    "reading": "Reading …",
+    "nothing": "No booking was found in this document.",
+    "failed": "The document could not be read.",
+    "assigning": "Assigning …",
+    "assigned": "{{title}} → {{target}}",
+    "ask": "Does this belong to {{target}}?",
+    "yes": "Yes",
+    "other": "Another part",
+    "pick": "Please choose",
+    "assign": "Assign",
+    "none": "No matching part found.",
+    "keep": "Just keep it",
+    "kept": "{{title}} kept",
+    "duplicate": "This booking is already in the plan.",
+    "update": "Update",
+    "updated": "{{title}} updated",
+    "conflict": "Does not fit: {{place}} is fixed. Please pick another part.",
+    "skip": "Skip",
+    "done": "All done.",
+    "close": "Close",
+    "nightAt": "Night in {{place}} ({{day}})",
+    "journey": "{{from}} → {{to}} ({{day}})",
+    "attach": "Booking",
+    "attachTo": "Add a booking for {{target}}"
+  }
 }

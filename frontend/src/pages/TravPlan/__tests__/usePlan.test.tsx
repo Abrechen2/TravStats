@@ -196,3 +196,28 @@ describe("travel-plan request lifecycle", () => {
     expect(mocks.poll.mock.calls.length).toBe(calls);
   });
 });
+describe("a step of several writes", () => {
+  it("takes back what it wrote when a later write fails, and keeps its ids quiet", async () => {
+    const plan = planFixture();
+    mocks.get.mockResolvedValue(plan);
+    const one = { ...planFixture("trip-one", 2), lastMutationId: "m-one" };
+    const back = { ...planFixture("trip-one", 3), lastMutationId: "m-back" };
+    mocks.write
+      .mockResolvedValueOnce(one)
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(back);
+    const { result } = renderHook(() => usePlan("trip-one"));
+    await waitFor(() => expect(result.current.plan).toEqual(plan));
+    const a = { type: "remove", collection: "items", id: "a" } as const,
+      b = { type: "remove", collection: "items", id: "b" } as const,
+      undoB = { type: "remove", collection: "items", id: "ub" } as const,
+      undoA = { type: "remove", collection: "items", id: "ua" } as const;
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.runSteps([a, b], [undoB, undoA]);
+    });
+    expect(ok).toBe(false);
+    expect(mocks.write.mock.calls.map((c) => c[1])).toEqual([a, b, undoA]);
+    expect([...result.current.quiet.current]).toEqual(["m-one", "m-back"]);
+  });
+});

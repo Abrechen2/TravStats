@@ -829,5 +829,37 @@
     "nightOf": "Nacht {{index}} von {{of}}"
   },
   "backToDays": "← Zurück zu den Tagen",
-  "dropBooking": "Buchung ablegen"
+  "dropBooking": "Buchung ablegen",
+  "drop": {
+    "title": "Buchung ablegen",
+    "zone": "Mail oder PDF hierher ziehen",
+    "file": "Datei auswählen",
+    "paste": "Oder Text einfügen",
+    "ferry": "Als Fährticket lesen",
+    "read": "Lesen",
+    "reading": "Lese …",
+    "nothing": "In diesem Dokument wurde keine Buchung gefunden.",
+    "failed": "Das Dokument konnte nicht gelesen werden.",
+    "assigning": "Wird zugeordnet …",
+    "assigned": "{{title}} → {{target}}",
+    "ask": "Gehört das zu {{target}}?",
+    "yes": "Ja",
+    "other": "Anderer Abschnitt",
+    "pick": "Bitte wählen",
+    "assign": "Zuordnen",
+    "none": "Kein passender Abschnitt gefunden.",
+    "keep": "Nur ablegen",
+    "kept": "{{title}} abgelegt",
+    "duplicate": "Diese Buchung ist schon im Plan.",
+    "update": "Aktualisieren",
+    "updated": "{{title}} aktualisiert",
+    "conflict": "Passt nicht: {{place}} steht fest. Bitte einen anderen Abschnitt wählen.",
+    "skip": "Überspringen",
+    "done": "Alles abgelegt.",
+    "close": "Schließen",
+    "nightAt": "Übernachtung in {{place}} ({{day}})",
+    "journey": "{{from}} → {{to}} ({{day}})",
+    "attach": "Buchung",
+    "attachTo": "Buchung für {{target}} ablegen"
+  }
 }

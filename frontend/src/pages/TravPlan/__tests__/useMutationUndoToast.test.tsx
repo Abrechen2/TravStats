@@ -37,4 +37,15 @@ describe("useMutationUndoToast", () => {
     rerender({ id: "m1", loaded: true });
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
+
+  it("leaves a write that belongs to a step with its own undo alone", () => {
+    const quiet = { current: new Set(["m2"]) };
+    const { rerender } = renderHook(({ id }) => useMutationUndoToast(id, true, vi.fn(), quiet), {
+      initialProps: { id: "m1" },
+    });
+    rerender({ id: "m2" });
+    expect(useToastStore.getState().toasts).toHaveLength(0);
+    rerender({ id: "m3" });
+    expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
 });

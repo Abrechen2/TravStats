@@ -1,4 +1,6 @@
 import { Button, Card, Pill } from "../../../components/ui";
+import { Icon } from "../../../components/ui/Icon";
+import type { DropTarget } from "../drop/matchBooking";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { entryRecord, type PlanCtx } from "../planContext";
 import { newEntry } from "../editorModel";
@@ -33,7 +35,28 @@ function LegLine({ leg, ctx, onEdit }: { leg: DayLeg; ctx: PlanCtx; onEdit: () =
       <Pill color={TONE[tone].color} dashed={TONE[tone].dashed}>
         {t("route.tone." + tone)}
       </Pill>
+      {ctx.dropBooking && tone !== "booked" && (
+        <AttachButton
+          ctx={ctx}
+          label={`${leg.from.title} → ${leg.to.title}`}
+          target={{ kind: "stage", stageId: leg.stage.id }}
+        />
+      )}
     </li>
+  );
+}
+
+/** "Buchung" on a night or journey: the drop dialog, aimed at that row. */
+function AttachButton({ ctx, label, target }: { ctx: PlanCtx; label: string; target: DropTarget }) {
+  const { t } = useTranslation("travplan");
+  return (
+    <Button
+      disabled={ctx.busy}
+      aria-label={t("drop.attachTo", { target: label })}
+      onClick={() => ctx.dropBooking?.(target)}
+    >
+      <Icon name="upload" size={14} /> {t("drop.attach")}
+    </Button>
   );
 }
 
@@ -69,10 +92,27 @@ export function DayCard({
   onSelect: (day: string) => void;
 }) {
   const { t } = useTranslation("travplan"),
-    night = row.night;
+    night = row.night,
+    // A file dropped on the day aims at its night, else at its first journey.
+    hint: DropTarget | null = night
+      ? { kind: "night", stationId: night.id }
+      : row.legs[0]
+        ? { kind: "stage", stageId: row.legs[0].stage.id }
+        : null;
   return (
     <div
       id={"day-" + row.day}
+      onDragOver={ctx.dropBooking ? (e) => e.preventDefault() : undefined}
+      onDrop={
+        ctx.dropBooking
+          ? (e) => {
+              const file = e.dataTransfer.files?.[0];
+              if (!file) return;
+              e.preventDefault();
+              ctx.dropBooking?.(hint, file);
+            }
+          : undefined
+      }
       style={{
         borderRadius: "var(--ts-radius-card)",
         outline: selected ? "medium solid var(--ts-accent)" : "none",
@@ -157,6 +197,9 @@ export function DayCard({
               >
                 {t("route.night." + night.night.kind)}
               </Pill>
+              {ctx.dropBooking && position?.index === 1 && night.night.kind !== "booked" && (
+                <AttachButton ctx={ctx} label={night.title} target={hint!} />
+              )}
               {position && position.of > 1 && position.index > 1 && (
                 <span className="t-caption">
                   {t("days.nightOf", { index: position.index, of: position.of })}

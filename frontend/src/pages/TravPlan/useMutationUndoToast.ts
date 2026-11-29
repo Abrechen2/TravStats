@@ -12,7 +12,9 @@ import { useTranslation } from "../../hooks/useTranslation";
 export function useMutationUndoToast(
   mutationId: string | undefined,
   loaded: boolean,
-  onUndo: (mutationId: string) => void | false
+  onUndo: (mutationId: string) => void | false,
+  /** Ids written as part of a step that offers its own undo. */
+  quiet?: { current: Set<string> }
 ): void {
   const { t } = useTranslation("travplan");
   const seen = useRef<string | undefined | null>(null);
@@ -26,10 +28,11 @@ export function useMutationUndoToast(
     }
     if (!mutationId || mutationId === seen.current) return;
     seen.current = mutationId;
+    if (quiet?.current.has(mutationId)) return;
     const id = toast.undoable({
       label: t("savedToast"),
       onUndo: () => undoRef.current(mutationId),
     });
     return () => toast.dismiss(id);
-  }, [mutationId, loaded, t]);
+  }, [mutationId, loaded, t, quiet]);
 }

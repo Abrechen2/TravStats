@@ -1,0 +1,304 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Button, Dialog, Field, Input, Select, TextArea } from "../../../components/ui";
+import { Icon } from "../../../components/ui/Icon";
+import { useEnabledDomains } from "../../../hooks/useEnabledDomains";
+import { useTranslation } from "../../../hooks/useTranslation";
+import type { PlanBooking } from "../../../lib/api/travplan";
+import type { PlanCtx } from "../planContext";
+import { planDay } from "../format";
+import { PlanActions, PlanNotice } from "../planLayout";
+import { PlanCheck } from "../PlanParts";
+import { stationDays } from "../route/routeModel";
+import { assignBooking, keepBooking, updateBooking, type Step } from "./assignBooking";
+import { matchBooking, targetsFor, type DropTarget } from "./matchBooking";
+import { MAX_PASTE_CHARS, readBooking } from "./readBooking";
+
+const key = (t: DropTarget) => (t.kind === "night" ? "n:" + t.stationId : "s:" + t.stageId);
+
+/** "Übernachtung in Palermo (Mi., 3. Juni)" / "Genua → Palermo (Di., 2. Juni)". */
+export function useTargetLabel(ctx: PlanCtx) {
+  const { t } = useTranslation("travplan"),
+    { state, plan } = ctx;
+  return (target: DropTarget) => {
+    if (target.kind === "night") {
+      const s = state.stations.find((x) => x.id === target.stationId);
+      const day = stationDays(plan.schedule, target.stationId).arrive;
+      return t("drop.nightAt", { place: s?.title ?? "?", day: planDay(day) ?? "" });
+    }
+    const g = state.stages.find((x) => x.id === target.stageId),
+      from = state.stations.find((s) => s.id === g?.fromStationId),
+      to = state.stations.find((s) => s.id === g?.toStationId),
+      day = g?.departDay ?? plan.schedule?.stages.find((s) => s.stageId === g?.id)?.departDay;
+    return t("drop.journey", { from: from?.title, to: to?.title, day: planDay(day ?? null) ?? "" });
+  };
+}
+
+/**
+ * "Buchung ablegen" (spec 2026-11-28 §4.5): a mail, PDF or pasted text is read by the TravStats
+ * parsers, and each booking in it goes to its night or journey: on its own when the match is
+ * clear, after one question when not. Every step is one undo.
+ */
+export function BookingDropDialog({
+  ctx,
+  hint,
+  initialFile,
+  onClose,
+}: {
+  ctx: PlanCtx;
+  hint: DropTarget | null;
+  initialFile: File | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("travplan"),
+    uid = useId(),
+    label = useTargetLabel(ctx),
+    { isEnabled } = useEnabledDomains(),
+    { state, plan } = ctx,
+    hintStage = hint?.kind === "stage" ? state.stages.find((g) => g.id === hint.stageId) : null;
+  const [file, setFile] = useState<File | null>(initialFile),
+    [text, setText] = useState(""),
+    [useAI, setUseAI] = useState(false),
+    // A drop on a ferry crossing reads the ticket as one: detection never answers "ferry".
+    [ferry, setFerry] = useState(hintStage?.mode === "ferry"),
+    [reading, setReading] = useState(false),
+    [writing, setWriting] = useState(false),
+    [error, setError] = useState(""),
+    [queue, setQueue] = useState<PlanBooking[] | null>(null),
+    [other, setOther] = useState(""),
+    tried = useRef(new Set<string>());
+  const current = queue?.[0] ?? null,
+    verdict = current ? matchBooking(state, plan.schedule, current, hint) : null;
+
+  async function read(source: File | null) {
+    setReading(true);
+    setError("");
+    try {
+      const out = await readBooking({
+        file: source,
+        text,
+        domain: ferry && isEnabled("ferry") ? "ferry" : "auto",
+        useAI,
+        retain: !!source,
+        plan,
+      });
+      if (!out.drafts.length)
+        setError(
+          out.note
+            ? t("ferryNone." + out.note, { defaultValue: t("ferryNone.nothing") })
+            : t("drop.nothing")
+        );
+      setQueue(out.drafts.length ? out.drafts : null);
+    } catch (cause) {
+      ctx.onError(cause);
+      setError(t("drop.failed"));
+    } finally {
+      setReading(false);
+    }
+  }
+  async function apply(step: Step, toast: string) {
+    if (!ctx.runStep) return;
+    setWriting(true);
+    const ok = await ctx.runStep(step, toast);
+    setWriting(false);
+    if (ok) {
+      setOther("");
+      setError("");
+      setQueue((q) => q?.slice(1) ?? null);
+    }
+  }
+  const take = (b: PlanBooking, target: DropTarget) => {
+    const step = assignBooking(state, plan.schedule, b, target);
+    if (step.conflict) {
+      setError(t("drop.conflict", { place: step.conflict }));
+      return;
+    }
+    void apply(step, t("drop.assigned", { title: b.title, target: label(target) }));
+  };
+
+  // A file handed over by a drop on a day is read at once.
+  useEffect(() => {
+    if (initialFile) void read(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read once, with the file the dialog opened on
+  }, []);
+  // A clear match is assigned without asking; the toast names it and can take it back.
+  useEffect(() => {
+    if (!current || verdict?.kind !== "sure" || writing || tried.current.has(current.id)) return;
+    tried.current.add(current.id);
+    take(current, verdict.match.target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per booking in the queue
+  }, [current?.id, verdict?.kind, writing]);
+
+  const others = current ? targetsFor(state, current) : [];
+  const busy = reading || writing || ctx.busy;
+  return (
+    <Dialog open onClose={onClose} busy={busy} title={t("drop.title")} maxWidth={640}>
+      <div className="flex flex-col" style={{ gap: "var(--ts-space-lg)" }}>
+        {queue === null ? (
+          <>
+            <div
+              data-testid="drop-zone"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const dropped = e.dataTransfer.files?.[0];
+                if (dropped) {
+                  setFile(dropped);
+                  void read(dropped);
+                }
+              }}
+              className="flex flex-col items-center"
+              style={{
+                gap: "var(--ts-space-sm)",
+                padding: "var(--ts-space-xl)",
+                border: "medium dashed var(--ts-border)",
+                borderRadius: "var(--ts-radius-card)",
+              }}
+            >
+              <Icon name="upload" size={24} />
+              <span className="t-body">{t("drop.zone")}</span>
+              <Input
+                id={uid + "-file"}
+                type="file"
+                aria-label={t("drop.file")}
+                accept=".pdf,.eml,.msg,.txt"
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            </div>
+            <Field label={t("drop.paste")} htmlFor={uid + "-paste"}>
+              <TextArea
+                id={uid + "-paste"}
+                rows={4}
+                value={text}
+                maxLength={MAX_PASTE_CHARS}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </Field>
+            {isEnabled("ferry") && (
+              <PlanCheck checked={ferry} onChange={setFerry}>
+                {t("drop.ferry")}
+              </PlanCheck>
+            )}
+            <PlanCheck checked={useAI} onChange={setUseAI}>
+              {t("parseAI")}
+            </PlanCheck>
+            <p className="t-caption">
+              {state.ai.policy === "cloud_allowed" ? t("parseCloud") : t("parseLocal")}
+            </p>
+            {error && <PlanNotice tone="bad">{error}</PlanNotice>}
+            <PlanActions>
+              <Button
+                variant="primary"
+                disabled={busy || (!file && !text.trim())}
+                onClick={() => void read(file)}
+              >
+                {reading ? t("drop.reading") : t("drop.read")}
+              </Button>
+            </PlanActions>
+          </>
+        ) : !current ? (
+          <>
+            {error ? (
+              <PlanNotice tone="bad">{error}</PlanNotice>
+            ) : (
+              <p className="t-body">{t("drop.done")}</p>
+            )}
+            <PlanActions>
+              <Button onClick={onClose}>{t("drop.close")}</Button>
+            </PlanActions>
+          </>
+        ) : (
+          <>
+            <div>
+              <h3 className="t-card-title">{current.title}</h3>
+              <p className="t-caption">
+                {[planDay(current.day), current.reference].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            {error && <PlanNotice tone="bad">{error}</PlanNotice>}
+            {verdict?.kind === "sure" && <p className="t-body">{t("drop.assigning")}</p>}
+            {verdict?.kind === "ask" && (
+              <p className="t-body">{t("drop.ask", { target: label(verdict.best.target) })}</p>
+            )}
+            {verdict?.kind === "none" && <p className="t-body">{t("drop.none")}</p>}
+            {verdict?.kind === "duplicate" && <p className="t-body">{t("drop.duplicate")}</p>}
+            {verdict?.kind !== "duplicate" && others.length > 0 && (
+              <Field label={t("drop.other")} htmlFor={uid + "-other"}>
+                <Select
+                  id={uid + "-other"}
+                  value={other}
+                  onChange={(e) => setOther(e.target.value)}
+                >
+                  <option value="">{t("drop.pick")}</option>
+                  {others.map((o) => (
+                    <option key={key(o)} value={key(o)}>
+                      {label(o)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            <PlanActions>
+              {verdict?.kind === "ask" && !other && (
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => take(current, verdict.best.target)}
+                >
+                  {t("drop.yes")}
+                </Button>
+              )}
+              {other && (
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    take(
+                      current,
+                      others.find((o) => key(o) === other)!
+                    )
+                  }
+                >
+                  {t("drop.assign")}
+                </Button>
+              )}
+              {verdict?.kind === "duplicate" && (
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() =>
+                    void apply(
+                      updateBooking(state, verdict.bookingId, current),
+                      t("drop.updated", { title: current.title })
+                    )
+                  }
+                >
+                  {t("drop.update")}
+                </Button>
+              )}
+              {verdict?.kind !== "duplicate" && (
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void apply(keepBooking(current), t("drop.kept", { title: current.title }))
+                  }
+                >
+                  {t("drop.keep")}
+                </Button>
+              )}
+              <Button
+                disabled={busy}
+                onClick={() => {
+                  setError("");
+                  setOther("");
+                  setQueue((q) => q?.slice(1) ?? null);
+                }}
+              >
+                {t("drop.skip")}
+              </Button>
+            </PlanActions>
+          </>
+        )}
+      </div>
+    </Dialog>
+  );
+}

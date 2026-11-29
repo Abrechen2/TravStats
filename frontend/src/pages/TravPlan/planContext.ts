@@ -7,6 +7,7 @@ import type {
   PlanView,
 } from "../../lib/api/travplan";
 import type { EditorState } from "./PlanEditor";
+import type { DropTarget } from "./drop/matchBooking";
 
 /** What every planning section reads from the page that owns the plan. */
 export interface PlanCtx {
@@ -33,6 +34,13 @@ export interface PlanCtx {
   editTrip?: () => void;
   /** Everyone on the plan the caller may see; just the caller until the roster has loaded. */
   members: PlanMember[];
+  /** Several writes as one step with one undo toast; false when it failed and was taken back. */
+  runStep?: (
+    step: { ops: PlanOperation[]; undo: PlanOperation[] },
+    label: string
+  ) => Promise<boolean>;
+  /** Opens "Buchung ablegen", aimed at a night or journey, with a file already dropped. */
+  dropBooking?: (hint: DropTarget | null, file?: File | null) => void;
 }
 
 const MAX_CALENDAR_DAYS = 366;

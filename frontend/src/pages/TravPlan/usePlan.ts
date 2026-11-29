@@ -96,6 +96,31 @@ export function usePlan(tripId: string | undefined) {
     },
     [message, t]
   );
+  /** Mutation ids written as part of a step: the step shows its own undo, not one per write. */
+  const quiet = useRef(new Set<string>());
+  /**
+   * Several writes as one step. `undo` is the inverse in reverse order (undo[i] takes back
+   * ops[n-1-i]), so a step that fails half-way takes back what it wrote and reports false.
+   */
+  const runSteps = useCallback(
+    async (ops: PlanOperation[], undo: PlanOperation[]) => {
+      const write = async (op: PlanOperation) => {
+        const ok = await mutate(op),
+          id = planRef.current?.lastMutationId;
+        if (ok && id) quiet.current.add(id);
+        return ok;
+      };
+      let done = 0;
+      for (const op of ops) {
+        if (!(await write(op))) break;
+        done++;
+      }
+      if (done === ops.length) return true;
+      for (const op of undo.slice(undo.length - done)) if (!(await write(op))) break;
+      return false;
+    },
+    [mutate]
+  );
   // Other members write to the same plan: look again on focus and every 30 s while visible
   // (ETag = revision, 304 when unchanged). Never while a write of our own is in flight.
   useEffect(() => {
@@ -137,5 +162,17 @@ export function usePlan(tripId: string | undefined) {
       document.removeEventListener("visibilitychange", tick);
     };
   }, [tripId, message]);
-  return { plan, setPlan, loading, busy, error, setError, refresh, mutate, message };
+  return {
+    plan,
+    setPlan,
+    loading,
+    busy,
+    error,
+    setError,
+    refresh,
+    mutate,
+    runSteps,
+    quiet,
+    message,
+  };
 }
