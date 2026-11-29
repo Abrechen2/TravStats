@@ -57,3 +57,20 @@ export function isMootGroup(fields: readonly string[], here: Facts, there: Facts
   }
   return false;
 }
+
+/** One update group of a held change, as `readUpdate` returns it. */
+export interface MootCandidate {
+  downgrade: boolean;
+  conflict: boolean;
+  group: { group: { kind: string; fields: readonly string[] } };
+}
+
+/** The single judgement the list and the close action share: a decision is never moot. */
+export function isMootUpdate(g: MootCandidate, here: Facts, there: Facts): boolean {
+  return (
+    !g.downgrade &&
+    !g.conflict &&
+    g.group.group.kind !== "line" &&
+    isMootGroup(g.group.group.fields, here, there)
+  );
+}

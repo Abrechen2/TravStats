@@ -13,6 +13,7 @@ import { removeOwnCopy } from "../undo";
 import { acceptedParties } from "../members";
 import { mayReach } from "../federation/roster";
 import { ownCopyOf, readUpdate } from "./changes";
+import { isMootUpdate } from "./moot";
 import { closeIfEmpty, pendingSource } from "./record";
 import { pendingItemView, type PendingItemView } from "./view";
 
@@ -206,12 +207,32 @@ async function requireKnown(tx: DbTransaction, item: Item, pick: ReadonlySet<str
   if ([...pick].some((id) => !known.has(id))) throw notFound();
 }
 
+/** The update groups of an item that are moot right now (never a conflict or a downgrade). */
+async function mootChangeIds(tx: DbTransaction, item: Item): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const row of item.changes) {
+    if (row.kind !== "update") continue;
+    const copy = await ownCopyOf(
+      tx,
+      item.userId,
+      item.groupId,
+      row.entityType as ShareEntity,
+      row.entityKey
+    );
+    if (!copy) continue;
+    const read = readUpdate(row, copy);
+    for (const g of read.groups) if (isMootUpdate(g, copy.facts, read.merged)) out.add(g.id);
+  }
+  return out;
+}
+
 /** Decide the changes of one open item: `changeIds` names them, or all (apply: all but downgrades). */
 export async function decidePending(
   userId: string,
   itemId: string,
   how: Decision,
-  changeIds?: readonly string[]
+  changeIds?: readonly string[],
+  onlyMoot = false
 ): Promise<PendingDecisionResult> {
   return prisma.$transaction(
     async (tx) => {
@@ -227,8 +248,17 @@ export async function decidePending(
       });
       if (!item) throw notFound();
       if (how === "apply") await requireStillShared(tx, item);
-      const pick = changeIds ? new Set(changeIds) : null;
+      let pick = changeIds ? new Set(changeIds) : null;
       if (pick) await requireKnown(tx, item, pick);
+      // "Close moot": judged again HERE under the item's lock, so a change that arrived after the
+      // person's list was read survives — only what is still moot is refused.
+      if (onlyMoot) {
+        if (how !== "reject") throw new AppError("onlyMoot needs reject", 400);
+        const moot = await mootChangeIds(tx, item);
+        pick = new Set([...(pick ?? moot)].filter((id) => moot.has(id)));
+        if (pick.size === 0)
+          return { decided: 0, skipped: 0, item: await pendingItemView(tx, userId, item.id) };
+      }
       let decided = 0;
       let skipped = 0;
       for (const row of item.changes) {

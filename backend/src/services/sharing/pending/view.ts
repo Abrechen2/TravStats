@@ -5,7 +5,7 @@ import { groupValue, shortValue, type LinkValue } from "../linkPreview";
 import { remoteActorOf, type RemoteActorView } from "../notices";
 import { PERSON_SELECT, toPerson, type SharePerson } from "../people";
 import { ownCopyOf, readUpdate } from "./changes";
-import { isMootGroup } from "./moot";
+import { isMootUpdate } from "./moot";
 
 /**
  * The pending items as the inbox shows them (owner, 2026-11-28): one per trip and sender —
@@ -107,11 +107,7 @@ async function changeViews(
       exact: { here: shortValue(copy.facts[first]), there: shortValue(read.merged[first]) },
       downgrade: g.downgrade,
       conflict: g.conflict,
-      moot:
-        !g.downgrade &&
-        !g.conflict &&
-        g.group.group.kind !== "line" &&
-        isMootGroup(g.group.group.fields as readonly string[], copy.facts, read.merged),
+      moot: isMootUpdate(g, copy.facts, read.merged),
     };
   });
 }

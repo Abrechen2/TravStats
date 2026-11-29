@@ -137,7 +137,7 @@ describe("PendingChangesSection", () => {
         ...item,
         id: "same",
         moot: true,
-        changes: [change({ here: { kind: "empty" }, there: { kind: "empty" } })],
+        changes: [change({ moot: true, here: { kind: "empty" }, there: { kind: "empty" } })],
       },
     ]);
     const onCount = renderIt();
@@ -145,7 +145,7 @@ describe("PendingChangesSection", () => {
     expect(screen.queryByTestId("share-pending-item")).toBeNull();
     expect(onCount).toHaveBeenLastCalledWith(0);
     // The one that only held invisible differences is closed on the server by keeping their own values (never applied), not left pending.
-    expect(api.decidePending).toHaveBeenCalledWith("same", "reject");
+    expect(api.decidePending).toHaveBeenCalledWith("same", "reject", ["r1.gate"], true);
     // Loading the inbox never applies anything to the person's entries.
     expect(api.decidePending.mock.calls.every(([, how]) => how === "reject")).toBe(true);
   });

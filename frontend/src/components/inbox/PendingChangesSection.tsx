@@ -54,7 +54,14 @@ export default function PendingChangesSection({
       const moot = list.filter((i) => i.decidedAt === null && i.moot === true);
       if (moot.length > 0) {
         const closed = await Promise.allSettled(
-          moot.map((i) => sharingApi.decidePending(i.id, "reject"))
+          moot.map((i) =>
+            sharingApi.decidePending(
+              i.id,
+              "reject",
+              i.changes.filter((c) => c.moot).map((c) => c.id),
+              true
+            )
+          )
         );
         closed.forEach((r) => {
           if (r.status === "rejected")
