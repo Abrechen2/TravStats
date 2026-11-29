@@ -78,7 +78,13 @@ export function pendingRows(item: PendingItem, locale: string, t: Translate): Pe
     entries.set(entryOf(c), [...(entries.get(entryOf(c)) ?? []), c]);
   for (const changes of entries.values()) {
     const { rows: plain, hidden } = plainChanges(
-      changes.map((c) => ({ key: c.id, field: c.field ?? "", here: c.here, there: c.there })),
+      changes.map((c) => ({
+        key: c.id,
+        field: c.field ?? "",
+        here: c.here,
+        there: c.there,
+        keep: c.conflict || c.downgrade,
+      })),
       locale,
       t
     );

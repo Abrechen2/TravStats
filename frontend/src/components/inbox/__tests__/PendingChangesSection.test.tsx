@@ -143,6 +143,26 @@ describe("PendingChangesSection", () => {
     await screen.findByTestId("share-pending-done");
     expect(screen.queryByTestId("share-pending-item")).toBeNull();
     expect(onCount).toHaveBeenLastCalledWith(0);
+    // The one that only held invisible differences is closed on the server, not left pending.
+    expect(api.decidePending).toHaveBeenCalledWith("same", "apply", ["r1.gate"]);
+  });
+
+  it("an invisible-looking difference that is a conflict stays on the card", async () => {
+    api.listPending.mockResolvedValue([
+      {
+        ...item,
+        changes: [
+          change({
+            conflict: true,
+            here: { kind: "list", count: 2 },
+            there: { kind: "list", count: 2 },
+          }),
+        ],
+      },
+    ]);
+    renderIt();
+    expect(await screen.findByTestId("share-pending-item")).toBeTruthy();
+    expect(api.decidePending).not.toHaveBeenCalled();
   });
 
   it("a conflict names both values on its buttons and counts the small differences", async () => {

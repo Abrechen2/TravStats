@@ -29,6 +29,8 @@ export interface PlainInput {
   here: LinkValue | null;
   /** The other side's value. */
   there: LinkValue | null;
+  /** Never hidden as insignificant: a conflict or a downgrade is a decision, however small. */
+  keep?: boolean;
 }
 
 export interface PlainLocation {
@@ -112,6 +114,8 @@ function locationRow(
   // A pair whose sides are not numbers (a delete, an empty value) reads as plain values instead.
   if (latIn && (latHere === null || latThere === null)) return null;
   if (lonIn && (lonHere === null || lonThere === null)) return null;
+  // A longitude alone says nothing about metres without its latitude: plain values instead.
+  if (!latIn) return null;
   const from = { lat: latHere ?? 0, lon: lonHere ?? 0 };
   // Only one coordinate changed: the other stays equal, so it cancels out of the difference.
   const to = { lat: latThere ?? from.lat, lon: lonThere ?? from.lon };
@@ -119,7 +123,7 @@ function locationRow(
   const keys = [latIn?.key, lonIn?.key].filter((k): k is string => !!k);
   const known = latIn && lonIn;
   return {
-    trivial: meters < SAME_PLACE_METERS,
+    trivial: meters < SAME_PLACE_METERS && !(latIn?.keep || lonIn?.keep),
     row: {
       keys,
       label: t(`${NS}.location.${stem}`),
@@ -163,7 +167,7 @@ export function plainChanges(inputs: PlainInput[], locale: string, t: Translate)
     const [here, there] = input.here && input.there ? valuesOf(input, locale, t) : ["—", "—"];
     // A line is never judged by its caption: two "gezeichnet (184 Punkte)" can differ in shape.
     const isLine = input.here?.kind === "line" || input.there?.kind === "line";
-    if (!isLine && input.here && input.there && sameWhenRead(input, locale, t)) {
+    if (!input.keep && !isLine && input.here && input.there && sameWhenRead(input, locale, t)) {
       hidden.push(input);
       continue;
     }
@@ -183,7 +187,11 @@ function sameWhenRead(input: PlainInput, locale: string, t: Translate): boolean 
   const [a, b] = [input.here as LinkValue, input.there as LinkValue].map((v) =>
     formatLinkValue(v, locale, t, false)
   );
-  return a === b;
+  // Only values whose caption IS the value: a list or an unreadable value reads the same while
+  // differing, and must stay visible.
+  const plainKinds = new Set(["time", "day", "wallClock", "text", "number", "boolean", "empty"]);
+  const comparable = [input.here, input.there].every((v) => v && plainKinds.has(v.kind));
+  return comparable && a === b;
 }
 
 function valuesOf(input: PlainInput, locale: string, t: Translate): [string, string] {

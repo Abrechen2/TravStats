@@ -126,12 +126,18 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
   // applies exactly what the person saw.
   const effectiveChoices = (): LinkChoices => {
     const out: LinkChoices = {};
-    for (const m of dryRun?.matched ?? [])
+    for (const m of dryRun?.matched ?? []) {
       for (const c of m.conflicts)
         out[m.ref] = {
           ...out[m.ref],
           [c.field]: choices[m.ref]?.[c.field] ?? defaultFieldChoice(decision, c),
         };
+      // A "Lage" row shows one choice for latitude and longitude: both get exactly that one.
+      for (const r of plainOf(m).rows) {
+        const first = out[m.ref]?.[r.keys[0]];
+        for (const key of r.keys.slice(1)) out[m.ref] = { ...out[m.ref], [key]: first };
+      }
+    }
     return out;
   };
   const confirm = () =>

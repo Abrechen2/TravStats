@@ -48,7 +48,26 @@ export default function PendingChangesSection({
 
   const load = useCallback(async () => {
     try {
-      const list = await sharingApi.listPending();
+      let list = await sharingApi.listPending();
+      // An open item whose every change makes no visible difference has nothing for the person to
+      // decide: close it on the server (apply: nothing a person can see changes) rather than leave
+      // it pending with no controls. A failure keeps it listed in "Erledigt" and is logged.
+      const moot = list.filter((i) => {
+        const { rows, hiddenIds } = pendingRows(i, locale, t);
+        return i.decidedAt === null && rows.length === 0 && hiddenIds.length > 0;
+      });
+      if (moot.length > 0) {
+        const closed = await Promise.allSettled(
+          moot.map((i) =>
+            sharingApi.decidePending(i.id, "apply", pendingRows(i, locale, t).hiddenIds)
+          )
+        );
+        closed.forEach((r) => {
+          if (r.status === "rejected")
+            logger.error("Failed to close a no-op held change:", r.reason);
+        });
+        list = await sharingApi.listPending();
+      }
       setItems(list);
       setLoadError(null);
       onCount?.(list.filter((i) => hasOpenRows(i, locale, t)).length);
