@@ -1139,7 +1139,13 @@
     "label": "More actions for this trip",
     "summaryNone": "Create AI summary",
     "summaryAgain": "Create AI summary again",
-    "summaryBusy": "Creating AI summary …"
+    "summaryBusy": "Creating AI summary …",
+    "provenance": "Show origin of the facts",
+    "provenanceHint": "Whether the data comes from records or from memory.",
+    "purpose": "Apply purpose to entries …",
+    "purposeHint": "Sets the trip's purpose on all of its entries.",
+    "resyncHint": "Sends again what one side of the linked trip lacks.",
+    "unlink": "Unlink trip …"
   },
   "bookingPackage": {
     "title": "Package booking",
@@ -1240,5 +1246,15 @@
       "alt": "Photo of the trip",
       "count": "{{count}} photos"
     }
+  },
+  "unlink": {
+    "title": "Unlink trip",
+    "question": "What should happen to the linked trip “{{name}}”?",
+    "keepTitle": "Only unlink",
+    "keepText": "Both keep their copy. Further changes no longer reach the other side.",
+    "deleteTitle": "Delete trip",
+    "deleteText": "Deletes only your copy; the other side keeps theirs. This cannot be undone. Of {{entries}} entries, flights, stays and the like stay as single entries; {{photos}} photos and {{documents}} document links of the trip are lost.",
+    "confirm": "Unlink",
+    "deleteConfirm": "Delete trip"
   }
 }

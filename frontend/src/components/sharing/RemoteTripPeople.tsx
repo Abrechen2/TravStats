@@ -21,21 +21,13 @@ import { Field, Input } from "../ui/Field";
 import RemoteAddRequest from "./RemoteAddRequest";
 import RemoteCompanionLink from "./RemoteCompanionLink";
 import RemotePersonField from "./RemotePersonField";
-import RemoteTripRoster from "./RemoteTripRoster";
+import RemoteTripRoster, { RosterDecision } from "./RemoteTripRoster";
+import { isSamePerson, linkBadge, originHost } from "./remoteLinkRow";
 import { remoteSharingError, type RemoteSharingError } from "./remoteSharingCopy";
 import InlineError from "../ui/InlineError";
 
 const NS = "sharing:remote.trip";
 
-const STATE_COLOR: Readonly<Record<RemoteMemberState, string>> = {
-  invited: "var(--ts-warn)",
-  active: "var(--ts-good)",
-  declined: "var(--ts-muted)",
-  unreachable: "var(--ts-warn)",
-  suspended: "var(--ts-warn)",
-  left: "var(--ts-muted)",
-  revoked: "var(--ts-muted)",
-};
 /** The reasons the server names; anything else reads as the generic one. */
 const KNOWN_REASONS = new Set([
   "entries-too-large",
@@ -192,6 +184,9 @@ export default function RemoteTripPeople({
     return ok;
   };
 
+  const rosterOf = (m: RemoteMember, roster: readonly RosterPerson[]): RosterPerson | undefined =>
+    roster.find((p) => isSamePerson(m, p));
+
   const reasonLine = (m: RemoteMember): string | null =>
     m.stateReason
       ? t(`${NS}.reason.${KNOWN_REASONS.has(m.stateReason) ? m.stateReason : "other"}`, {
@@ -254,30 +249,35 @@ export default function RemoteTripPeople({
         <p className="t-caption">{t(`${NS}.fromServer`, { origin: current.homeOrigin })}</p>
       )}
       {current && current.members.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {current.members.map((m) => (
-            <li key={m.id} className="flex flex-col gap-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <span>
-                  {t(`${NS}.row`, { name: m.displayName, username: m.username, origin: m.origin })}
+        <ul className="flex flex-col gap-2" data-testid="remote-members">
+          {current.members.map((m) => {
+            const rostered = rosterOf(m, current.roster);
+            const badge = linkBadge(m, rostered);
+            return (
+              <li key={m.id} className="flex flex-col gap-1" data-testid="remote-member-row">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span>
+                    {t(`${NS}.linkedWith`, { name: m.displayName, origin: originHost(m.origin) })}
+                  </span>
+                  <Pill color={badge.color}>{t(`${NS}.${badge.key}`)}</Pill>
                 </span>
-                <Pill color={STATE_COLOR[m.state]}>{t(`${NS}.state.${m.state}`)}</Pill>
-              </span>
-              {statusLines(m).map((line) => (
-                <span key={line} className="t-caption" data-testid="remote-member-status">
-                  {line}
-                </span>
-              ))}
-              <RemoteCompanionLink tripId={tripId} member={m} busy={busy} run={run} />
-              {m.delivery.state === "rejected" && (
-                <span>
-                  <Button disabled={busy} onClick={() => dismiss(m)}>
-                    {t(`${NS}.dismiss`)}
-                  </Button>
-                </span>
-              )}
-            </li>
-          ))}
+                {statusLines(m).map((line) => (
+                  <span key={line} className="t-caption" data-testid="remote-member-status">
+                    {line}
+                  </span>
+                ))}
+                {rostered && <RosterDecision person={rostered} busy={busy} onDecide={decide} />}
+                <RemoteCompanionLink tripId={tripId} member={m} busy={busy} run={run} />
+                {m.delivery.state === "rejected" && (
+                  <span>
+                    <Button disabled={busy} onClick={() => dismiss(m)}>
+                      {t(`${NS}.dismiss`)}
+                    </Button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {current?.reconfirmable && (
@@ -290,7 +290,13 @@ export default function RemoteTripPeople({
           </div>
         </div>
       )}
-      {current && <RemoteTripRoster roster={current.roster} busy={busy} onDecide={decide} />}
+      {current && (
+        <RemoteTripRoster
+          roster={current.roster.filter((p) => !current.members.some((m) => isSamePerson(m, p)))}
+          busy={busy}
+          onDecide={decide}
+        />
+      )}
       {current?.homeOrigin && current.members.some((m) => RECEIVING.has(m.state)) && (
         <RemoteAddRequest
           tripId={tripId}

@@ -195,7 +195,6 @@ export default function TripHead({
               </ul>
             )}
             <TripTravellers tripId={trip.id} companions={trip.companions} />
-            {!trip.coverImageUrl && <CoverSuggestPrompt tripId={trip.id} onChosen={onChanged} />}
             {trip.coverImageUrl && brokenCover === trip.coverImageUrl && (
               <CoverSuggestPrompt
                 tripId={trip.id}

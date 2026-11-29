@@ -71,7 +71,7 @@ export default function TripModal({
       <div className="space-y-4">
         {f.tab === "general" && <GeneralTab f={f} />}
         {f.tab === "people" && <PeopleTab f={f} />}
-        {f.tab === "appearance" && <AppearanceTab f={f} trip={trip} />}
+        {f.tab === "appearance" && <AppearanceTab f={f} trip={trip} onCoverChosen={onSaved} />}
         {f.tab === "notes" && <NotesTab f={f} />}
       </div>
     </Dialog>

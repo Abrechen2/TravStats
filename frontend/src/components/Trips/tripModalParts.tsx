@@ -1,6 +1,7 @@
 import DateField from "../../components/ui/DateField";
 import Chip from "../ui/Chip";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import CoverSuggestDialog from "./CoverSuggestDialog";
 import type { Trip, TripCategory } from "../../types";
 import { TRIP_COLORS as PALETTE } from "../../lib/tripColors";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -284,9 +285,18 @@ export function PeopleTab({ f }: { f: TripModalForm }): JSX.Element {
   );
 }
 
-function CoverField({ f, trip }: { f: TripModalForm; trip: Trip | null }): JSX.Element {
-  const { t } = useTranslation(["trips", "common"]);
+function CoverField({
+  f,
+  trip,
+  onCoverChosen,
+}: {
+  f: TripModalForm;
+  trip: Trip | null;
+  onCoverChosen: () => void;
+}): JSX.Element {
+  const { t } = useTranslation(["trips", "common", "immich"]);
   const hasCover = Boolean(f.coverPreview || f.coverUrl);
+  const [suggesting, setSuggesting] = useState(false);
   return (
     <Field label={t("trips:modal.coverLabel")}>
       <input
@@ -316,6 +326,18 @@ function CoverField({ f, trip }: { f: TripModalForm; trip: Trip | null }): JSX.E
               ? t("trips:modal.coverUploadReplace")
               : t("trips:modal.coverUploadButton")}
         </button>
+        {trip && (
+          <button
+            type="button"
+            onClick={() => setSuggesting(true)}
+            disabled={f.uploadingCover}
+            data-testid="cover-suggest-prompt"
+            className="px-3 py-2 rounded-lg text-sm font-medium border disabled:opacity-50"
+            style={{ borderColor: "var(--color-border)", color: "var(--text-muted)" }}
+          >
+            {t("immich:cover.menu")}
+          </button>
+        )}
         {hasCover && (
           <button
             type="button"
@@ -331,15 +353,34 @@ function CoverField({ f, trip }: { f: TripModalForm; trip: Trip | null }): JSX.E
       <p className="text-[11px] mt-1" style={{ color: "var(--text-muted)" }}>
         {f.coverFile && !trip ? t("trips:modal.coverPending") : t("trips:modal.coverUploadReady")}
       </p>
+      {suggesting && trip && (
+        <CoverSuggestDialog
+          tripId={trip.id}
+          onClose={() => setSuggesting(false)}
+          onChosen={() => {
+            setSuggesting(false);
+            onCoverChosen();
+          }}
+        />
+      )}
     </Field>
   );
 }
 
-export function AppearanceTab({ f, trip }: { f: TripModalForm; trip: Trip | null }): JSX.Element {
+export function AppearanceTab({
+  f,
+  trip,
+  onCoverChosen,
+}: {
+  f: TripModalForm;
+  trip: Trip | null;
+  /** A suggested cover was picked (it is saved on its own): the page reloads the trip. */
+  onCoverChosen: () => void;
+}): JSX.Element {
   const { t } = useTranslation(["trips", "common"]);
   return (
     <>
-      <CoverField f={f} trip={trip} />
+      <CoverField f={f} trip={trip} onCoverChosen={onCoverChosen} />
       <Field label={t("trips:modal.colorLabel")}>
         <div className="flex gap-2 flex-wrap">
           {PALETTE.map((c) => (

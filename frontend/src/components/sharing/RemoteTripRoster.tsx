@@ -48,28 +48,46 @@ export default function RemoteTripRoster({
             <span className="t-caption" data-testid="remote-roster-status">
               {t(`${NS}.sentence.${p.relation}`, { name: p.displayName })}
             </span>
-            {(p.relation === "pending" || p.relation === "declined") && (
-              <span className="flex flex-wrap gap-2">
-                <Button disabled={busy} onClick={() => onDecide(p, "accepted")}>
-                  {t(`${NS}.accept`)}
-                </Button>
-                {p.relation === "pending" && (
-                  <Button disabled={busy} onClick={() => onDecide(p, "declined")}>
-                    {t(`${NS}.decline`)}
-                  </Button>
-                )}
-              </span>
-            )}
-            {p.relation === "accepted" && (
-              <span>
-                <Button disabled={busy} onClick={() => onDecide(p, "declined")}>
-                  {t(`${NS}.stop`)}
-                </Button>
-              </span>
-            )}
+            <RosterDecision person={p} busy={busy} onDecide={onDecide} />
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/** The yes/no a newcomer's changes wait for, and the way back for an answer already given. */
+export function RosterDecision({
+  person,
+  busy,
+  onDecide,
+}: {
+  person: RosterPerson;
+  busy: boolean;
+  onDecide: (person: RosterPerson, decision: "accepted" | "declined") => void;
+}): JSX.Element | null {
+  const { t } = useTranslation(["sharing"]);
+  return (
+    <>
+      {(person.relation === "pending" || person.relation === "declined") && (
+        <span className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => onDecide(person, "accepted")}>
+            {t(`${NS}.accept`)}
+          </Button>
+          {person.relation === "pending" && (
+            <Button disabled={busy} onClick={() => onDecide(person, "declined")}>
+              {t(`${NS}.decline`)}
+            </Button>
+          )}
+        </span>
+      )}
+      {person.relation === "accepted" && (
+        <span>
+          <Button disabled={busy} onClick={() => onDecide(person, "declined")}>
+            {t(`${NS}.stop`)}
+          </Button>
+        </span>
+      )}
+    </>
   );
 }

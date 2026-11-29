@@ -12,7 +12,11 @@ import OverflowMenu from "../ui/OverflowMenu";
 import { useChangeHistoryMenu } from "../changeHistory/useChangeHistoryMenu";
 import type { OverflowEntry } from "../ui/OverflowMenu";
 import { useCoverCropStore } from "../../store/coverCropStore";
-import CoverSuggestDialog from "./CoverSuggestDialog";
+import RememberedEditor from "../provenance/RememberedEditor";
+import TripPurposeAction from "../purpose/TripPurposeAction";
+import { useTripLink } from "../sharing/useTripLink";
+import TripPanelDialog from "./TripPanelDialog";
+import TripUnlinkModal from "./TripUnlinkModal";
 import { TripExportModal } from "./TripExportModal";
 import { useTripSummaryAction } from "./useTripSummaryAction";
 
@@ -53,7 +57,8 @@ export default function TripMoreMenu({
   });
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [suggestingCover, setSuggestingCover] = useState(false);
+  const [panel, setPanel] = useState<"provenance" | "purpose" | "unlink" | null>(null);
+  const link = useTripLink(trip.id, onChanged);
 
   // One "Teilen …" entry: companions, people on other servers, the code and the
   // public link are sections of its dialog. The route share stays here, for a
@@ -72,15 +77,6 @@ export default function TripMoreMenu({
                 },
               ]
             : []),
-        ]),
-    ...(isSharedDemo
-      ? []
-      : [
-          {
-            key: "cover",
-            label: t("immich:cover.menu"),
-            onSelect: () => setSuggestingCover(true),
-          },
         ]),
     ...(!isSharedDemo && trip.coverImageUrl
       ? [
@@ -113,6 +109,35 @@ export default function TripMoreMenu({
         ]
       : []),
     changeHistory.entry,
+    {
+      key: "provenance",
+      label: t("trips:menu.provenance"),
+      hint: t("trips:menu.provenanceHint"),
+      onSelect: () => setPanel("provenance"),
+    },
+    {
+      key: "purpose",
+      label: t("trips:menu.purpose"),
+      hint: t("trips:menu.purposeHint"),
+      onSelect: () => setPanel("purpose"),
+    },
+    ...(link.groupId
+      ? [
+          {
+            key: "resync",
+            label: t("sharing:people.resync"),
+            hint: t("trips:menu.resyncHint"),
+            disabled: link.busy,
+            onSelect: () => void link.resync(),
+          },
+          {
+            key: "unlink",
+            label: t("trips:menu.unlink"),
+            danger: true,
+            onSelect: () => setPanel("unlink"),
+          },
+        ]
+      : []),
     { key: "delete", label: t("common:buttons.delete"), danger: true, onSelect: onDelete },
   ];
 
@@ -125,11 +150,38 @@ export default function TripMoreMenu({
     >
       {shareDialogs.node}
       {changeHistory.node}
-      {suggestingCover && (
-        <CoverSuggestDialog
-          tripId={trip.id}
-          onClose={() => setSuggestingCover(false)}
-          onChosen={onChanged}
+      {panel === "provenance" && (
+        <TripPanelDialog
+          title={t("trips:menu.provenance")}
+          testId="trip-provenance-panel"
+          onClose={() => setPanel(null)}
+        >
+          <RememberedEditor
+            // Re-keyed on what is stored, so a reload shows the saved state, not the typed one.
+            key={`${trip.provenance ?? ""}|${trip.rememberedOn ?? ""}|${trip.rememberedNote ?? ""}`}
+            entryType="trip"
+            entryId={trip.id}
+            initial={trip}
+            onSaved={() => onChanged()}
+          />
+        </TripPanelDialog>
+      )}
+      {panel === "purpose" && (
+        <TripPanelDialog
+          title={t("trips:menu.purpose")}
+          testId="trip-purpose-panel"
+          onClose={() => setPanel(null)}
+        >
+          <TripPurposeAction tripId={trip.id} category={trip.category} onApplied={onChanged} />
+        </TripPanelDialog>
+      )}
+      {panel === "unlink" && (
+        <TripUnlinkModal
+          trip={trip}
+          busy={link.busy}
+          onClose={() => setPanel(null)}
+          onUnlink={link.unlink}
+          onDelete={onDelete}
         />
       )}
       {exporting && <TripExportModal tripId={trip.id} onClose={() => setExporting(false)} />}

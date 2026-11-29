@@ -824,6 +824,12 @@
         "no": "Nein, andere Person",
         "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
         "alreadyLinked": "Mit dieser Person ist schon ein anderer Mitreisender verknüpft."
+      },
+      "linkedWith": "Verknüpft mit {{name}} · {{origin}}",
+      "badge": {
+        "connected": "Verbunden",
+        "paused": "Pausiert",
+        "waiting": "Wartet"
       }
     },
     "offers": {

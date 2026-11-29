@@ -108,9 +108,9 @@ describe("RemoteTripPeople", () => {
   it("lists each member with their server and state, and that everything arrived", async () => {
     render(<RemoteTripPeople tripId="t1" />);
     expect(
-      await screen.findByText(/sharing:remote.trip.row .*"Ben".*far.example.org/)
+      await screen.findByText(/sharing:remote.trip.linkedWith .*"Ben".*far.example.org/)
     ).toBeInTheDocument();
-    expect(screen.getByText("sharing:remote.trip.state.active")).toBeInTheDocument();
+    expect(screen.getByText("sharing:remote.trip.badge.connected")).toBeInTheDocument();
     expect(screen.getByTestId("remote-member-status")).toHaveTextContent(
       /sharing:remote.trip.delivery.delivered .*"Ben"/
     );
@@ -331,6 +331,30 @@ describe("RemoteTripPeople", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("sharing:remote.errors.notMember");
   });
 
+  it("lists a person once even though they are both a member and on the roster (UAT 2026-11-29)", async () => {
+    api.tripSharing.mockResolvedValue(
+      view({
+        roster: [
+          {
+            ref: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            displayName: "Ben",
+            origin: FAR,
+            relation: "paired",
+          },
+        ],
+      })
+    );
+    render(<RemoteTripPeople tripId="t1" />);
+    await screen.findByTestId("remote-members");
+    expect(
+      screen.getAllByText(/"Ben"/).filter((el) => /far\.example\.org/.test(el.textContent ?? ""))
+    ).toHaveLength(2); // the row name and the status line — one row, not a second list
+    expect(screen.queryByTestId("remote-roster")).toBeNull();
+    expect(screen.getAllByTestId("remote-member-row")).toHaveLength(1);
+    // No destructive button inline.
+    expect(screen.queryByRole("button", { name: /unlink|leave/ })).toBeNull();
+  });
+
   it("asks about a newcomer on the roster and sends the answer", async () => {
     const cleo = {
       ref: "11111111-2222-4333-8444-555555555555",
@@ -354,7 +378,8 @@ describe("RemoteTripPeople", () => {
     api.decideRosterPerson.mockResolvedValue(view());
     render(<RemoteTripPeople tripId="t1" />);
     const statuses = await screen.findAllByTestId("remote-roster-status");
-    expect(statuses[1]).toHaveTextContent(/roster.sentence.pending .*"Cleo"/);
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent(/roster.sentence.pending .*"Cleo"/);
     await userEvent.click(
       screen.getByRole("button", { name: "sharing:remote.trip.roster.accept" })
     );

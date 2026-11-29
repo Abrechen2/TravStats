@@ -25,8 +25,6 @@ import TripModal from "../components/Trips/TripModal";
 import { TravelPlanSummary } from "../components/Trips/TravelPlanSummary";
 import TripPackingCard from "../components/Trips/TripPackingCard";
 import TripHead from "../components/Trips/TripHead";
-import ProvenanceDetails from "../components/provenance/ProvenanceDetails";
-import TripPurposeAction from "../components/purpose/TripPurposeAction";
 import TripOverview from "../components/Trips/TripOverview";
 import JournalEntryModal from "../components/Trips/JournalEntryModal";
 import TimelineActions from "../components/Trips/TimelineActions";
@@ -177,14 +175,6 @@ export default function TripDetailPage(): JSX.Element {
         placeCount={countTripPlaces(places.placeVisits)}
         placeVisits={places.placeVisits}
       />
-      <div style={{ margin: "var(--ts-space-sm) 0" }}>
-        <ProvenanceDetails entryType="trip" entry={shownTrip} onSaved={() => void load()} />
-        <TripPurposeAction
-          tripId={trip.id}
-          category={shownTrip.category}
-          onApplied={() => void load()}
-        />
-      </div>
       {/* On the overview tab the places panel carries the failure itself. */}
       {places.failed && tab !== "overview" && <TripPlacesError onRetry={places.reload} />}
       {/* A finished trip's list is a record, not a task: it waits at the end. */}

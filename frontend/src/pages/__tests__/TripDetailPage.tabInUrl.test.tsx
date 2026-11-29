@@ -139,6 +139,18 @@ describe("the trip page's open tab", () => {
     );
   });
 
+  it("keeps the origin and purpose controls off the page body: they are in Mehr (UAT 2026-11-29)", async () => {
+    await renderAt("/trips/trip-1");
+
+    expect(screen.queryByTestId("trip-purpose-row")).toBeNull();
+    expect(screen.queryByTestId("provenance-details-trip-1")).toBeNull();
+    expect(screen.queryByText("provenance:editor.legend")).toBeNull();
+    expect(screen.queryByText("purpose:trip.apply")).toBeNull();
+    await userEvent.click(screen.getByTestId("trip-more-menu"));
+    expect(screen.getByRole("menuitem", { name: /trips:menu.provenance/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /trips:menu.purpose/ })).toBeInTheDocument();
+  });
+
   it("writes the chosen tab into the URL", async () => {
     await renderAt("/trips/trip-1");
 
