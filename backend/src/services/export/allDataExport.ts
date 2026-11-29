@@ -298,6 +298,10 @@ export const EXPORT_EXCLUDED_USER_RELATIONS: Record<string, string> = {
     "answers to people on other servers on a shared trip, bound to that group; asked again on the next share",
   sharePendingItems:
     "other members' changes to a shared trip held for this account's confirmation, bound to that group; the entries themselves are exported",
+  shareTypePrefs:
+    "per-person switches for sharing places and documents, each naming another account or server; set again on the next share",
+  shareTypePrefsAbout:
+    "another account's sharing switches about this person; theirs, not this account's",
   tripShareWithheld:
     "changes a shared trip's home sent that were held back pending a consent, bound to that group; caught up by the next resync",
   leaderboardBoards: "private leaderboard groups of consented people",

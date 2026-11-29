@@ -258,6 +258,9 @@ export const NON_TRAVEL_RELATIONS = [
   "shareNoticesActed",
   // rc.52: other members' changes held for this person's confirmation.
   "sharePendingItems",
+  // rc.53: per-person switches for sharing places and documents.
+  "shareTypePrefs",
+  "shareTypePrefsAbout",
   "tripSuggestionAnswers",
   "dataQualityFlags",
   "dawarichStayScan",

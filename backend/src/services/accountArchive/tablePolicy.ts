@@ -421,6 +421,8 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   // which does not move; a restored account is no member of it.
   share_pending_items: excluded(OTHER_ACCOUNTS),
   share_pending_changes: excluded(OTHER_ACCOUNTS),
+  // Per-person "share places / documents" switches (rc.53): each row names another account or server.
+  share_type_prefs: excluded(OTHER_ACCOUNTS),
   travtrack_share_snapshots: excluded("recipient-facing share snapshot, built again on request"),
   travtrack_share_past_flights: excluded("part of a share snapshot"),
   travtrack_share_past_homes: excluded("part of a share snapshot"),
