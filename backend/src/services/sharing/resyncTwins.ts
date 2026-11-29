@@ -223,14 +223,42 @@ export async function resolveTwin(
   return { resolved: "linked", entryId: own.id };
 }
 
+/**
+ * The sender's entry as it is now, when it lives on this server: the notice's actor's row under
+ * `key` in the group, else any other member's. Null when no such row is here (a remote sender),
+ * and the caller falls back to what the notice stored. A notice's snapshot is the entry on the
+ * notice's day — a status `scheduled` written then must not overwrite what happened since.
+ */
+export async function currentSource(
+  tx: DbTransaction,
+  entity: ShareEntity,
+  groupId: string | null,
+  key: string | null,
+  readerId: string,
+  notice: { actorId?: string | null }
+): Promise<SharedRow | null> {
+  if (!groupId || !key) return null;
+  const rows = (await ADAPTERS[entity].copiesOf(tx, key, groupId)).filter(
+    (r) => r.userId !== readerId
+  );
+  return rows.find((r) => r.userId === notice.actorId) ?? rows[0] ?? null;
+}
+
 async function keepTwin(
   tx: DbTransaction,
   userId: string,
-  notice: { after: Prisma.JsonValue },
+  notice: {
+    groupId: string | null;
+    entityKey: string | null;
+    actorId?: string | null;
+    after: Prisma.JsonValue;
+  },
   entity: ShareEntity,
   tripId: string
 ): Promise<string> {
-  const row = await twinSource(tx, notice);
+  const row =
+    (await currentSource(tx, entity, notice.groupId, notice.entityKey, userId, notice)) ??
+    (await twinSource(tx, notice));
   const id = await ADAPTERS[entity].createCopy(tx, row, userId, tripId);
   await DERIVE[entity](tx, id, userId);
   await restatusTrips([tripId], tx);

@@ -7,7 +7,7 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS } from "./adapters";
 import { DERIVE } from "./deriveCopy";
 import { keyedDelegate } from "./keyOps";
-import { resolveTwin } from "./resyncTwins";
+import { currentSource, resolveTwin } from "./resyncTwins";
 import { SHARE_TX_TIMEOUT_MS } from "./propagate";
 
 /**
@@ -87,11 +87,16 @@ export async function resolveDuplicate(
       const [ownRow] = await adapter.load(tx, [own.id]);
       // Moved since the notice: linking would record the wrong trip to send it back to.
       if (ownRow.tripId !== dup.tripId) throw unavailable("Your own entry has moved since");
-      // Not propagated: the shared facts stay what the copy held — they are written onto the own
-      // row, so nothing received since the notice is lost; its private fields stay. The copy goes
-      // first, so the key is never held twice.
+      // Not propagated: the shared facts are the sender's entry as it is NOW — the copy may still
+      // hold what it was made with (a change held for confirmation, a status of the notice's
+      // day), and writing that would be a downgrade. No sender's row here (another server's
+      // entry): the copy is what this server holds. Private fields stay. The copy goes first, so
+      // the key is never held twice.
+      const source =
+        (await currentSource(tx, entity.data, notice.groupId, notice.entityKey, userId, notice)) ??
+        copy;
       await adapter.remove(tx, copy.id);
-      await adapter.apply(tx, ownRow, copy.facts, Object.keys(copy.facts));
+      await adapter.apply(tx, ownRow, source.facts, Object.keys(source.facts));
       await delegate.update({
         where: { id: own.id },
         data: { shareKey: notice.entityKey, tripId: copy.tripId },
