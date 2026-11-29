@@ -140,5 +140,7 @@ describe("GET /api/v1/stats/passport — insights (passport-weltbilanz)", () => 
     const dates = res.body.insights.milestones.map((m: { date: string }) => m.date.slice(0, 4));
     expect(new Set(dates)).toEqual(new Set(["2024"]));
     expect(res.body.insights.countriesByYear).toHaveLength(2);
+    // Japan was the account's first Asian country, and that happened in 2024.
+    expect(res.body.insights.newContinentsThisYear).toBe(1);
   });
 });

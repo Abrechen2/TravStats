@@ -130,13 +130,17 @@ export function groundContacts(
   return groundDwells(fixes).flatMap((dwell) => {
     const code = countryOf(dwell.lat, dwell.lon);
     if (!code) return [];
-    return [
-      {
-        code: code.toUpperCase(),
-        day: new Date(dwell.fromMs).toISOString().slice(0, 10),
-        minutes: Math.round((dwell.untilMs - dwell.fromMs) / 60_000),
-      },
-    ];
+    // One contact per UTC day the dwell covers: a stay across midnight attests both days.
+    const minutes = Math.round((dwell.untilMs - dwell.fromMs) / 60_000);
+    const days: string[] = [];
+    const last = new Date(dwell.untilMs).toISOString().slice(0, 10);
+    for (let t = dwell.fromMs; ; t += 86_400_000) {
+      const day = new Date(t).toISOString().slice(0, 10);
+      if (day > last) break;
+      days.push(day);
+      if (day === last) break;
+    }
+    return days.map((day) => ({ code: code.toUpperCase(), day, minutes }));
   });
 }
 

@@ -21,6 +21,8 @@ export interface PassportTrip {
   name: string;
   startDay: string | null;
   endDay: string | null;
+  /** `planned | in_progress | completed`; only a completed trip can be the longest. */
+  status?: string;
 }
 
 export type PassportMilestoneKind =
@@ -199,7 +201,14 @@ export function deriveMilestones(m: MilestoneInput): PassportMilestone[] {
   }
 
   const longest = m.trips
-    .filter((t) => t.startDay && t.endDay && t.endDay <= m.today && spanDays(t) > 0)
+    .filter(
+      (t) =>
+        t.startDay &&
+        t.endDay &&
+        t.endDay <= m.today &&
+        spanDays(t) > 0 &&
+        (t.status === undefined || t.status === "completed")
+    )
     .sort(
       (a, b) => spanDays(b) - spanDays(a) || (a.startDay ?? "").localeCompare(b.startDay ?? "")
     )[0];

@@ -16,7 +16,11 @@ import {
 /** The evidence badge of a card: Belegt / Umstieg / Prüfen, or "Track: Aufenthalt". */
 export function EvidenceBadge({ view }: { view: CountryView }): JSX.Element {
   const { t } = useTranslation(["passport"]);
-  const label = view.trackStay ? t("passport:badge.trackStay") : t(`passport:badge.${view.state}`);
+  const label = view.uncertain
+    ? t("passport:countries.visitUncertain")
+    : view.trackStay
+      ? t("passport:badge.trackStay")
+      : t(`passport:badge.${view.state}`);
   return (
     <Pill color={token(EVIDENCE_STATE_TOKEN[view.state])} dashed={view.state === "review"}>
       {label}

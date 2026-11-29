@@ -45,6 +45,8 @@ export interface CountryView {
   kinds: PassportEvidenceKind[];
   /** True when a track dwell is the only evidence ("Track: Aufenthalt"). */
   trackStay: boolean;
+  /** Ground contact whose visit the records cannot decide (forgejo#299) — never shown as a decided transfer. */
+  uncertain: boolean;
   /** The passport row; absent for a track country still to review. */
   row: PassportCountry | null;
 }
@@ -68,6 +70,7 @@ export function countryViews(passport: Passport): CountryView[] {
     lastYear: row.lastYear,
     kinds: row.kinds,
     trackStay: row.kinds.length === 1 && row.kinds[0] === "track",
+    uncertain: rowState(row) === "transfer" && row.visitUncertain === true,
     row,
   }));
   const known = new Set(views.map((v) => v.code));
@@ -88,6 +91,7 @@ export function countryViews(passport: Passport): CountryView[] {
       lastYear: Number(obs.lastDate.slice(0, 4)),
       kinds: ["track"],
       trackStay: false,
+      uncertain: false,
       row: null,
     });
   }

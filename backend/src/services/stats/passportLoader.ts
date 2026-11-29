@@ -412,7 +412,12 @@ export async function loadPassport(
     partialWindow: row.partialWindow,
     source: row.source,
   }));
-  const extras: PassportExtras = { trips: await tripsRead };
+  const extras: PassportExtras = {
+    trips: await tripsRead,
+    excludedCountries: new Set(
+      overrides.filter((o) => o.verdict === "excluded").map((o) => o.countryCode.toUpperCase())
+    ),
+  };
   const build = (): ReturnType<typeof buildPassport> =>
     buildPassport(
       passportFlights,

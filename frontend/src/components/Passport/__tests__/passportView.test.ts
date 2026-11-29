@@ -75,6 +75,21 @@ describe("passport evidence colours (passport-weltbilanz)", () => {
     expect(views.map((v) => [v.code, v.state])).toEqual([["MG", "visited"]]);
   });
 
+  it("keeps an undecided visit apart from a decided transfer", () => {
+    const [view] = countryViews(
+      passport([
+        row({
+          code: "TH",
+          tier: "connection",
+          counted: false,
+          visited: false,
+          visitUncertain: true,
+        }),
+      ])
+    );
+    expect(view).toMatchObject({ state: "transfer", uncertain: true });
+  });
+
   it("marks a track-only ground contact as 'Track: Aufenthalt'", () => {
     const [view] = countryViews(
       passport([

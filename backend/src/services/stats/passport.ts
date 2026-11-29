@@ -22,6 +22,7 @@ import {
   countCountries,
   foldCountryEvidence,
   lodgingEvidence,
+  toCountryCode,
   type CountryGroundTime,
   type CountryTier,
   type EvidenceInput,
@@ -46,6 +47,8 @@ import { trackCountriesToReview, type GroundContact } from "../../shared/country
 export interface PassportExtras {
   trips?: readonly PassportTrip[];
   groundContacts?: readonly GroundContact[];
+  /** Countries the user excluded (forgejo#308): out of every insight, like out of every total. */
+  excludedCountries?: ReadonlySet<string>;
 }
 
 /**
@@ -617,24 +620,36 @@ export function buildPassport(
   // country, it does not add an airport or an entry. `firstSeen` holds one
   // stamp per airport, so the stamps ARE the airport count.
   const { summary, continents } = summarizePassport(countries, stamps.length);
+  const excluded = extras.excludedCountries ?? new Set<string>();
+  const kept = (inputs: readonly EvidenceInput[]) =>
+    inputs.filter((i) => !excluded.has(toCountryCode(i.country) ?? ""));
   const built = buildInsights({
-    inputs: lifetime ? [] : allInputs,
-    counted: new Set(countries.filter((c) => c.counted).map((c) => c.code)),
+    inputs: lifetime ? [] : kept(allInputs),
+    counted: new Set(countries.filter((c) => c.counted && !excluded.has(c.code)).map((c) => c.code)), // prettier-ignore
     continentOf: (code) => countries.find((c) => c.code === code)?.continent ?? continentForCountry(code), // prettier-ignore
-    stamps,
+    stamps: stamps.filter((s) => !s.country || !excluded.has(s.country)),
     flights,
     homeIatas,
     trips,
     today: localDay(now, profileZone),
-    scopedInputs: evidenceInputs,
+    scopedInputs: kept(evidenceInputs),
     homeCountries: new Set([...homeCountrySet, ...countries.filter((c) => c.isHome).map((c) => c.code)]), // prettier-ignore
-    scopedAirports: new Set(stamps.map((s) => s.iata)),
+    scopedAirports: new Set(stamps.filter((s) => !s.country || !excluded.has(s.country)).map((s) => s.iata)), // prettier-ignore
     thisYear,
     visitedCountries: summary.visitedCountries,
     continentsVisited: new Set(continents.filter((c) => c.visited > 0).map((c) => c.continent)),
   });
+  // A year view takes the lifetime facts: which milestones, continents and airports were NEW that year.
+  const yearMilestones =
+    lifetime?.insights.milestones.filter((m) => dayInYear(m.date, year!)) ?? [];
   const insights: PassportInsights = lifetime?.insights
-    ? { ...built.insights, countriesByYear: lifetime.insights.countriesByYear, milestones: lifetime.insights.milestones.filter((m) => dayInYear(m.date, year!)) } // prettier-ignore
+    ? {
+        ...built.insights,
+        countriesByYear: lifetime.insights.countriesByYear,
+        milestones: yearMilestones,
+        newContinentsThisYear: yearMilestones.filter((m) => m.kind === "continent").length,
+        newAirportsThisYear: lifetime.stamps.filter((s) => dayInYear(s.date, year!) && (!s.country || !excluded.has(s.country))).length, // prettier-ignore
+      }
     : built.insights;
   const rows = countries.map((row) => ({ ...row, ...(built.perCountry.get(row.code) ?? {}) }));
   return {

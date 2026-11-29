@@ -24,13 +24,14 @@ const dayOf = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 1
 export async function loadPassportTrips(userId: string): Promise<PassportTrip[]> {
   const rows = await prisma.trip.findMany({
     where: { userId },
-    select: { id: true, name: true, startDay: true, endDay: true, startDate: true, endDate: true },
+    select: { id: true, name: true, status: true, startDay: true, endDay: true, startDate: true, endDate: true }, // prettier-ignore
   });
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     startDay: dayOf(r.startDay ?? r.startDate),
     endDay: dayOf(r.endDay ?? r.endDate),
+    status: r.status,
   }));
 }
 

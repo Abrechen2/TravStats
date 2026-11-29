@@ -89,6 +89,16 @@ describe("passport-weltbilanz: insights", () => {
   });
 });
 
+describe("passport-weltbilanz: an excluded country leaves the insights", () => {
+  it("drops its days abroad and moves its continent milestone to the next visit", () => {
+    const places = [place("JP", "2020-01-02T10:00:00Z"), place("TH", "2021-05-02T10:00:00Z")];
+    const p = build(places, [], { excludedCountries: new Set(["JP"]) });
+    expect(p.insights.daysAbroad).toBe(1);
+    const asia = p.insights.milestones.find((m) => m.kind === "continent");
+    expect(asia).toMatchObject({ countryCode: "TH", date: "2021-05-02" });
+  });
+});
+
 describe("passport-weltbilanz: milestones", () => {
   const continent: Record<string, Continent> = {
     DE: "Europe",
@@ -138,6 +148,22 @@ describe("passport-weltbilanz: milestones", () => {
         [3, "Asia"],
       ]
     );
+  });
+
+  it("never takes a planned trip as the longest", () => {
+    const planned = deriveMilestones({
+      inputs: [],
+      counted: new Set(),
+      continentOf: () => null,
+      stamps: [],
+      flights: [],
+      homeIatas: [],
+      trips: [
+        { id: "p", name: "Plan", startDay: "2020-01-01", endDay: "2021-01-01", status: "planned" },
+      ],
+      today: "2026-10-13",
+    });
+    expect(planned.find((m) => m.kind === "longestTrip")).toBeUndefined();
   });
 
   it("finds the longest completed trip", () => {

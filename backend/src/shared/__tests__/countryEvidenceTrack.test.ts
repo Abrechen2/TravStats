@@ -59,6 +59,17 @@ describe("track ground contact (passport-weltbilanz)", () => {
     expect(groundDwells(fixes)).toEqual([]);
   });
 
+  it("attests every UTC day a dwell across midnight covers", () => {
+    const night = Array.from({ length: 31 }, (_, i) => ({
+      ...fix(0, -18.91, 47.52),
+      atMs: Date.parse("2026-07-01T23:00:00Z") + i * 5 * 60_000,
+    }));
+    expect(groundContacts(night, () => "MG").map((c) => c.day)).toEqual([
+      "2026-07-01",
+      "2026-07-02",
+    ]);
+  });
+
   it("drops a dwell no country claims", () => {
     expect(groundContacts(stay(120), () => null)).toEqual([]);
   });

@@ -203,7 +203,9 @@ export default function PassportWorldMap({
             >
               <p className="font-semibold text-sm">{countryName(hover.view.code, locale)}</p>
               <p style={{ color: token("muted") }}>
-                {t(`passport:map.legend.${hover.view.state}`)}
+                {hover.view.uncertain
+                  ? t("passport:countries.visitUncertain")
+                  : t(`passport:map.legend.${hover.view.state}`)}
                 {" · "}
                 {t("passport:map.days", { count: hover.view.days })}
               </p>
