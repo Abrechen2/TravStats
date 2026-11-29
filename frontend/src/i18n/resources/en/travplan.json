@@ -22,7 +22,7 @@
   },
   "sections": {
     "overview": "Overview",
-    "workspace": "Itinerary",
+    "workspace": "Ideas & activities",
     "import": "Bookings",
     "transfer": "Trip check",
     "ai": "Planning help",
@@ -30,8 +30,8 @@
     "budget": "Budget & tasks",
     "handover": "Ready to travel",
     "actual": "Plan vs. actual",
-    "route": "Route",
-    "days": "Day by day"
+    "route": "Places & journeys",
+    "days": "Days"
   },
   "fields": {
     "name": "Trip name",
@@ -826,5 +826,7 @@
     "nights": "Nights",
     "nightSearch": "Search a place or campsite",
     "nightOf": "Night {{index}} of {{of}}"
-  }
+  },
+  "backToDays": "← Back to the days",
+  "dropBooking": "Add a booking"
 }

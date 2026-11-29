@@ -12,7 +12,7 @@
   "edit": "Bearbeiten",
   "add": "Hinzufügen",
   "empty": "Hier ist noch Platz für deine Reise.",
-  "loading": "Reiseplan wird geladen …",
+  "loading": "Reise wird geladen …",
   "refresh": "Aktuellen Stand laden",
   "undo": "Letzte Änderung rückgängig",
   "review": {
@@ -22,7 +22,7 @@
   },
   "sections": {
     "overview": "Übersicht",
-    "workspace": "Reiseplan",
+    "workspace": "Ideen & Aktivitäten",
     "import": "Buchungen",
     "transfer": "Reisecheck",
     "ai": "Planungshilfe",
@@ -30,8 +30,8 @@
     "budget": "Budget & Aufgaben",
     "handover": "Reisebereit",
     "actual": "Plan & Wirklichkeit",
-    "route": "Route",
-    "days": "Tagesplan"
+    "route": "Orte & Fahrten",
+    "days": "Tage"
   },
   "fields": {
     "name": "Reisename",
@@ -142,14 +142,14 @@
     "PLAN_DOCUMENT_NOT_FOUND": "Dieses Dokument gibt es nicht oder es gehört nicht zum Plan.",
     "PLAN_WEATHER_INVALID": "Die Wetterquelle hat unbrauchbare Daten geliefert. Die gespeicherte Vorhersage bleibt erhalten; versuche es später erneut.",
     "PLAN_INVALID_NIGHT": "Diese Übernachtungsart passt nicht zur Anreise.",
-    "PLAN_SHAPE_IN_USE": "Der Plan hat Stationen; entferne sie, bevor er wieder ein Ziel-Plan wird.",
-    "PLAN_STAGE_CHANGED": "Die Etappe wurde inzwischen geändert. Bitte die Strecke neu berechnen.",
+    "PLAN_SHAPE_IN_USE": "Der Plan hat Orte; entferne sie, bevor er wieder ein Ziel-Plan wird.",
+    "PLAN_STAGE_CHANGED": "Die Fahrt wurde inzwischen geändert. Bitte die Strecke neu berechnen.",
     "PLAN_VARIANT_LIMIT": "Mehr als drei Varianten sind nicht möglich.",
     "RATE_LIMITED": "Zu viele Vergleiche in kurzer Zeit. Bitte in einer Minute erneut versuchen.",
-    "PLAN_NOT_A_ROUTE": "Nur ein Routenplan hat Stationen, die ins Logbuch übernommen werden können.",
-    "PLAN_STATION_FUTURE": "Diese Station ist noch nicht erreicht. Übernehmen kannst du sie erst, wenn der Tag da ist.",
-    "PLAN_STATION_HANDED_OVER": "Diese Station ist schon im Logbuch.",
-    "PLAN_STATION_UNDATED": "Für diese Station ist noch kein Tag bekannt. Trage Dauer oder Abfahrt der Etappe davor ein.",
+    "PLAN_NOT_A_ROUTE": "Nur ein Routenplan hat Orte, die ins Logbuch übernommen werden können.",
+    "PLAN_STATION_FUTURE": "Dieser Ort ist noch nicht erreicht. Übernehmen kannst du sie erst, wenn der Tag da ist.",
+    "PLAN_STATION_HANDED_OVER": "Dieser Ort ist schon im Logbuch.",
+    "PLAN_STATION_UNDATED": "Für diesen Ort ist noch kein Tag bekannt. Trage Dauer oder Abfahrt der Fahrt davor ein.",
     "PLACE_SOURCE_FAILED": "Diese Quelle hat nicht geantwortet.",
     "PLAN_WEATHER_USER_DISABLED": "Du hast Wetter in Plänen für dein Konto ausgeschaltet. Schalte es unter Einstellungen → TravPlan wieder ein.",
     "PLAN_WEATHER_DISABLED": "Offene Datendienste sind auf diesem Server ausgeschaltet. Klimamittel gibt es erst, wenn der Admin sie freigibt.",
@@ -206,7 +206,7 @@
     "stageUndecided": "Wie geht es von {{from}} nach {{to}}? Für {{mode}} fehlt noch eine Buchung oder ein Platzhalter.",
     "placeholderDue_one": "„{{title}}“ ist noch ein Platzhalter – Abfahrt morgen.",
     "placeholderDue_other": "„{{title}}“ ist noch ein Platzhalter – Abfahrt in {{count}} Tagen.",
-    "stageMissing": "Zwischen {{from}} und {{to}} fehlt eine Etappe – die Tage danach sind noch offen.",
+    "stageMissing": "Zwischen {{from}} und {{to}} fehlt eine Fahrt – die Tage danach sind noch offen.",
     "durationMissing": "Wie lange dauert {{from}} → {{to}}? Ohne Dauer sind die Tage danach noch offen.",
     "durationAssumed": "{{from}} → {{to}}: Ohne Fahrtdauer wird die Ankunft am selben Tag angenommen.",
     "driveSplit": "{{from}} → {{to}} lässt sich in {{days}} Tagesetappen fahren; Übernachtungsstopps sind vorgeschlagen.",
@@ -271,13 +271,13 @@
   "noAutoCount": "Die Freigabe bestätigt keine Besuche. Auch vergangene Plantermine zählen nicht automatisch als erlebt.",
   "confirmVisit": "Als tatsächlich erlebt bestätigen",
   "unconfirmVisit": "Bestätigung zurücknehmen",
-  "listCountsRoute": "{{stations}} Stationen · {{stages}} Etappen",
+  "listCountsRoute": "{{stations}} Orte · {{stages}} Fahrten",
   "listCountsStay": "{{ideas}} Ideen · {{bookings}} Buchungen",
   "readyStatus": "Reisebereit",
   "planningStatus": "In Planung",
   "noPush": "Hinweise bleiben in der Oberfläche. Bewusst offene Punkte bleiben ruhig.",
   "nightOpen": "Diese Nächte sind selbst organisiert",
-  "newItem": "Neuer Programmpunkt",
+  "newItem": "Neue Aktivität",
   "newIdea": "Eine Idee festhalten",
   "newPacking": "Etwas auf die Packliste",
   "newCost": "Kostenpunkt hinzufügen",
@@ -303,17 +303,17 @@
   "clothingUnknown": "Mit Reisedaten lässt sich die benötigte Kleidungsmenge besser einschätzen.",
   "packingGuide": "Handgepäckmaße, Flüssigkeitsregeln und Einreiseunterlagen bitte beim Anbieter oder der zuständigen Stelle prüfen.",
   "showPackingIdeas": "Packideen anzeigen",
-  "excludeBooking": "Aus dem Reiseplan nehmen",
-  "restoreBooking": "Wieder im Reiseplan verwenden",
+  "excludeBooking": "Aus der Planung nehmen",
+  "restoreBooking": "Wieder einplanen",
   "knownTotal": "Bisher bekannte Kosten",
   "unknownValue": "Noch unbekannt",
   "actual": {
     "intro": "Dein Plan neben dem, was Aufzeichnung und Unterkünfte sagen. Der Plan bleibt.",
-    "noRoute": "Dieser Plan hat keine Route mit Stationen",
-    "noRouteHint": "Plan und Wirklichkeit lassen sich nur für eine Route mit Stationen vergleichen.",
+    "noRoute": "Dieser Plan hat keine Route mit Orten",
+    "noRouteHint": "Plan und Wirklichkeit lassen sich nur für eine Route mit Orten vergleichen.",
     "failed": "Ich konnte den Vergleich gerade nicht laden",
-    "noTrack": "Für diese Reise gibt es keine Aufzeichnung. Ohne Spur bleibt jede Station offen – nichts wird als ausgelassen gezählt.",
-    "truncated": "Die Spur ist unvollständig: Die Quelle hielt mehr Punkte, als gelesen wurden. Keine Station wird deshalb als ausgelassen gewertet.",
+    "noTrack": "Für diese Reise gibt es keine Aufzeichnung. Ohne Spur bleibt jeder Ort offen – nichts wird als ausgelassen gezählt.",
+    "truncated": "Die Spur ist unvollständig: Die Quelle hielt mehr Punkte, als gelesen wurden. Kein Ort wird deshalb als ausgelassen gewertet.",
     "unreachable": "Die Standortquelle war nicht erreichbar. Der Vergleich zeigt nur, was ohne sie bekannt ist.",
     "origin": {
       "travstats": "Quelle: TravStats-Aufzeichnung",
@@ -322,7 +322,7 @@
     },
     "sketchLabel": "Skizze: geplante Route und tatsächliche Spur",
     "sketchLegend": "Gestrichelt: geplante Route. Durchgezogen: tatsächliche Spur.",
-    "stations": "Stationen",
+    "stations": "Orte",
     "planned": "Geplant",
     "there": "Dort",
     "later_one": "{{count}} Tag später",
@@ -335,7 +335,7 @@
       "skipped": "Ausgelassen",
       "unknown": "Unbekannt"
     },
-    "stages": "Etappen",
+    "stages": "Fahrten",
     "plannedKm": "Geplant {{km}} km",
     "actualKm": "Gefahren {{km}} km",
     "actualKmUnknown": "Gefahrene Strecke unbekannt",
@@ -383,10 +383,10 @@
     "removes": "Das wird gelöscht",
     "nothing": "Der Plan ist leer.",
     "what": {
-      "stations_one": "{{count}} Station",
-      "stations_other": "{{count}} Stationen",
-      "stages_one": "{{count}} Etappe",
-      "stages_other": "{{count}} Etappen",
+      "stations_one": "{{count}} Ort",
+      "stations_other": "{{count}} Orte",
+      "stages_one": "{{count}} Fahrt",
+      "stages_other": "{{count}} Fahrten",
       "variants_one": "{{count}} Variante",
       "variants_other": "{{count}} Varianten",
       "items_one": "{{count}} Termin",
@@ -406,7 +406,7 @@
     },
     "stays": "Das bleibt",
     "staysBody": "Die Reise und alles im Logbuch bleiben — ein Plan ist kein Reisenachweis.",
-    "staysStations": "{{count}} Station(en) wurden bereits ins Logbuch übernommen und bleiben dort.",
+    "staysStations": "{{count}} Ort(e) wurden bereits ins Logbuch übernommen und bleiben dort.",
     "shell": "Die Reise besteht dann nur noch aus dem Namen und den Daten. Du kannst sie bei Bedarf separat löschen.",
     "undoNote": "Das Löschen lässt sich nicht rückgängig machen.",
     "confirm": "Plan endgültig löschen",
@@ -439,7 +439,7 @@
     },
     "weather": "Wetter",
     "weatherMore": "Wetter und Packliste",
-    "handoverBody": "Wenn die Reise vorbei ist (oder eine Station erreicht), übernimmst du sie ins Logbuch. Vorher zählt nichts davon als gereist.",
+    "handoverBody": "Wenn die Reise vorbei ist (oder einen Ort erreicht), übernimmst du sie ins Logbuch. Vorher zählt nichts davon als gereist.",
     "handoverOpen": "Zum Reiseabschluss"
   },
   "route": {
@@ -480,7 +480,7 @@
       }
     },
     "stats": {
-      "stations": "Stationen",
+      "stations": "Orte",
       "nights": "Nächte",
       "km": "Fahrstrecke",
       "time": "Fahrzeit",
@@ -488,15 +488,15 @@
     },
     "empty": {
       "title": "Wo startet die Route?",
-      "body": "Suche den Startort. Weitere Stationen fügst du danach nacheinander hinzu."
+      "body": "Suche den Startort. Weitere Orte fügst du danach nacheinander hinzu."
     },
     "add": {
       "start": "Startort suchen",
-      "next": "Nächste Station",
+      "next": "Nächster Ort",
       "search": "Ort, Hafen oder Region suchen"
     },
     "station": {
-      "edit": "Station bearbeiten",
+      "edit": "Ort bearbeiten",
       "place": "Ort",
       "changePlace": "Anderen Ort suchen",
       "title": "Bezeichnung",
@@ -521,11 +521,11 @@
       "down": "Nach unten"
     },
     "stage": {
-      "add": "Etappe von {{from}} nach {{to}} anlegen",
-      "edit": "Etappe bearbeiten",
+      "add": "Fahrt von {{from}} nach {{to}} anlegen",
+      "edit": "Fahrt bearbeiten",
       "mode": "Verkehrsmittel",
       "departDay": "Abfahrtstag",
-      "departHint": "Leer = ergibt sich aus der Station davor.",
+      "departHint": "Leer = ergibt sich aus dem Ort davor.",
       "departTime": "Abfahrtszeit",
       "distance": "Strecke in km",
       "duration": "Dauer in Minuten",
@@ -554,10 +554,10 @@
       }
     },
     "map": {
-      "label": "Karte der Route mit {{count}} Stationen",
+      "label": "Karte der Route mit {{count}} Orte",
       "unavailable": "Die Karte braucht WebGL und ist in diesem Browser nicht verfügbar.",
-      "note": "Die Linie verbindet die Stationen in Reihenfolge; die berechnete Straße steht in den Etappen.",
-      "marker": "Station {{n}}: {{place}} öffnen"
+      "note": "Die Linie verbindet die Orte in Reihenfolge; die berechnete Straße steht in den Fahrten.",
+      "marker": "Ort {{n}}: {{place}} öffnen"
     },
     "variants": {
       "title": "Varianten",
@@ -567,22 +567,22 @@
       "km": "Fahrstrecke",
       "driveDays": "Fahrtage",
       "destinationNights": "Nächte am Ziel",
-      "stageCosts": "Fähren und Etappen",
+      "stageCosts": "Fähren und Fahrten",
       "fuel": "Kraftstoff (geschätzt)",
       "unknown": "unbekannt",
       "unknownCosts_one": "{{count}} Preis fehlt",
       "unknownCosts_other": "{{count}} Preise fehlen",
-      "obsolete_one": "{{count}} Etappe passt zu keiner Station mehr und wird nicht mitgezählt.",
-      "obsolete_other": "{{count}} Etappen passen zu keiner Station mehr und werden nicht mitgezählt.",
+      "obsolete_one": "{{count}} Fahrt passt zu keinem Ort mehr und wird nicht mitgezählt.",
+      "obsolete_other": "{{count}} Fahrten passen zu keinem Ort mehr und werden nicht mitgezählt.",
       "name": "Name der Variante",
       "copy": "Aktive Route kopieren",
       "create": "Variante anlegen",
       "limit": "Mehr als drei Varianten sind nicht möglich."
     },
     "handover": {
-      "title": "Stationen ins Logbuch übernehmen",
-      "intro": "Erreichte Stationen landen im Logbuch. Platzhalter werden nie zu Einträgen.",
-      "noStations": "Der Plan hat noch keine Stationen.",
+      "title": "Orte ins Logbuch übernehmen",
+      "intro": "Erreichte Orte landen im Logbuch. Platzhalter werden nie zu Einträgen.",
+      "noStations": "Der Plan hat noch keine Orte.",
       "confirm": "Ins Logbuch übernehmen",
       "withdraw": "Zurücknehmen",
       "inLogbook": "Im Logbuch",
@@ -807,7 +807,7 @@
     "moveItem": "Tag für {{title}}",
     "unplanItem": "{{title}} zurück zu den Ideen",
     "unplan": "Zurück zu den Ideen",
-    "editLeg": "Etappe {{from}} → {{to}} bearbeiten",
+    "editLeg": "Fahrt {{from}} → {{to}} bearbeiten",
     "addEntry": "+ Eintrag",
     "setDates": "Reisedaten setzen",
     "quickStop": "Kurzen Halt einplanen",
@@ -826,5 +826,7 @@
     "nights": "Nächte",
     "nightSearch": "Ort oder Campingplatz suchen",
     "nightOf": "Nacht {{index}} von {{of}}"
-  }
+  },
+  "backToDays": "← Zurück zu den Tagen",
+  "dropBooking": "Buchung ablegen"
 }

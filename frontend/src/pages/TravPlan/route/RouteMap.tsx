@@ -51,6 +51,7 @@ export default function RouteMap({
   handedOver,
   selectedId = null,
   onSelect,
+  height = "32rem",
 }: {
   stations: PlanStation[];
   /** Stations already in the logbook are drawn in the "good" colour. */
@@ -59,6 +60,8 @@ export default function RouteMap({
   selectedId?: string | null;
   /** Tapping a marker opens its station. */
   onSelect?: (stationId: string) => void;
+  /** CSS height of the map box; the days screen sizes it to the window. */
+  height?: string;
 }) {
   const { t } = useTranslation("travplan"),
     mapStyle = useBasemapStyle(),
@@ -97,7 +100,7 @@ export default function RouteMap({
       aria-label={t("route.map.label", { count: stations.length })}
       style={{
         position: "relative",
-        height: "32rem",
+        height,
         overflow: "hidden",
         borderRadius: token("radius-card"),
         border: `thin solid ${token("border")}`,
