@@ -30,6 +30,7 @@ import { likelyDuplicate } from "./linkDuplicates";
 import { isSameEntry } from "./linkMatch";
 import type { MemberTrip } from "./members";
 import { recordedAuthor } from "./resyncAuthor";
+import { settleFresher, verifiedSource } from "./linkFresher";
 import { noticeMeta, recordEntryNotice } from "./propagate";
 import type { ShareEntity } from "./shareTypes";
 
@@ -223,27 +224,6 @@ export async function resolveTwin(
   return { resolved: "linked", entryId: own.id };
 }
 
-/**
- * The sender's entry as it is now, when it lives on this server: the notice's actor's row under
- * `key` in the group, else any other member's. Null when no such row is here (a remote sender),
- * and the caller falls back to what the notice stored. A notice's snapshot is the entry on the
- * notice's day — a status `scheduled` written then must not overwrite what happened since.
- */
-export async function currentSource(
-  tx: DbTransaction,
-  entity: ShareEntity,
-  groupId: string | null,
-  key: string | null,
-  readerId: string,
-  notice: { actorId?: string | null }
-): Promise<SharedRow | null> {
-  if (!groupId || !key) return null;
-  const rows = (await ADAPTERS[entity].copiesOf(tx, key, groupId)).filter(
-    (r) => r.userId !== readerId
-  );
-  return rows.find((r) => r.userId === notice.actorId) ?? rows[0] ?? null;
-}
-
 async function keepTwin(
   tx: DbTransaction,
   userId: string,
@@ -256,11 +236,23 @@ async function keepTwin(
   entity: ShareEntity,
   tripId: string
 ): Promise<string> {
-  const row =
-    (await currentSource(tx, entity, notice.groupId, notice.entityKey, userId, notice)) ??
-    (await twinSource(tx, notice));
+  // What the reader saw: the entry the notice stored. What its sender changed since (verified
+  // as the notice's sender) arrives through the normal flow (`linkFresher.ts`).
+  const row = await twinSource(tx, notice);
   const id = await ADAPTERS[entity].createCopy(tx, row, userId, tripId);
   await DERIVE[entity](tx, id, userId);
+  const source = await verifiedSource(tx, entity, notice.groupId, notice.entityKey, userId, notice);
+  if (source && notice.groupId && notice.entityKey)
+    await settleFresher(tx, {
+      entity,
+      rowId: id,
+      written: row.facts,
+      seen: row.facts,
+      source,
+      reader: { id: tripId, userId },
+      groupId: notice.groupId,
+      shareKey: notice.entityKey,
+    });
   await restatusTrips([tripId], tx);
   return id;
 }

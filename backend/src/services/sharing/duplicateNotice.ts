@@ -7,7 +7,8 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { ADAPTERS } from "./adapters";
 import { DERIVE } from "./deriveCopy";
 import { keyedDelegate } from "./keyOps";
-import { currentSource, resolveTwin } from "./resyncTwins";
+import { resolveTwin } from "./resyncTwins";
+import { seenKeys, settleFresher, verifiedSource } from "./linkFresher";
 import { SHARE_TX_TIMEOUT_MS } from "./propagate";
 
 /**
@@ -87,21 +88,38 @@ export async function resolveDuplicate(
       const [ownRow] = await adapter.load(tx, [own.id]);
       // Moved since the notice: linking would record the wrong trip to send it back to.
       if (ownRow.tripId !== dup.tripId) throw unavailable("Your own entry has moved since");
-      // Not propagated: the shared facts are the sender's entry as it is NOW — the copy may still
-      // hold what it was made with (a change held for confirmation, a status of the notice's
-      // day), and writing that would be a downgrade. No sender's row here (another server's
-      // entry): the copy is what this server holds. Private fields stay. The copy goes first, so
-      // the key is never held twice.
-      const source =
-        (await currentSource(tx, entity.data, notice.groupId, notice.entityKey, userId, notice)) ??
-        copy;
+      // Not propagated. Only what the reader has seen is written — their copy's facts — and none
+      // that would downgrade their own row (the copy may hold the entry as it was on the notice's
+      // day). Private fields stay. The copy goes first, so the key is never held twice.
+      const seen = copy.facts;
+      const keys = seenKeys(entity.data, ownRow.facts, seen);
       await adapter.remove(tx, copy.id);
-      await adapter.apply(tx, ownRow, source.facts, Object.keys(source.facts));
+      await adapter.apply(tx, ownRow, seen, keys);
       await delegate.update({
         where: { id: own.id },
         data: { shareKey: notice.entityKey, tripId: copy.tripId },
       });
       await DERIVE[entity.data](tx, own.id, userId);
+      // What the sender changed since: held for confirmation, or written in auto mode.
+      const source = await verifiedSource(
+        tx,
+        entity.data,
+        notice.groupId,
+        notice.entityKey,
+        userId,
+        notice
+      );
+      if (source)
+        await settleFresher(tx, {
+          entity: entity.data,
+          rowId: own.id,
+          written: { ...ownRow.facts, ...Object.fromEntries(keys.map((k) => [k, seen[k]])) },
+          seen,
+          source,
+          reader: { id: copy.tripId, userId },
+          groupId: notice.groupId as string,
+          shareKey: notice.entityKey as string,
+        });
       await answered("linked", {
         entryId: own.id,
         joined: true,
