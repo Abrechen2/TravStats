@@ -129,4 +129,78 @@ describe("PendingChangesSection", () => {
       "sharing:inbox.pending.decideFailed"
     );
   });
+
+  it("an item with no open change left is never an empty card: it sits in Erledigt", async () => {
+    api.listPending.mockResolvedValue([
+      { ...item, id: "empty", tripName: "Portugal mit dem Wohnmobil", changes: [] },
+      {
+        ...item,
+        id: "same",
+        moot: true,
+        changes: [change({ moot: true, here: { kind: "empty" }, there: { kind: "empty" } })],
+      },
+    ]);
+    const onCount = renderIt();
+    await screen.findByTestId("share-pending-done");
+    expect(screen.queryByTestId("share-pending-item")).toBeNull();
+    expect(onCount).toHaveBeenLastCalledWith(0);
+    // The one that only held invisible differences is closed on the server by keeping their own values (never applied), not left pending.
+    expect(api.decidePending).toHaveBeenCalledWith("same", "reject", ["r1.gate"], true);
+    // Loading the inbox never applies anything to the person's entries.
+    expect(api.decidePending.mock.calls.every(([, how]) => how === "reject")).toBe(true);
+  });
+
+  it("an invisible-looking difference that is a conflict stays on the card", async () => {
+    api.listPending.mockResolvedValue([
+      {
+        ...item,
+        changes: [
+          change({
+            conflict: true,
+            here: { kind: "list", count: 2 },
+            there: { kind: "list", count: 2 },
+          }),
+        ],
+      },
+    ]);
+    renderIt();
+    expect(await screen.findByTestId("share-pending-item")).toBeTruthy();
+    expect(api.decidePending).not.toHaveBeenCalled();
+  });
+
+  it("a conflict names both values on its buttons and counts the small differences", async () => {
+    api.listPending.mockResolvedValue([
+      {
+        ...item,
+        changes: [
+          change({
+            id: "c1",
+            field: "lodging.city",
+            conflict: true,
+            here: { kind: "text", value: "Washington" },
+            there: { kind: "text", value: "Washington, D.C." },
+          }),
+          change({
+            id: "c2",
+            field: "lodging.lat",
+            here: { kind: "number", value: 38.9 },
+            there: { kind: "number", value: 38.90002 },
+          }),
+          change({
+            id: "c3",
+            field: "lodging.lon",
+            here: { kind: "number", value: -77 },
+            there: { kind: "number", value: -77 },
+          }),
+        ],
+      },
+    ]);
+    renderIt();
+    const card = await screen.findByTestId("share-pending-item");
+    expect(within(card).getAllByTestId("share-pending-change")).toHaveLength(1);
+    expect(within(card).getByTestId("share-pending-small")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "sharing:plain.keepMine" })).toBeTruthy();
+    await userEvent.click(within(card).getByRole("button", { name: "sharing:plain.takeTheirs" }));
+    expect(api.decidePending).toHaveBeenCalledWith("i1", "apply", ["c1"]);
+  });
 });

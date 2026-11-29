@@ -21,6 +21,8 @@ export interface PendingChange {
   /** Both edited it: the person picks one of the two values. */
   conflict: boolean;
   reason: "deleted" | "movedOut" | null;
+  /** Server-judged: nothing a person could see (equal facts, a point under 100 m away). */
+  moot?: boolean;
 }
 
 export interface PendingItem {
@@ -34,6 +36,8 @@ export interface PendingItem {
   decidedAt: string | null;
   applied: number;
   rejected: number;
+  /** Server-judged: open and every change moot; closed by keeping the reader's own values. */
+  moot?: boolean;
   changes: PendingChange[];
 }
 

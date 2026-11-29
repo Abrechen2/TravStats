@@ -94,7 +94,11 @@ export const companionNotSameSchema = z.union([companionRemoteSchema, companionL
 /** A pending change's id: the row's, or `<row id>.<fact group>` for one group of an update. */
 const pendingChangeIdSchema = z.string().min(1).max(160);
 export const pendingDecideSchema = z
-  .object({ changeIds: z.array(pendingChangeIdSchema).min(1).max(500).optional() })
+  .object({
+    changeIds: z.array(pendingChangeIdSchema).min(1).max(500).optional(),
+    /** reject only what is STILL moot when the lock is held (the inbox's "close moot"). */
+    onlyMoot: z.boolean().optional(),
+  })
   .strict();
 export const shareChangesModeSchema = z
   .object({ mode: z.enum(SHARE_CHANGES_MODES as [ShareChangesMode, ...ShareChangesMode[]]) })
@@ -497,8 +501,11 @@ router.post(
   "/pending/:id/reject-all",
   handle(async (req, res) => {
     const id = idSchema.parse(req.params.id);
-    const { changeIds } = pendingDecideSchema.parse(req.body ?? {});
-    res.json({ success: true, data: await decidePending(req.userId!, id, "reject", changeIds) });
+    const { changeIds, onlyMoot } = pendingDecideSchema.parse(req.body ?? {});
+    res.json({
+      success: true,
+      data: await decidePending(req.userId!, id, "reject", changeIds, onlyMoot),
+    });
   })
 );
 

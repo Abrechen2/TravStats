@@ -225,16 +225,16 @@ describe("ShareNoticeCard", () => {
     expect(screen.getByText("sharing:inbox.notices.conflict")).toBeTruthy();
     expect(screen.getAllByTestId("share-conflict")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "sharing:inbox.notices.undo" })).toBeNull();
-    const theirs = screen.getByRole("button", { name: "sharing:inbox.notices.takeTheirs" });
+    const theirs = screen.getByRole("button", { name: "sharing:plain.takeTheirs" });
     expect(theirs.getAttribute("data-variant")).toBe("primary");
     await userEvent.click(theirs);
-    await userEvent.click(screen.getByRole("button", { name: "sharing:inbox.notices.keepMine" }));
+    await userEvent.click(screen.getByRole("button", { name: "sharing:plain.keepMine" }));
     expect(onResolve.mock.calls).toEqual([["theirs"], ["mine"]]);
   });
 
   it("offers no answer to a conflict already decided, and says so", () => {
     renderCard(notice({ kind: "conflict", undoneAt: "2026-10-16T09:00:00.000Z" }));
-    expect(screen.queryByRole("button", { name: "sharing:inbox.notices.takeTheirs" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "sharing:plain.takeTheirs" })).toBeNull();
     expect(screen.getByText("sharing:inbox.notices.resolved")).toBeTruthy();
   });
 

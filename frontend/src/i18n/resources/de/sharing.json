@@ -39,7 +39,7 @@
         "add-request": "Anfrage"
       },
       "details": "Details",
-      "conflict": "{{name}} hat {{type}} „{{entry}}“ zur selben Zeit anders geändert. Nichts wurde überschrieben – welcher Wert soll gelten?",
+      "conflict": "Du und {{name}} habt beide gleichzeitig {{type}} „{{entry}}“ geändert. Nichts wurde überschrieben. Welche Fassung soll gelten?",
       "takeTheirs": "Den anderen Wert übernehmen",
       "keepMine": "Meinen Wert behalten",
       "mineValue": "Deins: {{value}}",
@@ -126,7 +126,8 @@
       "decideFailed": "Die Entscheidung konnte nicht gespeichert werden.",
       "loadFailed": "Änderungen geteilter Reisen konnten nicht geladen werden.",
       "doneTitle": "Erledigt · {{count}}",
-      "doneLine": "{{applied}} übernommen · {{rejected}} abgelehnt"
+      "doneLine": "{{applied}} übernommen · {{rejected}} abgelehnt",
+      "doneNothing": "Nur kleine Abweichungen ohne Auswirkung"
     }
   },
   "settings": {
@@ -474,18 +475,18 @@
     "sourceRef": "Verknüpfter Eintrag",
     "lodgingStayRef": "Verknüpfter Aufenthalt",
     "lodging": {
-      "type": "Haus: Art",
-      "name": "Haus: Name",
-      "address": "Haus: Adresse",
-      "city": "Haus: Ort",
-      "country": "Haus: Land",
-      "isoCountryCode": "Haus: Ländercode",
-      "lat": "Haus: Breite",
-      "lon": "Haus: Länge",
-      "stars": "Haus: Sterne",
-      "website": "Haus: Website",
-      "wikidataId": "Haus: Wikidata",
-      "amenities": "Haus: Ausstattung"
+      "type": "Hotel: Art",
+      "name": "Hotel: Name",
+      "address": "Hotel: Adresse",
+      "city": "Hotel: Ort",
+      "country": "Hotel: Land",
+      "isoCountryCode": "Hotel: Ländercode",
+      "lat": "Hotel: Lage",
+      "lon": "Hotel: Lage",
+      "stars": "Hotel: Sterne",
+      "website": "Hotel: Website",
+      "wikidataId": "Hotel: Wikidata",
+      "amenities": "Hotel: Ausstattung"
     }
   },
   "links": {
@@ -1349,5 +1350,44 @@
       "declineFailed": "Das Ablehnen hat nicht geklappt.",
       "proposeFailed": "Der Vorschlag konnte nicht gesendet werden."
     }
+  },
+  "plain": {
+    "unknownField": "Angabe",
+    "location": {
+      "base": "Lage",
+      "lodging": "Hotel: Lage",
+      "dep": "Abflug: Lage",
+      "arr": "Ankunft: Lage",
+      "event": "Ereignis: Lage",
+      "pattern": "Muster: Lage"
+    },
+    "dir": {
+      "n": "nördlich",
+      "ne": "nordöstlich",
+      "e": "östlich",
+      "se": "südöstlich",
+      "s": "südlich",
+      "sw": "südwestlich",
+      "w": "westlich",
+      "nw": "nordwestlich"
+    },
+    "locationLine": "liegt {{distance}} {{direction}} von deiner Angabe",
+    "locationFrom": "Die Angabe von {{name}} liegt {{distance}} {{direction}} von deiner Angabe.",
+    "locationApply": "Übernehmen: Die neue Lage liegt {{distance}} {{direction}} von deiner jetzigen Angabe.",
+    "map": "Karte",
+    "applyValue": "Übernehmen: Bei dir steht danach „{{new}}“ statt „{{old}}“.",
+    "applyFromEmpty": "Übernehmen: Bei dir steht danach „{{new}}“ (bisher leer).",
+    "applyToEmpty": "Übernehmen: „{{old}}“ wird bei dir entfernt.",
+    "applyCreate": "Übernehmen: „{{entry}}“ wird bei dir angelegt.",
+    "applyDelete": "Meinen löschen: „{{entry}}“ wird bei dir gelöscht.",
+    "conflictLead": "Du und {{name}} habt beide gleichzeitig „{{entry}}“ geändert. Welche Fassung soll gelten?",
+    "keepMine": "Meine behalten ({{value}})",
+    "takeTheirs": "{{owner}} übernehmen ({{value}})",
+    "keepMineMany": "Meine behalten ({{count}} Angaben)",
+    "takeTheirsMany": "{{owner}} übernehmen ({{count}} Angaben)",
+    "mineValue": "Deins: {{value}}",
+    "theirsValue": "{{name}}: {{value}}",
+    "smallDiffs_one": "{{count}} kleine Abweichung ohne Auswirkung",
+    "smallDiffs_other": "{{count}} kleine Abweichungen ohne Auswirkung"
   }
 }

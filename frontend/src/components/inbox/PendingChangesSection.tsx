@@ -8,11 +8,19 @@ import { logger } from "../../lib/logger";
 import { dateLocaleForLanguage } from "../../lib/units";
 import { reportPageError } from "../../store/pageErrorStore";
 import { useToastStore } from "../../store/toastStore";
-import type { PendingChange, PendingItem } from "../../types/sharingPending";
+import type { PendingItem } from "../../types/sharingPending";
 import { sharingErrorKey } from "../sharing/sharingCopy";
 import { Button, Card, InlineError, Pill } from "../ui";
 import { Icon } from "../ui/Icon";
-import { changeTitle, changeValues, senderName, tickedByDefault } from "./pendingChangeCopy";
+import {
+  applySentence,
+  hasOpenRows,
+  pendingRows,
+  rowTitle,
+  senderName,
+  type PendingRow,
+} from "./pendingChangeCopy";
+import { locationPhrase, possessive } from "../sharing/plainChanges";
 import { relativeTimeFromNow } from "./relativeTime";
 
 const NS = "sharing:inbox.pending";
@@ -40,21 +48,42 @@ export default function PendingChangesSection({
 
   const load = useCallback(async () => {
     try {
-      const list = await sharingApi.listPending();
+      let list = await sharingApi.listPending();
+      // The SERVER says an item is moot (equal facts, a point under 100 m away). Closing it keeps
+      // the person's own values (reject): this load never applies anything to their entries.
+      const moot = list.filter((i) => i.decidedAt === null && i.moot === true);
+      if (moot.length > 0) {
+        const closed = await Promise.allSettled(
+          moot.map((i) =>
+            sharingApi.decidePending(
+              i.id,
+              "reject",
+              i.changes.filter((c) => c.moot).map((c) => c.id),
+              true
+            )
+          )
+        );
+        closed.forEach((r) => {
+          if (r.status === "rejected")
+            logger.error("Failed to close a no-op held change:", r.reason);
+        });
+        list = await sharingApi.listPending();
+      }
       setItems(list);
       setLoadError(null);
-      onCount?.(list.filter((i) => i.decidedAt === null).length);
+      onCount?.(list.filter((i) => hasOpenRows(i, locale, t)).length);
     } catch (error) {
       logger.error("Failed to load held sharing changes:", error);
       setLoadError(t(`${NS}.loadFailed`));
     }
-  }, [onCount, t]);
+  }, [onCount, t, locale]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const isTicked = (c: PendingChange) => (c.id in unticked ? !unticked[c.id] : tickedByDefault(c));
+  const isTicked = (row: PendingRow) =>
+    row.ids[0] in unticked ? !unticked[row.ids[0]] : !row.downgrade && row.change.kind !== "delete";
 
   const decide = async (item: PendingItem, how: "apply" | "reject", ids?: string[]) => {
     setBusy(item.id);
@@ -86,22 +115,27 @@ export default function PendingChangesSection({
       </InlineError>
     );
   if (!items || items.length === 0) return null;
-  const open = items.filter((i) => i.decidedAt === null);
-  const done = items.filter((i) => i.decidedAt !== null);
+  // An item with nothing left to decide (all its changes made no visible difference, or none
+  // remain) is shown in "Erledigt", never as an empty card.
+  const open = items.filter((i) => hasOpenRows(i, locale, t));
+  const done = items.filter((i) => !hasOpenRows(i, locale, t));
 
   return (
     <section aria-label={t(`${NS}.title`)} className="space-y-3" data-testid="share-pending">
       {open.length > 0 && <h2 className="t-label-mono">{t(`${NS}.title`)}</h2>}
       {open.map((item) => {
-        const chosen = item.changes.filter(isTicked).map((c) => c.id);
-        const all = chosen.length === item.changes.length;
+        const { rows, hiddenIds } = pendingRows(item, locale, t);
+        const ticked = rows.filter(isTicked);
+        const chosen = [...ticked.flatMap((r) => r.ids), ...hiddenIds];
+        const all = ticked.length === rows.length;
         const off = busy === item.id;
+        const other = senderName(item, t);
         return (
           <Card key={item.id} data-testid="share-pending-item">
             <p className="mb-3 text-sm">
               {t(`${NS}.head`, {
-                name: senderName(item, t),
-                count: item.changes.length,
+                name: other,
+                count: rows.length,
                 trip: item.tripName ?? t("sharing:inbox.notices.unknownTrip"),
               })}{" "}
               <Link to={`/trips/${item.tripId}`} className="text-sm">
@@ -109,79 +143,31 @@ export default function PendingChangesSection({
               </Link>
             </p>
             <ul className="mb-3 flex flex-col gap-2">
-              {item.changes.map((change) => {
-                const values = changeValues(change, locale, t);
-                return (
-                  <li
-                    key={change.id}
-                    data-testid="share-pending-change"
-                    className="flex flex-wrap items-start gap-2 rounded-md px-2 py-2 text-sm"
-                    style={{ border: "1px solid var(--ts-border)" }}
-                  >
-                    <label className="flex min-h-11 min-w-0 flex-1 items-start gap-2">
-                      <input
-                        type="checkbox"
-                        className="mt-1"
-                        checked={isTicked(change)}
-                        disabled={off}
-                        onChange={(e) =>
-                          setUnticked((prev) => ({ ...prev, [change.id]: !e.target.checked }))
-                        }
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span style={{ color: "var(--ts-text-bright)" }}>
-                          {changeTitle(change, t)}
-                        </span>
-                        {values && !change.conflict && (
-                          <span className="block t-caption">
-                            {values[0]} → {values[1]}
-                          </span>
-                        )}
-                        {values && change.conflict && (
-                          <span className="block t-caption">
-                            {t(`${NS}.mine`, { value: values[0] })} ·{" "}
-                            {t(`${NS}.theirs`, { name: senderName(item, t), value: values[1] })}
-                          </span>
-                        )}
-                        <span className="mt-1 flex flex-wrap gap-1">
-                          {change.conflict && (
-                            <Pill color="var(--ts-warn)">{t(`${NS}.conflict`)}</Pill>
-                          )}
-                          {change.downgrade && (
-                            <Pill color="var(--ts-bad)">{t(`${NS}.downgrade`)}</Pill>
-                          )}
-                        </span>
-                      </span>
-                    </label>
-                    <div className="flex gap-2">
-                      <Button
-                        disabled={off}
-                        onClick={() => void decide(item, "apply", [change.id])}
-                      >
-                        {t(
-                          `${NS}.${change.kind === "delete" ? "deleteMine" : change.conflict ? "takeTheirs" : "apply"}`
-                        )}
-                      </Button>
-                      <Button
-                        disabled={off}
-                        onClick={() => void decide(item, "reject", [change.id])}
-                      >
-                        {t(
-                          `${NS}.${change.kind === "delete" ? "keepMine" : change.conflict ? "keepMineValue" : "reject"}`
-                        )}
-                      </Button>
-                    </div>
-                  </li>
-                );
-              })}
+              {rows.map((row) => (
+                <PendingRowView
+                  key={row.ids.join("+")}
+                  row={row}
+                  other={other}
+                  locale={locale}
+                  disabled={off}
+                  ticked={isTicked(row)}
+                  onTick={(on) => setUnticked((prev) => ({ ...prev, [row.ids[0]]: !on }))}
+                  onDecide={(how) => void decide(item, how, row.ids)}
+                />
+              ))}
             </ul>
+            {hiddenIds.length > 0 && (
+              <p className="t-caption mb-3" data-testid="share-pending-small">
+                {t("sharing:plain.smallDiffs", { count: hiddenIds.length })}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="primary"
                 disabled={off || chosen.length === 0}
                 onClick={() => void decide(item, "apply", chosen)}
               >
-                {all ? t(`${NS}.applyAll`) : t(`${NS}.applyChosen`, { count: chosen.length })}
+                {all ? t(`${NS}.applyAll`) : t(`${NS}.applyChosen`, { count: ticked.length })}
               </Button>
               <Button disabled={off} onClick={() => void decide(item, "reject")}>
                 {t(`${NS}.rejectAll`)}
@@ -234,7 +220,9 @@ function PendingDoneBox({ items, locale }: { items: PendingItem[]; locale: strin
                 <span style={{ color: "var(--ts-text-bright)" }}>
                   {item.tripName ?? t("sharing:inbox.notices.unknownTrip")} ·{" "}
                 </span>
-                {t(`${NS}.doneLine`, { applied: item.applied, rejected: item.rejected })}
+                {item.applied + item.rejected === 0
+                  ? t(`${NS}.doneNothing`)
+                  : t(`${NS}.doneLine`, { applied: item.applied, rejected: item.rejected })}
               </span>
               <span className="t-caption shrink-0">
                 {relativeTimeFromNow(item.decidedAt ?? item.updatedAt, locale, undefined, {
@@ -246,5 +234,96 @@ function PendingDoneBox({ items, locale }: { items: PendingItem[]; locale: strin
         </ul>
       )}
     </div>
+  );
+}
+
+/** One change in words: what it is, what Übernehmen does, and for a conflict both values. */
+function PendingRowView({
+  row,
+  other,
+  locale,
+  disabled,
+  ticked,
+  onTick,
+  onDecide,
+}: {
+  row: PendingRow;
+  other: string;
+  locale: string;
+  disabled: boolean;
+  ticked: boolean;
+  onTick: (on: boolean) => void;
+  onDecide: (how: "apply" | "reject") => void;
+}) {
+  const { t, i18n } = useTranslation(["sharing"]);
+  const { change, plain, conflict } = row;
+  const isDelete = change.kind === "delete";
+  const owner = possessive(other, i18n.language);
+  const entry = change.label ?? t("sharing:inbox.notices.unknownEntry");
+  const mine = plain ? plain.here || plain.label : "";
+  const theirs = plain ? plain.there || plain.label : "";
+  const loc = plain?.location ?? null;
+  const detail = conflict
+    ? loc
+      ? locationPhrase(loc, locale, t, "locationFrom", { name: other })
+      : plain
+        ? `${t("sharing:plain.mineValue", { value: plain.here })} · ${t("sharing:plain.theirsValue", { name: other, value: plain.there })}`
+        : ""
+    : applySentence(row, locale, t);
+  return (
+    <li
+      data-testid="share-pending-change"
+      className="flex flex-wrap items-start gap-2 rounded-md px-2 py-2 text-sm"
+      style={{ border: "1px solid var(--ts-border)" }}
+    >
+      <label className="flex min-h-11 min-w-0 flex-1 items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={ticked}
+          disabled={disabled}
+          onChange={(e) => onTick(e.target.checked)}
+        />
+        <span className="min-w-0 flex-1">
+          <span style={{ color: "var(--ts-text-bright)" }}>{rowTitle(row, t)}</span>
+          {conflict && (
+            <span className="block t-caption">
+              {t("sharing:plain.conflictLead", { entry, name: other })}
+            </span>
+          )}
+          {detail && <span className="block t-caption">{detail}</span>}
+          {loc?.mapUrl && (
+            <a
+              className="t-caption underline"
+              href={loc.mapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("sharing:plain.map")}
+            </a>
+          )}
+          <span className="mt-1 flex flex-wrap gap-1">
+            {conflict && <Pill color="var(--ts-warn)">{t(`${NS}.conflict`)}</Pill>}
+            {row.downgrade && <Pill color="var(--ts-bad)">{t(`${NS}.downgrade`)}</Pill>}
+          </span>
+        </span>
+      </label>
+      <div className="flex gap-2">
+        <Button disabled={disabled} onClick={() => onDecide("apply")}>
+          {isDelete
+            ? t(`${NS}.deleteMine`)
+            : conflict
+              ? t("sharing:plain.takeTheirs", { owner, value: theirs })
+              : t(`${NS}.apply`)}
+        </Button>
+        <Button disabled={disabled} onClick={() => onDecide("reject")}>
+          {isDelete
+            ? t(`${NS}.keepMine`)
+            : conflict
+              ? t("sharing:plain.keepMine", { value: mine })
+              : t(`${NS}.reject`)}
+        </Button>
+      </div>
+    </li>
   );
 }

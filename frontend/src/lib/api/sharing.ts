@@ -170,11 +170,12 @@ export const sharingApi = {
   decidePending: async (
     itemId: string,
     how: "apply" | "reject",
-    changeIds?: string[]
+    changeIds?: string[],
+    onlyMoot?: boolean
   ): Promise<PendingDecision> => {
     const { data } = await api.post<Envelope<PendingDecision>>(
       `/sharing/pending/${enc(itemId)}/${how === "apply" ? "apply-all" : "reject-all"}`,
-      changeIds ? { changeIds } : {}
+      { ...(changeIds ? { changeIds } : {}), ...(onlyMoot ? { onlyMoot } : {}) }
     );
     return data.data;
   },

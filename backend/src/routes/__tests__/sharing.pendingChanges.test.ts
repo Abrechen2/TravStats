@@ -324,4 +324,36 @@ describe("sharing — changes held for confirmation", () => {
       .expect(404);
     expect((await bensFlight()).gate).toBeNull();
   });
+
+  it("closing moot changes re-checks under the lock: a real change that arrived after the load survives", async () => {
+    // Both copies hold an event point first (applied at once), then Anna nudges it by ~5 m.
+    process.env.SHARE_CHANGES_DEFAULT_MODE = "auto";
+    await put(anna, pair.full.flight.id, { eventLat: 38.9, eventLon: -77.04 });
+    delete process.env.SHARE_CHANGES_DEFAULT_MODE;
+    await prisma.sharePendingItem.deleteMany({ where: { userId: ben.id } });
+    await put(anna, pair.full.flight.id, { eventLat: 38.90005, eventLon: -77.04 });
+    const [loaded] = await pending(ben);
+    const moot = loaded.changes.filter((c) => (c as { moot?: boolean }).moot);
+    expect(moot.length).toBeGreaterThan(0);
+    expect(loaded.changes).toHaveLength(moot.length);
+    // After the person's list was read, a visible change arrives.
+    await put(anna, pair.full.flight.id, { gate: "Z9" });
+    const res = await request(app)
+      .post(`/api/v1/sharing/pending/${loaded.id}/reject-all`)
+      .set("Cookie", ben.cookie)
+      .send({ changeIds: moot.map((c) => c.id), onlyMoot: true })
+      .expect(200);
+    expect(res.body.data.decided).toBe(moot.length);
+    const [after] = await pending(ben);
+    expect(after.changes.map((c) => c.field)).toEqual(["gate"]);
+    // Naming the gate too does not get it refused: it is not moot.
+    const gate = after.changes[0];
+    await request(app)
+      .post(`/api/v1/sharing/pending/${after.id}/reject-all`)
+      .set("Cookie", ben.cookie)
+      .send({ changeIds: [gate.id], onlyMoot: true })
+      .expect(200);
+    expect((await pending(ben))[0].changes.map((c) => c.field)).toEqual(["gate"]);
+    expect((await bensFlight()).gate).toBeNull();
+  });
 });
