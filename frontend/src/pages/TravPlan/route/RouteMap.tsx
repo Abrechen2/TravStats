@@ -45,6 +45,25 @@ export function markerGroups(stations: PlanStation[]): MarkerGroup[] {
   }, []);
 }
 
+/**
+ * Which stay a marker drags. One marker can stand for several stays at one place (a start that is
+ * also the way home, a place visited twice): the looked-at one when it may move, else the first
+ * that may, else none.
+ */
+export function dragTarget(
+  stations: PlanStation[],
+  numbers: number[],
+  selectedId: string | null,
+  movable?: (station: PlanStation) => boolean
+): PlanStation | null {
+  const members = numbers.map((n) => stations[n - 1]).filter(Boolean);
+  return (
+    members.find((m) => m.id === selectedId && movable?.(m)) ??
+    members.find((m) => movable?.(m)) ??
+    null
+  );
+}
+
 /** The route as the plan holds it: stations in order, joined by the chords the stages describe. */
 export default function RouteMap({
   stations,
@@ -143,6 +162,7 @@ export default function RouteMap({
           </Source>
         )}
         {markerGroups(stations).map(({ station: s, numbers }) => {
+          const mover = dragTarget(stations, numbers, selectedId, movable);
           const selected =
             selectedId !== null &&
             stations.some((x, i) => x.id === selectedId && numbers.includes(i + 1));
@@ -152,7 +172,7 @@ export default function RouteMap({
               longitude={s.place.lon}
               latitude={s.place.lat}
               anchor="center"
-              draggable={!!onMove && !!movable?.(s)}
+              draggable={!!onMove && !!mover}
               onDragStart={() => {
                 dragged.current = true;
               }}
@@ -162,7 +182,7 @@ export default function RouteMap({
                   dragged.current = false;
                 });
                 setDropCount((n) => n + 1);
-                onMove?.(s.id, { lat: e.lngLat.lat, lon: e.lngLat.lng });
+                if (mover) onMove?.(mover.id, { lat: e.lngLat.lat, lon: e.lngLat.lng });
               }}
             >
               <Button

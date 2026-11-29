@@ -197,27 +197,76 @@ describe("travel-plan request lifecycle", () => {
   });
 });
 describe("a step of several writes", () => {
-  it("takes back what it wrote when a later write fails, and keeps its ids quiet", async () => {
+  const a = { type: "remove", collection: "items", id: "a" } as const,
+    b = { type: "remove", collection: "items", id: "b" } as const,
+    undoB = { type: "remove", collection: "items", id: "ub" } as const,
+    undoA = { type: "remove", collection: "items", id: "ua" } as const;
+  const unknownOp = Object.assign(new Error("400"), {
+    response: { status: 400, data: { error: { code: "VALIDATION_ERROR" } } },
+  });
+  const start = async () => {
     const plan = planFixture();
     mocks.get.mockResolvedValue(plan);
+    const hook = renderHook(() => usePlan("trip-one"));
+    await waitFor(() => expect(hook.result.current.plan).toEqual(plan));
+    return hook.result;
+  };
+
+  it("sends the step as one batch where the server knows it, undone by the server", async () => {
+    mocks.write.mockResolvedValueOnce({ ...planFixture("trip-one", 2), lastMutationId: "m-batch" });
+    const result = await start();
+    let out: unknown;
+    await act(async () => {
+      out = await result.current.runSteps([a, b], [undoB, undoA]);
+    });
+    expect(out).toEqual({ ok: true, mutationId: "m-batch" });
+    expect(mocks.write.mock.calls.map((c) => c[1])).toEqual([
+      { type: "batch", operations: [a, b] },
+    ]);
+    expect(result.current.error).toBe("");
+  });
+
+  it("writes one by one on an older server, and takes back what it wrote when a write fails", async () => {
     const one = { ...planFixture("trip-one", 2), lastMutationId: "m-one" };
     const back = { ...planFixture("trip-one", 3), lastMutationId: "m-back" };
     mocks.write
+      .mockRejectedValueOnce(unknownOp)
       .mockResolvedValueOnce(one)
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValueOnce(back);
-    const { result } = renderHook(() => usePlan("trip-one"));
-    await waitFor(() => expect(result.current.plan).toEqual(plan));
-    const a = { type: "remove", collection: "items", id: "a" } as const,
-      b = { type: "remove", collection: "items", id: "b" } as const,
-      undoB = { type: "remove", collection: "items", id: "ub" } as const,
-      undoA = { type: "remove", collection: "items", id: "ua" } as const;
-    let ok = true;
+    const result = await start();
+    let out: unknown;
     await act(async () => {
-      ok = await result.current.runSteps([a, b], [undoB, undoA]);
+      out = await result.current.runSteps([a, b], [undoB, undoA]);
     });
-    expect(ok).toBe(false);
-    expect(mocks.write.mock.calls.map((c) => c[1])).toEqual([a, b, undoA]);
+    expect(out).toEqual({ ok: false });
+    expect(mocks.write.mock.calls.map((c) => c[1])).toEqual([
+      { type: "batch", operations: [a, b] },
+      a,
+      b,
+      undoA,
+    ]);
     expect([...result.current.quiet.current]).toEqual(["m-one", "m-back"]);
+    // Once refused, the batch is not tried again on this plan.
+    mocks.write.mockResolvedValue(one);
+    await act(async () => {
+      await result.current.runSteps([a, b], []);
+    });
+    expect(mocks.write.mock.calls.slice(4).map((c) => c[1])).toEqual([a, b]);
+  });
+
+  it("does not fall back when the server refuses the batch itself", async () => {
+    mocks.write.mockRejectedValueOnce(
+      Object.assign(new Error("400"), {
+        response: { status: 400, data: { error: { code: "PLAN_BATCH_OPERATION_NOT_ALLOWED" } } },
+      })
+    );
+    const result = await start();
+    let out: unknown;
+    await act(async () => {
+      out = await result.current.runSteps([a, b], []);
+    });
+    expect(out).toEqual({ ok: false });
+    expect(mocks.write).toHaveBeenCalledTimes(1);
   });
 });

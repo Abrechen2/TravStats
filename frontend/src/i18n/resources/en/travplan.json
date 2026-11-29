@@ -178,7 +178,8 @@
     "REMOTE_PLAN_NOT_FOUND": "You do not have this plan (any more).",
     "REMOTE_PLAN_RATE_LIMITED": "Too many requests in a short time. Please wait a moment.",
     "REMOTE_PLAN_ROUTE_REFUSED": "That is not possible on a plan on another server.",
-    "SHARE_REMOTE_DISABLED": "Sharing across servers is switched off on this server."
+    "SHARE_REMOTE_DISABLED": "Sharing across servers is switched off on this server.",
+    "PLAN_BATCH_OPERATION_NOT_ALLOWED": "These changes cannot be saved as one step."
   },
   "enabled": "Enable TravPlan on this server",
   "config": "TravPlan settings",
@@ -837,7 +838,8 @@
       "nothing": "There is no named place here.",
       "pick": "Which place?",
       "allPlanned": "Every night is already planned."
-    }
+    },
+    "nightAdded": "Night in {{place}} added"
   },
   "backToDays": "← Back to the days",
   "dropBooking": "Add a booking",

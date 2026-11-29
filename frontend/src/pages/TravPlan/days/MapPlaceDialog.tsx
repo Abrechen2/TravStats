@@ -3,7 +3,8 @@ import { Button, Dialog, EmptyState, Field, Input } from "../../../components/ui
 import { useTranslation } from "../../../hooks/useTranslation";
 import type { PlanPlace } from "../../../lib/api/travplan";
 import { logger } from "../../../lib/logger";
-import { entryRecord, type PlanCtx } from "../planContext";
+import { entryRecord, writeAll, type PlanCtx } from "../planContext";
+import { clampNights } from "./AddNightDialog";
 import { planDay } from "../format";
 import { PlanActions, PlanNotice } from "../planLayout";
 import { addNightOps } from "../route/addNight";
@@ -77,21 +78,11 @@ export function MapPlaceDialog({
       return;
     }
     if (action.kind === "night") {
-      const kind = firstNightKind(effectiveTripType(ctx.state));
-      for (const op of addNightOps(
-        ctx.state,
-        ctx.plan.schedule,
-        action.day,
-        place,
-        nights,
-        kind,
-        lastDay
-      ))
-        if (!(await ctx.mutate(op))) {
-          setWriting(false);
-          return;
-        }
-      onClose();
+      const kind = firstNightKind(effectiveTripType(ctx.state)),
+        ops = addNightOps(ctx.state, ctx.plan.schedule, action.day, place, nights, kind, lastDay);
+      const ok = await writeAll(ctx, ops, t("days.nightAdded", { place: place.name }));
+      setWriting(false);
+      if (ok) onClose();
     }
   }
 
@@ -110,7 +101,7 @@ export function MapPlaceDialog({
               min={1}
               max={MAX_STATION_NIGHTS}
               value={nights}
-              onChange={(e) => setNights(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+              onChange={(e) => setNights(clampNights(e.target.value))}
             />
           </Field>
         )}

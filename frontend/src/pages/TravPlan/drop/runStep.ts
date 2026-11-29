@@ -1,8 +1,9 @@
 import type { PlanOperation } from "../../../lib/api/travplan";
 import { toast } from "../../../store/toastStore";
+import type { StepResult } from "../usePlan";
 
 interface Deps {
-  runSteps: (ops: PlanOperation[], undo: PlanOperation[]) => Promise<boolean>;
+  runSteps: (ops: PlanOperation[], undo: PlanOperation[]) => Promise<StepResult>;
   /** The plan's revision right now. */
   revision: () => number | null;
   /** A save in flight: the undo waits. */
@@ -12,14 +13,17 @@ interface Deps {
 }
 
 /**
- * Several writes as one step with one toast. Its undo writes the captured rows back only while the
- * plan is still at the revision the step left it at; after another change those rows are stale and
- * writing them would undo that change too.
+ * Several writes as one step with one toast. When the server took the step as one mutation, its
+ * own undo takes it back (and refuses once it is no longer the latest). Otherwise the captured
+ * inverse is written, but only while the plan is still at the revision the step left it at: after
+ * another change those rows are stale and writing them would undo that change too.
  */
 export function makeRunStep({ runSteps, revision, busy, onStale }: Deps) {
   return async (step: { ops: PlanOperation[]; undo: PlanOperation[] }, label: string) => {
-    if (!(await runSteps(step.ops, step.undo))) return false;
-    if (!step.undo.length) {
+    const result = await runSteps(step.ops, step.undo);
+    if (!result.ok) return false;
+    const server = result.mutationId;
+    if (!server && !step.undo.length) {
       toast.success(label);
       return true;
     }
@@ -32,7 +36,7 @@ export function makeRunStep({ runSteps, revision, busy, onStale }: Deps) {
           onStale();
           return;
         }
-        void runSteps(step.undo, []);
+        void runSteps(server ? [{ type: "undo", mutationId: server }] : step.undo, []);
       },
     });
     return true;

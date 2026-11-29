@@ -73,4 +73,34 @@ describe("MapPlaceDialog", () => {
     expect(await screen.findByText("days.map.degraded")).toBeInTheDocument();
     expect(mutate).not.toHaveBeenCalled();
   });
+
+  it("writes a new night as one step where the page offers steps", async () => {
+    mocks.nearby.mockResolvedValue({ degraded: false, places: [bergen] });
+    const runStep = vi.fn().mockResolvedValue(true),
+      mutate = vi.fn(),
+      onClose = vi.fn();
+    const ctx = { plan, state: plan.state, busy: false, mutate, runStep } as unknown as PlanCtx;
+    render(
+      <MapPlaceDialog
+        ctx={ctx}
+        action={{ kind: "night", day: "2026-05-07", at: { lat: 60, lon: 5 } }}
+        lastDay="2026-05-10"
+        onClose={onClose}
+      />
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Bergen · NO" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(runStep).toHaveBeenCalledTimes(1);
+    expect(runStep.mock.calls[0][0].ops.length).toBeGreaterThan(1);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+});
+
+describe("clampNights", () => {
+  it("keeps the nights between one and the most a place can have", async () => {
+    const { clampNights } = await import("../AddNightDialog");
+    expect([clampNights("0"), clampNights("3"), clampNights("999"), clampNights("x")]).toEqual([
+      1, 3, 60, 1,
+    ]);
+  });
 });

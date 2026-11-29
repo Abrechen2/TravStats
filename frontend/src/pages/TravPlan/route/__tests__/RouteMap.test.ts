@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { markerGroups } from "../RouteMap";
-import { place } from "./routeFixture";
+import { dragTarget, markerGroups } from "../RouteMap";
+import { place, routeState } from "./routeFixture";
 import { newStation } from "../routeModel";
 
 describe("markerGroups", () => {
@@ -17,5 +17,20 @@ describe("markerGroups", () => {
       ["Palermo", [2, 4]],
       ["Cefalù", [3]],
     ]);
+  });
+});
+
+describe("dragTarget", () => {
+  const stations = routeState().stations;
+  const notFirst = (s: { id: string }) => s.id !== "a";
+  it("drags the first stay of a marker that may move", () => {
+    expect(dragTarget(stations, [1, 2], null, notFirst)?.id).toBe("b");
+  });
+  it("prefers the stay being looked at", () => {
+    expect(dragTarget(stations, [2, 3], "c", notFirst)?.id).toBe("c");
+  });
+  it("drags nothing when no stay of the marker may move", () => {
+    expect(dragTarget(stations, [1], null, notFirst)).toBeNull();
+    expect(dragTarget(stations, [2], null, undefined)).toBeNull();
   });
 });
