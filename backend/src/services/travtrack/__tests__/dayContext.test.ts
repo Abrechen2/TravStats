@@ -49,6 +49,7 @@ describe("TravTrack — a day's labels from TravStats", () => {
     await prisma.lodgingStay.deleteMany({ where: { userId } });
     await prisma.lodging.deleteMany({ where: { userId } });
     await prisma.placeVisit.deleteMany({ where: { userId } });
+    await prisma.placeList.deleteMany({ where: { userId } });
     await prisma.place.deleteMany({ where: { userId } });
     await prisma.dawarichStay.deleteMany({ where: { userId } });
     await prisma.locationSuggestion.deleteMany({ where: { userId } });
@@ -137,6 +138,18 @@ describe("TravTrack — a day's labels from TravStats", () => {
     expect(ofKind(list, "bus")).toEqual([]);
     // Time order.
     expect(list.map((c) => c.fromMs)).toEqual([...list.map((c) => c.fromMs)].sort((a, b) => a - b));
+  });
+
+  it("a place visit carries its category and the icon of a smart list holding the place, for the map symbol", async () => {
+    const { place } = await cafe();
+    await prisma.place.update({ where: { id: place.id }, data: { category: "restaurant" } });
+    const list = await prisma.placeList.create({ data: { userId, name: "McDonald", icon: "🍔" } });
+    await prisma.placeListEntry.create({ data: { listId: list.id, placeId: place.id } });
+    const [visit] = ofKind(await context(), "poi");
+    expect(visit.symbol).toEqual({ category: "restaurant", listIcon: "🍔" });
+    await prisma.placeList.delete({ where: { id: list.id } });
+    const [plain] = ofKind(await context(), "poi");
+    expect(plain.symbol).toEqual({ category: "restaurant", listIcon: null });
   });
 
   it("an open stay suggestion appears with its inbox link and goes once answered", async () => {

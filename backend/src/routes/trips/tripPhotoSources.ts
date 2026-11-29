@@ -259,7 +259,14 @@ router.get(
         return;
       }
       if (!assets.some((a) => a.id === assetId.data)) throw new AppError("notFound", 404);
-      await streamAsset(res, createPhotoSource(kind, conn), assetId.data, size.data, etag);
+      await streamAsset(
+        res,
+        createPhotoSource(kind, conn),
+        assetId.data,
+        size.data,
+        etag,
+        req.headers.range
+      );
     } catch (error) {
       if (error instanceof ImmichError) {
         logger.warn({ message: "period_proxy_upstream_failure", context: { kind: error.kind } });

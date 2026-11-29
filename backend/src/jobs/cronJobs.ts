@@ -226,6 +226,14 @@ export const CRON_JOBS: CronJob[] = [
     stop: async () =>
       (await import("./travTrackProjectionScheduler")).stopTravTrackProjectionScheduler(),
   },
+  // TravTrack stop and visit suggestions, nightly 03:50 in the heavy slot (catch-up).
+  {
+    name: "travtrack_visits_nightly",
+    start: async () =>
+      (await import("./travTrackVisitsNightlyScheduler")).startTravTrackVisitsNightlyScheduler(),
+    stop: async () =>
+      (await import("./travTrackVisitsNightlyScheduler")).stopTravTrackVisitsNightlyScheduler(),
+  },
   // TravTrack trip questions, nightly 04:25 (TravTrack plan L4).
   {
     name: "travtrack_trips",

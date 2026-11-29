@@ -327,7 +327,8 @@
       "undo": "Offer refused photos again",
       "undone": "Refused photos are suggested again.",
       "undoFailed": "The place could not be put back.",
-      "choose": "Choose photos"
+      "choose": "Choose photos",
+      "video": "Video"
     },
     "auto": {
       "label": "linked automatically ({{source}})",

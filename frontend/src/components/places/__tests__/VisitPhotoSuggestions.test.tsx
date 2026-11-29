@@ -77,6 +77,33 @@ describe("VisitPhotoSuggestions", () => {
     expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(1);
   });
 
+  it("enlarging one tile steps through every suggestion, and a video plays with a play badge on its tile", async () => {
+    const base = "/api/v1/places/visits/visit-1/photo-suggestions/library";
+    getVisitPhotoSuggestions.mockResolvedValue({
+      day: "2024-05-01",
+      suggestions: [
+        { ...LIBRARY, url: `${base}/as-1/file`, mediaType: "image" },
+        {
+          ...LIBRARY,
+          id: "vid-1",
+          url: `${base}/vid-1/file?provider=photoprism`,
+          provider: "photoprism",
+          mediaType: "video",
+        },
+      ],
+      library: "ok",
+    });
+    render(<VisitPhotoSuggestions visitId="visit-1" onLinked={vi.fn()} />);
+    await menuItem("places:photos.suggest.open");
+    expect(await screen.findByRole("img", { name: "places:photos.suggest.video" })).toBeTruthy();
+    const enlarge = screen.getAllByRole("button", { name: "common:photoViewer.enlarge" });
+    await userEvent.click(enlarge[0]);
+    expect(await screen.findByTestId("lightbox-image")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "common:photoViewer.next" }));
+    const video = await screen.findByTestId("lightbox-video");
+    expect(video.getAttribute("src")).toBe(`${base}/vid-1/file?provider=photoprism&size=original`);
+  });
+
   it("links a PhotoPrism pick under its own source, apart from an Immich pick with the same id", async () => {
     getVisitPhotoSuggestions.mockResolvedValue({
       day: "2024-05-01",

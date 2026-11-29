@@ -1,11 +1,11 @@
 import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
-import { GeoJsonLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { GeoJsonLayer, IconLayer, PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type { Feature, Geometry } from "geojson";
 import { HeatmapLayer } from "@deck.gl/aggregation-layers";
 import type { Layer, PickingInfo } from "@deck.gl/core";
 import { token } from "../../../components/ui/tokens";
 import { tokenRgb, type Rgb } from "./trackTokenRgb";
-import type { TrackPoint, TravTrackDayEntry } from "../../../lib/api/travtrack";
+import type { TrackPoint, TravTrackDay, TravTrackDayEntry } from "../../../lib/api/travtrack";
 import type { TravTrackPointDetail } from "../../../lib/api/travtrackLegs";
 import type { TravTrackPhoto } from "../../../lib/api/travtrackViews";
 import { contextLabel } from "../trackContextLabel";
@@ -13,6 +13,7 @@ import type { SpeedStop } from "./trackSpeedScale";
 import { lonLat, speedColor, speedPieces, type LonLat, type SpeedPiece } from "./trackGeometry";
 import type { RouteColorMode, TrackLayer } from "./trackMapPrefs";
 import type { ModeColorKey } from "../../../lib/trackModeColor";
+import { dayEnds, symbolIcon, symbolOfEntry, type SymbolOf } from "./trackMapSymbols";
 
 /**
  * The deck.gl layers of the Track map (TravTrack plan T5.2), built from the
@@ -31,7 +32,7 @@ export const TRACK_RGB_CSS = `rgb(${TRACK_RGB.join(", ")})`;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-export type AnchorGroup = "visits" | "entries";
+export type AnchorGroup = "visits" | "entries" | "ends";
 
 export interface MapAnchor {
   lat: number;
@@ -41,6 +42,8 @@ export interface MapAnchor {
   group: AnchorGroup;
   /** A question or a bare stretch: drawn hollow, not as a record. */
   open: boolean;
+  /** A known kind's symbol (`trackMapSymbols.ts`); absent, the plain dot. */
+  of?: SymbolOf;
 }
 
 const VISIT_KINDS = new Set(["home", "lodging", "poi"]);
@@ -64,10 +67,29 @@ export function mapAnchors(context: readonly TravTrackDayEntry[], t: Translate):
             text: contextLabel(entry, t),
             group: anchorGroup(entry),
             open: entry.kind === "suggestion" || entry.kind === "movement",
+            ...(symbolOfEntry(entry) ? { of: symbolOfEntry(entry)! } : {}),
           },
         ]
       : []
   );
+}
+
+/** A day's labels plus its start and finish flag on the first and the last drawn fix. */
+export function dayAnchors(day: Pick<TravTrackDay, "context" | "segments">, t: Translate) {
+  const ends = dayEnds(day.segments);
+  const flag = (p: TrackPoint, symbol: "start" | "finish"): MapAnchor => ({
+    lat: p[1],
+    lon: p[2],
+    kind: symbol,
+    text: t(`track:map.symbols.${symbol}`),
+    group: "ends",
+    open: false,
+    of: { symbol },
+  });
+  return [
+    ...mapAnchors(day.context, t),
+    ...(ends ? [flag(ends.start, "start"), flag(ends.finish, "finish")] : []),
+  ];
 }
 
 /** A fix as the points layer and the inspector know it. */
@@ -196,9 +218,6 @@ const HIGHLIGHT_RGB: [number, number, number] = [244, 236, 224];
 /** A road-matched stretch: apart from the track's own colour, so the label has something to point at. */
 const MATCHED_RGB: [number, number, number] = [96, 196, 140];
 
-/** The photo markers' colour: the Stats accent, apart from the track's own. */
-const PHOTO_RGB: [number, number, number] = [240, 169, 71];
-
 /** A label's words on hover; nothing for lines, points and the heat. */
 export const tooltipOf = (info: PickingInfo): string | null => {
   const object = info.object as Partial<MapAnchor> | undefined;
@@ -229,10 +248,19 @@ const countriesDataOf = byRef((countries: readonly Feature<Geometry>[]) => ({
   features: countries as Feature<Geometry>[],
 }));
 const visitAnchorsOf = byRef((anchors: readonly MapAnchor[]) =>
-  anchors.filter((a) => a.group === "visits")
+  anchors.filter((a) => a.group === "visits" && !a.of)
 );
 const entryAnchorsOf = byRef((anchors: readonly MapAnchor[]) =>
-  anchors.filter((a) => a.group === "entries")
+  anchors.filter((a) => a.group === "entries" && !a.of)
+);
+const visitSymbolsOf = byRef((anchors: readonly MapAnchor[]) =>
+  anchors.filter((a) => a.group === "visits" && a.of)
+);
+const entrySymbolsOf = byRef((anchors: readonly MapAnchor[]) =>
+  anchors.filter((a) => a.group === "entries" && a.of)
+);
+const endSymbolsOf = byRef((anchors: readonly MapAnchor[]) =>
+  anchors.filter((a) => a.group === "ends")
 );
 
 function routeLayer(input: TrackLayerInput, alpha: number): Layer {
@@ -294,6 +322,20 @@ function anchorLayer(id: string, anchors: readonly MapAnchor[]): Layer {
     getLineColor: [11, 13, 16, 255],
     lineWidthUnits: "pixels",
     getLineWidth: 2,
+    pickable: true,
+  });
+}
+
+/** Known kinds as their symbol (bed, pin, list icon, station, flags), named on hover. */
+function symbolLayer(id: string, anchors: readonly MapAnchor[]): Layer {
+  return new IconLayer<MapAnchor>({
+    id,
+    data: anchors as MapAnchor[],
+    getPosition: (a) => [a.lon, a.lat],
+    getIcon: (a) => symbolIcon(a.of!),
+    getSize: (a) => (a.of?.symbol === "start" || a.of?.symbol === "finish" ? 30 : 26),
+    sizeUnits: "pixels",
+    billboard: true,
     pickable: true,
   });
 }
@@ -568,22 +610,25 @@ export function buildTrackLayers(input: TrackLayerInput): Layer[] {
       })
     );
   }
+  // Symbols over the stops' dots; a layer only where there is something to draw.
+  const symbols = (id: string, anchors: readonly MapAnchor[]) =>
+    anchors.length > 0 ? [symbolLayer(id, anchors)] : [];
+  if (on.visits) out.push(...symbols("track-visit-symbols", visitSymbolsOf(input.anchors)));
   if (on.entries) {
     out.push(anchorLayer("track-entries", entryAnchorsOf(input.anchors)));
+    out.push(...symbols("track-entry-symbols", entrySymbolsOf(input.anchors)));
   }
+  if (on.routes) out.push(...symbols("track-ends", endSymbolsOf(input.anchors)));
   if (on.photos && input.photos.length > 0) {
     out.push(
-      new ScatterplotLayer<TravTrackPhoto>({
+      new IconLayer<TravTrackPhoto>({
         id: "track-photos",
         data: input.photos as TravTrackPhoto[],
         getPosition: (p) => [p.lon, p.lat],
-        getRadius: 7,
-        radiusUnits: "pixels",
-        stroked: true,
-        getFillColor: [...PHOTO_RGB, 255],
-        getLineColor: [255, 255, 255, 255],
-        lineWidthUnits: "pixels",
-        getLineWidth: 2,
+        getIcon: () => symbolIcon({ symbol: "photo" }),
+        getSize: 24,
+        sizeUnits: "pixels",
+        billboard: true,
         pickable: true,
         onClick: (info: PickingInfo<TravTrackPhoto>) => {
           if (info.object) input.onPhoto(info.object);

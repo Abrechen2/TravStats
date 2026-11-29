@@ -25,6 +25,9 @@ const suggestion = z.object({
   url: z.string().describe("Where the thumbnail is served — ownership-checked"),
   takenAt: z.string().nullable(),
   distanceM: z.number().int().describe("Metres from the place"),
+  mediaType: z
+    .enum(["image", "video"])
+    .describe("A video's url is its thumbnail; `size=original` streams the playable file"),
 });
 
 registry.registerPath({

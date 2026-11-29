@@ -26,7 +26,11 @@ export type Described = {
   pin: Pin | null;
   /** The record's real span, when its entry window is only a bound of it (a flight). */
   span?: Span;
+  /** What the map draws for a place visit: its category, and the icon of a list holding it. */
+  symbol?: MapSymbol;
 };
+
+export type MapSymbol = { category: string; listIcon: string | null };
 
 export type Describer = (userId: string, ids: readonly string[]) => Promise<Map<string, Described>>;
 
@@ -225,12 +229,34 @@ const describePlaceVisits: Describer = async (userId, ids) =>
   byId(
     await prisma.placeVisit.findMany({
       where: { userId, id: { in: [...ids] } },
-      select: { id: true, place: { select: { id: true, name: true, lat: true, lon: true } } },
+      select: {
+        id: true,
+        place: {
+          select: {
+            id: true,
+            name: true,
+            lat: true,
+            lon: true,
+            category: true,
+            // A smart list's chosen icon (the McDonald's glyph) marks its places on the track map.
+            listEntries: {
+              where: { list: { icon: { not: null } } },
+              select: { list: { select: { icon: true } } },
+              orderBy: { list: { sortIdx: "asc" } },
+              take: 1,
+            },
+          },
+        },
+      },
     }),
     (v) => ({
       label: v.place.name,
       href: `/places/${v.place.id}`,
       pin: pinOf(v.place.lat, v.place.lon),
+      symbol: {
+        category: v.place.category,
+        listIcon: v.place.listEntries[0]?.list.icon?.trim() || null,
+      },
     })
   );
 

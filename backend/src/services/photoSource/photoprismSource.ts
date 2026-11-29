@@ -18,6 +18,7 @@
  * Tokens are fetched server-side, cached briefly and refreshed once after a
  * 403. They never reach the browser: the asset proxy is the only path.
  */
+import { rangeStatusOk, upstreamRangeOf } from "../immich/byteRange";
 import axios, { type AxiosRequestConfig } from "axios";
 import { createHash } from "node:crypto";
 import type { ClientRequest } from "http";
@@ -289,7 +290,11 @@ export function createPhotoprismPhotoSource(
   }
 
   /** A stream from `build(tokens)`; one refresh of the tokens after a 403. */
-  async function stream(context: string, build: (t: Tokens) => string): Promise<PhotoSourceStream> {
+  async function stream(
+    context: string,
+    build: (t: Tokens) => string,
+    range?: string
+  ): Promise<PhotoSourceStream> {
     let refreshed = false;
     let current = await tokens();
     for (;;) {
@@ -298,6 +303,8 @@ export function createPhotoprismPhotoSource(
         response = await axios.get(url(build(current)), {
           timeout: STREAM_TIMEOUT_MS,
           responseType: "stream",
+          ...(range ? { headers: { Range: range } } : {}),
+          validateStatus: rangeStatusOk(range),
           ...transport,
         });
       } catch (error) {
@@ -316,6 +323,13 @@ export function createPhotoprismPhotoSource(
       }
 
       const body = response.data as NodeJS.ReadableStream & { destroy?: () => void };
+      const rangeAnswer = range
+        ? upstreamRangeOf(response.status, response.headers["content-range"])
+        : undefined;
+      if (rangeAnswer?.kind === "unsatisfiable") {
+        body.destroy?.();
+        return { stream: body, contentType: "", contentLength: null, range: rangeAnswer };
+      }
       const contentType = str(response.headers["content-type"]);
       if (!STREAMABLE.test(contentType) || ACTIVE_IMAGE.test(contentType)) {
         body.destroy?.();
@@ -336,6 +350,7 @@ export function createPhotoprismPhotoSource(
         stream: body,
         contentType,
         contentLength: Number.isFinite(length) ? length : null,
+        ...(rangeAnswer ? { range: rangeAnswer } : {}),
       };
     }
   }
@@ -533,7 +548,11 @@ export function createPhotoprismPhotoSource(
         (t) => `/t/${requireHash(assetId)}/${encodeURIComponent(t.preview)}/${THUMB_SIZE[size]}`
       ),
 
-    streamOriginal: (assetId) =>
-      stream("original", (t) => `/dl/${requireHash(assetId)}?t=${encodeURIComponent(t.download)}`),
+    streamOriginal: (assetId, range) =>
+      stream(
+        "original",
+        (t) => `/dl/${requireHash(assetId)}?t=${encodeURIComponent(t.download)}`,
+        range
+      ),
   };
 }

@@ -115,6 +115,13 @@ const day = z.object({
           .describe(
             "On `stationary`: no points were recorded; presence inferred from standing still"
           ),
+        symbol: z
+          .object({ category: z.string(), listIcon: z.string().nullable() })
+          .optional()
+          .describe(
+            "On a place visit (`poi`): the place's category and the icon of a list holding it, " +
+              "which the track map draws as the visit's marker"
+          ),
       })
     )
     .describe(

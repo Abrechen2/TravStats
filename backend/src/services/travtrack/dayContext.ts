@@ -13,7 +13,7 @@ import { parseJourneyEvidence } from "../locationEvidence/journeys/evidence";
 import { TRIP_RECORDING_TRIP_SELECT, tripSpanInstants } from "../tripRecording/bounds";
 import type { StoredPoint } from "../tripRecording/segments";
 import { distanceM, inPrivacyZone } from "./classify";
-import { DAY_LABEL_DESCRIBERS, type Described, type Pin } from "./dayContextLabels";
+import { DAY_LABEL_DESCRIBERS, type Described, type MapSymbol, type Pin } from "./dayContextLabels";
 import { unlabelledStretches } from "./dayMovement";
 import type { Stop } from "./legs";
 import { foldContextFor, HOME_ID } from "./places/places";
@@ -57,6 +57,8 @@ export type DayContextEntry = Span & {
   suggestion?: "stay" | "journey";
   /** A stretch with no points, inferred from standing at a known place (`silence/`); never recorded. */
   inferred?: true;
+  /** A place visit's map symbol: category and the icon of a list holding the place. */
+  symbol?: MapSymbol;
 };
 
 /**
@@ -122,6 +124,7 @@ async function logbookContext(
       href: record.href,
       anchor: anchorOf(record.pin, span, read),
       unlabelled: false,
+      ...(record.symbol ? { symbol: record.symbol } : {}),
       ...span,
     };
     // A describer that can state the real span says so; for a flight, none means the window is a bound.

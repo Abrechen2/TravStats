@@ -144,6 +144,25 @@ describe("place-visit photo suggestions", () => {
     expect(range.takenBefore.toISOString()).toBe("2024-05-01T21:59:59.999Z");
   });
 
+  it("offers a video of the day as a video, so the strip shows a play badge and the viewer plays it", async () => {
+    const VIDEO = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    searchAssetsByDate.mockResolvedValue({
+      assets: [
+        libraryAsset(NEAR_ASSET, 41.9011, 12.4835),
+        { ...libraryAsset(VIDEO, 41.9011, 12.4835), type: "VIDEO", mimeType: "video/mp4" },
+      ],
+      truncated: false,
+    });
+    const res = await request(app)
+      .get(`/api/v1/places/visits/${visitId}/photo-suggestions`)
+      .set("Cookie", cookie);
+    const library = res.body.data.suggestions.filter((s: { kind: string }) => s.kind === "library");
+    expect(library.map((s: { id: string; mediaType: string }) => [s.id, s.mediaType])).toEqual([
+      [NEAR_ASSET, "image"],
+      [VIDEO, "video"],
+    ]);
+  });
+
   it("reads a Companion visit's day on the place's clock, not the legacy column's UTC date", async () => {
     // 00:30 on 2 May in Rome, written by the Companion as a real instant: the
     // mixed legacy column's UTC date says 1 May (ADR 0002, Q4).
@@ -189,6 +208,48 @@ describe("place-visit photo suggestions", () => {
       .set("Cookie", strangerCookie);
     expect(stranger.status).toBe(404);
     expect(fetchAssetStream).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a Range request with 206 and exactly those bytes, and an unsatisfiable one with 416 (iPad Safari video)", async () => {
+    fetchAssetStream.mockImplementation(async () => ({
+      stream: Readable.from([Buffer.from("immi"), Buffer.from("ch-bytes")]),
+      contentType: "video/mp4",
+      contentLength: 12,
+    }));
+    const base = `/api/v1/places/visits/${visitId}/photo-suggestions/library`;
+    await request(app)
+      .get(`/api/v1/places/visits/${visitId}/photo-suggestions`)
+      .set("Cookie", cookie);
+    const part = await request(app)
+      .get(`${base}/${NEAR_ASSET}/file?size=original`)
+      .set("Cookie", cookie)
+      .set("Range", "bytes=2-5")
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(part.status).toBe(206);
+    expect(part.headers["content-range"]).toBe("bytes 2-5/12");
+    expect(part.headers["accept-ranges"]).toBe("bytes");
+    expect(part.headers["content-length"]).toBe("4");
+    expect(part.headers["cache-control"]).toMatch(/^private/);
+    expect((part.body as Buffer).toString()).toBe("mich");
+
+    const beyond = await request(app)
+      .get(`${base}/${NEAR_ASSET}/file?size=original`)
+      .set("Cookie", cookie)
+      .set("Range", "bytes=50-");
+    expect(beyond.status).toBe(416);
+    expect(beyond.headers["content-range"]).toBe("bytes */12");
+
+    // The grant still decides first: a stranger's Range request is a 404 like any other.
+    const stranger = await request(app)
+      .get(`${base}/${NEAR_ASSET}/file?size=original`)
+      .set("Cookie", strangerCookie)
+      .set("Range", "bytes=0-1");
+    expect(stranger.status).toBe(404);
   });
 
   it("proves a thumbnail only against a listing already made, never by searching", async () => {

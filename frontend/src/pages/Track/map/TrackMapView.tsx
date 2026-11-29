@@ -50,7 +50,7 @@ import {
 import {
   LEG_PICK_WIDTH,
   LEG_PICK_WIDTH_COARSE,
-  mapAnchors,
+  dayAnchors,
   rangeLinesOf,
   type MapLegLine,
   type MapPoint,
@@ -265,7 +265,7 @@ export default function TrackMapView(): JSX.Element {
     () => filterByAccuracy(points, prefs.maxAccuracyM),
     [points, prefs.maxAccuracyM]
   );
-  const anchors = useMemo(() => loaded.flatMap((r) => mapAnchors(r.day.context, t)), [loaded, t]);
+  const anchors = useMemo(() => loaded.flatMap((r) => dayAnchors(r.day, t)), [loaded, t]);
   const totals = useMemo(
     () =>
       totalsFromAggregates(
