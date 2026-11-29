@@ -1,4 +1,5 @@
 import type { JSX } from "react";
+import TrackSymbolLegend from "./TrackSymbolLegend";
 import { Slider, Toggle } from "../../../components/map/controlPanelKit";
 import { useCoarsePointer } from "../../../hooks/useCoarsePointer";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -95,6 +96,7 @@ export default function TrackLayersPanel({
             />
           );
         })}
+        <TrackSymbolLegend />
       </fieldset>
 
       <div className="flex flex-col gap-3" style={embedded ? undefined : panelStyle}>

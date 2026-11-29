@@ -39,7 +39,7 @@
         "add-request": "Anfrage"
       },
       "details": "Details",
-      "conflict": "{{name}} hat {{type}} „{{entry}}“ zur selben Zeit anders geändert. Nichts wurde überschrieben – welcher Wert soll gelten?",
+      "conflict": "Du und {{name}} habt beide gleichzeitig {{type}} „{{entry}}“ geändert. Nichts wurde überschrieben. Welche Fassung soll gelten?",
       "takeTheirs": "Den anderen Wert übernehmen",
       "keepMine": "Meinen Wert behalten",
       "mineValue": "Deins: {{value}}",
@@ -56,10 +56,11 @@
       "linked_one": "Mit deiner eigenen Reise verknüpft: {{count}} Eintrag gehört jetzt zusammen, nichts wurde kopiert.",
       "linked_other": "Mit deiner eigenen Reise verknüpft: {{count}} Einträge gehören jetzt zusammen, nichts wurde kopiert.",
       "possibleDuplicate": "Möglicherweise doppelt: „{{entry}}“ steht auch in „{{trip}}“.",
-      "duplicateLink": "Verknüpfen",
-      "duplicateKeep": "Behalten",
+      "duplicateLink": "Zusammenführen",
+      "duplicateKeep": "Beide behalten",
       "duplicateLinked": "Mit deinem Eintrag aus „{{trip}}“ verknüpft.",
-      "duplicateKept": "Beide behalten, auch der in „{{trip}}“."
+      "duplicateKept": "Beide behalten, auch der in „{{trip}}“.",
+      "twinProposal": "{{name}} hat „{{entry}}“ – du hast denselben Eintrag schon in „{{trip}}“. Zusammenführen statt kopieren?"
     },
     "empty": {
       "title": "Nichts Neues",
@@ -71,6 +72,7 @@
       "undone": "Rückgängig gemacht — die anderen sehen es als deine Änderung.",
       "copyDeleted": "Deine Kopie ist gelöscht.",
       "resolved": "Entschieden – die anderen bekommen den Wert als deine Änderung.",
+      "alreadySettled": "Schon erledigt – die Werte stimmen inzwischen überein.",
       "ownKept": "Das war dein eigener Eintrag – er bleibt erhalten und ist nicht mehr verknüpft.",
       "duplicateLinked": "Verknüpft – es bleibt ein Eintrag.",
       "duplicateKept": "Beide Einträge bleiben."
@@ -85,6 +87,47 @@
       "deleteCopyFailed": "Deine Kopie konnte nicht gelöscht werden.",
       "resolveFailed": "Der Konflikt konnte nicht entschieden werden.",
       "duplicateFailed": "Die Antwort zum Doppelten konnte nicht gespeichert werden."
+    },
+    "done": {
+      "title": "Erledigt · {{count}}",
+      "conflictMine": "Konflikt entschieden: deins",
+      "conflictTheirs": "Konflikt entschieden: ihres",
+      "conflictSettled": "Konflikt erledigt",
+      "merged": "Zusammengeführt",
+      "keptBoth": "Beide behalten",
+      "undone": "Rückgängig gemacht",
+      "copyDeleted": "Kopie gelöscht",
+      "linked": "Verknüpft"
+    },
+    "pending": {
+      "title": "Änderungen bestätigen",
+      "head_one": "{{name}} hat {{count}} Änderung an „{{trip}}“.",
+      "head_other": "{{name}} hat {{count}} Änderungen an „{{trip}}“.",
+      "created": "Neu: „{{entry}}“",
+      "deleted": "„{{entry}}“ gelöscht",
+      "movedOut": "„{{entry}}“ aus der Reise genommen",
+      "mine": "Deins: {{value}}",
+      "theirs": "{{name}}: {{value}}",
+      "conflict": "Beide geändert",
+      "downgrade": "Schlechter",
+      "apply": "Übernehmen",
+      "reject": "Ablehnen",
+      "takeTheirs": "Den anderen nehmen",
+      "keepMineValue": "Meinen behalten",
+      "deleteMine": "Meinen löschen",
+      "keepMine": "Behalten",
+      "applyAll": "Alle übernehmen",
+      "applyChosen": "{{count}} übernehmen",
+      "rejectAll": "Alle ablehnen",
+      "applied_one": "{{count}} Änderung übernommen.",
+      "applied_other": "{{count}} Änderungen übernommen.",
+      "rejected_one": "{{count}} Änderung abgelehnt.",
+      "rejected_other": "{{count}} Änderungen abgelehnt.",
+      "decideFailed": "Die Entscheidung konnte nicht gespeichert werden.",
+      "loadFailed": "Änderungen geteilter Reisen konnten nicht geladen werden.",
+      "doneTitle": "Erledigt · {{count}}",
+      "doneLine": "{{applied}} übernommen · {{rejected}} abgelehnt",
+      "doneNothing": "Nur kleine Abweichungen ohne Auswirkung"
     }
   },
   "settings": {
@@ -124,6 +167,12 @@
       "requestFailed": "Die Anfrage konnte nicht gesendet werden.",
       "withdrawFailed": "Die Zustimmung konnte nicht zurückgezogen werden.",
       "linkFailed": "Die Verknüpfung konnte nicht gespeichert werden."
+    },
+    "changesMode": {
+      "confirm": "Erst bestätigen",
+      "auto": "Sofort übernehmen",
+      "loadFailed": "Die Einstellung konnte nicht geladen werden.",
+      "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
     }
   },
   "people": {
@@ -143,7 +192,8 @@
       "consentWithdrawn": "Die Zustimmung zum Teilen mit {{name}} wurde zurückgezogen.",
       "groupConsentMissing": "Nicht alle, die diese Reise teilen, haben dem Teilen mit {{name}} zugestimmt."
     },
-    "leave": "Geteilte Reise verlassen"
+    "leave": "Geteilte Reise verlassen",
+    "resync": "Fehlende Einträge nachholen"
   },
   "menu": {
     "button": "Teilen",
@@ -165,10 +215,17 @@
     "errors": {
       "loadFailed": "Wer diese Reise teilt, konnte nicht geladen werden.",
       "shareFailed": "Die Reise konnte nicht geteilt werden.",
-      "leaveFailed": "Die geteilte Reise konnte nicht verlassen werden."
+      "leaveFailed": "Die geteilte Reise konnte nicht verlassen werden.",
+      "resyncFailed": "Fehlende Einträge konnten nicht nachgeholt werden."
     },
     "bookingTotals": "Buchungssumme",
-    "bookingTotalsHint": "Nur zur Ansicht — gebucht und bezahlt hat die genannte Person; dein eigener Preisanteil bleibt privat."
+    "bookingTotalsHint": "Nur zur Ansicht — gebucht und bezahlt hat die genannte Person; dein eigener Preisanteil bleibt privat.",
+    "resyncDone": "Nachgeholt: {{copied}} hier, {{sent}} gesendet, {{requested}} angefordert. Zum Zusammenführen: {{proposed}}.",
+    "resyncNothing": "Nichts fehlt – beide Seiten haben dieselben Einträge.",
+    "resyncUnreachable": "{{name}} war nicht erreichbar; was dort fehlt, folgt beim nächsten Versuch.",
+    "resyncUnsupported": "Der Server von {{name}} kann fehlende Einträge noch nicht nachholen.",
+    "resyncWithheld_one": "1 Eintrag nicht gesendet: dort nicht vorhanden oder von jemandem, dem nicht zugestimmt wurde.",
+    "resyncWithheld_other": "{{count}} Einträge nicht gesendet: dort nicht vorhanden oder von jemandem, dem nicht zugestimmt wurde."
   },
   "errors": {
     "userNotFound": "Auf diesem Server gibt es kein Konto mit diesem Benutzernamen.",
@@ -191,7 +248,9 @@
     "conflictStale": "Dein Eintrag hat sich seit diesem Konflikt geändert.",
     "conflictStaleFields": "Seit diesem Konflikt geändert: {{fields}}. Prüfe den Eintrag und entscheide neu.",
     "notHomeLocal": "Diese Reise kommt von einem anderen Server. Weitere Personen lädt man dort ein – bitte die Person, mit der du sie teilst, auf der Reiseseite darum.",
-    "tripInOtherGroup": "Diese Reise der anderen Person ist schon mit jemand anderem geteilt."
+    "tripInOtherGroup": "Diese Reise der anderen Person ist schon mit jemand anderem geteilt.",
+    "twinKeyTaken": "Nicht zusammengeführt: ein anderer Eintrag dieser Reise ist schon damit verknüpft.",
+    "pendingNotFound": "Diese Änderung gibt es nicht mehr."
   },
   "shareDialog": {
     "title": "Reise mit {{name}} teilen",
@@ -246,7 +305,9 @@
     "rental": "den Mietwagen",
     "roadtrip": "den Roadtrip",
     "tour": "die Tour",
-    "stop": "den Stopp"
+    "placeVisit": "den Ortsbesuch",
+    "stop": "den Stopp",
+    "document": "das Dokument"
   },
   "values": {
     "yes": "ja",
@@ -416,19 +477,35 @@
     "sourceRef": "Verknüpfter Eintrag",
     "lodgingStayRef": "Verknüpfter Aufenthalt",
     "lodging": {
-      "type": "Haus: Art",
-      "name": "Haus: Name",
-      "address": "Haus: Adresse",
-      "city": "Haus: Ort",
-      "country": "Haus: Land",
-      "isoCountryCode": "Haus: Ländercode",
-      "lat": "Haus: Breite",
-      "lon": "Haus: Länge",
-      "stars": "Haus: Sterne",
-      "website": "Haus: Website",
-      "wikidataId": "Haus: Wikidata",
-      "amenities": "Haus: Ausstattung"
-    }
+      "type": "Hotel: Art",
+      "name": "Hotel: Name",
+      "address": "Hotel: Adresse",
+      "city": "Hotel: Ort",
+      "country": "Hotel: Land",
+      "isoCountryCode": "Hotel: Ländercode",
+      "lat": "Hotel: Lage",
+      "lon": "Hotel: Lage",
+      "stars": "Hotel: Sterne",
+      "website": "Hotel: Website",
+      "wikidataId": "Hotel: Wikidata",
+      "amenities": "Hotel: Ausstattung"
+    },
+    "notes": "Notiz",
+    "place": "Ort",
+    "visitedAt": "Besuchszeit",
+    "visitedAtUtc": "Besuchszeit",
+    "visitedZone": "Zeitzone des Besuchs",
+    "visitedPrecision": "Genauigkeit des Besuchs",
+    "purpose": "Zweck",
+    "purposeKey": "Zweck (Detail)",
+    "originalName": "Name",
+    "format": "Dateityp",
+    "mimetype": "MIME-Typ",
+    "sizeBytes": "Größe",
+    "sha256": "Prüfsumme",
+    "kind": "Dokumentart",
+    "issuedOn": "Datum",
+    "entryRef": "Eintrag"
   },
   "links": {
     "button": "Als Link teilen",
@@ -766,6 +843,14 @@
         "no": "Nein, andere Person",
         "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
         "alreadyLinked": "Mit dieser Person ist schon ein anderer Mitreisender verknüpft."
+      },
+      "linkedWith": "Verknüpft mit {{name}} · {{origin}}",
+      "badge": {
+        "connected": "Verbunden",
+        "paused": "Pausiert",
+        "waiting": "Wartet",
+        "pendingCount_one": "{{count}} offene Änderung",
+        "pendingCount_other": "{{count}} offene Änderungen"
       }
     },
     "offers": {
@@ -788,6 +873,8 @@
         "ferryJourneys_other": "{{count}} Fährfahrten",
         "rentals_one": "{{count}} Mietwagen",
         "rentals_other": "{{count}} Mietwagen",
+        "placeVisits_one": "{{count}} Ortsbesuch",
+        "placeVisits_other": "{{count}} Ortsbesuche",
         "roadtrips_one": "{{count}} Roadtrip",
         "roadtrips_other": "{{count}} Roadtrips",
         "tours_one": "{{count}} Tour",
@@ -994,6 +1081,14 @@
       "share": {
         "label": "Reisen teilen"
       },
+      "places": {
+        "label": "Orte teilen"
+      },
+      "documents": {
+        "label": "Dokumente teilen"
+      },
+      "typesNote": "Ortsbesuche und Dokumente verknüpfter Reisen reisen mit. Aus hält sie in beide Richtungen zurück.",
+      "typesError": "Die Einstellung konnte nicht gespeichert werden.",
       "totals": {
         "label": "Sieht meine Summen"
       },
@@ -1282,6 +1377,56 @@
       "loadFailed": "Die Vorschläge konnten nicht geladen werden.",
       "declineFailed": "Das Ablehnen hat nicht geklappt.",
       "proposeFailed": "Der Vorschlag konnte nicht gesendet werden."
+    }
+  },
+  "plain": {
+    "unknownField": "Angabe",
+    "location": {
+      "base": "Lage",
+      "lodging": "Hotel: Lage",
+      "dep": "Abflug: Lage",
+      "arr": "Ankunft: Lage",
+      "event": "Ereignis: Lage",
+      "pattern": "Muster: Lage"
+    },
+    "dir": {
+      "n": "nördlich",
+      "ne": "nordöstlich",
+      "e": "östlich",
+      "se": "südöstlich",
+      "s": "südlich",
+      "sw": "südwestlich",
+      "w": "westlich",
+      "nw": "nordwestlich"
+    },
+    "locationLine": "liegt {{distance}} {{direction}} von deiner Angabe",
+    "locationFrom": "Die Angabe von {{name}} liegt {{distance}} {{direction}} von deiner Angabe.",
+    "locationApply": "Übernehmen: Die neue Lage liegt {{distance}} {{direction}} von deiner jetzigen Angabe.",
+    "map": "Karte",
+    "applyValue": "Übernehmen: Bei dir steht danach „{{new}}“ statt „{{old}}“.",
+    "applyFromEmpty": "Übernehmen: Bei dir steht danach „{{new}}“ (bisher leer).",
+    "applyToEmpty": "Übernehmen: „{{old}}“ wird bei dir entfernt.",
+    "applyCreate": "Übernehmen: „{{entry}}“ wird bei dir angelegt.",
+    "applyDelete": "Meinen löschen: „{{entry}}“ wird bei dir gelöscht.",
+    "conflictLead": "Du und {{name}} habt beide gleichzeitig „{{entry}}“ geändert. Welche Fassung soll gelten?",
+    "keepMine": "Meine behalten ({{value}})",
+    "takeTheirs": "{{owner}} übernehmen ({{value}})",
+    "keepMineMany": "Meine behalten ({{count}} Angaben)",
+    "takeTheirsMany": "{{owner}} übernehmen ({{count}} Angaben)",
+    "mineValue": "Deins: {{value}}",
+    "theirsValue": "{{name}}: {{value}}",
+    "smallDiffs_one": "{{count}} kleine Abweichung ohne Auswirkung",
+    "smallDiffs_other": "{{count}} kleine Abweichungen ohne Auswirkung"
+  },
+  "sharedDocument": {
+    "label": "Dokument: {{name}} ({{format}}, {{size}})",
+    "errors": {
+      "SHARE_DOCUMENT_TOO_LARGE": "Das Dokument ist zu groß oder hat nicht die angekündigte Größe.",
+      "SHARE_DOCUMENT_TYPE_REFUSED": "Dieser Dateityp wird nicht angenommen.",
+      "SHARE_DOCUMENT_HASH_MISMATCH": "Die Datei stimmt nicht mit der angekündigten überein und wurde verworfen.",
+      "SHARE_DOCUMENT_UNAVAILABLE": "Die Datei ist gerade nicht abrufbar (Dokumente teilen aus oder Server nicht erreichbar).",
+      "SHARE_DOCUMENT_BUDGET": "Zu viele Dokumente auf einmal oder heute – bitte später erneut versuchen.",
+      "SHARE_DOCUMENT_QUOTA": "Dein Speicherplatz reicht nicht für dieses Dokument. Nichts wurde übernommen."
     }
   }
 }

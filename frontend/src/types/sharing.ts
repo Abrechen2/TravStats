@@ -90,6 +90,25 @@ export interface TripSharing {
   bookingTotals: MemberBookingTotal[];
 }
 
+/** "Fehlende Einträge nachholen" (rc.52): what a resync of one linked trip did. */
+export interface ResyncResult {
+  tripId: string;
+  copied: number;
+  proposed: number;
+  /** Not copied on this server: no recorded author, or the author's consent does not reach. */
+  withheld: number;
+  /** Sent to another member here who confirms changes first: waiting as their pending creates. */
+  held: number;
+  remote: {
+    origin: string;
+    displayName: string;
+    status: "ok" | "unsupported" | "notMember" | "unreachable";
+    sent: number;
+    requested: number;
+    withheld: number;
+  }[];
+}
+
 export interface ShareCounts {
   flights: number;
   lodgingStays: number;
@@ -98,6 +117,8 @@ export interface ShareCounts {
   busJourneys: number;
   ferryJourneys: number;
   rentals: number;
+  /** Absent from a server before rc.53 (shared place visits). */
+  placeVisits?: number;
   roadtrips: number;
   tours: number;
   stops: number;
@@ -127,8 +148,10 @@ export type ShareEntityType =
   | "ferry"
   | "rental"
   | "roadtrip"
+  | "placeVisit"
   | "tour"
-  | "stop";
+  | "stop"
+  | "document";
 
 /**
  * One side of a changed fact, already in the API's time shapes (ADR 0002 D3):
@@ -175,7 +198,14 @@ export interface ShareNoticeAfter {
     tripId: string;
     tripName: string;
     resolved?: "linked" | "kept";
+    /**
+     * A resync's twin (rc.52): nothing was copied — the reader holds the same entry on this trip
+     * under another key; "link" pairs the two, "keep" copies the other side's after all.
+     */
+    twin?: boolean;
   };
+  /** `conflict`, answered here: which value; `settled` when the copy already held the other. */
+  resolution?: "mine" | "theirs" | "settled";
   /** `created`, moved: "share" when sharing the trip moved it, absent for a later addition. */
   via?: "share";
   /** `left` across servers: the consent was withdrawn, not just the trip left (F-S4e). */

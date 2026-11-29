@@ -14,6 +14,7 @@
  * an entry is copied only if the home NEVER KNEW it: no copy held, and no record of who brought it
  * in. An entry the home knew and removed is not brought back; nothing held is overwritten.
  */
+import { typeAllowedToRemote } from "../typePrefs";
 import type { DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
@@ -52,9 +53,14 @@ export async function queueEntriesUp(tx: DbTransaction, memberId: string): Promi
     ).map((r) => r.shareKey)
   );
   if (own.size === 0) return 0;
-  const entries = (await wireEntriesOf(tx, remote.userId, trip.id, { assign: false })).filter((e) =>
-    own.has(e.shareKey)
-  );
+  const entries: WireEntry[] = [];
+  for (const e of await wireEntriesOf(tx, remote.userId, trip.id, { assign: false }))
+    if (
+      own.has(e.shareKey) &&
+      // A type switched off for this pairing ("Orte teilen", 2026-11-29) stays here.
+      (await typeAllowedToRemote(tx, e.entity, remote.userId, remote.id))
+    )
+      entries.push(e);
   const fits = entries.filter((e) => wireBytes(e) <= ENTRIES_BYTES);
   if (fits.length < entries.length)
     logger.warn(

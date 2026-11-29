@@ -64,6 +64,8 @@ export const FLIGHT_FACT_FIELDS = [
   "patternLat",
   "patternLon",
   "specialData",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof Flight)[];
 
 export type FlightFactField = (typeof FLIGHT_FACT_FIELDS)[number];

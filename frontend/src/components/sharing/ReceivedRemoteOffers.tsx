@@ -37,6 +37,7 @@ const COUNT_ORDER: readonly (keyof OfferCounts)[] = [
   "busJourneys",
   "ferryJourneys",
   "rentals",
+  "placeVisits",
   "roadtrips",
   "tours",
   "stops",

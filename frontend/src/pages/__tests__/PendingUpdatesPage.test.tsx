@@ -36,6 +36,7 @@ vi.mock("@/lib/api/sharing", () => ({
     listConsents: vi.fn().mockResolvedValue({ incoming: [], outgoing: [] }),
     listCompanions: vi.fn().mockResolvedValue({ companions: [], linkableUsers: [] }),
     listNotices: vi.fn().mockResolvedValue([]),
+    listPending: vi.fn().mockResolvedValue([]),
     inboxCount: vi.fn().mockResolvedValue(0),
   },
 }));
@@ -164,6 +165,9 @@ describe("PendingUpdatesPage — one inbox", () => {
     expect(
       screen.getAllByRole("menuitem", { name: /dataQuality:flag.actions.resolve.label/ })
     ).toHaveLength(1);
+    // The mounted sharing tab (with its held changes) settles too, so nothing lands after the test.
+    const sharing = screen.getByRole("tab", { name: SHARING_TAB });
+    await waitFor(() => expect(within(sharing).getByText("0")).toBeInTheDocument());
   });
 
   it("labels the inbox with no number while it loads, then the measured one", async () => {

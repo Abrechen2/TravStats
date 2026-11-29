@@ -21,6 +21,7 @@ import { now as clockNow } from "../../shared/time/clock";
 import { runUnfiltered } from "../provenance/recordedOnly";
 import type { BrandRuleInput } from "../travtrack/visits/brandMatch";
 import { staySuggestionsEnabled } from "../settings/suggestionSwitches";
+import { SHARE_TX_TIMEOUT_MS, propagateDelete, shareSnapshot } from "../sharing/propagate";
 
 export const BRAND_RULE = "brandRule";
 export const AUTO_FEED_LIMIT = 20;
@@ -407,112 +408,119 @@ export type UndoResult = {
  * the finding rejected (it keeps its coordinates, so it never comes back).
  */
 export async function undoAutoAccepted(userId: string, stayId: string): Promise<UndoResult> {
-  const result = await prisma.$transaction(async (tx) => {
-    const row = await tx.dawarichStay.findFirst({
-      where: { id: stayId, userId, status: "accepted", provider: "travtrack" },
-    });
-    if (!row) throw new AppError("Automatic entry not found", 404, "AUTO_ENTRY_NOT_FOUND");
-    const autoMatches = matchesOf(row.evidence).filter((m) => m.auto);
-    if (autoMatches.length === 0)
-      throw new AppError("Not an automatic entry", 409, "NOT_AUTOMATIC");
-    const out: UndoResult = {
-      removedVisit: false,
-      removedEntries: 0,
-      removedPlace: false,
-      keptVisit: null,
-    };
-    if (row.visitId) {
-      const visit = await tx.placeVisit.findUnique({
-        where: { id: row.visitId },
-        include: {
-          _count: {
-            select: { photos: true, documents: true, documentLinks: true, expenses: true },
-          },
-        },
+  const result = await prisma.$transaction(
+    async (tx) => {
+      const row = await tx.dawarichStay.findFirst({
+        where: { id: stayId, userId, status: "accepted", provider: "travtrack" },
       });
-      // Anything the owner added since — a note, a rating, a photo, a document, an expense — makes
-      // the visit theirs: deleting it would cascade their additions away with it.
-      const added =
-        !!visit &&
-        (!!visit.notes || visit.rating !== null || Object.values(visit._count).some((n) => n > 0));
-      if (visit && visit.createdBy !== BRAND_RULE) out.keptVisit = "notAutomatic";
-      else if (visit && added) out.keptVisit = "notes";
-      else if (visit) {
-        await tx.placeVisit.delete({ where: { id: visit.id } });
-        out.removedVisit = true;
-      }
-    }
-    if (row.placeId) {
-      const entries = await tx.placeListEntry.deleteMany({
-        where: {
-          placeId: row.placeId,
-          createdBy: BRAND_RULE,
-          listId: { in: autoMatches.map((m) => m.listId) },
-        },
-      });
-      out.removedEntries = entries.count;
-      const place = await tx.place.findFirst({
-        where: { id: row.placeId, userId },
-        select: {
-          createdBy: true,
-          notes: true,
-          tags: true,
-          coverPhotoId: true,
-          _count: {
-            select: {
-              visits: true,
-              listEntries: true,
-              roadtripStations: true,
-              photoJourneys: true,
-              captures: true,
+      if (!row) throw new AppError("Automatic entry not found", 404, "AUTO_ENTRY_NOT_FOUND");
+      const autoMatches = matchesOf(row.evidence).filter((m) => m.auto);
+      if (autoMatches.length === 0)
+        throw new AppError("Not an automatic entry", 409, "NOT_AUTOMATIC");
+      const out: UndoResult = {
+        removedVisit: false,
+        removedEntries: 0,
+        removedPlace: false,
+        keptVisit: null,
+      };
+      if (row.visitId) {
+        const visit = await tx.placeVisit.findUnique({
+          where: { id: row.visitId },
+          include: {
+            _count: {
+              select: { photos: true, documents: true, documentLinks: true, expenses: true },
             },
           },
-        },
-      });
-      // A place the owner has since written on (notes, tags, a cover) or used elsewhere is theirs.
-      const ownerTouched =
-        !!place &&
-        (!!place.notes ||
-          place.tags.length > 0 ||
-          place.coverPhotoId !== null ||
-          place._count.roadtripStations > 0 ||
-          place._count.photoJourneys > 0 ||
-          place._count.captures > 0);
-      if (
-        place?.createdBy === BRAND_RULE &&
-        !ownerTouched &&
-        place._count.visits === 0 &&
-        place._count.listEntries === 0
-      ) {
-        await tx.place.delete({ where: { id: row.placeId } });
-        out.removedPlace = true;
-      } else if (
-        place &&
-        out.removedVisit &&
-        (row.evidence as { promotedVisited?: unknown } | null)?.promotedVisited === true
-      ) {
-        // This acceptance is what switched `visited` on (a flag the owner set stays untouched);
-        // with its visit gone the flag follows the visits that are left (every one, a hidden
-        // purpose included), not the rejected one.
-        const left = await runUnfiltered(
-          async () =>
-            await tx.placeVisit.findMany({
-              where: { placeId: row.placeId! },
-              select: { visitedAt: true, visitedAtUtc: true },
-            })
-        );
-        const at = clockNow();
-        if (!left.some((v) => classifyVisit(v, at) === "visited")) {
-          await tx.place.update({ where: { id: row.placeId }, data: { visited: false } });
+        });
+        // Anything the owner added since — a note, a rating, a photo, a document, an expense — makes
+        // the visit theirs: deleting it would cascade their additions away with it.
+        const added =
+          !!visit &&
+          (!!visit.notes ||
+            visit.rating !== null ||
+            Object.values(visit._count).some((n) => n > 0));
+        if (visit && visit.createdBy !== BRAND_RULE) out.keptVisit = "notAutomatic";
+        else if (visit && added) out.keptVisit = "notes";
+        else if (visit) {
+          const gone = await shareSnapshot(tx, "placeVisit", visit.id);
+          await tx.placeVisit.delete({ where: { id: visit.id } });
+          await propagateDelete(tx, userId, gone);
+          out.removedVisit = true;
         }
       }
-    }
-    await tx.dawarichStay.update({
-      where: { id: row.id },
-      data: { status: "rejected", resolvedAt: new Date(), visitId: null },
-    });
-    return out;
-  });
+      if (row.placeId) {
+        const entries = await tx.placeListEntry.deleteMany({
+          where: {
+            placeId: row.placeId,
+            createdBy: BRAND_RULE,
+            listId: { in: autoMatches.map((m) => m.listId) },
+          },
+        });
+        out.removedEntries = entries.count;
+        const place = await tx.place.findFirst({
+          where: { id: row.placeId, userId },
+          select: {
+            createdBy: true,
+            notes: true,
+            tags: true,
+            coverPhotoId: true,
+            _count: {
+              select: {
+                visits: true,
+                listEntries: true,
+                roadtripStations: true,
+                photoJourneys: true,
+                captures: true,
+              },
+            },
+          },
+        });
+        // A place the owner has since written on (notes, tags, a cover) or used elsewhere is theirs.
+        const ownerTouched =
+          !!place &&
+          (!!place.notes ||
+            place.tags.length > 0 ||
+            place.coverPhotoId !== null ||
+            place._count.roadtripStations > 0 ||
+            place._count.photoJourneys > 0 ||
+            place._count.captures > 0);
+        if (
+          place?.createdBy === BRAND_RULE &&
+          !ownerTouched &&
+          place._count.visits === 0 &&
+          place._count.listEntries === 0
+        ) {
+          await tx.place.delete({ where: { id: row.placeId } });
+          out.removedPlace = true;
+        } else if (
+          place &&
+          out.removedVisit &&
+          (row.evidence as { promotedVisited?: unknown } | null)?.promotedVisited === true
+        ) {
+          // This acceptance is what switched `visited` on (a flag the owner set stays untouched);
+          // with its visit gone the flag follows the visits that are left (every one, a hidden
+          // purpose included), not the rejected one.
+          const left = await runUnfiltered(
+            async () =>
+              await tx.placeVisit.findMany({
+                where: { placeId: row.placeId! },
+                select: { visitedAt: true, visitedAtUtc: true },
+              })
+          );
+          const at = clockNow();
+          if (!left.some((v) => classifyVisit(v, at) === "visited")) {
+            await tx.place.update({ where: { id: row.placeId }, data: { visited: false } });
+          }
+        }
+      }
+      await tx.dawarichStay.update({
+        where: { id: row.id },
+        data: { status: "rejected", resolvedAt: new Date(), visitId: null },
+      });
+      return out;
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
   await recheckAchievements(userId, "Automatic place visit undone");
   return result;
 }

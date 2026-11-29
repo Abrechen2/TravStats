@@ -256,6 +256,11 @@ export const NON_TRAVEL_RELATIONS = [
   "shareGroupsCreated",
   "shareNotices",
   "shareNoticesActed",
+  // rc.52: other members' changes held for this person's confirmation.
+  "sharePendingItems",
+  // rc.53: per-person switches for sharing places and documents.
+  "shareTypePrefs",
+  "shareTypePrefsAbout",
   "tripSuggestionAnswers",
   "dataQualityFlags",
   "dawarichStayScan",
@@ -326,6 +331,10 @@ export const NON_TRAVEL_RELATIONS = [
   "travTrackZoneCells",
   "travTrackMonthValues",
   "travTrackYearSummaries",
+  // Time at places (spec 2026-11-29): projections of the private history; never published.
+  "timeAtPlaceSessions",
+  "timeAtPlaceDays",
+  "timeAtPlaceState",
   "travTrackDaySources",
   // Smoothing choices and road-matched stretches of the private history (rc46 extras C).
   "travTrackCleanups",

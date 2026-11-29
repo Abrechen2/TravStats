@@ -2,6 +2,7 @@ import type { DbTransaction } from "../../db";
 import { clearTripKeys } from "./keyOps";
 import { returnMovedIn } from "./returnMovedIn";
 import { departLocally, rosterAfterDeparture } from "./federation/lifecycle";
+import { dropOpenItemsOnDeparture } from "./pending/record";
 
 /**
  * Taking one member's trip out of its share group. The trip and every entry
@@ -25,6 +26,8 @@ export async function detachTrip(
   await returnMovedIn(tx, userId, trip.id, groupId);
   await clearTripKeys(tx, userId, trip.id);
   await tx.trip.update({ where: { id: trip.id }, data: { shareGroupId: null } });
+  // Held changes never write into a trip that left the group, nor from one (rc.52).
+  await dropOpenItemsOnDeparture(tx, userId, groupId);
   await rosterAfterDeparture(tx, groupId);
 
   const others = await tx.trip.findMany({

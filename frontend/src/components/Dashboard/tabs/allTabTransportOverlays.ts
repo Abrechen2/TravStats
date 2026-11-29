@@ -10,6 +10,7 @@ import { buildStationLabelLayers } from "../../layers/stationLabelsLayer";
 import { useMapLabelsModeStore } from "../../../store/mapLabelsModeStore";
 import { useMapCardSelectionStore } from "../../../store/mapCardSelectionStore";
 import type { DomainKey } from "../../../shared/domains";
+import type { TimeWindow } from "../../../lib/timeWindow";
 import type { ActivityDates } from "../../Globe/timeSliderUtils";
 
 type Translate = (key: string) => string;
@@ -22,6 +23,8 @@ export interface TransportOverlays {
   activity: ActivityDates[];
   /** What could not be loaded, said over the map (beta.22 UAT); null when all loaded. */
   status: JSX.Element | null;
+  /** Rides hidden for want of a date while the globe's time window is active. */
+  undated: number;
 }
 
 /**
@@ -35,17 +38,18 @@ export function useTransportOverlays(
   showTours: boolean,
   isFilterVisible: (key: "rail" | "rental" | "bus" | "ferry") => boolean,
   onGlobe: boolean,
-  t: Translate
+  t: Translate,
+  window: TimeWindow | null = null
 ): TransportOverlays {
   const railOn = useDomainVisible("rail") && showTours && isFilterVisible("rail");
-  const rail = useRailOverlay(railOn, onGlobe, t);
+  const rail = useRailOverlay(railOn, onGlobe, t, window);
   const rentalOn = useDomainVisible("rental") && showTours && isFilterVisible("rental");
-  const rental = useRentalOverlay(rentalOn, onGlobe, t);
+  const rental = useRentalOverlay(rentalOn, onGlobe, t, window);
   // Bus and ferry add their domain gate inside their hook.
   const busOn = showTours && isFilterVisible("bus");
   const ferryOn = showTours && isFilterVisible("ferry");
-  const bus = useBusOverlay(busOn, onGlobe, t);
-  const ferry = useFerryOverlay(ferryOn, onGlobe, t);
+  const bus = useBusOverlay(busOn, onGlobe, t, window);
+  const ferry = useFerryOverlay(ferryOn, onGlobe, t, window);
   // What this map does not draw opens and keeps no card (Codex review): the
   // card hook knows the user's domains, only this tab knows the filter.
   const withheld = (
@@ -96,6 +100,7 @@ export function useTransportOverlays(
     layers,
     activity,
     legendRows: [...rail.legendRows, ...bus.legendRows, ...ferry.legendRows, ...rental.legendRows],
+    undated: rail.undated + bus.undated + ferry.undated + rental.undated,
     status:
       rental.status || bus.status || ferry.status
         ? createElement(Fragment, null, rental.status, bus.status, ferry.status)

@@ -45,7 +45,7 @@ vi.mock("../../components/places/smartList/SmartListPanel", () => ({ default: ()
 vi.mock("../../components/places/listTable/PlaceListTable", async () => ({
   default: (await import("./helpers/placeListTableStub")).default,
 }));
-vi.mock("../../components/purpose/PurposeSegment", () => ({ default: () => null }));
+vi.mock("../../components/table/PurposeOnlyFilterBar", () => ({ default: () => null }));
 
 const place = (id: string, name: string) => ({
   id,

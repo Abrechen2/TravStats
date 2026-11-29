@@ -5,10 +5,16 @@ import { authenticate, requireWriteScope, type AuthRequest } from "../../middlew
 import { rejectDemo } from "../../middleware/demoGuard";
 import { AppError } from "../../middleware/errorHandler";
 import {
+  FIXED_PLACE_RADIUS_DEFAULT_M,
   fixedPlaceBodySchema,
   homePlaceBodySchema,
+  kindOfCategory,
   lodgingPlaceBodySchema,
+  PLACE_RADIUS_DEFAULT_M,
+  placeGeocodeBodySchema,
 } from "../../schemas/travtrackPlaces";
+import { photonSearchLimiter } from "../../middleware/rateLimit";
+import { geocodePlaceAddress } from "../../services/travtrack/places/geocode";
 import {
   createPlace,
   deletePlace,
@@ -59,7 +65,11 @@ function parse<T>(schema: ZodType<T>, body: unknown): T {
 function placeBody(body: unknown) {
   const parsed = parse(fixedPlaceBodySchema, body);
   if (parsed.kind === "home") throw homeIsDerived();
-  return { ...parsed, kind: parsed.kind };
+  // The schema guarantees one of the two; an older client sends only `kind`.
+  const kind = parsed.kind ?? kindOfCategory(parsed.category!);
+  const radiusM =
+    parsed.radiusM ?? (parsed.category ? FIXED_PLACE_RADIUS_DEFAULT_M : PLACE_RADIUS_DEFAULT_M);
+  return { ...parsed, kind, radiusM };
 }
 
 router.get(
@@ -80,6 +90,24 @@ router.put(
   rejectDemo,
   route(async (req, res) => {
     res.json(await setLodgingSetting(req.userId!, parse(lodgingPlaceBodySchema, req.body)));
+  })
+);
+
+// An address → the geocoder's candidates (spec 2026-11-29-time-at-places). A read: nothing stored.
+router.post(
+  "/travtrack/places/geocode",
+  authenticate,
+  travTrackTier("on"),
+  photonSearchLimiter,
+  route(async (req, res) => {
+    const { q, lang } = parse(placeGeocodeBodySchema, req.body);
+    const answer = await geocodePlaceAddress(q, lang);
+    logger.info({
+      operation: "travtrack.places.geocode",
+      status: answer.status,
+      candidates: answer.candidates.length,
+    });
+    res.json(answer);
   })
 );
 

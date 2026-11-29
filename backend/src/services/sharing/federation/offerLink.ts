@@ -1,3 +1,4 @@
+import { typeAllowedToRemote } from "../typePrefs";
 import { createHash } from "crypto";
 
 import { prisma, type DbTransaction } from "../../../db";
@@ -14,7 +15,13 @@ import { exchange } from "../../federation/security";
 import { restatusTrips } from "../../trip/restatusTrips";
 import { ADAPTERS } from "../adapters";
 import { findByUserKey } from "../keyOps";
-import { planLink, type LinkDecision, type LinkPair, type LinkRow } from "../linkMatch";
+import {
+  planLink,
+  type LinkDecision,
+  type LinkPair,
+  type LinkPlan,
+  type LinkRow,
+} from "../linkMatch";
 import {
   describePlan,
   rankCandidates,
@@ -46,6 +53,7 @@ import { acceptOfferedRoster } from "./roster";
 import { OFFER_PREVIEW_TRANSPORT, messageHeader, wireBytes } from "./transport";
 import { ensureWirePorts, fromWireEntries, unknownCarriedPorts } from "./wire/decode";
 import type { WireEntry } from "./wire/shapes";
+import { compareWithoutLines, withoutLines } from "./previewLines";
 
 /**
  * Linking an existing copy across servers (forgejo#440). The person holds a trip of their own
@@ -73,6 +81,11 @@ export async function serveOfferPreview(
   origin: string,
   body: OfferPreview
 ): Promise<OfferPreviewReply> {
+  // An asker from before rc.53 reads strict shapes and would refuse the page over `notes` or a
+  // place visit.
+  const notes = await peerSupports(origin, "entry-notes").catch(() => false);
+  const visits = await peerSupports(origin, "place-visits").catch(() => false);
+  const documents = await peerSupports(origin, "share-documents").catch(() => false);
   return prisma.$transaction(async (tx) => {
     const group = await tx.tripShareGroup.findFirst({
       where: { federatedRef: body.groupRef, homeOrigin: null },
@@ -94,31 +107,92 @@ export async function serveOfferPreview(
     });
     if (!trip) return NOT_OFFERED;
     // Read only: the offer keyed the entries already (`buildOfferBody`).
-    const entries = await wireEntriesOf(tx, member.remote.userId, trip.id, { assign: false });
-    if (entries.length > MAX_ENTRIES_PER_TRIP) return TOO_LARGE;
-    if (body.page === undefined)
-      return wireBytes(entries) > ENTRIES_BYTES
-        ? TOO_LARGE
+    const read = await wireEntriesOf(tx, member.remote.userId, trip.id, { assign: false });
+    const readable: WireEntry[] = [];
+    for (const e of read)
+      if (
+        (visits || e.entity !== "placeVisit") &&
+        (documents || e.entity !== "document") &&
+        // A type switched off for this pairing ("Orte teilen") is not shown either.
+        (await typeAllowedToRemote(tx, e.entity, member.remote.userId, member.remoteId))
+      )
+        readable.push(e);
+    const entries = notes ? readable : readable.map(withoutNotes);
+    const where = { origin, groupId: group.id, entries: entries.length };
+    if (entries.length > MAX_ENTRIES_PER_TRIP)
+      return tooLarge({ ...where, limit: "entries", max: MAX_ENTRIES_PER_TRIP });
+    if (body.page === undefined) {
+      const bytes = wireBytes(entries);
+      return bytes > ENTRIES_BYTES
+        ? tooLarge({ ...where, limit: "unpaged-bytes", bytes, max: ENTRIES_BYTES })
         : { kind: "offer-preview-reply", status: "ok", entries };
-    return previewPage(entries, body.page);
+    }
+    const reply = previewPage(entries, body.page, body.omitLines === true);
+    if ("refused" in reply) return tooLarge({ ...where, ...reply.refused });
+    return reply;
   });
+}
+
+function withoutNotes(entry: WireEntry): WireEntry {
+  if (!("notes" in entry.facts)) return entry;
+  const { notes: _notes, ...facts } = entry.facts;
+  return { ...entry, facts };
 }
 
 const entryId = (e: { entity: string; shareKey: string }): string => `${e.entity}:${e.shareKey}`;
 
+/** Why a preview is too large, with the numbers: the home logs it (rc.52, Portugal link). */
+export interface PreviewRefusal {
+  limit: "entries" | "unpaged-bytes" | "entry-bytes" | "pages";
+  max: number;
+  bytes?: number;
+  pages?: number;
+  entity?: string;
+}
+
+function tooLarge(details: Record<string, unknown>): OfferPreviewReply {
+  logger.warn(
+    { operation: "share_offer_preview_too_large", ...details },
+    "An offer preview was refused as too large"
+  );
+  return TOO_LARGE;
+}
+
 /**
  * One page of a paged preview (link 2026-11-28: a camper trip with long lines did not fit one
- * reply). The pages are `entries` messages' chunks; an entry larger than a page, or a trip that
- * needs more pages than the dry run's memory budget, is still too large.
+ * reply). The pages are `entries` messages' chunks. An entry larger than a page travels without
+ * its lines when the asker compares without them (`omitLines`, rc.52: one road trip's legs were
+ * over a megabyte); an entry still larger than a page, or a trip that needs more pages than the
+ * dry run's memory budget (`MAX_OFFER_PREVIEW_PAGES` × a page), is still too large.
  */
-export function previewPage(entries: readonly WireEntry[], page: number): OfferPreviewReply {
-  if (entries.some((e) => wireBytes(e) > ENTRIES_BYTES)) return TOO_LARGE;
+export function previewPage(
+  entries: readonly WireEntry[],
+  page: number,
+  omitLines = false
+): OfferPreviewReply | { refused: PreviewRefusal } {
+  const omitted = new Set<string>();
+  const fitted = entries.map((e) => {
+    if (!omitLines || wireBytes(e) <= ENTRIES_BYTES) return e;
+    omitted.add(entryId(e));
+    return withoutLines(e);
+  });
+  const oversize = fitted.find((e) => wireBytes(e) > ENTRIES_BYTES);
+  if (oversize)
+    return {
+      refused: {
+        limit: "entry-bytes",
+        bytes: wireBytes(oversize),
+        max: ENTRIES_BYTES,
+        entity: oversize.entity,
+      },
+    };
   // One order for every page request: the adapters' reads carry none of their own.
-  const sorted = [...entries].sort((x, y) => entryId(x).localeCompare(entryId(y)));
+  const sorted = [...fitted].sort((x, y) => entryId(x).localeCompare(entryId(y)));
   const pages = chunkEntries(sorted);
   // Binds every page to one state of the trip: an edit between two requests changes it.
   const revision = createHash("sha256").update(JSON.stringify(sorted)).digest("hex");
-  if (pages.length > MAX_OFFER_PREVIEW_PAGES) return TOO_LARGE;
+  if (pages.length > MAX_OFFER_PREVIEW_PAGES)
+    return { refused: { limit: "pages", pages: pages.length, max: MAX_OFFER_PREVIEW_PAGES } };
   if (pages.length === 0 && page === 0)
     return {
       kind: "offer-preview-reply",
@@ -130,6 +204,9 @@ export function previewPage(entries: readonly WireEntry[], page: number): OfferP
     };
   const chunk = pages[page];
   if (!chunk) return NOT_OFFERED;
+  const linesOmitted = chunk
+    .filter((e) => omitted.has(entryId(e)))
+    .map((e) => ({ entity: e.entity, shareKey: e.shareKey }));
   return {
     kind: "offer-preview-reply",
     status: "ok",
@@ -137,11 +214,18 @@ export function previewPage(entries: readonly WireEntry[], page: number): OfferP
     next: page + 1 < pages.length ? page + 1 : null,
     total: entries.length,
     revision,
+    ...(linesOmitted.length > 0 ? { linesOmitted } : {}),
   };
 }
 
+/** What the home offered: its entries, and the ones it sent without their lines. */
+interface Offered {
+  entries: WireEntry[];
+  linesOmitted: Set<string>;
+}
+
 /** Spoke: the offered entries from the home, or a refusal the person can read. */
-async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]> {
+async function fetchOffered(userId: string, row: OpenOffer): Promise<Offered> {
   const origin = row.remote.origin;
   await requireAdmitted(userId, origin);
   if (!(await peerSupports(origin, "offer-preview").catch(() => false)))
@@ -153,21 +237,36 @@ async function fetchOffered(userId: string, row: OpenOffer): Promise<WireEntry[]
       { origin }
     );
   if (!(await peerSupports(origin, "offer-preview-paged").catch(() => false)))
-    return okEntries(userId, origin, await askPreview(userId, row)).entries as WireEntry[];
+    return {
+      entries: okEntries(userId, origin, await askPreview(userId, row)).entries as WireEntry[],
+      linesOmitted: new Set(),
+    };
+  const omitLines = await peerSupports(origin, "offer-preview-lines-omitted").catch(() => false);
   // The trip may change between two pages; a second pass sees it settled, a third is not tried.
-  const first = await fetchAllPages(userId, row);
-  return (first ??
-    (await fetchAllPages(userId, row)) ??
-    refuseChanged(userId, origin)) as WireEntry[];
+  return (
+    (await fetchAllPages(userId, row, omitLines)) ??
+    (await fetchAllPages(userId, row, omitLines)) ??
+    refuseChanged(userId, origin)
+  );
 }
 
 /** Every page of a paged preview; null when the pages do not add up to one picture of the trip. */
-async function fetchAllPages(userId: string, row: OpenOffer): Promise<unknown[] | null> {
+async function fetchAllPages(
+  userId: string,
+  row: OpenOffer,
+  omitLines: boolean
+): Promise<Offered | null> {
   const origin = row.remote.origin;
-  return collectPages(
-    async (page) => okEntries(userId, origin, await askPreview(userId, row, page)),
+  const linesOmitted = new Set<string>();
+  const entries = await collectPages(
+    async (page) => {
+      const reply = okEntries(userId, origin, await askPreview(userId, row, page, omitLines));
+      for (const e of reply.linesOmitted ?? []) linesOmitted.add(entryId(e));
+      return reply;
+    },
     () => unreachable(userId, origin, "protocol")
   );
+  return entries ? { entries: entries as WireEntry[], linesOmitted } : null;
 }
 
 /**
@@ -220,7 +319,7 @@ function refuseChanged(userId: string, origin: string): never {
 
 type OkReply = Extract<OfferPreviewReply, { status: "ok" }>;
 
-async function askPreview(userId: string, row: OpenOffer, page?: number) {
+async function askPreview(userId: string, row: OpenOffer, page?: number, omitLines = false) {
   const origin = row.remote.origin;
   try {
     return offerPreviewReplySchema.parse(
@@ -233,6 +332,7 @@ async function askPreview(userId: string, row: OpenOffer, page?: number) {
           from: row.remote.localChannel,
           to: row.remote.channel,
           ...(page === undefined ? {} : { page }),
+          ...(omitLines ? { omitLines: true as const } : {}),
         },
         OFFER_PREVIEW_TRANSPORT
       )
@@ -309,11 +409,32 @@ export async function offerLinkCandidates(
   return { access: "full", candidates };
 }
 
-async function planOffer(tx: DbTransaction, userId: string, tripId: string, wire: WireEntry[]) {
+async function planOffer(tx: DbTransaction, userId: string, tripId: string, offered: Offered) {
   const trip = await ownUnsharedTrip(tx, userId, tripId);
   const here = await tripRows(tx, userId, trip.id);
-  const there: LinkRow[] = await fromWireEntries(tx, wire);
-  return { trip, here, there, plan: planLink(here, there) };
+  const there: LinkRow[] = await fromWireEntries(tx, offered.entries);
+  return { trip, here, there, plan: withoutOmittedLines(planLink(here, there), offered) };
+}
+
+/**
+ * A pair whose offered entry came without its lines compares no line: the missing line is not a
+ * difference, and "theirs" can never write it over the line here (rc.52).
+ */
+export function withoutOmittedLines(plan: LinkPlan, offered: Pick<Offered, "linesOmitted">) {
+  if (offered.linesOmitted.size === 0) return plan;
+  return {
+    ...plan,
+    pairs: plan.pairs.map((p) => {
+      if (!offered.linesOmitted.has(`${p.entity}:${p.there.shareKey}`)) return p;
+      const { conflicts, there } = compareWithoutLines(
+        p.entity,
+        p.conflicts,
+        p.here.facts,
+        p.there.facts
+      );
+      return { ...p, conflicts, there: { ...p.there, facts: there } };
+    }),
+  };
 }
 
 /**
@@ -338,7 +459,7 @@ export async function previewOfferLink(
     // Read only: ports linking would add are named, not made (sharing UAT 2, security review).
     const newPorts = await unknownCarriedPorts(
       tx,
-      wire.map((e) => e.facts)
+      wire.entries.map((e) => e.facts)
     );
     return {
       access: "full" as const,
@@ -374,7 +495,7 @@ async function linkStructure(
   userId: string,
   row: OpenOffer,
   tripId: string,
-  wire: WireEntry[],
+  wire: Offered,
   add: readonly string[] | undefined
 ): Promise<Keyed> {
   return prisma.$transaction(async (tx) => {
@@ -390,7 +511,7 @@ async function linkStructure(
     // The person links: the code-less ports the offer names and this catalogue lacks are added.
     await ensureWirePorts(
       tx,
-      wire.map((e) => e.facts),
+      wire.entries.map((e) => e.facts),
       row.remote.origin
     );
     const { trip, plan } = await planOffer(tx, userId, tripId, wire);

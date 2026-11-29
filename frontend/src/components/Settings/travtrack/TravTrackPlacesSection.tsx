@@ -4,6 +4,7 @@ import { useIsDemoAccount } from "../../../hooks/useIsDemoAccount";
 import { useTravTrackCapabilities } from "../../../hooks/useTravTrackVisible";
 import { logger } from "../../../lib/logger";
 import {
+  categoryOf,
   PLACE_RADIUS_MAX,
   PLACE_RADIUS_MIN,
   placesFailure,
@@ -206,9 +207,17 @@ export default function TravTrackPlacesSection(): JSX.Element | null {
                           <StatusValue>
                             {place.kind === "home" && place.lat === null
                               ? t(`${NS}.homeUnknown`)
-                              : `${t(`${NS}.radius`, { metres: place.radiusM })} · ${windowLabel(place)}`}
+                              : `${place.kind === "home" ? "" : `${place.categoryLabel ?? t(`${NS}.categories.${categoryOf(place)}`)} · `}${t(`${NS}.radius`, { metres: place.radiusM })} · ${windowLabel(place)}`}
                           </StatusValue>
                         </span>
+                        {place.address && place.kind !== "home" ? (
+                          <span
+                            className="t-caption"
+                            style={{ flexBasis: "100%", overflowWrap: "anywhere" }}
+                          >
+                            {place.address}
+                          </span>
+                        ) : null}
                       </span>
                       <span
                         className="ml-auto flex flex-wrap items-center justify-end"

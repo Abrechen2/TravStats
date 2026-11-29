@@ -28,7 +28,7 @@ import { PlaceCategoryGlyph } from "../components/places/PlaceCategoryGlyph";
 import { usePlaceCategories } from "../hooks/usePlaceCategories";
 import { PlaceFormModal } from "../components/places/PlaceFormModal";
 import SmartListPanel from "../components/places/smartList/SmartListPanel";
-import PurposeSegment from "../components/purpose/PurposeSegment";
+import PurposeOnlyFilterBar from "../components/table/PurposeOnlyFilterBar";
 import PlaceListTable from "../components/places/listTable/PlaceListTable";
 import { isAutomatic } from "../lib/api/smartLists";
 import OverflowMenu from "../components/ui/OverflowMenu";
@@ -535,7 +535,7 @@ export default function PlaceListDetailPage(): JSX.Element {
           </div>
         </div>
 
-        <PurposeSegment />
+        <PurposeOnlyFilterBar />
 
         <SmartListPanel
           listId={list.id}

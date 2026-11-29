@@ -7,6 +7,7 @@ import ConfirmModal from "../components/ui/ConfirmModal";
 import { useTranslation } from "../hooks/useTranslation";
 import { tourIndexApi, type TourSummary } from "../lib/api/tourIndex";
 import { toursApi } from "../lib/api/tours";
+import { usePurposeFilterState } from "../lib/purposeFilter";
 import { DELETE_BUTTON_CLASS } from "../lib/deleteConfirm";
 import { sectionExpenseCount } from "../lib/sectionExpenses";
 import KindReviewNotice from "../components/Roadtrips/KindReviewNotice";
@@ -50,6 +51,7 @@ import { reportPageError } from "../store/pageErrorStore";
  * the reader cannot tell which they are looking at.
  */
 export default function ToursPage(): JSX.Element {
+  const { active: purposeActive } = usePurposeFilterState();
   const { t } = useTranslation(["trips", "roadtrips", "common"]);
   const tableHints = useTableHints();
 
@@ -199,7 +201,7 @@ export default function ToursPage(): JSX.Element {
           move it to. */}
       {isEnabled("roadtrip") && <KindReviewNotice onChanged={() => void load()} />}
 
-      {hasTours && (
+      {(hasTours || (purposeActive && !isLoading && !loadError)) && (
         <ListFilterBar
           search={{
             value: search,

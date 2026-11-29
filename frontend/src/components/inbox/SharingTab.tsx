@@ -11,8 +11,11 @@ import { sharingErrorKey, staleUndoFields } from "../sharing/sharingCopy";
 import { GlobeLoader } from "../GlobeLoader";
 import { Button, Card, EmptyState } from "../ui";
 import ShareNoticeCard from "./ShareNoticeCard";
+import { ShareNoticeDoneBox } from "./ShareNoticeDoneBox";
+import { isNoticeOpen } from "./noticeDone";
 import ReceivedRemoteOffers from "../sharing/ReceivedRemoteOffers";
 import ReceivedLinkProposals from "../sharing/ReceivedLinkProposals";
+import PendingChangesSection from "./PendingChangesSection";
 import { reportPageError } from "../../store/pageErrorStore";
 
 const NS = "sharing:inbox";
@@ -43,11 +46,13 @@ export default function SharingTab({
   const [offerCount, setOfferCount] = useState(0);
   // Local link proposals count like offers (Codex P1, 2026-11-27).
   const [proposalCount, setProposalCount] = useState(0);
+  // Held changes of linked trips (owner, 2026-11-28): one per trip and sender, at the top.
+  const [pendingCount, setPendingCount] = useState(0);
 
   const loaded = requests !== null;
   useEffect(() => {
-    if (loaded) onCount?.(localCount + offerCount + proposalCount);
-  }, [onCount, loaded, localCount, offerCount, proposalCount]);
+    if (loaded) onCount?.(localCount + offerCount + proposalCount + pendingCount);
+  }, [onCount, loaded, localCount, offerCount, proposalCount, pendingCount]);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,8 +164,11 @@ export default function SharingTab({
     setBusy(notice.id);
     setRowErrors(({ [notice.id]: _gone, ...rest }) => rest);
     try {
-      await sharingApi.resolveConflict(notice.id, choice);
-      addToast("success", t(`${NS}.messages.resolved`));
+      const answer = await sharingApi.resolveConflict(notice.id, choice);
+      addToast(
+        "success",
+        t(`${NS}.messages.${answer.alreadySettled ? "alreadySettled" : "resolved"}`)
+      );
       await load();
     } catch (error) {
       logger.error("Failed to resolve share conflict:", error);
@@ -171,6 +179,9 @@ export default function SharingTab({
         fields.length > 0
           ? t("sharing:errors.conflictStaleFields", { fields: fields.join(", ") })
           : t(sharingErrorKey(error, `${NS}.errors.resolveFailed`));
+      // A stale conflict was refreshed to the current values (rc.52): re-read it, so the card
+      // shows what is really there and its buttons answer, instead of failing again.
+      if (fields.length > 0) await load();
       setRowErrors((prev) => ({ ...prev, [notice.id]: message }));
       reportPageError(message);
     } finally {
@@ -199,8 +210,26 @@ export default function SharingTab({
     }
   };
 
+  const card = (notice: ShareNotice) => (
+    <ShareNoticeCard
+      key={notice.id}
+      notice={notice}
+      busy={busy === notice.id}
+      error={rowErrors[notice.id] ?? null}
+      onRead={() => void markRead(notice)}
+      onUndo={() => void act(notice, "undo")}
+      onDeleteCopy={() => void act(notice, "deleteCopy")}
+      onResolve={(choice) => void resolve(notice, choice)}
+      onDuplicate={(choice) => void answerDuplicate(notice, choice)}
+    />
+  );
+  // Open notices keep their full card; done ones collapse into the "Erledigt" box (rc.52).
+  const openNotices = (notices ?? []).filter(isNoticeOpen);
+  const doneNotices = (notices ?? []).filter((n) => !isNoticeOpen(n));
+
   const offers = (
     <>
+      <PendingChangesSection onCount={setPendingCount} />
       <ReceivedLinkProposals onCount={setProposalCount} />
       {remoteOn && <ReceivedRemoteOffers onCount={setOfferCount} />}
     </>
@@ -226,7 +255,7 @@ export default function SharingTab({
     return (
       <>
         {offers}
-        {offerCount === 0 && proposalCount === 0 && (
+        {offerCount === 0 && proposalCount === 0 && pendingCount === 0 && (
           <EmptyState
             kind="nothing"
             title={t(`${NS}.empty.title`)}
@@ -274,19 +303,8 @@ export default function SharingTab({
       {notices.length > 0 && (
         <section aria-label={t(`${NS}.notices.title`)} className="space-y-3">
           <h2 className="t-label-mono">{t(`${NS}.notices.title`)}</h2>
-          {notices.map((notice) => (
-            <ShareNoticeCard
-              key={notice.id}
-              notice={notice}
-              busy={busy === notice.id}
-              error={rowErrors[notice.id] ?? null}
-              onRead={() => void markRead(notice)}
-              onUndo={() => void act(notice, "undo")}
-              onDeleteCopy={() => void act(notice, "deleteCopy")}
-              onResolve={(choice) => void resolve(notice, choice)}
-              onDuplicate={(choice) => void answerDuplicate(notice, choice)}
-            />
-          ))}
+          {openNotices.map(card)}
+          <ShareNoticeDoneBox notices={doneNotices} renderCard={card} />
         </section>
       )}
     </div>

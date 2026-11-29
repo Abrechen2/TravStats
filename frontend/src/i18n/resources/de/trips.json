@@ -574,7 +574,7 @@
       "routingAll": "Wird berechnet …",
       "unavailableReason": "Kein Routing-Anbieter eingerichtet",
       "providerFailing": "Routing-Anbieter antwortet nicht: {{provider}} — Strecken wurden gerade gezogen. Prüfe den Schlüssel oder wähle in den Einstellungen einen anderen Anbieter.",
-      "providerFailingAction": "Routing-Anbieter w\u00e4hlen",
+      "providerFailingAction": "Routing-Anbieter wählen",
       "providerCustom": "eigener Routing-Server",
       "notConfigured": "Für diese Instanz ist kein Routing-Anbieter eingerichtet",
       "error": "Die Etappe konnte nicht berechnet werden",
@@ -909,7 +909,8 @@
     "coveredBy": {
       "visit": "Bereits erfasst als Besuch: {{name}}",
       "lodging": "Bereits erfasst als Unterkunft: {{name}}",
-      "flight": "Bereits erfasst als Flug: {{name}}"
+      "flight": "Bereits erfasst als Flug: {{name}}",
+      "stop": "Bereits in der Reise: {{name}}"
     },
     "uncertainty": {
       "staleMapData": "Die verwendeten Ortsflächen sind älter.",
@@ -1139,7 +1140,14 @@
     "label": "Weitere Aktionen für diese Reise",
     "summaryNone": "KI-Zusammenfassung erstellen",
     "summaryAgain": "KI-Zusammenfassung neu erstellen",
-    "summaryBusy": "KI-Zusammenfassung wird erstellt …"
+    "summaryBusy": "KI-Zusammenfassung wird erstellt …",
+    "provenance": "Herkunft der Angaben anzeigen",
+    "provenanceHint": "Ob die Daten aus Belegen stammen oder aus der Erinnerung.",
+    "purpose": "Zweck auf Einträge übertragen …",
+    "purposeHint": "Setzt den Zweck der Reise bei allen ihren Einträgen.",
+    "resyncHint": "Schickt erneut, was einer Seite der verknüpften Reise fehlt.",
+    "unlink": "Verknüpfung lösen …",
+    "linkLoadFailed": "Der Verknüpfungsstatus konnte nicht geladen werden."
   },
   "bookingPackage": {
     "title": "Paketbuchung",
@@ -1240,5 +1248,15 @@
       "alt": "Foto der Reise",
       "count": "{{count}} Fotos"
     }
+  },
+  "unlink": {
+    "title": "Verknüpfung lösen",
+    "question": "Was soll mit der verknüpften Reise „{{name}}“ geschehen?",
+    "keepTitle": "Nur Verknüpfung lösen",
+    "keepText": "Beide behalten ihre Kopie. Weitere Änderungen kommen nicht mehr beim anderen an.",
+    "deleteTitle": "Reise löschen",
+    "deleteText": "Löscht nur deine Kopie, die andere Seite behält ihre. Das lässt sich nicht rückgängig machen. Von {{entries}} Einträgen bleiben Flüge, Unterkünfte und Ähnliches einzeln erhalten; {{photos}} Fotos und {{documents}} Dokumentverknüpfungen der Reise gehen verloren.",
+    "confirm": "Verknüpfung lösen",
+    "deleteConfirm": "Reise löschen"
   }
 }

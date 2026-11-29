@@ -101,11 +101,10 @@ describe("sharing — propagation of every entry type", () => {
 
   it("private-only edits propagate nothing", async () => {
     const u = urls();
-    await as(anna).patch(u.stay, { roomNumber: "501", notes: "x" }).expect(200);
+    // An entry's note is a shared fact since 2026-11-29; room, cabin and seat are not.
+    await as(anna).patch(u.stay, { roomNumber: "501" }).expect(200);
     await as(anna).patch(u.cruise, { cabinNumber: "9001" }).expect(200);
     await as(anna).patch(u.rail, { seat: "12" }).expect(200);
-    await as(anna).patch(u.rental, { notes: "mine" }).expect(200);
-    await as(anna).patch(u.stop, { notes: "mine" }).expect(200);
     expect(await notices(ben)).toHaveLength(0);
     expect((await bens.stay()).roomNumber).toBeNull();
     expect((await bens.cruise()).cabinNumber).toBeNull();

@@ -101,6 +101,21 @@ export async function scanVisitFindings(
       if (lookups >= MAX_VISIT_LOOKUPS) continue;
       lookups += 1;
       naming = { source: "lookup", found: await lookupName(geocoder, cluster.position!) };
+      // A geocoder names the neighbourhood of a campsite ("Kockelscheuer"): once named, the same
+      // rule asks again, so a name inside a covering stay's name is covered too.
+      if (
+        existing === null &&
+        rows.cover &&
+        naming.found &&
+        judgeCover(
+          {
+            ...photoCoverTarget(cluster, cluster.position!, stop.tripId, stop.zone),
+            name: naming.found.name,
+          },
+          rows.cover
+        ).covered
+      )
+        continue;
     }
 
     const data = {

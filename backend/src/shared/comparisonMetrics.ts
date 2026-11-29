@@ -70,6 +70,10 @@ export const LEADERBOARD_METRICS = [
   { key: "countries", group: "places", domain: null, unit: "count" },
   { key: "cruisePorts", group: "places", domain: "cruise", unit: "count" },
   { key: "places", group: "places", domain: "poi", unit: "count" },
+  // Achievement totals (2026-11-29): additive, so an older receiver simply ignores both keys.
+  // Over the comparable badges the consent covers, lifetime only (null for a year view).
+  { key: "achievementsUnlocked", group: "achievements", domain: null, unit: "count" },
+  { key: "achievementPoints", group: "achievements", domain: null, unit: "count" },
   ...CURATED_LIST_METRICS.map((m) => ({
     key: m.key,
     group: "places" as const,

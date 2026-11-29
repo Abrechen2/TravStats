@@ -12,6 +12,8 @@ export const ROADTRIP_FACT_FIELDS = [
   "orderIdx",
   "vehicle",
   "vehicleName",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof TripRoute)[];
 export type RoadtripFactField = (typeof ROADTRIP_FACT_FIELDS)[number];
 

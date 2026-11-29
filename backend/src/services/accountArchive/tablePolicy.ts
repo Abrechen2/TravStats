@@ -417,6 +417,12 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   trip_share_roster_entries: excluded(FEDERATION),
   trip_share_roster_consents: excluded(FEDERATION),
   trip_share_withheld: excluded(FEDERATION),
+  // Other members' changes held for this account's confirmation (rc.52): bound to a share group,
+  // which does not move; a restored account is no member of it.
+  share_pending_items: excluded(OTHER_ACCOUNTS),
+  share_pending_changes: excluded(OTHER_ACCOUNTS),
+  // Per-person "share places / documents" switches (rc.53): each row names another account or server.
+  share_type_prefs: excluded(OTHER_ACCOUNTS),
   travtrack_share_snapshots: excluded("recipient-facing share snapshot, built again on request"),
   travtrack_share_past_flights: excluded("part of a share snapshot"),
   travtrack_share_past_homes: excluded("part of a share snapshot"),
@@ -477,6 +483,9 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   travtrack_year_summaries: excluded(DERIVED),
   travtrack_uploads: excluded(BOOKKEEPING),
   travtrack_zone_cells: excluded(DERIVED),
+  time_at_place_sessions: excluded(DERIVED),
+  time_at_place_days: excluded(DERIVED),
+  time_at_place_state: excluded(DERIVED),
 
   // Instance-wide.
   _poi_backfill_audit: excluded(INSTANCE),

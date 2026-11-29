@@ -39,9 +39,6 @@ export default function RemoteCompanionLink({
     return (
       <span className="flex flex-wrap items-center gap-2" data-testid="remote-companion-linked">
         <span className="t-caption">{t(`${NS}.linked`, { name: companion.name })}</span>
-        <Button disabled={busy} onClick={() => act(() => sharingApi.unlinkCompanion(companion.id))}>
-          {t(`${NS}.unlink`)}
-        </Button>
       </span>
     );
   }

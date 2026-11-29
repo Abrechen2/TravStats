@@ -312,6 +312,7 @@ describe("NavigationBar — area switch (variant B)", () => {
       "/track/explored",
       "/track/months",
       "/track/stays",
+      "/track/time",
       "/track/gaps",
       "/track/imports",
     ]);

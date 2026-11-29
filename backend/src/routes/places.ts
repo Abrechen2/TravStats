@@ -56,6 +56,12 @@ const requireUser = (req: AuthRequest): string => {
 import { visitTime, withVisitTimes } from "../services/places/timesDto";
 import { visitDocumentCounts } from "../services/places/visitDocumentCounts";
 import type { PlaceTimes, VisitTimes } from "../schemas/times";
+import {
+  SHARE_TX_TIMEOUT_MS,
+  propagateDelete,
+  propagateWrite,
+  shareSnapshot,
+} from "../services/sharing/propagate";
 
 type PlaceVisit = PlaceRow["visits"][number];
 
@@ -643,28 +649,33 @@ async function createVisit(
   const happened = visitPromotesPlace(time);
 
   // The key and the documents commit with the visit (forgejo#283).
-  return prisma.$transaction(async (tx) => {
-    const visit = await tx.placeVisit.create({
-      data: {
-        placeId: place.id,
-        userId,
-        tripId,
-        ...time,
-        writtenVia,
-        orderIdx: input.orderIdx ?? 0,
-        notes: input.notes ?? null,
-        rating: input.rating ?? null,
-        // Undefined: the trip's category decides (services/purpose/tripInheritance.ts).
-        purpose: input.purpose,
-      },
-    });
-    if (happened && !place.visited) {
-      await tx.place.update({ where: { id: place.id }, data: { visited: true } });
-    }
-    await claim(tx, visit.id);
-    await fileReceipts(tx, userId, documentIds, { type: "placeVisit", id: visit.id });
-    return visit;
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      const visit = await tx.placeVisit.create({
+        data: {
+          placeId: place.id,
+          userId,
+          tripId,
+          ...time,
+          writtenVia,
+          orderIdx: input.orderIdx ?? 0,
+          notes: input.notes ?? null,
+          rating: input.rating ?? null,
+          // Undefined: the trip's category decides (services/purpose/tripInheritance.ts).
+          purpose: input.purpose,
+        },
+      });
+      if (happened && !place.visited) {
+        await tx.place.update({ where: { id: place.id }, data: { visited: true } });
+      }
+      await claim(tx, visit.id);
+      await fileReceipts(tx, userId, documentIds, { type: "placeVisit", id: visit.id });
+      // A visit on a shared trip reaches the other members (owner, 2026-11-29).
+      await propagateWrite(tx, userId, "placeVisit", visit.id);
+      return visit;
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
 }
 
 router.patch("/visits/:visitId", async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -683,9 +694,16 @@ router.patch("/visits/:visitId", async (req: AuthRequest, res: Response, next: N
     if (input.tripId !== undefined) await assertTripOwned(input.tripId, userId);
 
     const data: Prisma.PlaceVisitUpdateInput = {};
+    const placeId = input.placeId ?? existing.placeId;
+    if (placeId !== existing.placeId) {
+      // Only one of the account's own places: another account's place is "not found".
+      const target = await prisma.place.findFirst({ where: { id: placeId, userId } });
+      if (!target) throw new AppError("Place not found", 404);
+      data.place = { connect: { id: target.id } };
+    }
     if (input.visitedAt !== undefined) {
       const place = await prisma.place.findUniqueOrThrow({
-        where: { id: existing.placeId },
+        where: { id: placeId },
         select: { id: true, lat: true, lon: true },
       });
       const { columns, writtenVia } = await visitTimeColumns(input.visitedAt, place, req);
@@ -700,7 +718,15 @@ router.patch("/visits/:visitId", async (req: AuthRequest, res: Response, next: N
       data.trip = input.tripId ? { connect: { id: input.tripId } } : { disconnect: true };
     }
 
-    const visit = await prisma.placeVisit.update({ where: { id: existing.id }, data });
+    const visit = await prisma.$transaction(
+      async (tx) => {
+        const before = await shareSnapshot(tx, "placeVisit", existing.id);
+        const updated = await tx.placeVisit.update({ where: { id: existing.id }, data });
+        await propagateWrite(tx, userId, "placeVisit", existing.id, before);
+        return updated;
+      },
+      { timeout: SHARE_TX_TIMEOUT_MS }
+    );
     // An expense may only name a visit of its own trip (forgejo#429): a visit
     // that moves to another trip, or off its trip, lets go of those costs. The
     // expenses stay on their trip.
@@ -744,7 +770,15 @@ router.delete("/visits/:visitId", async (req: AuthRequest, res: Response, next: 
     // same statement as "I was never here", and the user can say the latter
     // explicitly on the place itself.
     const orphanedFiles = await placePhotoFilenames({ placeVisitId: existing.id });
-    await prisma.placeVisit.delete({ where: { id: existing.id } });
+    await prisma.$transaction(
+      async (tx) => {
+        const before = await shareSnapshot(tx, "placeVisit", existing.id);
+        await tx.placeVisit.delete({ where: { id: existing.id } });
+        // The other members are told; their copies stay (sharing decision 3).
+        await propagateDelete(tx, userId, before);
+      },
+      { timeout: SHARE_TX_TIMEOUT_MS }
+    );
     removePlacePhotoFiles(orphanedFiles);
 
     await recheckAchievements(userId, "visit delete");

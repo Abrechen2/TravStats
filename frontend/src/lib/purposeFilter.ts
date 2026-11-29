@@ -1,5 +1,6 @@
 import { useLayoutEffect } from "react";
-import type { Location } from "react-router-dom";
+import { useInRouterContext, useLocation, type Location } from "react-router-dom";
+import { useQuerySetter } from "../hooks/useQueryState";
 import { PURPOSES } from "../shared/purpose";
 import { isPurposeValue } from "../shared/purposeCatalogue";
 
@@ -58,12 +59,31 @@ const API_PREFIXES = [
 const startsWithPrefix = (path: string, prefixes: readonly string[]): boolean =>
   prefixes.some((p) => path === p || path.startsWith(`${p}/`) || path.startsWith(`${p}?`));
 
-/** Is this a value the filter takes: a purpose key, a kind or `unknown`? */
+/** One value the filter takes: a purpose key, a kind or `unknown`. */
+const isSingleValue = (v: string): boolean =>
+  v === PURPOSE_FILTER_UNKNOWN || (PURPOSES as readonly string[]).includes(v) || isPurposeValue(v);
+
+/** The values of a filter string: several purposes are comma-joined (`a,b`); [] when invalid. */
+export function splitPurposeFilter(v: string | null): string[] {
+  if (!v) return [];
+  const parts = [...new Set(v.split(","))];
+  return parts.length <= MAX_PURPOSE_VALUES && parts.every(isSingleValue) ? parts : [];
+}
+
+/** Is this a value the filter takes: one purpose, or several comma-joined? */
 export const isPurposeFilterValue = (v: string | null): v is string =>
-  !!v &&
-  (v === PURPOSE_FILTER_UNKNOWN ||
-    (PURPOSES as readonly string[]).includes(v) ||
-    isPurposeValue(v));
+  splitPurposeFilter(v).length > 0;
+
+/** The filter string for these values; null when none is chosen. */
+export const joinPurposeFilter = (values: readonly string[]): string | null =>
+  values.length > 0 ? values.join(",") : null;
+
+/** The purposes a location filters to, as a list (empty: no filter). */
+export const purposeFilterValuesOf = (location: Pick<Location, "pathname" | "search">): string[] =>
+  splitPurposeFilter(purposeFilterOf(location));
+
+/** The most purposes one filter names (the server refuses more). */
+export const MAX_PURPOSE_VALUES = 24;
 
 /** Does the page at `pathname` take a purpose filter? */
 export const pageTakesPurposeFilter = (pathname: string): boolean =>
@@ -105,4 +125,28 @@ export function usePurposeFilterSync(
     setPurposeFilter(value);
   }, [value]);
   return value;
+}
+
+/**
+ * The page's purpose filter as a list's filter bar and empty state see it: whether one is set, and
+ * how to take it away (the other URL parameters stay).
+ */
+export function usePurposeFilterState(): { active: boolean; clear: () => void } {
+  // Whether there is a router never changes for a mounted component, so the branch keeps the hook
+  // order stable (same rule as `useQueryState`); a bare render in a test has no filter.
+  const inRouter = useInRouterContext();
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- stable per mount, see above
+  return inRouter ? useRoutedPurposeFilter() : NO_PURPOSE_FILTER;
+}
+
+const NO_PURPOSE_FILTER = { active: false, clear: (): void => undefined };
+
+function useRoutedPurposeFilter(): { active: boolean; clear: () => void } {
+  const location = useLocation();
+  // The list's shared query writer: a reset that also clears status or year must not overwrite it.
+  const write = useQuerySetter();
+  return {
+    active: purposeFilterOf(location) !== null,
+    clear: () => write((params) => params.delete(PURPOSE_FILTER_PARAM)),
+  };
 }

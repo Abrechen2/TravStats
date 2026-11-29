@@ -146,6 +146,9 @@ model User {
   webdavSync                      UserWebdavSync?
   calendarSources                 CalendarSource[]
   calendarRules                   CalendarRule[]
+  timeAtPlaceSessions             TimeAtPlaceSession[]
+  timeAtPlaceDays                 TimeAtPlaceDay[]
+  timeAtPlaceState                TimeAtPlaceState?
   customPurposes                  CustomPurpose[]
   suggestionPlugins               SuggestionPlugin[]
   pluginMaintenanceCaches         PluginMaintenanceCache[]
@@ -193,6 +196,8 @@ model User {
   linkProposalsMade               TripLinkProposal[]           @relation("TripLinkProposalProposer")
   linkProposalsReceived           TripLinkProposal[]           @relation("TripLinkProposalRecipient")
   localConnectionsLow             LocalConnection[]            @relation("LocalConnectionLow")
+  shareTypePrefs                  ShareTypePref[]              @relation("ShareTypePrefOwner")
+  shareTypePrefsAbout             ShareTypePref[]              @relation("ShareTypePrefPerson")
   localConnectionsHigh            LocalConnection[]            @relation("LocalConnectionHigh")
   shareConsentsGiven              ShareConsent[]               @relation("ShareConsentTarget")
   /// Federated trip sharing (spec 2026-10-20, F-S4b): this account's pairings with people on
@@ -204,6 +209,7 @@ model User {
   shareGroupsCreated              TripShareGroup[]
   shareNotices                    ShareNotice[]                @relation("ShareNoticeRecipient")
   shareNoticesActed               ShareNotice[]                @relation("ShareNoticeActor")
+  sharePendingItems               SharePendingItem[]
   photoJourneys                   PhotoJourney[]
   tripSuggestionAnswers           TripSuggestionDecision[]
   documentLinkSuggestions         DocumentLinkSuggestion[]
@@ -1072,6 +1078,10 @@ model UserSettings {
   /// 2026-11-26-trip-photo-links.md decision 4): off by default; a trip with no album link
   /// then gets a period link the first time its photo sources are read.
   photoPeriodAutoLink Boolean @default(false) @map("photo_period_auto_link")
+  /// "Änderungen geteilter Reisen" (owner, 2026-11-28): `confirm` holds another member's changes
+  /// as pending until the account confirms them, `auto` applies them at once (the behaviour before
+  /// rc.52). Null is the instance default (services/sharing/pending/mode.ts), which is `confirm`.
+  shareChangesMode    String? @map("share_changes_mode")
 
   /// How many photos the automatic linker keeps per visit or entry, 5–10 (owner,
   /// 2026-11-21). The user's own picks count toward it.
@@ -4108,6 +4118,8 @@ model PlaceVisit {
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
   purposeKey String? @map("purpose_key")
+  /// Trip sharing (2026-11-29): the same key on every member's copy of this visit. Null = never shared.
+  shareKey   String?  @map("share_key")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
@@ -4132,6 +4144,7 @@ model PlaceVisit {
   @@index([tripId])
   @@index([userId, visitedAt])
   @@index([userId, visitedAtUtc])
+  @@unique([userId, shareKey])
   @@map("place_visits")
 }
 
@@ -4969,6 +4982,14 @@ model DocumentLink {
   companionId     String?  @map("companion_id")
   /// user | auto (set from a parsed passenger name). Null while unassigned.
   companionSource String?  @map("companion_source")
+  /// The document's account, copied from `documents.user_id` by the trigger
+  /// `document_links_user_id` on insert (a document never changes owner). It is
+  /// what a share key is unique within, and what the share-key operations filter on.
+  userId          String?  @map("user_id")
+  /// Trip sharing (2026-11-29): a link of a document to a shared entry, or to the
+  /// shared trip itself, is the shareable row of a document — the same key in
+  /// every member's account names the same document there.
+  shareKey        String?  @map("share_key")
   createdAt       DateTime @default(now()) @map("created_at")
 
   companion     Companion?     @relation(fields: [companionId], references: [id], onDelete: SetNull)
@@ -4996,6 +5017,7 @@ model DocumentLink {
   @@unique([documentId, ferryJourneyId])
   @@unique([documentId, tripExpenseId])
   @@unique([documentId, tripRouteId])
+  @@unique([userId, shareKey])
   /// At most one primary per document.
   @@unique([documentId], map: "document_links_one_primary_key", where: raw("role = 'primary'"))
   @@index([companionId])
@@ -5772,6 +5794,31 @@ model ShareConsent {
   @@map("share_consents")
 }
 
+/// What one account lets travel between itself and one sharing person (owner, 2026-11-29): place
+/// visits and documents of linked trips. No row = both on, for every connection old and new. The
+/// person is a local account (`personUserId`) or a person on another server (`remoteAccountId`),
+/// exactly one (CHECK share_type_prefs_single_person_check). Off withholds those types in both
+/// directions on this server, like a type the person never said yes to.
+model ShareTypePref {
+  id              String   @id @default(uuid())
+  userId          String   @map("user_id")
+  personUserId    String?  @map("person_user_id")
+  remoteAccountId String?  @map("remote_account_id")
+  places          Boolean  @default(true)
+  documents       Boolean  @default(true)
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user   User                @relation("ShareTypePrefOwner", fields: [userId], references: [id], onDelete: Cascade)
+  person User?               @relation("ShareTypePrefPerson", fields: [personUserId], references: [id], onDelete: Cascade)
+  remote RemoteShareAccount? @relation("ShareTypePrefRemote", fields: [remoteAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, personUserId])
+  @@unique([userId, remoteAccountId])
+  @@index([personUserId])
+  @@index([remoteAccountId])
+  @@map("share_type_prefs")
+}
+
 /// A friend on the SAME server (spec 2026-11-08 §11.3): one row per unordered pair, so a crossed
 /// request, a revoke and a stale accept are single-row transitions. `user_low_id < user_high_id`
 /// (byte order, CHECK local_connections_order_check); each side's switches are what THAT user gives
@@ -5853,6 +5900,7 @@ model RemoteShareAccount {
   user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   consentsRequested ShareConsent[]           @relation("ShareConsentRemoteRequester")
   consentsTargeted  ShareConsent[]           @relation("ShareConsentRemoteTarget")
+  sharePrefsOf      ShareTypePref[]          @relation("ShareTypePrefRemote")
   memberships       TripShareRemoteMember[]
   /// Notices about a change this person made on their server (F-S4d).
   noticesActed      ShareNotice[]            @relation("ShareNoticeRemoteActor")
@@ -5908,6 +5956,7 @@ model TripShareGroup {
   createdBy     User?                    @relation(fields: [createdById], references: [id], onDelete: SetNull)
   trips         Trip[]
   notices       ShareNotice[]
+  pendingItems  SharePendingItem[]
   remoteMembers TripShareRemoteMember[]
   streams       TripSharePeerStream[]
   outbox        TripShareOutbox[]
@@ -6134,6 +6183,66 @@ model ShareNotice {
   @@index([actorId])
   @@index([remoteActorId])
   @@map("share_notices")
+}
+
+/// Changes another member of a linked trip made, held until the recipient confirms them (owner,
+/// 2026-11-28): ONE item per recipient, trip group and sender, growing as more changes arrive.
+/// Only one item per sender is open at a time (partial unique on `handled_at IS NULL`); a
+/// handled item stays as history for the inbox's "Erledigt" box. services/sharing/pending/.
+model SharePendingItem {
+  id        String    @id @default(uuid())
+  /// The recipient.
+  userId    String    @map("user_id")
+  groupId   String    @map("group_id")
+  /// The recipient's own trip of the group.
+  tripId    String    @map("trip_id")
+  /// `user:<id>` or `remote:<origin>:<ref|pairing>` — who sent the changes.
+  senderKey String    @map("sender_key")
+  /// The sender as the notices name them: `{kind:"user",id}` or `{kind:"remote",displayName,origin,via?}`.
+  author    Json
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  handledAt DateTime? @map("handled_at")
+  applied   Int       @default(0)
+  rejected  Int       @default(0)
+
+  user    User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group   TripShareGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  changes SharePendingChange[]
+
+  @@unique([userId, groupId, senderKey], map: "share_pending_items_open_key", where: raw("handled_at IS NULL"))
+  @@index([userId, handledAt])
+  @@index([groupId])
+  @@map("share_pending_items")
+}
+
+/// One entry's pending change inside an item: `update` (facts not yet written onto the
+/// recipient's copy), `create` (an entry the recipient does not hold yet) or `delete` (the sender
+/// removed it — never applied on its own). One row per entry and item; a later change merges in.
+model SharePendingChange {
+  id           String   @id @default(uuid())
+  itemId       String   @map("item_id")
+  /// update | create | delete
+  kind         String
+  entityType   String   @map("entity_type")
+  entityKey    String   @map("entity_key")
+  /// update: the new values by fact. create: `{facts, label, zones}` of the entry to copy.
+  /// delete: `{reason}`.
+  after        Json
+  /// update: per fact, the value the sender held before its FIRST pending change.
+  senderBefore Json?    @map("sender_before")
+  /// update: per fact, the value the recipient's copy held when the change arrived.
+  held         Json?
+  /// update: facts that arrived as a conflict (both edited them).
+  conflicts    String[] @default([])
+  label        String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  item SharePendingItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, entityType, entityKey])
+  @@map("share_pending_changes")
 }
 
 /// A standalone note (forgejo#137): a moment worth keeping that belongs to no
@@ -7261,6 +7370,21 @@ model TravTrackFixedPlace {
   lon       Float
   radiusM   Int      @map("radius_m")
   window    Json?
+  /// Time at places (spec 2026-11-29-time-at-places): what the place is —
+  /// `office` | `customer` | `other`; null on rows older than the field (read
+  /// from `kind`: work = office, custom = other). `kind` stays for old clients.
+  category      String?  @map("category")
+  /// The user's own kind ("Werkstatt"), only beside `other`.
+  categoryLabel String?  @map("category_label")
+  /// The geocoder's normalised address the place was picked from; null = typed coordinates.
+  address       String?
+  /// The geocoder hit's identity, `osm:<type>/<id>`.
+  externalRef   String?  @map("external_ref")
+  /// IANA zone of the coordinates, resolved on save.
+  zone          String?
+  /// Local dates in the place's zone, inclusive; null = open.
+  validFrom     DateTime? @map("valid_from") @db.Date
+  validUntil    DateTime? @map("valid_until") @db.Date
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -8683,4 +8807,86 @@ model CustomPurpose {
 
   @@index([userId])
   @@map("custom_purposes")
+}
+
+/// Time at places (spec 2026-11-29-time-at-places): one dwell session derived
+/// from the best-source TravTrack points by `shared/timeAtPlaces.ts`. UTC,
+/// half-open `[fromAt, untilAt)`; `pieces` are the measured sub-intervals
+/// (`[[fromMs, untilMs]]`), the rest of the span is unknown. Derived and
+/// rebuilt for dirty ranges; deleting rows only costs a rebuild.
+model TimeAtPlaceSession {
+  id            String   @id @default(uuid())
+  userId        String   @map("user_id")
+  fromAt        DateTime @map("from_at")
+  untilAt       DateTime @map("until_at")
+  pieces        Json
+  measuredMs    Int      @map("measured_ms")
+  /// `measuredMs` over the span, 0..1.
+  coverage      Float
+  zone          String
+  lat           Float
+  lon           Float
+  /// `explicit | visit | lodging | fixedPlace | unnamed`.
+  tier          String
+  conflict      Boolean  @default(false)
+  /// `home | office | customer | other | lodging | place` or null (unnamed).
+  category      String?
+  label         String?
+  fixedPlaceId  String?  @map("fixed_place_id")
+  placeId       String?  @map("place_id")
+  visitId       String?  @map("visit_id")
+  stayId        String?  @map("stay_id")
+  customer      String?
+  /// `private | business | mixed` or null (unknown).
+  purpose       String?
+  purposeKey    String?  @map("purpose_key")
+  purposeSource String?  @map("purpose_source")
+  tripId        String?  @map("trip_id")
+  fixCount      Int      @map("fix_count")
+  confidence    Float
+  /// `{ medianAccuracyM, rule }`: what the session rests on.
+  provenance    Json
+  ruleVersion   Int      @map("rule_version")
+  builtAt       DateTime @default(now()) @map("built_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, fromAt])
+  @@index([userId, untilAt])
+  @@map("time_at_place_sessions")
+}
+
+/// Time at places: one local day of an account (the session's zone decides the
+/// day). `coveredMs` is how much of the day was measured at all; `totals` holds
+/// milliseconds per dimension key (`cat:office`, `fixed:<id>`, `stay:<id>`,
+/// `purpose:business`, …) and `sessionIds` the distinct sessions behind each
+/// key, so a month counts sessions once. A day without points has no row.
+model TimeAtPlaceDay {
+  userId      String   @map("user_id")
+  day         DateTime @db.Date
+  coveredMs   Int      @map("covered_ms")
+  totals      Json
+  sessionIds  Json     @map("session_ids")
+  ruleVersion Int      @map("rule_version")
+  builtAt     DateTime @default(now()) @map("built_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("time_at_place_days")
+}
+
+/// Time at places: per account the rule version and input fingerprint the
+/// stored rows were built with; a change of either rebuilds every day.
+model TimeAtPlaceState {
+  userId      String    @id @map("user_id")
+  ruleVersion Int       @default(0) @map("rule_version")
+  fingerprint String    @default("")
+  lastRunAt   DateTime? @map("last_run_at")
+  /// `database | read` or null; a closed vocabulary, never a message.
+  lastErrorKind String? @map("last_error_kind")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("time_at_place_state")
 }

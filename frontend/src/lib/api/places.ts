@@ -175,6 +175,8 @@ export interface VisitPhotoSuggestion {
   distanceM: number;
   /** Photo source of a `library` suggestion (absent on older servers: Immich). */
   provider?: PhotoProvider;
+  /** `video`: the url is its thumbnail and `size=original` plays it; absent on older servers. */
+  mediaType?: "image" | "video";
 }
 
 export type PhotoProvider = "immich" | "photoprism";

@@ -213,7 +213,14 @@ router.get(
         res.status(409).json({ error: "notConfigured" });
         return;
       }
-      await streamAsset(res, createPhotoSource(provider.data, conn), assetId.data, size.data, etag);
+      await streamAsset(
+        res,
+        createPhotoSource(provider.data, conn),
+        assetId.data,
+        size.data,
+        etag,
+        req.headers.range
+      );
     } catch (error) {
       if (error instanceof ImmichError) {
         logger.warn({ message: "immich_proxy_upstream_failure", context: { kind: error.kind } });

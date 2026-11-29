@@ -40,6 +40,23 @@ describe("key operations over every registered type", () => {
    */
   const expected = (entity: string) => (entity === "stop" ? 2 : 1);
 
+  /** A document filed with the trip itself (documents are shareable since 2026-11-29). */
+  const addDocument = async (tripId: string) => {
+    const doc = await prisma.document.create({
+      data: {
+        userId: anna.id,
+        storedName: "x.pdf",
+        mimetype: "application/pdf",
+        sizeBytes: 4,
+        sha256: "a".repeat(64),
+        format: "pdf",
+      },
+    });
+    await prisma.documentLink.create({
+      data: { documentId: doc.id, tripId, role: "primary", provenance: "user" },
+    });
+  };
+
   const ride = (tripId: string) => ({
     userId: anna.id,
     tripId,
@@ -67,6 +84,12 @@ describe("key operations over every registered type", () => {
     await prisma.tripRoute.create({
       data: { userId: anna.id, tripId, name: "Tagestour", mode: "foot", kind: "tour" },
     });
+    // A place visit (shareable since 2026-11-29).
+    const place = await prisma.place.create({
+      data: { userId: anna.id, name: "Belém", category: "sight", lat: 38.69, lon: -9.21 },
+    });
+    await prisma.placeVisit.create({ data: { userId: anna.id, placeId: place.id, tripId } });
+    await addDocument(tripId);
     return Promise.all([
       prisma.tripStop.create({
         data: { tripId, routeId: route.id, orderIdx: 10, title: "Station" },
@@ -138,6 +161,13 @@ describe("key operations over every registered type", () => {
         data: { userId: anna.id, tripId: full.trip.id, name: kind, mode: "car", kind },
       });
     }
+    const place = await prisma.place.create({
+      data: { userId: anna.id, name: "Belém", category: "sight", lat: 38.69, lon: -9.21 },
+    });
+    await prisma.placeVisit.create({
+      data: { userId: anna.id, placeId: place.id, tripId: full.trip.id },
+    });
+    await addDocument(full.trip.id);
     const group = await prisma.tripShareGroup.create({ data: { createdById: anna.id } });
     await prisma.trip.update({ where: { id: full.trip.id }, data: { shareGroupId: group.id } });
     for (const entity of SHARE_ENTITIES) {

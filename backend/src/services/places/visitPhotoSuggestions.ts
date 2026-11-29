@@ -50,6 +50,8 @@ export interface VisitPhotoSuggestion {
   distanceM: number;
   /** The photo source of a `library` suggestion; absent on a trip photo. */
   provider?: PhotoSourceKind;
+  /** A video shows its thumbnail with a play badge and plays in the viewer (`size=original`). */
+  mediaType: "image" | "video";
 }
 
 export interface VisitPhotoSuggestions {
@@ -106,6 +108,7 @@ interface TripPhotoRow {
   takenAt: Date | null;
   immichAssetId: string | null;
   provider: string;
+  mimetype: string | null;
   distanceKm: number;
 }
 
@@ -114,6 +117,7 @@ async function tripPhotosNear(userId: string, a: VisitAnchor): Promise<TripPhoto
   return prisma.$queryRaw<TripPhotoRow[]>(Prisma.sql`
     SELECT ph.id, ph.trip_id AS "tripId", ph.taken_at AS "takenAt",
            ph.immich_asset_id AS "immichAssetId", ph.provider AS "provider",
+           ph.mimetype AS "mimetype",
            ${EARTH_RADIUS_KM}::float8 * 2 * asin(sqrt(
              power(sin(radians(ph.lat - ${a.lat}::float8) / 2), 2)
              + cos(radians(${a.lat}::float8)) * cos(radians(ph.lat))
@@ -255,6 +259,7 @@ export async function visitPhotoSuggestionsFor(
     url: `/api/v1/trips/${row.tripId}/photos/${row.id}/file`,
     takenAt: row.takenAt?.toISOString() ?? null,
     distanceM: Math.round(row.distanceKm * 1000),
+    mediaType: row.mimetype?.startsWith("video/") ? "video" : "image",
   }));
   // A library photo that is already a trip photo, or already on the visit, is
   // the same picture twice; one refused for this visit is not offered again.
@@ -277,6 +282,7 @@ export async function visitPhotoSuggestionsFor(
       url: libraryUrl(visitId, provider, asset.id),
       takenAt: asset.fileCreatedAt,
       distanceM: Math.round(haversineKm(anchor, { lat: asset.lat!, lon: asset.lon! }) * 1000),
+      mediaType: asset.type === "VIDEO" ? ("video" as const) : ("image" as const),
     }));
 
   return {

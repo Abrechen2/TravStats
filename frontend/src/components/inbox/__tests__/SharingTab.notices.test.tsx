@@ -33,6 +33,7 @@ vi.mock("../../../lib/api/sharing", () => ({
   sharingApi: {
     listConsents: vi.fn(),
     listNotices: vi.fn(),
+    listPending: vi.fn(async () => []),
     answerConsent: vi.fn(),
     markNoticeRead: vi.fn(),
     undoNotice: vi.fn(),
@@ -188,21 +189,36 @@ describe("SharingTab — change notices (S2)", () => {
     });
     renderTab();
     const [row] = await screen.findAllByTestId("share-notice");
-    const theirs = within(row).getByRole("button", { name: "sharing:inbox.notices.takeTheirs" });
+    const theirs = within(row).getByRole("button", { name: "sharing:plain.takeTheirsMany" });
     await userEvent.click(theirs);
     expect(api.resolveConflict).toHaveBeenCalledWith("n-conflict", "theirs");
     const alert = await within(row).findByRole("alert");
     expect(alert.textContent).toContain("sharing:errors.conflictStaleFields");
     expect(alert.textContent).toContain("sharing:fields.gate");
     expect(addToast).not.toHaveBeenCalledWith("success", expect.anything());
+    // rc.52: the server refreshed the stale notice; the card re-reads it instead of a dead button.
+    await waitFor(() => expect(api.listNotices).toHaveBeenCalledTimes(2));
 
-    api.resolveConflict.mockResolvedValueOnce(undefined);
-    await userEvent.click(
-      within(row).getByRole("button", { name: "sharing:inbox.notices.keepMine" })
-    );
+    api.resolveConflict.mockResolvedValueOnce({});
+    await userEvent.click(within(row).getByRole("button", { name: "sharing:plain.keepMineMany" }));
     expect(api.resolveConflict).toHaveBeenLastCalledWith("n-conflict", "mine");
     await waitFor(() =>
       expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.resolved")
+    );
+  });
+
+  it("a conflict the copy already settled closes with its own short message (rc.52)", async () => {
+    api.listNotices.mockResolvedValue([
+      { ...updated, id: "n-c2", kind: "conflict", actor: null, remoteActor: null },
+    ]);
+    api.resolveConflict.mockResolvedValueOnce({ alreadySettled: true });
+    renderTab();
+    const [row] = await screen.findAllByTestId("share-notice");
+    await userEvent.click(
+      within(row).getByRole("button", { name: "sharing:plain.takeTheirsMany" })
+    );
+    await waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.alreadySettled")
     );
   });
 
@@ -241,5 +257,51 @@ describe("SharingTab — change notices (S2)", () => {
       within(del).queryByRole("button", { name: "sharing:inbox.notices.deleteCopy" })
     ).toBeNull();
     expect(within(del).getByText("sharing:inbox.notices.copyGone")).toBeInTheDocument();
+  });
+
+  describe("done notices collapse into the Erledigt box (owner, rc.52)", () => {
+    const decided: ShareNotice = {
+      ...updated,
+      id: "n-decided",
+      kind: "conflict",
+      readAt: "2026-11-28T09:00:00.000Z",
+      undoneAt: "2026-11-28T09:00:00.000Z",
+      after: { ...updated.after, tripName: "Portugal", resolution: "mine" },
+    };
+
+    it("an open notice keeps its full card; a decided one is one line in the closed box", async () => {
+      api.listNotices.mockResolvedValue([updated, decided]);
+      renderTab();
+      const cards = await screen.findAllByTestId("share-notice");
+      expect(cards).toHaveLength(1);
+      const box = screen.getByTestId("share-notices-done");
+      const toggle = within(box).getByRole("button", { name: /sharing:inbox.done.title/ });
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(within(box).queryByTestId("share-notice-done-line")).toBeNull();
+
+      await userEvent.click(toggle);
+      const [line] = within(box).getAllByTestId("share-notice-done-line");
+      expect(line.textContent).toContain("Portugal");
+      expect(line.textContent).toContain("sharing:inbox.done.conflictMine");
+      expect(within(line).queryByTestId("share-notice")).toBeNull();
+
+      // The full card only on expand.
+      await userEvent.click(within(line).getByRole("button"));
+      expect(within(line).getByTestId("share-notice")).toBeTruthy();
+    });
+
+    it("an undecided conflict stays open even once read", async () => {
+      api.listNotices.mockResolvedValue([
+        {
+          ...decided,
+          id: "n-open",
+          undoneAt: null,
+          after: { ...decided.after, resolution: undefined },
+        },
+      ]);
+      renderTab();
+      expect(await screen.findAllByTestId("share-notice")).toHaveLength(1);
+      expect(screen.queryByTestId("share-notices-done")).toBeNull();
+    });
   });
 });

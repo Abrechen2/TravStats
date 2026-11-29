@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 
@@ -22,6 +23,10 @@ vi.mock("../../../hooks/useTranslation", () => ({
     t: (key: string, params?: Record<string, unknown>) =>
       params ? `${key} ${JSON.stringify(params)}` : key,
   }),
+}));
+const pendingItems = vi.hoisted(() => ({ current: [] as unknown[] }));
+vi.mock("../../../lib/api/sharing", () => ({
+  sharingApi: { listPending: () => Promise.resolve(pendingItems.current) },
 }));
 vi.mock("../../../lib/api/sharingRemote", () => ({
   sharingRemoteApi: {
@@ -108,9 +113,9 @@ describe("RemoteTripPeople", () => {
   it("lists each member with their server and state, and that everything arrived", async () => {
     render(<RemoteTripPeople tripId="t1" />);
     expect(
-      await screen.findByText(/sharing:remote.trip.row .*"Ben".*far.example.org/)
+      await screen.findByText(/sharing:remote.trip.linkedWith .*"Ben".*far.example.org/)
     ).toBeInTheDocument();
-    expect(screen.getByText("sharing:remote.trip.state.active")).toBeInTheDocument();
+    expect(screen.getByText("sharing:remote.trip.badge.connected")).toBeInTheDocument();
     expect(screen.getByTestId("remote-member-status")).toHaveTextContent(
       /sharing:remote.trip.delivery.delivered .*"Ben"/
     );
@@ -331,6 +336,77 @@ describe("RemoteTripPeople", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("sharing:remote.errors.notMember");
   });
 
+  it("lists a person once even though they are both a member and on the roster (UAT 2026-11-29)", async () => {
+    api.tripSharing.mockResolvedValue(
+      view({
+        roster: [
+          {
+            ref: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            displayName: "Ben",
+            origin: FAR,
+            relation: "paired",
+          },
+        ],
+      })
+    );
+    render(<RemoteTripPeople tripId="t1" />);
+    await screen.findByTestId("remote-members");
+    expect(
+      screen.getAllByText(/"Ben"/).filter((el) => /far\.example\.org/.test(el.textContent ?? ""))
+    ).toHaveLength(2); // the row name and the status line — one row, not a second list
+    expect(screen.queryByTestId("remote-roster")).toBeNull();
+    expect(screen.getAllByTestId("remote-member-row")).toHaveLength(1);
+    // No destructive button inline.
+    expect(screen.queryByRole("button", { name: /unlink|leave/ })).toBeNull();
+  });
+
+  it("never hands one person's roster buttons to a namesake on the same server", async () => {
+    const twin = { ...view().members[0], id: "m2", remoteId: "r2" };
+    api.tripSharing.mockResolvedValue(
+      view({
+        members: [view().members[0], twin],
+        roster: [
+          {
+            ref: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            displayName: "Ben",
+            origin: FAR,
+            relation: "pending",
+          },
+        ],
+      })
+    );
+    render(<RemoteTripPeople tripId="t1" />);
+    await screen.findByTestId("remote-members");
+    expect(screen.getAllByTestId("remote-member-row")).toHaveLength(2);
+    // The decision stays on the roster entry, which keeps its own block.
+    expect(screen.getByTestId("remote-roster")).toBeInTheDocument();
+  });
+
+  it("shows the person's open changes of this trip on their row, linking to the inbox", async () => {
+    const item = (id: string, who: string, n: number, decidedAt: string | null = null) => ({
+      id,
+      tripId: "t1",
+      decidedAt,
+      remoteActor: { displayName: who, origin: FAR },
+      changes: Array.from({ length: n }, (_, i) => ({ id: `${id}-${i}` })),
+    });
+    pendingItems.current = [
+      item("a", "Ben", 3),
+      item("b", "Cleo", 5),
+      item("c", "Ben", 2, "2026-11-28T00:00:00Z"),
+      { ...item("d", "Ben", 4), tripId: "other" },
+    ];
+    render(
+      <MemoryRouter>
+        <RemoteTripPeople tripId="t1" />
+      </MemoryRouter>
+    );
+    const link = await screen.findByTestId("remote-pending-count");
+    expect(link).toHaveTextContent(/pendingCount.*"count":3/);
+    expect(link).toHaveAttribute("href", "/pending-updates");
+    pendingItems.current = [];
+  });
+
   it("asks about a newcomer on the roster and sends the answer", async () => {
     const cleo = {
       ref: "11111111-2222-4333-8444-555555555555",
@@ -354,7 +430,8 @@ describe("RemoteTripPeople", () => {
     api.decideRosterPerson.mockResolvedValue(view());
     render(<RemoteTripPeople tripId="t1" />);
     const statuses = await screen.findAllByTestId("remote-roster-status");
-    expect(statuses[1]).toHaveTextContent(/roster.sentence.pending .*"Cleo"/);
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toHaveTextContent(/roster.sentence.pending .*"Cleo"/);
     await userEvent.click(
       screen.getByRole("button", { name: "sharing:remote.trip.roster.accept" })
     );

@@ -31,6 +31,7 @@
  *   `entries-up` towards a server whose ping does not name it is parked as `unsupported` before it
  *   is sent (catch-up of 2026-10-21).
  */
+import { SWITCH_OF, typeAllowedToRemote } from "../typePrefs";
 import { prisma, type DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
@@ -122,26 +123,43 @@ async function stillReceives(row: Row): Promise<boolean> {
 }
 
 /** Right before it leaves: the row is still there, not parked, not held, and still permitted. */
-async function stillSendable(id: string): Promise<boolean> {
+async function stillSendable(id: string, payload?: unknown): Promise<boolean> {
   const fresh = await prisma.tripShareOutbox.findUnique({ where: { id }, include: OUTBOX_INCLUDE });
   return (
     !!fresh &&
     !fresh.parkedAt &&
     !isHeld(fresh.member) &&
     !pausedRow(fresh) &&
-    (await stillReceives(fresh))
+    (await stillReceives(fresh)) &&
+    // Switched off while it waited for its turn: read again, and the type is left out then.
+    (await switchesAllow(fresh, payload ?? fresh.payload))
   );
+}
+
+async function switchesAllow(row: Row, payload: unknown): Promise<boolean> {
+  const { remote } = row.member;
+  for (const entity of SWITCHED_ENTITIES)
+    if (
+      mentionsEntity(payload, entity) &&
+      !(await typeAllowedToRemote(prisma, entity, remote.userId, remote.id))
+    )
+      return false;
+  return true;
 }
 
 /**
  * Facts a peer reads only when its ping names their feature: `legRoutes` (hand-drawn cruise lines,
- * 2026-11-24) and a ferry's `manualScope` (rc.46). A server from before them has strict shapes
+ * 2026-11-24), a ferry's `manualScope` (rc.46) and an entry's `notes` (rc.53). A server from before them has strict shapes
  * that would refuse the whole message over the key, so it gets the message without it — a ferry's
  * line then arrives as that crossing's own, as it did before.
  */
 const GATED_FACTS: ReadonlyArray<{ key: string; feature: TripShareFeature }> = [
   { key: "legRoutes", feature: "leg-routes" },
   { key: "manualScope", feature: "ferry-manual-scope" },
+  { key: "notes", feature: "entry-notes" },
+  // An offer's count of place visits (rc.53): a server from before them has a strict count shape.
+  { key: "placeVisits", feature: "place-visits" },
+  { key: "documents", feature: "share-documents" },
 ];
 
 /**
@@ -166,6 +184,36 @@ export function withoutFact(payload: unknown, key: string): unknown {
   const changes = stripped.changes;
   return Array.isArray(changes) && changes.length === 0 ? null : stripped;
 }
+
+/**
+ * Entry types a peer reads only when its ping names their feature: place visits (rc.53). A server
+ * from before them refuses an unknown `entity` in its strict shapes, so a message about one is
+ * dropped for it and a list loses those entries — the rest of the trip still arrives.
+ */
+const GATED_ENTITIES: ReadonlyArray<{ entity: string; feature: TripShareFeature }> = [
+  { entity: "placeVisit", feature: "place-visits" },
+  { entity: "document", feature: "share-documents" },
+];
+
+/** The payload without any entry of `entity`; null when the message is about one. */
+export function withoutEntity(payload: unknown, entity: string): unknown {
+  const isOf = (v: unknown) =>
+    !!v && typeof v === "object" && (v as { entity?: unknown }).entity === entity;
+  if (isOf(payload) || isOf((payload as { entry?: unknown } | null)?.entry)) return null;
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.filter((v) => !isOf(v)).map(strip);
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, strip(v)]));
+    return value;
+  };
+  return strip(payload);
+}
+
+/** The types a per-person switch can hold back (`typePrefs.ts`). */
+const SWITCHED_ENTITIES = Object.keys(SWITCH_OF) as ShareEntity[];
+
+const mentionsEntity = (payload: unknown, entity: string): boolean =>
+  JSON.stringify(payload ?? null).includes(`"entity":"${entity}"`);
 
 /** The payload without hand-drawn cruise lines, for a peer from before them. */
 export const withoutLegRoutes = (payload: unknown): unknown => withoutFact(payload, "legRoutes");
@@ -346,6 +394,24 @@ async function deliverStream(
         break;
       }
     }
+    // A type switched off for this pairing since the message was queued ("Orte teilen") stays.
+    for (const entity of unreachable ? [] : SWITCHED_ENTITIES) {
+      if (payload === null || !mentionsEntity(payload, entity)) continue;
+      const { remote } = row.member;
+      if (!(await typeAllowedToRemote(prisma, entity, remote.userId, remote.id)))
+        payload = withoutEntity(payload, entity);
+    }
+    for (const gated of unreachable ? [] : GATED_ENTITIES) {
+      if (payload === null || !mentionsEntity(payload, gated.entity)) continue;
+      try {
+        if (!(await peerSupports(peerOrigin, gated.feature)))
+          payload = withoutEntity(payload, gated.entity);
+      } catch (error) {
+        await failed(row, kindOf(error), now);
+        run.failed++;
+        unreachable = true;
+      }
+    }
     if (unreachable) return;
     if (payload === null) {
       await prisma.tripShareOutbox.delete({ where: { id: row.id } });
@@ -359,7 +425,7 @@ async function deliverStream(
         (seq) => messageOf(row, seq, payload),
         transport,
         (tx, ack) => delivered(tx, row, ack, now),
-        () => stillSendable(row.id)
+        () => stillSendable(row.id, payload)
       );
     } catch (error) {
       // Its row or its permission went while it waited for its turn: read the stream again.

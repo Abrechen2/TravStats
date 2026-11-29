@@ -180,6 +180,11 @@ describe("ping", () => {
         "offer-preview",
         "ferry-manual-scope",
         "offer-preview-paged",
+        "offer-preview-lines-omitted",
+        "share-resync",
+        "entry-notes",
+        "place-visits",
+        "share-documents",
       ],
     });
   });

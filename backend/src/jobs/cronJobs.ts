@@ -79,6 +79,14 @@ export const CRON_JOBS: CronJob[] = [
       (await import("./elapsedPlanSweepScheduler")).startElapsedPlanSweepScheduler(),
     stop: async () => (await import("./elapsedPlanSweepScheduler")).stopElapsedPlanSweepScheduler(),
   },
+  // Nightly and once at start: suggestions the "already in the trip" rule now covers.
+  {
+    name: "suggestion_reconcile",
+    start: async () =>
+      (await import("./suggestionReconcileScheduler")).startSuggestionReconcileScheduler(),
+    stop: async () =>
+      (await import("./suggestionReconcileScheduler")).stopSuggestionReconcileScheduler(),
+  },
   {
     name: "place_address_backfill",
     start: async () =>
@@ -204,6 +212,12 @@ export const CRON_JOBS: CronJob[] = [
     stop: async () =>
       (await import("./travTrackOrphanLinkScheduler")).stopTravTrackOrphanLinkScheduler(),
   },
+  // Time at places: sessions and day totals of dirty days, nightly 04:40 (spec 2026-11-29).
+  {
+    name: "time_at_places",
+    start: async () => (await import("./timeAtPlacesScheduler")).startTimeAtPlacesScheduler(),
+    stop: async () => (await import("./timeAtPlacesScheduler")).stopTimeAtPlacesScheduler(),
+  },
   // TravTrack country days and country questions, every 15 min (TravTrack plan E6).
   {
     name: "travtrack_projections",
@@ -211,6 +225,14 @@ export const CRON_JOBS: CronJob[] = [
       (await import("./travTrackProjectionScheduler")).startTravTrackProjectionScheduler(),
     stop: async () =>
       (await import("./travTrackProjectionScheduler")).stopTravTrackProjectionScheduler(),
+  },
+  // TravTrack stop and visit suggestions, nightly 03:50 in the heavy slot (catch-up).
+  {
+    name: "travtrack_visits_nightly",
+    start: async () =>
+      (await import("./travTrackVisitsNightlyScheduler")).startTravTrackVisitsNightlyScheduler(),
+    stop: async () =>
+      (await import("./travTrackVisitsNightlyScheduler")).stopTravTrackVisitsNightlyScheduler(),
   },
   // TravTrack trip questions, nightly 04:25 (TravTrack plan L4).
   {

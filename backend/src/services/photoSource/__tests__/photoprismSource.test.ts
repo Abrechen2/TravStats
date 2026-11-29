@@ -426,6 +426,18 @@ describe("streams", () => {
     );
   });
 
+  it("forwards a video's range to PhotoPrism and reads its 206 (iPad Safari seeks without pulling the whole file)", async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: CONFIG }).mockResolvedValueOnce({
+      ...mediaResponse("video/mp4"),
+      status: 206,
+      headers: { "content-type": "video/mp4", "content-range": "bytes 100-199/5000" },
+    });
+    const got = await createPhotoprismPhotoSource(CONN).streamOriginal(HASH, "bytes=100-199");
+    const config = mockedAxios.get.mock.calls[1][1] as { headers?: Record<string, string> };
+    expect(config.headers?.Range).toBe("bytes=100-199");
+    expect(got.range).toEqual({ kind: "partial", start: 100, end: 199, total: 5000 });
+  });
+
   it("refreshes the tokens once after a 403 and then succeeds", async () => {
     mockedAxios.get
       .mockResolvedValueOnce({ data: CONFIG })

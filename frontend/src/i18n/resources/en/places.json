@@ -327,7 +327,8 @@
       "undo": "Offer refused photos again",
       "undone": "Refused photos are suggested again.",
       "undoFailed": "The place could not be put back.",
-      "choose": "Choose photos"
+      "choose": "Choose photos",
+      "video": "Video"
     },
     "auto": {
       "label": "linked automatically ({{source}})",
@@ -991,6 +992,11 @@
     "delete": "Delete the visit on {{date}}",
     "editUndated": "Edit the undated visit",
     "deleteUndated": "Delete the undated visit",
+    "move": "Change place",
+    "moveTitle": "Move the visit to another place",
+    "moveHint": "Photos, documents and costs stay with the visit.",
+    "moveFailed": "The visit could not be moved.",
+    "moveSamePlace": "The visit is already at this place.",
     "showOlder": "Load older visits",
     "emptyFilter": "No visits in this selection."
   },

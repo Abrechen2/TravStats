@@ -27,6 +27,7 @@ import {
   undoNewGroup,
 } from "./offerBuild";
 import { peerFailure, requireAdmitted, requireTripSharePeer } from "./peerCheck";
+import { peerSupports } from "./peerFeatures";
 import { readRemoteMember, type RemoteMemberView } from "./remoteMemberView";
 import { StreamRejected, rejectWith, sendOnStream, serveOnce, takeSeq } from "./streams";
 import { OFFER_TRANSPORT, messageHeader } from "./transport";
@@ -107,6 +108,8 @@ export async function offerTrip(
   }
   await requireAdmitted(userId, remote.origin);
   await requireTripSharePeer(userId, remote.origin);
+  const placeVisits = await peerSupports(remote.origin, "place-visits").catch(() => false);
+  const documents = await peerSupports(remote.origin, "share-documents").catch(() => false);
 
   const prepared = await prisma.$transaction(async (tx) => {
     const group = await ensureFederatedGroup(tx, userId, trip);
@@ -118,7 +121,16 @@ export async function offerTrip(
       create: { groupId: group.id, remoteId },
       update: { state: "invited", stateReason: null, stateSince: new Date() },
     });
-    const body = await buildOfferBody(tx, local.origin, userId, trip, group, member);
+    const body = await buildOfferBody(
+      tx,
+      local.origin,
+      userId,
+      trip,
+      group,
+      member,
+      placeVisits,
+      documents
+    );
     return { group, before, member, body };
   }, KEYING_TX);
 

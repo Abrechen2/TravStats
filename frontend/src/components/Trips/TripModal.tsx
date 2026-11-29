@@ -1,6 +1,9 @@
 import Dialog from "../ui/Dialog";
 import type { Trip } from "../../types";
 import { useTranslation } from "../../hooks/useTranslation";
+import { tripsApi } from "../../lib/api";
+import { logger } from "../../lib/logger";
+import { reportPageError } from "../../store/pageErrorStore";
 import { useTripModalForm } from "./tripModalForm";
 import { AppearanceTab, GeneralTab, NotesTab, PeopleTab, TABS } from "./tripModalParts";
 import { Tabs } from "../ui/Tabs";
@@ -22,6 +25,17 @@ export default function TripModal({
 }: TripModalProps): JSX.Element {
   const { t } = useTranslation(["trips", "common"]);
   const f = useTripModalForm(trip, onSaved, initialDates);
+  // A suggested cover is saved on its own. The dialog stays open — closing it here would throw
+  // away whatever else was typed — and shows the cover the server now holds.
+  const adoptChosenCover = async (): Promise<void> => {
+    if (!trip) return;
+    try {
+      f.adoptCover(await tripsApi.getById(trip.id));
+    } catch (error) {
+      logger.warn("Failed to reload the trip after choosing a cover", error);
+      reportPageError(t("trips:toasts.loadError"));
+    }
+  };
 
   return (
     <Dialog
@@ -71,7 +85,9 @@ export default function TripModal({
       <div className="space-y-4">
         {f.tab === "general" && <GeneralTab f={f} />}
         {f.tab === "people" && <PeopleTab f={f} />}
-        {f.tab === "appearance" && <AppearanceTab f={f} trip={trip} />}
+        {f.tab === "appearance" && (
+          <AppearanceTab f={f} trip={trip} onCoverChosen={() => void adoptChosenCover()} />
+        )}
         {f.tab === "notes" && <NotesTab f={f} />}
       </div>
     </Dialog>

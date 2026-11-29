@@ -9,6 +9,7 @@ import type {
   LinkCandidates,
   LinkChoices,
   LinkDecision,
+  LinkMatchView,
   LinkPreview,
   LinkPreviewAnswer,
   LinkResult,
@@ -16,7 +17,8 @@ import type {
 import { Button } from "../ui";
 import InlineError from "../ui/InlineError";
 import OneSidedList from "./OneSidedList";
-import { defaultFieldChoice, formatLinkValue, linkFieldLabel } from "./linkValues";
+import { defaultFieldChoice } from "./linkValues";
+import { locationPhrase, plainChanges, plainFieldLabel } from "./plainChanges";
 import { dateLocaleForLanguage } from "../../lib/units";
 
 const NS = "sharing:link";
@@ -124,12 +126,18 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
   // applies exactly what the person saw.
   const effectiveChoices = (): LinkChoices => {
     const out: LinkChoices = {};
-    for (const m of dryRun?.matched ?? [])
+    for (const m of dryRun?.matched ?? []) {
       for (const c of m.conflicts)
         out[m.ref] = {
           ...out[m.ref],
           [c.field]: choices[m.ref]?.[c.field] ?? defaultFieldChoice(decision, c),
         };
+      // A "Lage" row shows one choice for latitude and longitude: both get exactly that one.
+      for (const r of plainOf(m).rows) {
+        const first = out[m.ref]?.[r.keys[0]];
+        for (const key of r.keys.slice(1)) out[m.ref] = { ...out[m.ref], [key]: first };
+      }
+    }
     return out;
   };
   const confirm = () =>
@@ -144,8 +152,23 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
       else next.delete(ref);
       return next;
     });
-  const choose = (ref: string, field: string, choice: FieldChoice) =>
-    setChoices((prev) => ({ ...prev, [ref]: { ...prev[ref], [field]: choice } }));
+  // A "Lage" row stands for latitude and longitude: one choice sets both.
+  const choose = (ref: string, fields: string[], choice: FieldChoice) =>
+    setChoices((prev) => ({
+      ...prev,
+      [ref]: { ...prev[ref], ...Object.fromEntries(fields.map((f) => [f, choice])) },
+    }));
+  const plainOf = (m: LinkMatchView) =>
+    plainChanges(
+      m.conflicts.map((c) => ({
+        key: c.field,
+        field: c.field,
+        here: c.display.here,
+        there: c.display.there,
+      })),
+      locale,
+      t
+    );
 
   const typeName = (e: string) => t(`${NS}.types.${e}`);
 
@@ -224,7 +247,7 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
                     <p className="font-medium">
                       {typeName(m.entity)}: {m.label}
                     </p>
-                    {m.conflicts.length > 0 && (
+                    {plainOf(m).rows.length > 0 && (
                       <table className="text-sm w-full">
                         <thead>
                           <tr>
@@ -243,19 +266,44 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
                           </tr>
                         </thead>
                         <tbody>
-                          {m.conflicts.map((c) => {
+                          {plainOf(m).rows.map((r) => {
+                            const c = m.conflicts.find((x) => x.field === r.keys[0]);
+                            if (!c) return null;
                             const picked =
                               choices[m.ref]?.[c.field] ?? defaultFieldChoice(decision, c);
-                            const label = linkFieldLabel(c.field, t);
+                            const label = r.label;
+                            const hereText = r.here || r.label;
+                            const thereText = r.location
+                              ? [
+                                  locationPhrase(r.location, locale, t, "locationLine"),
+                                  r.location.mapUrl,
+                                ]
+                              : r.there;
                             return (
                               <tr key={c.field} data-testid={`link-field-${m.ref}-${c.field}`}>
                                 <td>{label}</td>
                                 <td>
-                                  {formatLinkValue(c.display.here, locale, t)}
+                                  {hereText}
                                   {c.better === "here" && ` · ${t(`${NS}.better`)}`}
                                 </td>
                                 <td>
-                                  {formatLinkValue(c.display.there, locale, t)}
+                                  {Array.isArray(thereText) ? (
+                                    <>
+                                      {thereText[0]}{" "}
+                                      {thereText[1] && (
+                                        <a
+                                          className="underline"
+                                          href={thereText[1]}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          {t("sharing:plain.map")}
+                                        </a>
+                                      )}
+                                    </>
+                                  ) : (
+                                    thereText
+                                  )}
                                   {c.better === "there" && ` · ${t(`${NS}.better`)}`}
                                 </td>
                                 <td>
@@ -264,7 +312,7 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
                                     value={picked}
                                     disabled={busy}
                                     onChange={(e) =>
-                                      choose(m.ref, c.field, e.target.value as FieldChoice)
+                                      choose(m.ref, r.keys, e.target.value as FieldChoice)
                                     }
                                   >
                                     {FIELD_CHOICES.map((choice) => (
@@ -280,10 +328,15 @@ export default function LinkExistingPanel(props: Props): JSX.Element {
                         </tbody>
                       </table>
                     )}
+                    {plainOf(m).hidden.length > 0 && (
+                      <p className="t-caption" data-testid="link-small-diffs">
+                        {t("sharing:plain.smallDiffs", { count: plainOf(m).hidden.length })}
+                      </p>
+                    )}
                     {m.recomputed.length > 0 && (
                       <p className="t-caption">
                         {t(`${NS}.recomputed`, {
-                          fields: m.recomputed.map((f) => linkFieldLabel(f, t)).join(", "),
+                          fields: m.recomputed.map((f) => plainFieldLabel(f, t)).join(", "),
                         })}
                       </p>
                     )}

@@ -1,6 +1,7 @@
 import { useYearCounts } from "../../lib/stats/useYearCounts";
 import YearPicker from "../ui/YearPicker";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { JSX } from "react";
 import { AppShell, Button, Chip, EmptyState, Field, PageHeader } from "../ui";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -86,9 +87,11 @@ export default function FriendsPage(): JSX.Element {
   // Pickable: an active connection. The first is picked for the reader; after that the pick is theirs.
   const friends = list?.friends.filter((f) => f.state === "active") ?? [];
   const friendKeys = new Set(friends.map((f) => f.key));
-  const pickedKeys = (picked ?? friends.slice(0, 1).map((f) => f.key)).filter((k) =>
-    friendKeys.has(k)
-  );
+  // `?person=<key>` (the achievements board's name links) opens on that person.
+  const [params] = useSearchParams();
+  const wanted = params.get("person");
+  const initial = wanted ? [wanted] : friends.slice(0, 1).map((f) => f.key);
+  const pickedKeys = (picked ?? initial).filter((k) => friendKeys.has(k));
   // A friend who gives no comparison has nothing to fetch; their panel says so.
   const comparedKeys = friends
     .filter((f) => pickedKeys.includes(f.key) && f.theirs.leaderboard)

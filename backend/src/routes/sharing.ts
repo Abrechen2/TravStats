@@ -19,9 +19,18 @@ import { countReceivedOffers } from "../services/sharing/federation/offerInbox";
 import { countConnectionRequests } from "../services/sharing/federation/connections/view";
 import { countPlanInvites } from "../services/sharing/federation/plans/memberServe";
 import { inboxCount, listNotices, markNoticeRead } from "../services/sharing/notices";
+import { listPendingItems, pendingItemCount } from "../services/sharing/pending/view";
+import { decidePending } from "../services/sharing/pending/decide";
+import {
+  SHARE_CHANGES_MODES,
+  setShareChangesMode,
+  shareChangesMode,
+  type ShareChangesMode,
+} from "../services/sharing/pending/mode";
 import { leaveGroup, shareTrip, tripSharingView } from "../services/sharing/shareTrip";
 import { linkCandidates, linkTrip, previewLink } from "../services/sharing/linkExisting";
 import { localBulkPairs } from "../services/sharing/bulkLink";
+import { resyncAllLinkedTrips, resyncLinkedTrip } from "../services/sharing/resyncMissing";
 import {
   declineProposal,
   linkProposal,
@@ -54,6 +63,11 @@ import {
   tripCompanionDuplicates,
 } from "../services/sharing/remoteCompanion";
 import { receivedTrips, markReceivedTripsSeen } from "../services/sharing/receivedTrips";
+import {
+  personTypePrefs,
+  setPersonTypePrefs,
+  type TypePrefPerson,
+} from "../services/sharing/typePrefs";
 
 /**
  * `/api/v1/sharing` — shared trips, phases S1 and S2 (design
@@ -82,6 +96,19 @@ export const companionRemoteSchema = z.object({ remoteId: idSchema }).strict();
 /** "Not the same person": a person on another server, or a member of this one. */
 export const companionNotSameSchema = z.union([companionRemoteSchema, companionLinkSchema]);
 /** F-S4d: a conflict is answered with the other side's value or one's own. */
+/** A pending change's id: the row's, or `<row id>.<fact group>` for one group of an update. */
+const pendingChangeIdSchema = z.string().min(1).max(160);
+export const pendingDecideSchema = z
+  .object({
+    changeIds: z.array(pendingChangeIdSchema).min(1).max(500).optional(),
+    /** reject only what is STILL moot when the lock is held (the inbox's "close moot"). */
+    onlyMoot: z.boolean().optional(),
+  })
+  .strict();
+export const shareChangesModeSchema = z
+  .object({ mode: z.enum(SHARE_CHANGES_MODES as [ShareChangesMode, ...ShareChangesMode[]]) })
+  .strict();
+
 export const resolveConflictSchema = z.object({ choice: z.enum(["mine", "theirs"]) }).strict();
 /** "Possibly a duplicate": link the copy with the reader's own entry, or keep both. */
 export const resolveDuplicateSchema = z.object({ choice: z.enum(["link", "keep"]) }).strict();
@@ -134,6 +161,35 @@ router.post(
   handle(async (req, res) => {
     const id = idSchema.parse(req.params.id);
     res.json({ success: true, data: await withdrawConsent(req.userId!, id) });
+  })
+);
+
+/** "Orte teilen" / "Dokumente teilen" for one sharing person (2026-11-29). */
+export const typePrefsBodySchema = z
+  .object({ places: z.boolean().optional(), documents: z.boolean().optional() })
+  .strict();
+const typePrefPerson = (kind: string, id: string): TypePrefPerson =>
+  kind === "remote"
+    ? { kind: "remote", remoteId: idSchema.parse(id) }
+    : { kind: "local", userId: idSchema.parse(id) };
+const typePrefKind = z.enum(["local", "remote"]);
+
+router.get(
+  "/type-prefs/:kind/:id",
+  handle(async (req, res) => {
+    const kind = typePrefKind.parse(req.params.kind);
+    const person = typePrefPerson(kind, req.params.id);
+    res.json({ success: true, data: await personTypePrefs(req.userId!, person) });
+  })
+);
+
+router.put(
+  "/type-prefs/:kind/:id",
+  handle(async (req, res) => {
+    const kind = typePrefKind.parse(req.params.kind);
+    const person = typePrefPerson(kind, req.params.id);
+    const patch = typePrefsBodySchema.parse(req.body ?? {});
+    res.json({ success: true, data: await setPersonTypePrefs(req.userId!, person, patch) });
   })
 );
 
@@ -266,6 +322,25 @@ router.post(
         body.add
       ),
     });
+  })
+);
+
+/** "Fehlende Einträge nachholen" (rc.52): send again what one side of a linked trip lacks. */
+router.post(
+  "/trips/:tripId/resync",
+  shareLinkLimiter,
+  handle(async (req, res) => {
+    const tripId = idSchema.parse(req.params.tripId);
+    res.json({ success: true, data: await resyncLinkedTrip(req.userId!, tripId) });
+  })
+);
+
+/** The same for every shared trip of the caller (the bulk repair after a bulk link). */
+router.post(
+  "/resync",
+  shareLinkLimiter,
+  handle(async (req, res) => {
+    res.json({ success: true, data: { trips: await resyncAllLinkedTrips(req.userId!) } });
   })
 );
 
@@ -419,14 +494,82 @@ router.post(
   })
 );
 
+/**
+ * Changes another member made to a linked trip, held for confirmation (owner, 2026-11-28): one
+ * item per trip and sender. `apply-all` takes every change but downgrades and deletes; a body with
+ * `changeIds` takes exactly those.
+ */
+router.get(
+  "/pending",
+  handle(async (req, res) => {
+    res.json({ success: true, data: { items: await listPendingItems(req.userId!) } });
+  })
+);
+
+router.get(
+  "/pending/settings",
+  handle(async (req, res) => {
+    res.json({ success: true, data: await shareChangesMode(req.userId!) });
+  })
+);
+
+router.put(
+  "/pending/settings",
+  handle(async (req, res) => {
+    const { mode } = shareChangesModeSchema.parse(req.body ?? {});
+    await setShareChangesMode(req.userId!, mode);
+    res.json({ success: true, data: { mode, explicit: true } });
+  })
+);
+
+router.post(
+  "/pending/:id/apply-all",
+  handle(async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const { changeIds } = pendingDecideSchema.parse(req.body ?? {});
+    res.json({ success: true, data: await decidePending(req.userId!, id, "apply", changeIds) });
+  })
+);
+
+router.post(
+  "/pending/:id/reject-all",
+  handle(async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const { changeIds, onlyMoot } = pendingDecideSchema.parse(req.body ?? {});
+    res.json({
+      success: true,
+      data: await decidePending(req.userId!, id, "reject", changeIds, onlyMoot),
+    });
+  })
+);
+
+router.post(
+  "/pending/:id/changes/:changeId/apply",
+  handle(async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const changeId = pendingChangeIdSchema.parse(req.params.changeId);
+    res.json({ success: true, data: await decidePending(req.userId!, id, "apply", [changeId]) });
+  })
+);
+
+router.post(
+  "/pending/:id/changes/:changeId/reject",
+  handle(async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const changeId = pendingChangeIdSchema.parse(req.params.changeId);
+    res.json({ success: true, data: await decidePending(req.userId!, id, "reject", [changeId]) });
+  })
+);
+
 /** The inbox badge's share. Unlimited: the navigation polls it; two counts. */
 router.get(
   "/inbox/count",
   handle(async (req, res) => {
     // `remoteOffers` is already inside `count`; it is named so a client that counted them itself
     // can stop (its presence is the signal).
-    const [local, remoteOffers, connectionRequests, planInvites] = await Promise.all([
+    const [local, pendingItems, remoteOffers, connectionRequests, planInvites] = await Promise.all([
       inboxCount(req.userId!),
+      pendingItemCount(req.userId!),
       countReceivedOffers(req.userId!),
       countConnectionRequests(req.userId!),
       countPlanInvites(req.userId!),
@@ -434,7 +577,8 @@ router.get(
     res.json({
       success: true,
       data: {
-        count: local + remoteOffers + connectionRequests + planInvites,
+        count: local + pendingItems + remoteOffers + connectionRequests + planInvites,
+        pendingItems,
         remoteOffers,
         connectionRequests,
         planInvites,

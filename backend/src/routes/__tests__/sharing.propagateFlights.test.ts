@@ -72,11 +72,10 @@ describe("sharing — flight propagation", () => {
     await request(app)
       .put(`/api/v1/flights/${pair.full.flight.id}`)
       .set("Cookie", anna.cookie)
-      .send({ seatNumber: "1A", notes: "mine" })
+      .send({ seatNumber: "1A" })
       .expect(200);
     const copy = await bensFlight();
     expect(copy.seatNumber).toBeNull();
-    expect(copy.notes).toBeNull();
     expect(await notices(ben)).toHaveLength(0);
   });
 

@@ -291,6 +291,8 @@ export function useTripModalForm(
     coverUrl,
     coverFile,
     coverPreview,
+    /** Shows the cover the server now holds (a suggested one was saved on its own). */
+    adoptCover: resetFromTrip,
     saving,
     showNameMissing,
     uploadingCover,

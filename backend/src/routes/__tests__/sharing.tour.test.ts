@@ -158,7 +158,13 @@ describe("trip sharing — tours", () => {
   it("hands the member the tour with stops, legs and tracks — and no id of the source, no private field", async () => {
     await share();
     const [copy] = await bensRoutes("tour");
-    expect(copy).toMatchObject({ name: "Brocken", activity: "hike", notes: null, tags: [] });
+    // The tour's note is a shared fact since 2026-11-29; its stations' notes are not.
+    expect(copy).toMatchObject({
+      name: "Brocken",
+      activity: "hike",
+      notes: "PRIVATE tour note",
+      tags: [],
+    });
     expect(copy.startOdometerKm).toBeNull();
     expect(copy.stops.map((s) => s.title)).toEqual(["Start", "Gipfel"]);
     expect(copy.stops.every((s) => s.notes === null)).toBe(true);

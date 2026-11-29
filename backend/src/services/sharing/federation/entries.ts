@@ -19,6 +19,7 @@
  * any message is a stated loss, recorded on the member (`entries-too-large`), and so is an entry
  * no author was recorded for (`entries-unattributed`).
  */
+import { typeAllowed, typeAllowedToRemote } from "../typePrefs";
 import { prisma, type DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import { ADAPTERS } from "../adapters";
@@ -45,7 +46,7 @@ import { userRef } from "./rosterRef";
 import logger from "../../../utils/logger";
 import { rejectWith, serveOnce, takeSeq } from "./streams";
 import { linkSkipKeys } from "./linkState";
-import { applyResync, type ResyncRecipient } from "./resyncApply";
+import { applyResync, holdIncomingDocument, type ResyncRecipient } from "./resyncApply";
 import { BODY_BUDGET, wireBytes } from "./transport";
 
 /** Room left in a message for its header and the envelope's quoting of the body. */
@@ -144,7 +145,11 @@ export async function queueEntries(
   // An answer still waiting is replaced, not kept beside this one: the newer request may name a
   // newer yes (review 2), and one full answer per member stays the bound.
   if (resync) await dropWaitingResync(tx, member.id);
-  const all = await wireEntriesOf(tx, remote.userId, trip.id);
+  const held = await wireEntriesOf(tx, remote.userId, trip.id);
+  // A type switched off for this pairing ("Orte teilen", 2026-11-29) stays here.
+  const all: WireEntry[] = [];
+  for (const e of held)
+    if (await typeAllowedToRemote(tx, e.entity, remote.userId, remote.id)) all.push(e);
   const authors = await entryAuthors(tx, member, all);
   const entries = resync ? sentOnResync(all, authors, member, remote.userId, resync) : all;
   const oversize = entries.filter((e) => wireBytes(e) > ENTRIES_BYTES);
@@ -324,10 +329,13 @@ export function serveEntries(origin: string, message: EntriesMessage): Promise<T
       // in, and that is the home member of this pairing, the person here themselves, or someone
       // they said yes to. An entry named by nobody is copied for nobody.
       const allowed = new Set<string>();
-      for (const { row } of rows) {
+      const sender = { kind: "remote", pairingId: null, displayName: "", origin } as const;
+      for (const { entity, row } of rows) {
         const ref = authorOf.get(row.shareKey as string);
         const ok =
           !!ref &&
+          // A type the recipient switched off for this server's people (2026-11-29): withheld.
+          (await typeAllowed(tx, entity, sender, recipient.userId)) &&
           !skipOf.get(recipient.userId)?.has(row.shareKey as string) &&
           (ref === recipient.pairingRef ||
             ref === recipient.ownRef ||
@@ -358,6 +366,15 @@ export function serveEntries(origin: string, message: EntriesMessage): Promise<T
         );
         for (const { row } of ofType) {
           if (held.has(row.shareKey as string)) continue;
+          if (entity === "document") {
+            // Confirm-first: a document waits for its person; the bytes come on confirmation.
+            await holdIncomingDocument(
+              tx,
+              { groupId: group.id, origin, recipient, rows: [], authorOf },
+              row
+            );
+            continue;
+          }
           const copy = await copyInto(tx, entity, row, recipient);
           // A join is recorded (so "delete yours too" keeps it), and a copy of something the
           // recipient holds on another trip is told, never silent.

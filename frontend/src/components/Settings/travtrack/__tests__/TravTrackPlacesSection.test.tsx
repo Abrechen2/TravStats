@@ -124,6 +124,10 @@ describe("Feste Orte", () => {
     const save = screen.getByRole("button", { name: "settings:tt.places.editor.save" });
     expect(save).toBeDisabled();
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.name"), "Gym");
+    // A new place opens on the address search (spec 2026-11-29); coordinates are the fallback.
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings:tt.places.editor.useCoordinates" })
+    );
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.centre"), "48.1, 9.1");
     await userEvent.clear(screen.getByLabelText(/settings:tt.places.editor.radius$/));
     await userEvent.type(screen.getByLabelText(/settings:tt.places.editor.radius$/), "80");
@@ -133,11 +137,17 @@ describe("Feste Orte", () => {
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
     expect(create).toHaveBeenCalledWith({
       name: "Gym",
-      kind: "custom",
+      kind: "work",
+      category: "office",
+      categoryLabel: null,
       lat: 48.1,
       lon: 9.1,
+      address: null,
+      externalRef: null,
       radiusM: 80,
       window: { days: [1, 2, 3, 4, 5, 6], from: "08:00", until: "18:00" },
+      validFrom: null,
+      validUntil: null,
     });
     // The list is read again after the write.
     await waitFor(() => expect(travTrackPlacesApi.list).toHaveBeenCalledTimes(2));
@@ -148,6 +158,10 @@ describe("Feste Orte", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "settings:tt.places.add" }));
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.name"), "Gym");
+    // A new place opens on the address search (spec 2026-11-29); coordinates are the fallback.
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings:tt.places.editor.useCoordinates" })
+    );
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.centre"), "48.1, 9.1");
     await userEvent.clear(screen.getByLabelText(/settings:tt.places.editor.radius$/));
     await userEvent.type(screen.getByLabelText(/settings:tt.places.editor.radius$/), "5000");
@@ -163,6 +177,10 @@ describe("Feste Orte", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "settings:tt.places.add" }));
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.name"), "Gym");
+    // A new place opens on the address search (spec 2026-11-29); coordinates are the fallback.
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings:tt.places.editor.useCoordinates" })
+    );
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.centre"), "48.1, 9.1");
     await userEvent.click(screen.getByRole("button", { name: "settings:tt.places.editor.save" }));
     expect(await screen.findByText("settings:tt.places.errors.validation")).toBeInTheDocument();
@@ -183,6 +201,10 @@ describe("Feste Orte", () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "settings:tt.places.add" }));
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.name"), "Gym");
+    // A new place opens on the address search (spec 2026-11-29); coordinates are the fallback.
+    await userEvent.click(
+      screen.getByRole("button", { name: "settings:tt.places.editor.useCoordinates" })
+    );
     await userEvent.type(screen.getByLabelText("settings:tt.places.editor.centre"), "48.1, 9.1");
     await userEvent.click(screen.getByRole("button", { name: "settings:tt.places.editor.save" }));
     expect(await screen.findByText("settings:tt.places.errors.disabled")).toBeInTheDocument();

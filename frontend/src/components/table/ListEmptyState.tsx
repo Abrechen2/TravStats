@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
+import { usePurposeFilterState } from "../../lib/purposeFilter";
 
 /**
  * What a domain list says when it has nothing to show.
@@ -35,13 +36,20 @@ interface Props {
 }
 
 export default function ListEmptyState({
-  filtered,
+  filtered: pageFiltered,
   emptyTitle,
   emptyHint,
-  onReset,
+  onReset: pageReset,
   action,
 }: Props): JSX.Element {
   const { t } = useTranslation(["common"]);
+  // The purpose ("Zweck") is a filter of every list, whether the page counts it or not.
+  const purpose = usePurposeFilterState();
+  const filtered = pageFiltered || purpose.active;
+  const onReset = (): void => {
+    pageReset();
+    if (purpose.active) purpose.clear();
+  };
 
   return (
     <div

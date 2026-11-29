@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import { useIsDemoAccount } from "../../hooks/useIsDemoAccount";
 import { useTranslation } from "../../hooks/useTranslation";
 import { sharingApi } from "../../lib/api/sharing";
 import { logger } from "../../lib/logger";
 import { formatCurrency } from "../../lib/units";
-import { useToastStore } from "../../store/toastStore";
 import { useTripSharingStore } from "../../store/tripSharingStore";
 import type { TripPerson, TripSharing } from "../../types/sharing";
 import { Button, Pill } from "../ui";
@@ -55,10 +53,8 @@ export default function TripPeopleSection({
 }): JSX.Element | null {
   const { t, i18n } = useTranslation(["sharing", "trips"]);
   const isSharedDemo = useIsDemoAccount();
-  const addToast = useToastStore((s) => s.addToast);
   const revision = useTripSharingStore((s) => s.revision[tripId] ?? 0);
   const bump = useTripSharingStore((s) => s.bump);
-  const { confirm, confirmDialog } = useConfirmDialog();
   // State is tagged with its trip, so a trip change never shows the previous
   // trip's rows, failure or open dialog, not even for one render.
   const [loaded, setLoaded] = useState<ForTrip<TripSharing>>(null);
@@ -93,24 +89,6 @@ export default function TripPeopleSection({
   const changed = (): void => {
     bump(tripId);
     onChanged?.();
-  };
-
-  const leave = async (): Promise<void> => {
-    if (
-      !(await confirm({ message: t("sharing:trip.leaveConfirm"), confirmText: t(`${NS}.leave`) }))
-    )
-      return;
-    setBusy(true);
-    try {
-      await sharingApi.leaveGroup(tripId);
-      addToast("success", t("sharing:trip.left"));
-      changed();
-    } catch (error) {
-      logger.error("Failed to leave share group:", error);
-      reportPageError(t(sharingErrorKey(error, "sharing:trip.errors.leaveFailed")));
-    } finally {
-      setBusy(false);
-    }
   };
 
   const failure = loadFailed && alertLine(t("sharing:trip.errors.loadFailed"));
@@ -275,13 +253,6 @@ export default function TripPeopleSection({
               <p className="t-caption">{t("sharing:trip.bookingTotalsHint")}</p>
             </div>
           )}
-          {view.groupId && (
-            <div>
-              <Button disabled={busy} onClick={() => void leave()}>
-                {t(`${NS}.leave`)}
-              </Button>
-            </div>
-          )}
         </div>
       )}
       {pick?.kind === "share" && (
@@ -305,7 +276,6 @@ export default function TripPeopleSection({
           onLinked={changed}
         />
       )}
-      {confirmDialog}
     </>
   );
 }

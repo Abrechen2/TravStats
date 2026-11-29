@@ -6,7 +6,11 @@ import { z } from "zod";
 
 import { registry } from "../registry";
 import { errorContent } from "./shared";
-import { companionNotSameSchema, companionRemoteSchema } from "../../../routes/sharing";
+import {
+  companionNotSameSchema,
+  companionRemoteSchema,
+  typePrefsBodySchema,
+} from "../../../routes/sharing";
 
 const tags = ["Sharing"];
 const err = (description: string) => ({ description, content: errorContent });
@@ -124,4 +128,40 @@ registry.registerPath({
   description: "Arrived trips count as read; offers stay until answered.",
   tags,
   responses: { 200: ok("Seen", done) },
+});
+
+const typePrefsParam = z.object({ kind: z.enum(["local", "remote"]), id: z.string() });
+const typePrefs = z.object({ places: z.boolean(), documents: z.boolean() });
+
+registry.registerPath({
+  method: "get",
+  path: "/sharing/type-prefs/{kind}/{id}",
+  summary: "What travels between the caller and one sharing person",
+  description:
+    "Place visits (`places`) and documents (`documents`) of linked trips; both on unless switched " +
+    "off. Documents do not travel yet: their switch is stored for when they do. `kind` is `local` (an account of this server the caller shares with) or `remote` (a " +
+    "pairing with a person on another server). Off withholds those entries in both directions on " +
+    "this server, and a resync counts them as withheld.",
+  tags,
+  request: { params: typePrefsParam },
+  responses: {
+    200: ok("The switches", typePrefs),
+    404: err("`SHARE_MEMBER_NOT_FOUND` or `SHARE_REMOTE_PERSON_NOT_FOUND`"),
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/sharing/type-prefs/{kind}/{id}",
+  summary: "Switch place visits or documents on or off for one sharing person",
+  description: "A key left out keeps its value. Returns the switches as they now hold.",
+  tags,
+  request: {
+    params: typePrefsParam,
+    body: { content: { "application/json": { schema: typePrefsBodySchema } } },
+  },
+  responses: {
+    200: ok("The switches", typePrefs),
+    404: err("`SHARE_MEMBER_NOT_FOUND` or `SHARE_REMOTE_PERSON_NOT_FOUND`"),
+  },
 });

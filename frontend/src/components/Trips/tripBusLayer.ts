@@ -40,6 +40,8 @@ export interface TerminalRideLine {
   geometry: [number, number][] | null;
   /** Departure instant; only the activity histogram reads it. */
   departureTime?: string;
+  /** Arrival instant; the globe's time window reads it for the span of a ride. */
+  arrivalTime?: string | null;
 }
 
 /**

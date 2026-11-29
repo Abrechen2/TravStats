@@ -8,6 +8,7 @@ import { exchange, type PeerTransport } from "../../federation/security";
 import { TRIP_SHARE_ACCEPTS } from "../../federation/envelope";
 import { TRIP_SHARE_PURPOSE, type TripSharePacket } from "../../../schemas/tripSharePeer";
 import { PLAN_DOC_BASE64_MAX } from "../../../schemas/tripSharePlans";
+import { SHARE_DOCUMENT_BASE64_MAX } from "../documents/limits";
 
 /**
  * Body budgets per message kind (spec §4), checked by the peer route on the signed body string
@@ -23,6 +24,11 @@ export const BODY_BUDGET = {
   offer: 32_768,
   // Linking an existing copy (forgejo#440): a short request; the reply carries the entries.
   "offer-preview": 8_192,
+  // Resync of a linked trip (rc.52): a short read, and a request naming up to 200 keys.
+  "share-keys": 8_192,
+  "share-resend": 32_768,
+  // A shared document's bytes (2026-11-29): a short request, the file back as base64.
+  "share-doc-get": 8_192,
   entries: 1_048_576,
   "fact-update": 262_144,
   "entry-create": 262_144,
@@ -128,6 +134,24 @@ export const STATS_TRANSPORT: PeerTransport = transport(
 export const OFFER_PREVIEW_TRANSPORT: PeerTransport = transport(
   BODY_BUDGET["offer-preview"] + ENVELOPE_OVERHEAD,
   BODY_BUDGET.entries + ENVELOPE_OVERHEAD
+);
+
+/** A resync's key read (rc.52): a short request, a page of share keys back. */
+export const SHARE_KEYS_TRANSPORT: PeerTransport = transport(
+  BODY_BUDGET["share-keys"] + ENVELOPE_OVERHEAD,
+  BODY_BUDGET.entries + ENVELOPE_OVERHEAD
+);
+/** A resync's resend request (rc.52): up to 200 keys, a count back. */
+export const SHARE_RESEND_TRANSPORT: PeerTransport = transport(
+  BODY_BUDGET["share-resend"] + ENVELOPE_OVERHEAD,
+  16_384
+);
+
+/** A shared document down (2026-11-29): a short request, one file as base64 back. */
+export const SHARE_DOC_TRANSPORT: PeerTransport = transport(
+  BODY_BUDGET["share-doc-get"] + ENVELOPE_OVERHEAD,
+  SHARE_DOCUMENT_BASE64_MAX + ENVELOPE_OVERHEAD,
+  PLAN_FILE_BUDGET_MS
 );
 
 /** An achievements read (2026-11-03): a short request, a list of earned badges back (under 1 MB). */

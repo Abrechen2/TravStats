@@ -19,7 +19,8 @@ import { AppError } from "../../../middleware/errorHandler";
 import type { Prisma } from "../../../prisma";
 import { shareEntityTypeSchema } from "../../../schemas/sharing";
 import { ADAPTERS, type ShareEntity, type SharedRow } from "../adapters";
-import { jsonSubset, revivedRecord, sameFact, type FactRecord } from "../factValues";
+import { jsonSubset, revivedRecord, type FactRecord } from "../factValues";
+import { equivalentFact } from "../houseEquivalence";
 import type { MemberTrip } from "../members";
 import {
   noticeMeta,
@@ -110,6 +111,13 @@ export async function settleConflicts(
   });
 }
 
+export interface ConflictAnswer {
+  resolved: true;
+  entryId: string;
+  /** The copy already held the other value: the notice only closed. */
+  alreadySettled?: true;
+}
+
 const unavailable = () =>
   new AppError("This conflict was already answered", 409, "SHARE_UNDO_UNAVAILABLE");
 
@@ -118,7 +126,7 @@ export async function resolveConflict(
   userId: string,
   noticeId: string,
   choice: "mine" | "theirs"
-): Promise<{ resolved: true; entryId: string }> {
+): Promise<ConflictAnswer> {
   const notice = await prisma.shareNotice.findFirst({ where: { id: noticeId, userId } });
   if (!notice) throw new AppError("Notice not found", 404, "SHARE_NOTICE_NOT_FOUND");
   if (notice.kind !== "conflict" || notice.undoneAt) throw unavailable();
@@ -132,34 +140,46 @@ export async function resolveConflict(
   const keys = Object.keys(theirs);
   if (keys.length === 0) throw unavailable();
 
-  return prisma.$transaction(
-    async (tx) => {
+  const outcome = await prisma.$transaction(
+    async (tx): Promise<ConflictOutcome> => {
       const adapter = ADAPTERS[entity];
       const own = (await adapter.copiesOf(tx, entityKey, groupId)).find((r) => r.userId === userId);
       if (!own)
         throw new AppError("Your copy of this entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
-      const close = () =>
+      // The answer is kept on the notice, so the inbox's done line can say which (rc.52).
+      const close = (resolution: "mine" | "theirs" | "settled" = choice) =>
         tx.shareNotice.update({
           where: { id: notice.id },
-          data: { undoneAt: new Date(), readAt: notice.readAt ?? new Date() },
+          data: {
+            undoneAt: new Date(),
+            readAt: notice.readAt ?? new Date(),
+            after: { ...asObject(notice.after), resolution },
+          },
         });
-      // Already holding their value (their own answer arrived first): only close.
-      if (choice === "theirs" && keys.every((k) => sameFact(own.facts[k], theirs[k]))) {
-        await close();
-        return { resolved: true as const, entryId: own.id };
+      // Facts the copy holds the other value of by now (their answer, or a link that merged them,
+      // rc.52) are no longer in conflict; with none left the notice only closes.
+      const open = keys.filter((k) => !equivalentFact(entity, k, own.facts[k], theirs[k]));
+      if (open.length === 0) {
+        await close("settled");
+        return { kind: "done", result: { resolved: true, entryId: own.id, alreadySettled: true } };
       }
-      const moved = keys.filter((k) => !sameFact(own.facts[k], mine[k]));
-      if (moved.length > 0)
-        throw remoteShareError(
-          "SHARE_REMOTE_CONFLICT_STALE",
-          409,
-          `Changed since this conflict: ${moved.join(", ")}`,
-          { userId },
-          { fields: moved.join(",") }
-        );
+      const moved = open.filter((k) => !equivalentFact(entity, k, own.facts[k], mine[k]));
+      if (moved.length > 0) {
+        // Stale (rc.52: the answer failed for good, a dead button). The notice is refreshed to
+        // the values the copy holds now, so the person decides again on what is really there.
+        await tx.shareNotice.update({
+          where: { id: notice.id },
+          data: {
+            before: { ...asObject(notice.before), facts: jsonSubset(own.facts, open) },
+            after: { ...asObject(notice.after), facts: jsonSubset(theirs, open) },
+          },
+        });
+        return { kind: "stale", moved };
+      }
+      const theirsOpen = Object.fromEntries(open.map((k) => [k, theirs[k]]));
       if (choice === "theirs") {
         const snapshot = await shareSnapshot(tx, entity, own.id);
-        await adapter.apply(tx, own, theirs, keys, mine);
+        await adapter.apply(tx, own, theirsOpen, open, mine);
         await close();
         await propagateWrite(tx, userId, entity, own.id, snapshot);
       } else {
@@ -170,11 +190,23 @@ export async function resolveConflict(
           adapter,
           { groupId, author: { kind: "user", id: userId }, via: [userId], fromOrigin: null },
           own,
-          { ...own.facts, ...theirs }
+          { ...own.facts, ...theirsOpen }
         );
       }
-      return { resolved: true as const, entryId: own.id };
+      return { kind: "done", result: { resolved: true, entryId: own.id } };
     },
     { timeout: SHARE_TX_TIMEOUT_MS }
   );
+  if (outcome.kind === "done") return outcome.result;
+  // Thrown after the commit, so the refreshed notice stays: the client re-reads and asks again.
+  throw remoteShareError(
+    "SHARE_REMOTE_CONFLICT_STALE",
+    409,
+    `Changed since this conflict: ${outcome.moved.join(", ")}`,
+    { userId },
+    { fields: outcome.moved.join(","), refreshed: "true" }
+  );
 }
+
+type ConflictOutcome =
+  { kind: "done"; result: ConflictAnswer } | { kind: "stale"; moved: string[] };

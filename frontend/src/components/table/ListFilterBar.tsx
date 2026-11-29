@@ -5,6 +5,8 @@ import { SearchInput } from "../ui/SearchInput";
 import { useEffect, useRef, useState } from "react";
 import type { JSX, ReactNode } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
+import { usePurposeFilterState } from "../../lib/purposeFilter";
+import PurposeFilterControl from "../purpose/PurposeFilterControl";
 
 /**
  * The filter bar above a domain list — one shape for flights, cruises and
@@ -100,6 +102,13 @@ export default function ListFilterBar({
   resultLabel,
 }: Props): JSX.Element {
   const { t } = useTranslation(["common"]);
+  // The purpose ("Zweck") is a filter of every list like the others: it sits in this bar, counts for
+  // "Filter zurücksetzen" and lives in the URL next to the page's own parameters.
+  const purpose = usePurposeFilterState();
+  const reset = (): void => {
+    onReset();
+    if (purpose.active) purpose.clear();
+  };
   const [open, setOpen] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -153,6 +162,9 @@ export default function ListFilterBar({
             {/* Outside the scrolling part: an overflow container clips the
                 panel this button opens. */}
 
+            {/* Outside the scrolling part too: its panel is a popover. */}
+            <PurposeFilterControl />
+
             {extra && (
               <div className="relative" ref={panelRef}>
                 <button
@@ -190,10 +202,10 @@ export default function ListFilterBar({
               </div>
             )}
 
-            {hasActiveFilter && (
+            {(hasActiveFilter || purpose.active) && (
               <button
                 type="button"
-                onClick={onReset}
+                onClick={reset}
                 className="shrink-0 whitespace-nowrap rounded-md border border-[var(--color-border)] px-3 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 {t("common:filters.reset")}

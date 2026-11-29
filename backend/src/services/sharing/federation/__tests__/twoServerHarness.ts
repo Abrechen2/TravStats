@@ -48,12 +48,16 @@ import * as shareTripModule from "../../shareTrip";
 import * as propagateModule from "../../propagate";
 import * as undoModule from "../../undo";
 import * as noticesModule from "../../notices";
+import * as pendingViewModule from "../../pending/view";
+import * as pendingDecideModule from "../../pending/decide";
 import * as remoteCompanionModule from "../../remoteCompanion";
 import * as receivedTripsModule from "../../receivedTrips";
 import * as adaptersModule from "../../adapters";
 import * as securityModule from "../../../federation/security";
 import * as transportModule from "../transport";
 import * as resyncModule from "../resync";
+import * as resyncMissingModule from "../../resyncMissing";
+import * as duplicateNoticeModule from "../../duplicateNotice";
 import * as entriesUpModule from "../entriesUp";
 import * as nudgeModule from "../nudge";
 import * as peerFeaturesModule from "../peerFeatures";
@@ -102,12 +106,16 @@ export interface Server {
   propagate: typeof propagateModule;
   undo: typeof undoModule;
   notices: typeof noticesModule;
+  pendingView: typeof pendingViewModule;
+  pendingDecide: typeof pendingDecideModule;
   remoteCompanion: typeof remoteCompanionModule;
   receivedTrips: typeof receivedTripsModule;
   adapters: typeof adaptersModule;
   security: typeof securityModule;
   transport: typeof transportModule;
   resync: typeof resyncModule;
+  resyncMissing: typeof resyncMissingModule;
+  duplicateNotice: typeof duplicateNoticeModule;
   entriesUp: typeof entriesUpModule;
   nudge: typeof nudgeModule;
   peerFeatures: typeof peerFeaturesModule;
@@ -165,12 +173,16 @@ const serverA = (): Server => ({
   propagate: propagateModule,
   undo: undoModule,
   notices: noticesModule,
+  pendingView: pendingViewModule,
+  pendingDecide: pendingDecideModule,
   remoteCompanion: remoteCompanionModule,
   receivedTrips: receivedTripsModule,
   adapters: adaptersModule,
   security: securityModule,
   transport: transportModule,
   resync: resyncModule,
+  resyncMissing: resyncMissingModule,
+  duplicateNotice: duplicateNoticeModule,
   entriesUp: entriesUpModule,
   nudge: nudgeModule,
   peerFeatures: peerFeaturesModule,
@@ -222,12 +234,16 @@ function isolatedServer(origin: string, databaseUrl: string): Server {
         propagate: require("../../propagate"),
         undo: require("../../undo"),
         notices: require("../../notices"),
+        pendingView: require("../../pending/view"),
+        pendingDecide: require("../../pending/decide"),
         remoteCompanion: require("../../remoteCompanion"),
         receivedTrips: require("../../receivedTrips"),
         adapters: require("../../adapters"),
         security: require("../../../federation/security"),
         transport: require("../transport"),
         resync: require("../resync"),
+        resyncMissing: require("../../resyncMissing"),
+        duplicateNotice: require("../../duplicateNotice"),
         entriesUp: require("../entriesUp"),
         nudge: require("../nudge"),
         peerFeatures: require("../peerFeatures"),

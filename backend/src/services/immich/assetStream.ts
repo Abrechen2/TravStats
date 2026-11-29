@@ -8,10 +8,19 @@
  * see the asset; everything after that decision must not differ at all.
  */
 import type { Response } from "express";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import logger from "../../utils/logger";
 import type { PhotoSourceProvider } from "../photoSource/types";
+import {
+  answersAsk,
+  LOCAL_SLICE_START_CAP,
+  rangeAsk,
+  rangeOf,
+  sliceStream,
+  upstreamRangeHeader,
+} from "./byteRange";
 
 const CACHE_CONTROL = "private, max-age=86400, immutable";
 
@@ -47,6 +56,11 @@ function isClientAbort(error: unknown): boolean {
   );
 }
 
+function destroyUpstream(stream: NodeJS.ReadableStream | Readable): void {
+  const d = (stream as { destroy?: () => void }).destroy;
+  if (typeof d === "function") d.call(stream);
+}
+
 /**
  * Stream one asset to the response, once the caller's right to it is settled.
  *
@@ -59,18 +73,71 @@ export async function streamAsset(
   source: PhotoSourceProvider,
   assetId: string,
   size: "thumbnail" | "preview" | "original",
-  etag: string
+  etag: string,
+  /** The request's `Range` header: a video plays on iPad Safari only from a 206. */
+  rangeHeader?: string
 ): Promise<void> {
+  // The client's range, bounded, goes to the source with the original (a video's seek).
+  const ask = rangeAsk(rangeHeader);
+  if (ask === "unsatisfiable") {
+    res.status(416);
+    res.setHeader("Cache-Control", CACHE_CONTROL);
+    res.end();
+    return;
+  }
   const upstream =
     size === "original"
-      ? await source.streamOriginal(assetId)
+      ? await source.streamOriginal(assetId, ask ? upstreamRangeHeader(ask) : undefined)
       : await source.streamThumbnail(assetId, size);
+
+  if (upstream.range?.kind === "unsatisfiable") {
+    res.status(416);
+    res.setHeader("Cache-Control", CACHE_CONTROL);
+    if (upstream.range.total !== null)
+      res.setHeader("Content-Range", `bytes */${upstream.range.total}`);
+    res.end();
+    return;
+  }
+  const passed = upstream.range;
+  // A 206 must answer what was asked, within the bound — anything else is the source misbehaving.
+  if (passed && (passed.kind === "invalid" || !ask || !answersAsk(ask, passed))) {
+    destroyUpstream(upstream.stream);
+    logger.warn({ message: "photo_proxy_range_mismatch", context: { assetId } });
+    sendPlaceholder(res, 502);
+    return;
+  }
 
   res.setHeader("Content-Type", upstream.contentType);
   res.setHeader("Cache-Control", CACHE_CONTROL);
   res.setHeader("ETag", etag);
-  if (upstream.contentLength !== null) {
-    res.setHeader("Content-Length", String(upstream.contentLength));
+  let body: NodeJS.ReadableStream | Readable = upstream.stream;
+  if (passed?.kind === "partial") {
+    res.status(206);
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Content-Range", `bytes ${passed.start}-${passed.end}/${passed.total}`);
+    res.setHeader("Content-Length", String(passed.end - passed.start + 1));
+  } else {
+    // The source answered whole. A range is cut here only from the body's first bytes: reading
+    // and discarding further would let one request pull gigabytes from the source.
+    const total = upstream.contentLength;
+    if (size === "original") res.setHeader("Accept-Ranges", "bytes");
+    const local = ask && total !== null ? rangeOf(ask, total) : null;
+    if (local === "unsatisfiable") {
+      destroyUpstream(upstream.stream);
+      res.status(416);
+      res.setHeader("Content-Range", `bytes */${total}`);
+      res.end();
+      return;
+    }
+    if (local && local.start <= LOCAL_SLICE_START_CAP) {
+      res.status(206);
+      res.setHeader("Accept-Ranges", "bytes");
+      res.setHeader("Content-Range", `bytes ${local.start}-${local.end}/${total}`);
+      res.setHeader("Content-Length", String(local.end - local.start + 1));
+      body = Readable.from(sliceStream(upstream.stream as AsyncIterable<Buffer>, local));
+    } else if (total !== null) {
+      res.setHeader("Content-Length", String(total));
+    }
   }
 
   // `pipeline()` (over a bare `.pipe()`) propagates destruction in both
@@ -81,7 +148,7 @@ export async function streamAsset(
   // comment). It also gives one place to distinguish a routine client abort
   // from a genuine upstream failure.
   try {
-    await pipeline(upstream.stream, res);
+    await pipeline(body, res);
   } catch (pipeError) {
     if (isClientAbort(pipeError)) return;
 

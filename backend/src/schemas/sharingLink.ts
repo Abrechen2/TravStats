@@ -184,3 +184,23 @@ export const receivedProposalsSchema = z.array(
 export const proposableTripsSchema = z.array(
   tripView.extend({ status: proposalStatus.nullable() })
 );
+
+/** "Fehlende Einträge nachholen" (rc.52): what a resync of one linked trip did. */
+export const resyncResultSchema = z.object({
+  tripId: z.string(),
+  copied: z.number().int(),
+  proposed: z.number().int(),
+  withheld: z.number().int(),
+  /** Sent to another member here who confirms changes first: waiting as their pending creates. */
+  held: z.number().int(),
+  remote: z.array(
+    z.object({
+      origin: z.string(),
+      displayName: z.string(),
+      status: z.enum(["ok", "unsupported", "notMember", "unreachable"]),
+      sent: z.number().int(),
+      requested: z.number().int(),
+      withheld: z.number().int(),
+    })
+  ),
+});

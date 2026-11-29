@@ -22,6 +22,8 @@ export const STOP_FACT_FIELDS = [
   "endUtc",
   "stopZone",
   "precision",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof TripStop)[];
 
 export type StopFactField = (typeof STOP_FACT_FIELDS)[number];

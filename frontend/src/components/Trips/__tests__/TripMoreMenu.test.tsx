@@ -22,6 +22,33 @@ vi.mock("../../../store/toastStore", () => ({
 }));
 vi.mock("../../../lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 
+const sharingApiMock = vi.hoisted(() => ({
+  groupId: null as string | null,
+  loadFailed: false,
+  leaveGroup: vi.fn(),
+  resyncTrip: vi.fn(),
+}));
+// The hook's own load is network; its two actions are what the menu is tested against.
+vi.mock("../../sharing/useTripLink", () => ({
+  useTripLink: () => ({
+    groupId: sharingApiMock.groupId,
+    loadFailed: sharingApiMock.loadFailed,
+    busy: false,
+    resync: () => sharingApiMock.resyncTrip(),
+    unlink: async () => {
+      await sharingApiMock.leaveGroup("t1");
+      return true;
+    },
+  }),
+}));
+vi.mock("../../../hooks/useDocumentCount", () => ({ useDocumentCount: () => 3 }));
+vi.mock("../../provenance/RememberedEditor", () => ({
+  default: () => <div>remembered-editor</div>,
+}));
+vi.mock("../../purpose/TripPurposeAction", () => ({
+  default: () => <div>purpose-action</div>,
+}));
+
 const pick = vi.fn();
 vi.mock("../../sharing/useTripShareDialogs", () => ({
   SHARE_ITEMS: ["companions", "link", "route"],
@@ -61,6 +88,8 @@ function renderMenu(overrides: Partial<Trip> = {}, extra: { onDelete?: () => voi
   return { onDelete, onChanged };
 }
 
+const PROVENANCE = "trips:menu.provenancetrips:menu.provenanceHint";
+const PURPOSE = "trips:menu.purposetrips:menu.purposeHint";
 const open = () => fireEvent.click(screen.getByTestId("trip-more-menu"));
 const entry = (name: string) => screen.queryByRole("menuitem", { name });
 
@@ -79,10 +108,11 @@ describe("TripMoreMenu — the rare actions behind one Mehr button", () => {
     const labels = screen.getAllByRole("menuitem").map((el) => el.textContent);
     expect(labels).toEqual([
       "sharing:menu.share",
-      "immich:cover.menu",
       "trips:export.button",
       "trips:menu.summaryNone",
       "changeHistory:menu",
+      PROVENANCE,
+      PURPOSE,
       "common:buttons.delete",
     ]);
   });
@@ -206,8 +236,76 @@ describe("TripMoreMenu — the rare actions behind one Mehr button", () => {
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
       "trips:export.button",
       "changeHistory:menu",
+      PROVENANCE,
+      PURPOSE,
       "common:buttons.delete",
     ]);
+  });
+});
+
+describe("TripMoreMenu — origin, purpose and the link live in Mehr, not on the page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    demo.shared = false;
+    sharingApiMock.groupId = null;
+    sharingApiMock.loadFailed = false;
+  });
+
+  it("opens the origin of the facts and the purpose transfer as dialogs from Mehr", () => {
+    renderMenu();
+    open();
+    fireEvent.click(entry(PROVENANCE)!);
+    expect(within(screen.getByRole("dialog")).getByText("remembered-editor")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    open();
+    fireEvent.click(entry(PURPOSE)!);
+    expect(within(screen.getByRole("dialog")).getByText("purpose-action")).toBeInTheDocument();
+  });
+
+  it("offers no unlink on a trip that is not linked", () => {
+    renderMenu();
+    open();
+    expect(entry("trips:menu.unlink")).toBeNull();
+  });
+
+  it("says the link state could not be read instead of silently dropping the unlink entry", () => {
+    sharingApiMock.loadFailed = true;
+    renderMenu();
+    open();
+    const item = screen.getByRole("menuitem", { name: "trips:menu.unlink" });
+    expect(item).toBeDisabled();
+    expect(item).toHaveAttribute("title", "trips:menu.linkLoadFailed");
+  });
+
+  it("unlinks through ONE modal: only the link, or delete my copy, each with its endpoint", async () => {
+    sharingApiMock.groupId = "g1";
+    sharingApiMock.leaveGroup.mockResolvedValue(undefined);
+    const { onDelete } = renderMenu();
+    open();
+    const unlink = screen.getByRole("menuitem", { name: "trips:menu.unlink" });
+    fireEvent.click(unlink);
+    const dialog = screen.getByRole("dialog");
+    // Nothing is chosen for the reader: the confirm button waits for an answer.
+    const confirm = within(dialog).getByRole("button", { name: "trips:unlink.confirm" });
+    expect(confirm).toBeDisabled();
+    expect(within(dialog).getByText("trips:unlink.keepTitle")).toBeInTheDocument();
+    expect(within(dialog).getByText("trips:unlink.deleteTitle")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByLabelText(/trips:unlink.keepTitle/));
+    fireEvent.click(confirm);
+    await waitFor(() => expect(sharingApiMock.leaveGroup).toHaveBeenCalledWith("t1"));
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it("deletes only the reader's copy through the page's delete when that choice is confirmed", async () => {
+    sharingApiMock.groupId = "g1";
+    const { onDelete } = renderMenu();
+    open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "trips:menu.unlink" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByLabelText(/trips:unlink.deleteTitle/));
+    fireEvent.click(within(dialog).getByRole("button", { name: "trips:unlink.deleteConfirm" }));
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+    expect(sharingApiMock.leaveGroup).not.toHaveBeenCalled();
   });
 });
 

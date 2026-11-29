@@ -45,6 +45,8 @@
     "countries": "Countries",
     "cruisePorts": "Ports",
     "places": "Places",
+    "achievementsUnlocked": "Achievements",
+    "achievementPoints": "Achievement points",
     "curatedNewSevenWonders": "New 7 Wonders",
     "curatedAncientWonders": "Wonders of the Ancient World",
     "curatedWorldHeritage": "UNESCO World Heritage",
@@ -412,6 +414,7 @@
     "place": "A place counts when it is marked as visited; a wishlist place with a future date does not. Visits count only what has already happened.",
     "daysAway": "Each day away counts once. Only when all areas are shared.",
     "countries": "Countries from all your trips and places, each once. A lifetime total across all domains only.",
+    "achievements": "Counts the held achievements that are comparable across servers, with their points. Lifetime total only.",
     "curated": "Of a standard list's targets, what you ticked as visited counts. Only the number is shared, never which places."
   },
   "fun": {

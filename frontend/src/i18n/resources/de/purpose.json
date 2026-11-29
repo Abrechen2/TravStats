@@ -118,7 +118,6 @@
       "private": "Alle privaten",
       "business": "Alle geschäftlichen"
     },
-    "countsFailed": "Die Anzahlen konnten nicht geladen werden.",
-    "segmentAll": "Alle"
+    "countsFailed": "Die Anzahlen konnten nicht geladen werden."
   }
 }

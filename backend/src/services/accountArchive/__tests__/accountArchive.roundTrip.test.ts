@@ -288,7 +288,7 @@ describe("account archive round trip", () => {
       const { rows } = await client.query(
         `SELECT d.original_name, l.role, l.provenance, l.rental_category,
                 (SELECT string_agg(k, ',') FROM jsonb_each_text(to_jsonb(l)) e(k, v)
-                  WHERE k LIKE '%\\_id' ESCAPE '\\' AND k NOT IN ('id', 'document_id') AND v IS NOT NULL) AS target
+                  WHERE k LIKE '%\\_id' ESCAPE '\\' AND k NOT IN ('id', 'document_id', 'user_id') AND v IS NOT NULL) AS target
            FROM document_links l JOIN documents d ON d.id = l.document_id WHERE d.user_id = $1
           ORDER BY 1, 2, 5`,
         [userId]

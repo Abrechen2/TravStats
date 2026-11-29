@@ -40,6 +40,8 @@ export interface DaySourceSummary {
   clockOffset: { source: string; relativeTo: string; offsetS: number } | null;
   truncated: boolean;
   questionable: boolean;
+  /** A single low-score source (a sparse import): nothing to choose, shown as a note only. */
+  inaccurate: boolean;
 }
 
 /** A long silence drawn dashed as estimated; `[lat, lon]` ends. */

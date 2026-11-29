@@ -535,21 +535,24 @@ async function createEntry(
     case "visit": {
       const v = byKey(file.visits);
       return (
-        await tx.placeVisit.create({
-          data: {
-            userId,
-            tripId: link.tripId,
-            placeId: ids.place.get(v.placeKey)!,
-            visitedAt: v.visitedAt ? new Date(v.visitedAt) : null,
-            visitedAtUtc: v.visitedAtUtc ? new Date(v.visitedAtUtc) : null,
-            visitedZone: v.visitedZone,
-            visitedPrecision: v.visitedPrecision,
-            orderIdx: v.orderIdx,
-            ...(v.private ? { notes: v.private.notes, rating: v.private.rating } : {}),
-          },
-          select,
-        })
-      ).id;
+        // share-exempt: a .travstats import fills a new trip of the importer's own
+        (
+          await tx.placeVisit.create({
+            data: {
+              userId,
+              tripId: link.tripId,
+              placeId: ids.place.get(v.placeKey)!,
+              visitedAt: v.visitedAt ? new Date(v.visitedAt) : null,
+              visitedAtUtc: v.visitedAtUtc ? new Date(v.visitedAtUtc) : null,
+              visitedZone: v.visitedZone,
+              visitedPrecision: v.visitedPrecision,
+              orderIdx: v.orderIdx,
+              ...(v.private ? { notes: v.private.notes, rating: v.private.rating } : {}),
+            },
+            select,
+          })
+        ).id
+      );
     }
     default:
       throw new Error(`unexpected entry kind ${entry.kind}`);

@@ -157,6 +157,50 @@ describe("purpose filter on lists", () => {
     expect(res.body.data.map((l: { name: string }) => l.name)).not.toContain("Nur gemerkt");
   });
 
+  it("several comma-joined purposes narrow a list to entries of ANY of them (multi-select)", async () => {
+    expect(await listed(`builtin:trade_fair,${customKey}`)).toEqual([ids.FAIR, ids.CUST].sort());
+    expect(await listed("builtin:vacation,unknown")).toEqual([ids.VAC, ids.NONE].sort());
+    // One name repeated is the single filter.
+    expect(await listed("builtin:trade_fair,builtin:trade_fair")).toEqual([ids.FAIR]);
+  });
+
+  it("several purposes also reach the raw-SQL lodging list", async () => {
+    const stay = async (name: string, purpose: string) => {
+      const l = await prisma.lodging.create({
+        data: { userId, name, city: "Köln", lat: 50.9, lon: 6.9 },
+      });
+      await prisma.lodgingStay.create({
+        data: {
+          userId,
+          lodgingId: l.id,
+          checkIn: new Date("2024-06-01T00:00:00Z"),
+          checkOut: new Date("2024-06-03T00:00:00Z"),
+          status: "completed",
+          purpose,
+        },
+      });
+      return l.id;
+    };
+    const a = await stay("Multi A", "builtin:trade_fair");
+    const b = await stay("Multi B", "builtin:vacation");
+    await stay("Multi C", "builtin:business");
+    const res = await request(app)
+      .get("/api/v1/lodging")
+      .query({ purposeFilter: "builtin:trade_fair,builtin:vacation", q: "Multi" })
+      .set("Cookie", cookie);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map((l: { id: string }) => l.id).sort()).toEqual([a, b].sort());
+  });
+
+  it("a list with one unknown value is refused as a whole", async () => {
+    const res = await request(app)
+      .get("/api/v1/flights")
+      .query({ purposeFilter: "builtin:trade_fair,builtin:nope" })
+      .set("Cookie", cookie);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("PURPOSE_UNKNOWN");
+  });
+
   it("an unknown filter value is refused, not ignored", async () => {
     const res = await request(app)
       .get("/api/v1/flights")

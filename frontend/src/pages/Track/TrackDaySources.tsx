@@ -40,7 +40,8 @@ export default function TrackDaySources({ day, onChanged }: Props): JSX.Element 
     s.outliers.count > 0 ||
     estimated > 0 ||
     bridges > 0 ||
-    s.clockOffset !== null;
+    s.clockOffset !== null ||
+    s.inaccurate;
   if (!worth) return null;
 
   const choose = async (choice: DaySourceChoice): Promise<void> => {
@@ -86,6 +87,11 @@ export default function TrackDaySources({ day, onChanged }: Props): JSX.Element 
               source: used,
             })}
           </span>
+          {s.inaccurate && (
+            <span className="t-caption" data-testid="track-day-sources-inaccurate">
+              {t("track:daySources.inaccurate")}
+            </span>
+          )}
           {s.sources.length > 1 && (
             <label className="t-caption flex max-w-full min-w-0 flex-wrap items-center gap-2">
               {t("track:daySources.choose")}

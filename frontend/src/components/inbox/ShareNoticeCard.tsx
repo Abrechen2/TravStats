@@ -7,7 +7,8 @@ import { formatDateTime } from "../../lib/format";
 import { dateLocaleForLanguage } from "../../lib/units";
 import type { ShareNotice } from "../../types/sharing";
 import ChangeDiffView, { type ChangeEntry } from "../ChangeDiffView";
-import { formatShareValue, shareFieldLabel } from "../sharing/noticeValues";
+import { distinctPair, formatShareValue, shareFieldLabel } from "../sharing/noticeValues";
+import { locationPhrase, plainChanges, possessive } from "../sharing/plainChanges";
 import { Button, Card, Pill } from "../ui";
 import InlineError from "../ui/InlineError";
 
@@ -66,29 +67,36 @@ export default function ShareNoticeCard({
   const textKey =
     notice.kind === "deleted" && after.reason === "movedOut"
       ? "movedOut"
-      : notice.kind === "created" && after.movedFrom
-        ? after.via === "share"
-          ? "joinedMovedOnShare"
-          : "joinedMoved"
-        : notice.kind === "created" && after.joined
-          ? "joined"
-          : notice.kind === "left" && after.revoked
-            ? "leftRevoked"
-            : notice.kind === "add-request"
-              ? after.person?.origin
-                ? "addRequestFrom"
-                : "addRequest"
-              : notice.kind;
+      : notice.kind === "created" &&
+          after.possibleDuplicate?.twin &&
+          !after.possibleDuplicate.resolved
+        ? "twinProposal"
+        : notice.kind === "created" && after.movedFrom
+          ? after.via === "share"
+            ? "joinedMovedOnShare"
+            : "joinedMoved"
+          : notice.kind === "created" && after.joined
+            ? "joined"
+            : notice.kind === "left" && after.revoked
+              ? "leftRevoked"
+              : notice.kind === "add-request"
+                ? after.person?.origin
+                  ? "addRequestFrom"
+                  : "addRequest"
+                : notice.kind;
   const name = notice.actor
     ? notice.actor.displayName
     : notice.remoteActor
-      ? t(`${NS}.${notice.remoteActor.via ? "remoteNameVia" : "remoteName"}`, {
-          ...notice.remoteActor,
+      ? // The copy names `{{name}}`; the actor carries `displayName` (rc.52: "{{name}} (https://…)").
+        t(`${NS}.${notice.remoteActor.via ? "remoteNameVia" : "remoteName"}`, {
+          name: notice.remoteActor.displayName,
+          origin: notice.remoteActor.origin,
+          via: notice.remoteActor.via,
         })
       : t(`${NS}.someone`);
   const text = t(`${NS}.${textKey}`, {
     name,
-    trip: after.tripName ?? t(`${NS}.unknownTrip`),
+    trip: after.tripName ?? after.possibleDuplicate?.tripName ?? t(`${NS}.unknownTrip`),
     entry: after.label || t(`${NS}.unknownEntry`),
     type: t(`sharing:entityTypes.${notice.entityType ?? "trip"}`),
     from: after.movedFrom?.tripName ?? t(`${NS}.unknownTrip`),
@@ -104,12 +112,29 @@ export default function ShareNoticeCard({
   const duplicate = notice.kind === "created" ? after.possibleDuplicate : undefined;
   const openDuplicate = !!duplicate && !duplicate.resolved && notice.undoneAt === null;
   const canUndo = (notice.kind === "updated" || movedIn) && notice.undoneAt === null;
-  const changes: ChangeEntry[] = notice.changes.map((c) => ({
-    field: c.field,
-    type: "changed",
-    oldValue: formatShareValue(c.before, locale, t),
-    newValue: formatShareValue(c.after, locale, t),
-  }));
+  const changes: ChangeEntry[] = notice.changes.map((c) => {
+    const [oldValue, newValue] = distinctPair(c.before, c.after, (v, exact) =>
+      formatShareValue(v, locale, t, exact)
+    );
+    return { field: c.field, type: "changed", oldValue, newValue };
+  });
+
+  const plainConflict = conflict
+    ? plainChanges(
+        notice.changes.map((c) => ({
+          key: c.field,
+          field: c.field,
+          here: c.before,
+          there: c.after,
+        })),
+        locale,
+        t
+      )
+    : { rows: [], hidden: [] };
+  // Both values on the buttons: the one value when a single row differs, else how many there are.
+  const single = plainConflict.rows.length === 1 ? plainConflict.rows[0] : null;
+  const manyCount = Math.max(plainConflict.rows.length, notice.changes.length);
+  const owner = possessive(name, i18n.language);
 
   return (
     <Card
@@ -140,7 +165,7 @@ export default function ShareNoticeCard({
         <p className="text-sm" style={{ fontWeight: unread ? 600 : 400 }}>
           {text}
         </p>
-        {duplicate && (
+        {duplicate && (!duplicate.twin || duplicate.resolved) && (
           <p className="text-sm" data-testid="share-possible-duplicate">
             {duplicate.resolved
               ? t(`${NS}.duplicate${duplicate.resolved === "linked" ? "Linked" : "Kept"}`, {
@@ -177,17 +202,40 @@ export default function ShareNoticeCard({
             <p className="t-caption">{t(`${NS}.addRequestHint`)}</p>
           </>
         )}
-        {conflict && changes.length > 0 && (
+        {conflict && plainConflict.rows.length > 0 && (
           <ul className="flex flex-col text-sm" style={{ gap: 4 }}>
-            {changes.map((c) => (
-              <li key={c.field} data-testid="share-conflict">
-                <span className="t-caption">{shareFieldLabel(c.field, t)}: </span>
-                <span>{t(`${NS}.mineValue`, { value: c.oldValue })}</span>
-                {" · "}
-                <span>{t(`${NS}.theirsValue`, { name, value: c.newValue })}</span>
+            {plainConflict.rows.map((r) => (
+              <li key={r.keys.join("+")} data-testid="share-conflict">
+                <span className="t-caption">{r.label}: </span>
+                {r.location ? (
+                  <>
+                    <span>{locationPhrase(r.location, locale, t, "locationFrom", { name })}</span>{" "}
+                    {r.location.mapUrl && (
+                      <a
+                        className="t-caption underline"
+                        href={r.location.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {t("sharing:plain.map")}
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span>{t("sharing:plain.mineValue", { value: r.here })}</span>
+                    {" · "}
+                    <span>{t("sharing:plain.theirsValue", { name, value: r.there })}</span>
+                  </>
+                )}
               </li>
             ))}
           </ul>
+        )}
+        {conflict && plainConflict.hidden.length > 0 && (
+          <p className="t-caption" data-testid="share-conflict-small">
+            {t("sharing:plain.smallDiffs", { count: plainConflict.hidden.length })}
+          </p>
         )}
         {!conflict && changes.length > 0 && (
           <ul className="flex flex-col text-sm" style={{ gap: 4 }}>
@@ -215,10 +263,17 @@ export default function ShareNoticeCard({
           {conflict && notice.undoneAt === null && onResolve && (
             <>
               <Button variant="primary" disabled={busy} onClick={() => onResolve("theirs")}>
-                {t(`${NS}.takeTheirs`)}
+                {single
+                  ? t("sharing:plain.takeTheirs", { owner, value: single.there || single.label })
+                  : t("sharing:plain.takeTheirsMany", {
+                      owner,
+                      count: manyCount,
+                    })}
               </Button>
               <Button disabled={busy} onClick={() => onResolve("mine")}>
-                {t(`${NS}.keepMine`)}
+                {single
+                  ? t("sharing:plain.keepMine", { value: single.here || single.label })
+                  : t("sharing:plain.keepMineMany", { count: manyCount })}
               </Button>
             </>
           )}

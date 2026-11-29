@@ -20,6 +20,8 @@ export const CRUISE_FACT_FIELDS = [
   "startZone",
   "endZone",
   "status",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof Cruise)[];
 
 export type CruiseFactField = (typeof CRUISE_FACT_FIELDS)[number];

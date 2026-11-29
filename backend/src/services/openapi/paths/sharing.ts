@@ -60,7 +60,32 @@ const notice = z.object({
     .string()
     .nullable()
     .describe("For `trip` notices the caller's own trip id; null for entry notices"),
-  after: z.unknown().nullable(),
+  after: z
+    .object({
+      possibleDuplicate: z
+        .object({
+          entryId: z.string().describe("The caller's own entry that may be the same one"),
+          tripId: z.string(),
+          tripName: z.string(),
+          resolved: z
+            .enum(["linked", "kept"])
+            .optional()
+            .describe("Set once answered through `/duplicate`; absent while open"),
+        })
+        .optional()
+        .describe(
+          "On a `created` notice: a copy arrived that may be an entry the caller already holds"
+        ),
+      resolution: z
+        .enum(["mine", "theirs", "settled"])
+        .optional()
+        .describe(
+          "On a `conflict` notice the caller answered: which value; `settled` when the copy already held the other one"
+        ),
+    })
+    .passthrough()
+    .nullable()
+    .describe("The notice's own record; its keys depend on `kind`"),
   createdAt: instant,
   readAt: instant.nullable(),
   undoneAt: instant
@@ -368,7 +393,8 @@ registry.registerPath({
     200: ok("Answered", z.object({ resolved: z.enum(["linked", "kept"]), entryId: z.string() })),
     404: err("`SHARE_NOTICE_NOT_FOUND`"),
     409: err(
-      "`SHARE_UNDO_UNAVAILABLE` (no duplicate, or already answered) or `SHARE_COPY_NOT_FOUND`"
+      "`SHARE_UNDO_UNAVAILABLE` (no duplicate, or already answered), `SHARE_COPY_NOT_FOUND`, " +
+        "or `SHARE_TWIN_KEY_TAKEN` (a resync twin whose key another entry of the trip holds)"
     ),
   },
 });
@@ -415,6 +441,10 @@ registry.registerPath({
         remoteOffers: z.number().int(),
         connectionRequests: z.number().int(),
         planInvites: z.number().int(),
+        pendingItems: z
+          .number()
+          .int()
+          .describe("Open held-change items (GET /sharing/pending), one per trip and sender"),
       })
     ),
   },

@@ -237,7 +237,7 @@
     "personal": "notes rating",
     "photos": "",
     "documents": "",
-    "excluded": "userId suggestionRef provenance rememberedOn rememberedNote createdBy purpose purposeKey"
+    "excluded": "userId suggestionRef shareKey provenance rememberedOn rememberedNote createdBy purpose purposeKey"
   },
   "PlaceVisitPhoto": {
     "details": "",

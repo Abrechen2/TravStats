@@ -10,6 +10,7 @@ import TrackGettingStarted from "./TrackGettingStarted";
 import TrackImports from "./TrackImports";
 import TrackMonths from "./TrackMonths";
 import TrackStays from "./TrackStays";
+import TrackTimeAtPlaces from "./TrackTimeAtPlaces";
 import TrackMapView from "./map/TrackMapView";
 import type { TrackTab } from "./trackViews";
 import WebGLGuard from "../../components/map/WebGLGuard";
@@ -24,6 +25,7 @@ const TAB_BODY: Record<TrackTab, () => JSX.Element> = {
   ),
   months: () => <TrackMonths />,
   stays: () => <TrackStays />,
+  time: () => <TrackTimeAtPlaces />,
   gaps: () => <TrackGaps />,
   imports: () => <TrackImports />,
 };

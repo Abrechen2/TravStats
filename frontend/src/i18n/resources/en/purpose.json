@@ -118,7 +118,6 @@
       "private": "All private",
       "business": "All business"
     },
-    "countsFailed": "The counts could not be loaded.",
-    "segmentAll": "All"
+    "countsFailed": "The counts could not be loaded."
   }
 }

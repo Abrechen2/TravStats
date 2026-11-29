@@ -22,6 +22,7 @@ import { ADAPTERS, type SharedRow } from "../adapters";
 import { copyInto, joinedMeta } from "../copyInto";
 import { DERIVE } from "../deriveCopy";
 import { jsonSubset, sameFact } from "../factValues";
+import { equivalentFact, filledHouse, isHouseFact } from "../houseEquivalence";
 import { heldKeys } from "../keyOps";
 import type { MemberTrip } from "../members";
 import { supersedeSatisfied } from "../pendingSupersede";
@@ -33,6 +34,7 @@ import type { ChangeAuthor } from "./outbound";
 import { mayReach } from "./roster";
 import { lockCopy } from "./rowLock";
 import { forgetWithheld, heldValue, withheldOf } from "./withheld";
+import { holdCreate } from "../pending/record";
 
 type RemoteAuthor = Extract<ChangeAuthor, { kind: "remote" }>;
 
@@ -47,7 +49,7 @@ export interface ResyncRecipient {
   pairing: { id: string; displayName: string; origin: string };
 }
 
-interface ResyncInput {
+export interface ResyncInput {
   groupId: string;
   /** The home's origin: the server the state came from. */
   origin: string;
@@ -85,6 +87,27 @@ async function rosterAuthor(
     ref,
     ...(entry.origin !== origin ? { via: origin } : {}),
   };
+}
+
+/**
+ * A document that arrives with a trip or a resync waits as a pending create, whatever the
+ * person's mode: its bytes are fetched only when they confirm it (2026-11-29).
+ */
+export async function holdIncomingDocument(
+  tx: DbTransaction,
+  input: ResyncInput,
+  row: SharedRow
+): Promise<void> {
+  const key = row.shareKey as string;
+  await holdCreate(tx, {
+    recipient: { id: input.recipient.tripId, userId: input.recipient.userId },
+    groupId: input.groupId,
+    author: await rosterAuthor(tx, input, input.authorOf.get(key)),
+    entity: "document",
+    shareKey: key,
+    label: row.label,
+    source: row,
+  });
 }
 
 /** A change of the person's own to this entry still waits in the outbox towards the home. */
@@ -191,8 +214,25 @@ async function refreshHeld(
   const [copy] = await adapter.load(tx, [found.id]);
   if (!copy) return;
   const keys = Object.keys(incoming.facts).filter((k) => k !== "status");
-  const differing = keys.filter((k) => !sameFact(copy.facts[k], incoming.facts[k]));
+  // The same house geocoded on two servers is no difference (rc.52), and no conflict.
+  const differing = keys.filter(
+    (k) => !equivalentFact(entity, k, copy.facts[k], incoming.facts[k])
+  );
   const equal = keys.filter((k) => !differing.includes(k));
+  // Absent against present takes the present (Codex review): a house fact only the home has.
+  const fills = equal.filter(
+    (k) =>
+      isHouseFact(entity, k) &&
+      !sameFact(filledHouse(copy.facts[k], incoming.facts[k]), copy.facts[k])
+  );
+  if (fills.length > 0)
+    await adapter.apply(
+      tx,
+      copy,
+      Object.fromEntries(fills.map((k) => [k, filledHouse(copy.facts[k], incoming.facts[k])])),
+      fills,
+      copy.facts
+    );
   await settleConflicts(tx, recipient.userId, groupId, key, equal);
   await forgetWithheld(tx, groupId, recipient.userId, key, equal);
   if (differing.length === 0) return;
@@ -230,6 +270,10 @@ export async function applyResync(tx: DbTransaction, input: ResyncInput): Promis
       const key = row.shareKey as string;
       if (held.has(key)) {
         await refreshHeld(tx, input, entity, row);
+        continue;
+      }
+      if (entity === "document") {
+        await holdIncomingDocument(tx, input, row);
         continue;
       }
       const copy = await copyInto(tx, entity, row, recipient);

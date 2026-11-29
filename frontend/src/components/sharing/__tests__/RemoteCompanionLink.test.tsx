@@ -47,7 +47,7 @@ describe("RemoteCompanionLink — one person, one companion", () => {
     expect(api.linkRemoteCompanion).not.toHaveBeenCalled();
   });
 
-  it("a linked person shows the companion and can be unlinked", async () => {
+  it("a linked person shows the companion and carries no destructive button inline (unlinking is in Mehr)", () => {
     render(
       <RemoteCompanionLink
         tripId="t1"
@@ -57,7 +57,7 @@ describe("RemoteCompanionLink — one person, one companion", () => {
       />
     );
     expect(screen.queryByTestId("remote-companion-question")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "sharing:remote.trip.companion.unlink" }));
-    await waitFor(() => expect(api.unlinkCompanion).toHaveBeenCalledWith("c1"));
+    expect(screen.getByTestId("remote-companion-linked")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

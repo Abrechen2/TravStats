@@ -20,8 +20,10 @@ export type LinkEntity =
   | "ferry"
   | "rental"
   | "roadtrip"
+  | "placeVisit"
   | "tour"
-  | "stop";
+  | "stop"
+  | "document";
 
 export interface LinkTripView {
   id: string;

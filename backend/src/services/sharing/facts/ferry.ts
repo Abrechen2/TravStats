@@ -41,6 +41,8 @@ export const FERRY_FACT_FIELDS = [
   "actualArrivalTime",
   "status",
   "delayMinutes",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof FerryJourney)[];
 
 export type FerryFactField = (typeof FERRY_FACT_FIELDS)[number];

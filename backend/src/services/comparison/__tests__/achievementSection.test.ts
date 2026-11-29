@@ -3,7 +3,8 @@ import { prisma } from "../../../db";
 import { ensureAchievements } from "../../../data/achievements";
 import { loadVisibleDomains } from "../../domainVisibility";
 import { buildLeaderboardSnapshot } from "../aggregates";
-import { buildAchievementSection } from "../achievementSection";
+import { buildAchievementSection, buildAchievementTotals } from "../achievementSection";
+import { comparableAchievements } from "../achievementCatalogue";
 import { AVAILABLE_DOMAINS } from "../../../shared/domains";
 import type { LeaderboardScope } from "../../../schemas/comparison";
 
@@ -103,10 +104,18 @@ it("no item carries a date", async () => {
   expect(JSON.stringify(section)).not.toContain("unlockedAt");
 });
 
-it("a v1 snapshot is byte-identical to before", async () => {
+it("a v1 snapshot differs from before only by the two additive totals", async () => {
   const withGroup = await buildLeaderboardSnapshot(userId, scope(), null, 1);
   const without = await buildLeaderboardSnapshot(userId, scope({ groups: ["trips"] }), null, 1);
-  const strip = (s: object) => ({ ...s, asOf: "x" });
+  const strip = (s: { metrics: object }) => {
+    const { achievementsUnlocked, achievementPoints, ...rest } = s.metrics as Record<
+      string,
+      number
+    >;
+    void achievementsUnlocked;
+    void achievementPoints;
+    return { ...s, asOf: "x", metrics: rest };
+  };
   expect(withGroup.version).toBe(1);
   expect(strip(withGroup)).toEqual(strip(without));
   expect(Object.keys(withGroup)).not.toContain("achievements");
@@ -118,4 +127,34 @@ it("a v2 snapshot carries the section when consented and omits the key otherwise
   expect(v2.version === 2 && v2.achievements?.items.length).toBeGreaterThan(0);
   const none = await buildLeaderboardSnapshot(userId, scope({ groups: ["trips"] }), null, 2);
   expect(Object.keys(none)).not.toContain("achievements");
+});
+
+describe("achievement totals in the snapshot metrics", () => {
+  it("count the held comparable badges and their points, and nothing else", async () => {
+    const only = scope({ domains: ["flight"] });
+    const totals = await buildAchievementTotals(userId, only);
+    const held = ((await buildAchievementSection(userId, only))?.items ?? []).filter(
+      (i) => i.unlocked
+    );
+    const points = (code: string) => comparableAchievements().find((a) => a.code === code)!.points;
+    expect(held.map((i) => i.code)).toContain("AIRPORTS_10");
+    expect(totals).toEqual({
+      achievementsUnlocked: held.length,
+      achievementPoints: held.reduce((sum, i) => sum + points(i.code), 0),
+    });
+  });
+
+  it("reach a friend's snapshot only with the achievements group, and are null for a year view", async () => {
+    const lifetime = await buildLeaderboardSnapshot(userId, scope(), null);
+    expect(lifetime.metrics).toHaveProperty("achievementsUnlocked");
+    expect(lifetime.metrics.achievementsUnlocked).toBeGreaterThanOrEqual(2);
+    expect(lifetime.metrics.achievementPoints).toBeGreaterThan(0);
+
+    const without = await buildLeaderboardSnapshot(userId, scope({ groups: ["trips"] }), null);
+    expect(without.metrics).not.toHaveProperty("achievementsUnlocked");
+    expect(without.metrics).not.toHaveProperty("achievementPoints");
+
+    const year = await buildLeaderboardSnapshot(userId, scope(), 2025, 1);
+    expect(year.metrics.achievementsUnlocked).toBeNull();
+  });
 });

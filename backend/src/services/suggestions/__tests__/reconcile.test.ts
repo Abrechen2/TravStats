@@ -2,7 +2,7 @@ import request from "supertest";
 import app from "../../../index";
 import { prisma } from "../../../db";
 import { generateToken } from "../../../utils/jwt";
-import { queueSuggestionReconcile, reconcileSuggestions } from "../reconcile";
+import { queueSuggestionReconcile, reconcileAllAccounts, reconcileSuggestions } from "../reconcile";
 
 jest.mock("../../../utils/achievements", () => ({ recheckAchievements: jest.fn(async () => {}) }));
 
@@ -61,6 +61,8 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await prisma.photoJourney.deleteMany({ where: { userId } });
+  await prisma.lodgingStay.deleteMany({ where: { userId } });
+  await prisma.lodging.deleteMany({ where: { userId } });
   await prisma.placeVisit.deleteMany({ where: { userId } });
   await prisma.place.deleteMany({ where: { userId } });
   await prisma.trip.deleteMany({ where: { userId } });
@@ -189,5 +191,55 @@ describe("suggestions reconcile — forgejo#439", () => {
     expect((await prisma.photoJourney.findUniqueOrThrow({ where: { id: row.id } })).status).toBe(
       "pending"
     );
+  });
+});
+
+describe("suggestions reconcile — a stay the trip already holds", () => {
+  it("the start/nightly cleanup closes a stored 'Kockelscheuer' suggestion, as covered and not deleted", async () => {
+    const lodging = await prisma.lodging.create({
+      data: {
+        userId,
+        name: "Camping Kockelscheuer",
+        type: "campground",
+        lat: 49.620896,
+        lon: 6.141171,
+      },
+    });
+    await prisma.lodgingStay.create({
+      data: {
+        userId,
+        lodgingId: lodging.id,
+        tripId,
+        checkInDate: new Date("2026-11-10T00:00:00Z"),
+        checkOutDate: new Date("2026-11-12T00:00:00Z"),
+        status: "completed",
+      },
+    });
+    const stored = await finding({
+      suggestedName: "Kockelscheuer",
+      lat: 49.57215,
+      lon: 6.10846,
+      startDate: new Date("2026-11-11T10:02:00Z"),
+      endDate: new Date("2026-11-11T10:21:00Z"),
+    });
+    const elsewhere = await finding({
+      suggestedName: "Forum",
+      lat: 49.6006,
+      lon: 6.1142,
+      startDate: new Date("2026-11-11T10:02:00Z"),
+      endDate: new Date("2026-11-11T10:21:00Z"),
+    });
+
+    const done = await reconcileAllAccounts();
+
+    expect(done.covered).toBeGreaterThanOrEqual(1);
+    const closed = await prisma.photoJourney.findUniqueOrThrow({ where: { id: stored.id } });
+    expect(closed.status).toBe("covered");
+    expect(closed.resolution).toMatchObject({
+      coveredBy: { kind: "lodging", name: "Camping Kockelscheuer" },
+    });
+    expect(
+      (await prisma.photoJourney.findUniqueOrThrow({ where: { id: elsewhere.id } })).status
+    ).toBe("pending");
   });
 });

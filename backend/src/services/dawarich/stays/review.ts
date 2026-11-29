@@ -27,6 +27,7 @@ import { travTrackInstanceOn, travTrackInstanceOnIn } from "../../travtrack/avai
 import { recheckFinding } from "../../locationEvidence/recheck";
 import { scheduleVisitAutoLink } from "../../places/visitPhotoAutoLink";
 import { applyBrandMatches } from "../../places/brandRules";
+import { propagateWrite } from "../../sharing/propagate";
 
 /** The purpose the accept writes: the dialog's choice, else what the finding suggested. */
 function purposeOf(input: StayReview, evidence: unknown): "private" | "business" | null {
@@ -255,6 +256,8 @@ export async function applyStayAcceptance(
     await tx.placeVisit.update({ where: { id: existing.id }, data: { purpose } });
   // An automatic acceptance remembers whether it is what made the place visited, so undoing it
   // reverses exactly that and never a flag the owner had set (brandRules.undoAutoAccepted).
+  // A visit on a shared trip reaches the other members (owner, 2026-11-29).
+  await propagateWrite(tx, userId, "placeVisit", visit.id);
   const promotedVisited = !!extra.createdBy && (createdPlaceId !== null || !place.visited);
   await tx.place.update({ where: { id: place.id }, data: { visited: true } });
   // Smart lists: the place joins every list whose rule matched this stop.

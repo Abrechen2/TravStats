@@ -397,7 +397,8 @@
     "stats": "Statistik",
     "stays": "Aufenthalte",
     "imports": "Importe",
-    "gaps": "Lücken"
+    "gaps": "Lücken",
+    "time": "Zeit an Orten"
   },
   "map": {
     "panel": "Ebenen und Darstellung",
@@ -559,6 +560,18 @@
       "legs": "Etappen & Stopps",
       "log": "Logbuch",
       "noLegs": "Für diesen Zeitraum gibt es keine Etappen und Stopps."
+    },
+    "symbols": {
+      "title": "Symbole",
+      "start": "Start des Tages",
+      "finish": "Ende des Tages",
+      "lodging": "Unterkunft",
+      "home": "Zuhause",
+      "visit": "Ort (Symbol der Kategorie)",
+      "list": "Ort einer Liste (Symbol der Liste)",
+      "station": "Bahnhof, Haltestelle, Hafen",
+      "photo": "Foto",
+      "stop": "Unbekannter Halt"
     }
   },
   "photos": {
@@ -938,6 +951,7 @@
     "segment": "{{source}} ab {{from}}",
     "none": "keine Quelle",
     "notScored": "Die Quellen dieses Tages werden noch bewertet; bis dahin sind alle Punkte gezeichnet.",
+    "inaccurate": "ungenau (nur eine Quelle)",
     "choose": "Quelle",
     "auto": "Automatisch (beste Quelle)",
     "option": "{{source}} – Qualität {{score}} %, {{count}} Punkte",
@@ -1059,5 +1073,100 @@
       "saveFailed": "Die Einstellung konnte nicht gespeichert werden.",
       "undoFailed": "Das Rückgängigmachen ist fehlgeschlagen."
     }
+  },
+  "timeAtPlaces": {
+    "year": "Jahr",
+    "loading": "Lade …",
+    "placesLink": "Feste Orte bearbeiten",
+    "coverage": "gemessen an {{measured}} von {{total}} Tagen",
+    "pending_one": "{{count}} Tag wird noch berechnet.",
+    "pending_other": "{{count}} Tage werden noch berechnet.",
+    "truncated": "Ein Abschnitt hatte zu viele Punkte und ist nur teilweise berechnet.",
+    "rebuild": "Jetzt berechnen",
+    "rebuildQueued": "Berechnung gestartet – lade die Seite gleich neu.",
+    "rebuildFailed": "Die Berechnung ließ sich nicht starten.",
+    "hours": "{{value}} h",
+    "days_one": "{{count}} Tag ansehen",
+    "days_other": "{{count}} Tage ansehen",
+    "allDays": "alle zeigen",
+    "reasons": {
+      "noData": "Keine gemessenen Tage.",
+      "thinCoverage": "Zu wenig gemessen für eine verlässliche Zahl.",
+      "noPlace": "Lege dafür zuerst einen festen Ort an.",
+      "privacyZone": "Der Ort liegt in einer Schutzzone – dort wird nichts gemessen."
+    },
+    "office": {
+      "title": "Büro-Rhythmus",
+      "info": "Tage mit mindestens 30 Minuten im Büro, die Stunden dort und der typische Block am Stück.",
+      "days": "Bürotage",
+      "hours": "im Büro",
+      "block": "typischer Block",
+      "months": "Bürotage je Monat",
+      "daysShort_one": "{{count}} Tag",
+      "daysShort_other": "{{count}} Tage"
+    },
+    "home": {
+      "title": "Zuhause",
+      "info": "Gemessene Zeit am Wohnort. Ohne Punkte (Handy aus) zählt nichts.",
+      "total": "zu Hause",
+      "perDay": "je gemessenem Tag"
+    },
+    "hotels": {
+      "title": "Hotel: Anwesenheit und Nächte",
+      "info": "Gemessene Zeit im Hotel neben den gebuchten Nächten – nie Nächte × 24.",
+      "nights": "Nächte",
+      "presence": "gemessen anwesend",
+      "stayLine": "{{nights}} N. · {{presence}}"
+    },
+    "customers": {
+      "title": "Bei Kunden",
+      "info": "Zeit an festen Orten der Art „Kunde“.",
+      "total": "bei Kunden"
+    },
+    "budget": {
+      "title": "Zeitbudget geschäftlich/privat",
+      "info": "Aufenthalte nach Zweck. Büro oder Zuhause allein machen nichts geschäftlich oder privat.",
+      "business": "Geschäftlich",
+      "private": "Privat",
+      "mixed": "Gemischt",
+      "unknown": "Unbekannt",
+      "builtin": "Zweck: {{key}}"
+    },
+    "tripPrivate": {
+      "title": "Privat auf Geschäftsreisen",
+      "info": "Ausdrücklich private Zeit auf Reisen der Kategorie „Geschäftlich“.",
+      "line": "{{private}} privat von {{total}}"
+    },
+    "habits": {
+      "title": "Gewohnheiten",
+      "info": "Smarte Listen: Besuche, gemessene Stunden, Lieblingsfilialen und Abstand zwischen Besuchen.",
+      "visits": "Besuche",
+      "hours": "gemessen",
+      "revisit": "Abstand typisch",
+      "daysValue": "{{value}} T.",
+      "favourites": "Am häufigsten: {{list}}",
+      "empty": "Noch keine smarte Liste (z. B. eine Kette wie McDonald’s)."
+    },
+    "commute": {
+      "title": "Pendeln je Bürostunde",
+      "info": "Wegzeit Zuhause↔Büro geteilt durch die Bürozeit.",
+      "unit": "min/h",
+      "perHour": "Pendeln je Bürostunde",
+      "total_one": "Wegzeit, {{count}} Weg",
+      "total_other": "Wegzeit, {{count}} Wege"
+    },
+    "recovery": {
+      "title": "Erholung zwischen Reisen",
+      "info": "Tage zwischen zwei Reisen und die gemessene Zeit zu Hause.",
+      "median": "Tage dazwischen (typisch)",
+      "between_one": "{{after}} → {{before}}: {{count}} Tag",
+      "between_other": "{{after}} → {{before}}: {{count}} Tage",
+      "home": "{{home}} zu Hause"
+    },
+    "dashboardLabel": "Zeit an Orten {{year}}",
+    "dashboardOffice_one": "Büro: {{count}} Tag, {{hours}}",
+    "dashboardOffice_other": "Büro: {{count}} Tage, {{hours}}",
+    "dashboardHome": "Zuhause: {{hours}} je Tag",
+    "dashboardFailed": "Zeit an Orten ließ sich nicht laden."
   }
 }

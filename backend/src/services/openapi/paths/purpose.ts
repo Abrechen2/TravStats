@@ -240,7 +240,7 @@ registry.registerPath({
   summary: "Entries per purpose and domain (counts beside the purpose filter)",
   description:
     "Keyed by the effective purpose key; `unknown` counts entries without a purpose. What the " +
-    "account hides is left out. Lists take `?purposeFilter=<key|private|business|unknown>`.",
+    "account hides is left out. Lists take `?purposeFilter=<key|private|business|unknown>`, or several joined by commas.",
   tags,
   responses: {
     200: {

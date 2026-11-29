@@ -144,7 +144,8 @@ describe("trip file — roadtrips (format version 4)", () => {
     await commitTripFile(carl.id, await archiveOfAnna());
     const theirs = await routeOf(ben.id);
     expect(theirs?.stops.map((s) => s.title)).toEqual(["Kiel", "Malmö"]);
-    expect(theirs?.notes).toBeNull();
+    // The route's note is a shared fact since 2026-11-29; it reaches the member.
+    expect(theirs?.notes).toBe("PRIVATE route note");
     expect(theirs?.legs[0].ferryJourney).not.toBeNull();
   });
 

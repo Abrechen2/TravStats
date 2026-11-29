@@ -69,6 +69,7 @@ export async function backfillPlaceVisits() {
       };
     });
   return writeRows("place_visits", writes, (id, data) =>
+    // share-exempt: ADR 0002 migration, every account alike
     prisma.placeVisit.update({ where: { id }, data })
   );
 }

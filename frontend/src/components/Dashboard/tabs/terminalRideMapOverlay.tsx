@@ -31,6 +31,7 @@ import { withJourneyCards } from "../../map/cards/journeys/journeyLayerCards";
 import { buildPlannedMarkerLegendRow, legendRow, type LegendRowFn } from "./allTabLegendRows";
 import { useDomainColors } from "../../../hooks/useDomainColors";
 import { useDashboardFilterStore } from "../../../store/dashboardFilterStore";
+import { partitionByWindow, type TimeWindow } from "../../../lib/timeWindow";
 import { useDomainVisible } from "../../../hooks/useDomainVisible";
 import { logger } from "../../../lib/logger";
 import { MapLoadFailedNotice } from "../../map/MapLoadFailedNotice";
@@ -226,6 +227,8 @@ export interface TerminalRideOverlay {
   loading: boolean;
   /** How many rides are drawn, for the dedicated tab's empty state. */
   count: number;
+  /** Rides hidden for want of a date while the globe's time window is active. */
+  undated: number;
   /** The notice over the map when the rides could not be loaded; null otherwise. */
   status: JSX.Element | null;
 }
@@ -247,7 +250,8 @@ export function useTerminalRideOverlay<R extends TerminalRideLine & StationLabel
   spec: TerminalRideOverlaySpec<R>,
   wanted: boolean,
   onGlobe: boolean,
-  t: Translate
+  t: Translate,
+  window: TimeWindow | null = null
 ): TerminalRideOverlay {
   const show = useDomainVisible(spec.domain) && wanted;
   const year = useDashboardFilterStore((s) => s.year);
@@ -255,7 +259,12 @@ export function useTerminalRideOverlay<R extends TerminalRideLine & StationLabel
   const { colorOf } = useDomainColors();
   const color = colorOf(spec.domain);
   const linesShown = useRoutesVisible(spec.domain);
-  const drawn = show ? rides : EMPTY;
+  const part = useMemo(
+    () =>
+      partitionByWindow(show ? rides : EMPTY, window, (r) => [[r.departureTime, r.arrivalTime]]),
+    [show, rides, window]
+  );
+  const drawn = part.shown;
   // The station names are left to the map's single pass across all three
   // ground domains (`useTransportOverlays`), so they are not drawn here.
   const layers = useMemo(
@@ -263,7 +272,10 @@ export function useTerminalRideOverlay<R extends TerminalRideLine & StationLabel
     [drawn, color, onGlobe, spec.idPrefix, spec.domain]
   );
   const stations = useMemo(() => ({ rides: drawn, color: hexToRgb(color) }), [drawn, color]);
-  const dates = useMemo(() => drawn.map((r) => r.departureTime ?? null), [drawn]);
+  const dates = useMemo(
+    () => (show ? rides : []).map((r) => r.departureTime ?? null),
+    [show, rides]
+  );
   return {
     layers,
     legendRows: linesShown
@@ -273,6 +285,7 @@ export function useTerminalRideOverlay<R extends TerminalRideLine & StationLabel
     dates,
     loading: show && loading,
     count: drawn.length,
+    undated: part.undated,
     status:
       show && failed ? (
         <MapLoadFailedNotice

@@ -142,7 +142,14 @@ router.get(
           res.status(409).json({ error: "notConfigured" });
           return;
         }
-        await streamAsset(res, createPhotoSource(q.provider, conn), assetId.data, q.size, etag);
+        await streamAsset(
+          res,
+          createPhotoSource(q.provider, conn),
+          assetId.data,
+          q.size,
+          etag,
+          req.headers.range
+        );
       } catch (error) {
         if (error instanceof PhotosNotConfigured) {
           res.status(409).json({ error: "notConfigured" });

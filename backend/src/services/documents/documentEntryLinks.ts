@@ -1,5 +1,6 @@
 import type { Document, DocumentLink } from "../../prisma";
 
+import { documentShareBefore, propagateDocumentLinks } from "../sharing/documents/propagateLinks";
 import { prisma, type DbTransaction } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import type { RentalDocumentCategory } from "./documentFormats";
@@ -233,6 +234,7 @@ export async function addLinks(
     if (!(await lockDocument(tx, userId, documentId))) {
       throw new AppError("Document not found", 404, "DOCUMENT_NOT_FOUND");
     }
+    const before = await documentShareBefore(tx, [documentId]);
     await adoptLegacyPrimary(tx, documentId);
     const seen = new Set<string>();
     for (const item of items) {
@@ -253,6 +255,7 @@ export async function addLinks(
     for (const item of items) await insertLink(tx, documentId, item);
     const projected = await projectPrimary(tx, documentId);
     await autoAssignInTx(tx, userId, documentId);
+    await propagateDocumentLinks(tx, [documentId], before);
     return projected;
   });
 }
@@ -276,6 +279,7 @@ export async function addMissingLinksInTx(
   if (!(await lockDocument(tx, userId, documentId))) {
     throw new AppError("Document not found", 404, "DOCUMENT_NOT_FOUND");
   }
+  const before = await documentShareBefore(tx, [documentId]);
   await adoptLegacyPrimary(tx, documentId);
   let written = 0;
   const seen = new Set<string>();
@@ -294,6 +298,7 @@ export async function addMissingLinksInTx(
   }
   await projectPrimary(tx, documentId);
   if (written > 0) await autoAssignInTx(tx, userId, documentId);
+  await propagateDocumentLinks(tx, [documentId], before);
   return written;
 }
 
@@ -308,6 +313,7 @@ async function adoptLegacyPrimary(tx: DbTransaction, documentId: string): Promis
   const document = await tx.document.findUniqueOrThrow({ where: { id: documentId } });
   const owner = entryOfColumns(document);
   if (!owner) return;
+  // share-exempt: propagated per document by propagateDocumentLinks in the public caller
   await tx.documentLink.create({
     data: {
       documentId,
@@ -326,8 +332,10 @@ async function insertLink(tx: DbTransaction, documentId: string, item: NewLink):
   const role: LinkRole = primary ? (item.role ?? "covers") : "primary";
   if (role === "primary" && primary) {
     // A restored primary takes the role back; the one promoted meanwhile steps down.
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     await tx.documentLink.update({ where: { id: primary.id }, data: { role: "covers" } });
   }
+  // share-exempt: propagated per document by propagateDocumentLinks in the public caller
   await tx.documentLink.create({
     data: {
       documentId,
@@ -361,14 +369,17 @@ export async function unlinkFromEntry(
     if (!(await lockDocument(tx, userId, documentId))) {
       throw new AppError("Document not found", 404, "DOCUMENT_NOT_FOUND");
     }
+    const before = await documentShareBefore(tx, [documentId]);
     await adoptLegacyPrimary(tx, documentId);
     const link: DocumentLink | null = await tx.documentLink.findFirst({
       where: { documentId, ...targetWhere(entry) },
     });
     if (!link)
       throw new AppError("Document is not linked to this entry", 404, "DOCUMENT_LINK_NOT_FOUND");
+    // share-exempt: propagated per document by propagateDocumentLinks in the public caller
     await tx.documentLink.delete({ where: { id: link.id } });
     await projectPrimary(tx, documentId);
+    await propagateDocumentLinks(tx, [documentId], before);
     return {
       role: link.role as LinkRole,
       provenance: link.provenance as LinkProvenance,

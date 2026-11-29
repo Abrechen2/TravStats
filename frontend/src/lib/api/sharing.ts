@@ -6,9 +6,11 @@ import type {
   ShareConsentList,
   ShareNotice,
   ReceivedTrips,
+  ResyncResult,
   ShareResult,
   TripSharing,
 } from "../../types/sharing";
+import type { PendingDecision, PendingItem, ShareChangesMode } from "../../types/sharingPending";
 
 /**
  * Shared trips (`/api/v1/sharing`). Enveloped (`{success, data}`), per
@@ -23,7 +25,32 @@ interface Envelope<T> {
 
 const enc = encodeURIComponent;
 
+/** "Orte teilen" / "Dokumente teilen" for one sharing person (2026-11-29). */
+export interface ShareTypePrefs {
+  places: boolean;
+  documents: boolean;
+}
+export type ShareTypePerson = { kind: "local"; id: string } | { kind: "remote"; id: string };
+
 export const sharingApi = {
+  typePrefs: async (person: ShareTypePerson): Promise<ShareTypePrefs> => {
+    const { data } = await api.get<Envelope<ShareTypePrefs>>(
+      `/sharing/type-prefs/${person.kind}/${enc(person.id)}`
+    );
+    return data.data;
+  },
+
+  setTypePrefs: async (
+    person: ShareTypePerson,
+    patch: Partial<ShareTypePrefs>
+  ): Promise<ShareTypePrefs> => {
+    const { data } = await api.put<Envelope<ShareTypePrefs>>(
+      `/sharing/type-prefs/${person.kind}/${enc(person.id)}`,
+      patch
+    );
+    return data.data;
+  },
+
   listConsents: async (): Promise<ShareConsentList> => {
     const { data } = await api.get<Envelope<ShareConsentList>>("/sharing/consents");
     return data.data;
@@ -105,6 +132,12 @@ export const sharingApi = {
     await api.post(`/sharing/trips/${enc(tripId)}/leave`);
   },
 
+  /** "Fehlende Einträge nachholen": send again what one side of the linked trip lacks. */
+  resyncTrip: async (tripId: string): Promise<ResyncResult> => {
+    const { data } = await api.post<Envelope<ResyncResult>>(`/sharing/trips/${enc(tripId)}/resync`);
+    return data.data;
+  },
+
   listNotices: async (): Promise<ShareNotice[]> => {
     const { data } = await api.get<Envelope<{ notices: ShareNotice[] }>>("/sharing/notices");
     return data.data.notices;
@@ -120,8 +153,17 @@ export const sharingApi = {
   },
 
   /** Answer a conflict with another server: take their value, or keep one's own (F-S4d). */
-  resolveConflict: async (id: string, choice: "mine" | "theirs"): Promise<void> => {
-    await api.post(`/sharing/notices/${enc(id)}/resolve`, { choice });
+  /** `alreadySettled`: the copy held the other value by now, so the notice only closed. */
+  resolveConflict: async (
+    id: string,
+    choice: "mine" | "theirs"
+  ): Promise<{ alreadySettled?: boolean }> => {
+    // The sharing router speaks the `{success, data}` envelope (ADR 0001).
+    const res = await api.post<{ data?: { alreadySettled?: boolean } }>(
+      `/sharing/notices/${enc(id)}/resolve`,
+      { choice }
+    );
+    return res.data?.data ?? {};
   },
 
   /**
@@ -138,6 +180,40 @@ export const sharingApi = {
   /** "Possibly a duplicate": link the copy with the reader's own entry, or keep both. */
   resolveDuplicate: async (id: string, choice: "link" | "keep"): Promise<void> => {
     await api.post(`/sharing/notices/${enc(id)}/duplicate`, { choice });
+  },
+
+  /** Changes of linked trips held for confirmation: one item per trip and sender. */
+  listPending: async (): Promise<PendingItem[]> => {
+    const { data } = await api.get<Envelope<{ items: PendingItem[] }>>("/sharing/pending");
+    return data.data.items;
+  },
+
+  /**
+   * Decide an item's changes: `changeIds` names them; without, "apply" takes all but downgrades
+   * and deletes, "reject" refuses all.
+   */
+  decidePending: async (
+    itemId: string,
+    how: "apply" | "reject",
+    changeIds?: string[],
+    onlyMoot?: boolean
+  ): Promise<PendingDecision> => {
+    const { data } = await api.post<Envelope<PendingDecision>>(
+      `/sharing/pending/${enc(itemId)}/${how === "apply" ? "apply-all" : "reject-all"}`,
+      { ...(changeIds ? { changeIds } : {}), ...(onlyMoot ? { onlyMoot } : {}) }
+    );
+    return data.data;
+  },
+
+  getChangesMode: async (): Promise<{ mode: ShareChangesMode; explicit: boolean }> => {
+    const { data } = await api.get<Envelope<{ mode: ShareChangesMode; explicit: boolean }>>(
+      "/sharing/pending/settings"
+    );
+    return data.data;
+  },
+
+  setChangesMode: async (mode: ShareChangesMode): Promise<void> => {
+    await api.put("/sharing/pending/settings", { mode });
   },
 
   inboxCount: async (): Promise<number> => {

@@ -11,6 +11,7 @@ import { tripForVisitDay } from "./visitTrip";
 import { assertPlaceCategoryAllowed } from "./placeCategoryDefs";
 import type { CreateCaptureInput, ResolveCaptureInput } from "../../schemas/placeCapture";
 import { scheduleVisitAutoLink } from "./visitPhotoAutoLink";
+import { SHARE_TX_TIMEOUT_MS, propagateWrite } from "../sharing/propagate";
 
 /**
  * Positions the Companion captured before they had a name (companion#90).
@@ -162,41 +163,45 @@ export async function resolveCapture(
   const tripId = await tripForVisitDay(prisma, userId, time);
   const happened = visitPromotesPlace(time);
 
-  const resolved = await prisma.$transaction(async (tx) => {
-    const claimed = await tx.placeCapture.updateMany({
-      where: { id, userId, status: "open" },
-      data: { status: "resolved" },
-    });
-    if (claimed.count === 0) throw alreadyResolved();
+  const resolved = await prisma.$transaction(
+    async (tx) => {
+      const claimed = await tx.placeCapture.updateMany({
+        where: { id, userId, status: "open" },
+        data: { status: "resolved" },
+      });
+      if (claimed.count === 0) throw alreadyResolved();
 
-    const place =
-      chosen ??
-      (await tx.place.create({
-        data: {
-          userId,
-          name: input.name as string,
-          category: input.category ?? "other",
-          lat: capture.lat,
-          lon: capture.lon,
-          address: completed?.address ?? null,
-          city: completed?.city ?? null,
-          country: completed?.country ?? null,
-          isoCountryCode: resolveCountryCode(completed?.country ?? null),
-          visited: happened,
-          dataSource: "manual",
-        },
-      }));
-    const visit = await tx.placeVisit.create({
-      data: { placeId: place.id, userId, tripId, ...time, writtenVia, orderIdx: 0 },
-    });
-    if (happened && !place.visited) {
-      await tx.place.update({ where: { id: place.id }, data: { visited: true } });
-    }
-    return tx.placeCapture.update({
-      where: { id },
-      data: { placeId: place.id, visitId: visit.id },
-    });
-  });
+      const place =
+        chosen ??
+        (await tx.place.create({
+          data: {
+            userId,
+            name: input.name as string,
+            category: input.category ?? "other",
+            lat: capture.lat,
+            lon: capture.lon,
+            address: completed?.address ?? null,
+            city: completed?.city ?? null,
+            country: completed?.country ?? null,
+            isoCountryCode: resolveCountryCode(completed?.country ?? null),
+            visited: happened,
+            dataSource: "manual",
+          },
+        }));
+      const visit = await tx.placeVisit.create({
+        data: { placeId: place.id, userId, tripId, ...time, writtenVia, orderIdx: 0 },
+      });
+      if (happened && !place.visited) {
+        await tx.place.update({ where: { id: place.id }, data: { visited: true } });
+      }
+      await propagateWrite(tx, userId, "placeVisit", visit.id);
+      return tx.placeCapture.update({
+        where: { id },
+        data: { placeId: place.id, visitId: visit.id },
+      });
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
   if (resolved.visitId) scheduleVisitAutoLink(userId, resolved.visitId);
   return resolved;
 }

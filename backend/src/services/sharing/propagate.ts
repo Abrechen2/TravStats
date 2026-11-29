@@ -10,6 +10,7 @@ import { restatusTrips } from "../trip/restatusTrips";
 import { DERIVE } from "./deriveCopy";
 import { supersedeSatisfied } from "./pendingSupersede";
 import { receivingMembers, type MemberTrip } from "./members";
+import { typeAllowed } from "./typePrefs";
 import { asPropagation, isPropagating } from "./propagationGuard";
 import {
   queueEntryCreate,
@@ -20,6 +21,15 @@ import {
 } from "./federation/outbound";
 import { reachableBy } from "./federation/roster";
 import { recordEntryAuthor } from "./federation/entryAuthors";
+import { holdsChanges } from "./pending/mode";
+import {
+  cancelPendingCreates,
+  holdCreate,
+  holdRemoval,
+  holdUpdate,
+  patchPendingCreate,
+} from "./pending/record";
+import { heldKeys } from "./keyOps";
 
 /**
  * Propagation (design 2026-10-09, decision 3, phase S2): after a member's
@@ -239,10 +249,35 @@ const deciderOf = (spread: Spread) => spread.via[0];
  * person on another server, only those who said yes to that person (F-S4e roster) or are paired
  * with them. A newcomer's change reaches a member only after that member's consent.
  */
-async function reachedHere(c: DbTransaction, spread: Spread): Promise<MemberTrip[]> {
+async function reachedHere(
+  c: DbTransaction,
+  spread: Spread,
+  entity: ShareEntity
+): Promise<MemberTrip[]> {
+  return (await reachedAndWithheld(c, spread, entity)).reached;
+}
+
+/**
+ * The members a spread reaches, and those of them a type switch withholds it from ("Orte teilen",
+ * "Dokumente teilen", 2026-11-29). A withheld member gets nothing here, but still relays: on a
+ * home server their pairings carry the entry on to the third servers that may receive it (each
+ * pairing's own switch is checked in `outbound.targets`).
+ */
+async function reachedAndWithheld(
+  c: DbTransaction,
+  spread: Spread,
+  entity: ShareEntity
+): Promise<{ reached: MemberTrip[]; withheld: MemberTrip[] }> {
   const members = await receivingMembers(c, spread.groupId, deciderOf(spread));
-  if (spread.author.kind === "user") return members;
-  return reachableBy(c, spread.groupId, members, spread.author);
+  const consenting =
+    spread.author.kind === "user"
+      ? members
+      : await reachableBy(c, spread.groupId, members, spread.author);
+  const reached: MemberTrip[] = [];
+  const withheld: MemberTrip[] = [];
+  for (const m of consenting)
+    ((await typeAllowed(c, entity, spread.author, m.userId)) ? reached : withheld).push(m);
+  return { reached, withheld };
 }
 
 async function createCopies(
@@ -267,8 +302,27 @@ export async function spreadCreate(
   const key = source.shareKey as string;
   // Who brought it in, for a resend across servers (F-S4e review).
   await recordEntryAuthor(c, spread.groupId, key, spread.author);
-  const reached: string[] = [];
-  for (const member of await reachedHere(c, spread)) {
+  const here = await reachedAndWithheld(c, spread, adapter.entity);
+  // Withheld here by a switch, a member's pairings still carry it on (hub forward, 2026-11-29).
+  const reached: string[] = here.withheld.map((m) => m.userId);
+  for (const member of here.reached) {
+    // A document always waits: its bytes are fetched only when they confirm it (2026-11-29).
+    if (adapter.entity === "document" || (await holdsChanges(c, member.userId))) {
+      // Held for their confirmation (owner, 2026-11-28); their pairings carry it on all the same.
+      const held = await heldKeys(c, adapter.entity, member.userId, member.id, [key]);
+      if (held.has(key)) continue;
+      reached.push(member.userId);
+      await holdCreate(c, {
+        recipient: member,
+        groupId: spread.groupId,
+        author: spread.author,
+        entity: adapter.entity,
+        shareKey: key,
+        label: source.label,
+        source,
+      });
+      continue;
+    }
     const copy = await copyInto(c, adapter.entity, source, {
       userId: member.userId,
       tripId: member.id,
@@ -317,10 +371,30 @@ export async function spreadRemoval(
   const key = row.shareKey as string;
   const copies = await adapter.copiesOf(c, key, spread.groupId);
   const reached: string[] = [];
-  for (const member of await reachedHere(c, spread)) {
+  for (const member of await reachedHere(c, spread, adapter.entity)) {
     const copy = copyOf(copies, member);
-    if (!copy) continue;
+    if (!copy) {
+      // Only pending as a create: a create followed by a delete cancels out. Their pairings
+      // still carry the delete on.
+      const held = await cancelPendingCreates(c, member, spread.groupId, adapter.entity, key);
+      if (held.length > 0) reached.push(member.userId);
+      continue;
+    }
     reached.push(member.userId);
+    if (await holdsChanges(c, member.userId)) {
+      // "Löschen nur melden": never applied on its own, it waits in their item.
+      await holdRemoval(c, {
+        recipient: member,
+        groupId: spread.groupId,
+        author: spread.author,
+        entity: adapter.entity,
+        shareKey: key,
+        label: row.label,
+        reason,
+        hasCopy: true,
+      });
+      continue;
+    }
     await recordEntryNotice(c, {
       recipient: member,
       groupId: spread.groupId,
@@ -366,14 +440,39 @@ export async function spreadUpdate(
   const changed = changedKeys(before, row.facts, adapter.fields);
   if (changed.length === 0) return;
   const { groupId } = spread;
-  const copies = await adapter.copiesOf(c, row.shareKey as string, groupId);
+  const key = row.shareKey as string;
+  const copies = await adapter.copiesOf(c, key, groupId);
   const reached: string[] = [];
-  for (const member of await reachedHere(c, spread)) {
+  for (const member of await reachedHere(c, spread, adapter.entity)) {
     const copy = copyOf(copies, member);
-    if (!copy) continue;
+    if (!copy) {
+      // Held as a create still: confirming it later copies the entry as it is now. Their
+      // pairings carry the change on all the same.
+      if (await patchPendingCreate(c, member, groupId, adapter.entity, key, row.facts, changed))
+        reached.push(member.userId);
+      continue;
+    }
     // Reached even when its copy already agrees: its pairings carry the change on all the same.
     reached.push(member.userId);
     const keys = changed.filter((k) => !sameFact(copy.facts[k], row.facts[k]));
+    if (await holdsChanges(c, member.userId)) {
+      await holdUpdate(c, {
+        recipient: member,
+        groupId,
+        author: spread.author,
+        entity: adapter.entity,
+        shareKey: key,
+        label: row.label,
+        copy,
+        values: row.facts,
+        keys,
+        senderBefore: before,
+        // Both edited it: the copy no longer holds what the sender changed from.
+        conflicts: keys.filter((k) => !sameFact(copy.facts[k], before[k])),
+        settled: changed.filter((k) => !keys.includes(k)),
+      });
+      continue;
+    }
     if (keys.length === 0) continue;
     await adapter.apply(c, copy, row.facts, keys, before);
     await DERIVE[adapter.entity](c, copy.id, member.userId);

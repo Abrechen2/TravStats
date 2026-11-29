@@ -18,7 +18,8 @@ export type CountingRule =
   | "place"
   | "daysAway"
   | "countries"
-  | "curated";
+  | "curated"
+  | "achievements";
 
 /** The shared module that owns the rule, for the "where is this decided" line. */
 export const RULE_HOME: Record<CountingRule, string> = {
@@ -35,6 +36,7 @@ export const RULE_HOME: Record<CountingRule, string> = {
   daysAway: "shared/crossDomainCounting.ts",
   countries: "shared/crossDomainCounting.ts",
   curated: "shared/placeCounting.ts",
+  achievements: "utils/achievementHeld.ts",
 };
 
 const EXPLICIT: Record<string, CountingRule> = {
@@ -48,6 +50,8 @@ const EXPLICIT: Record<string, CountingRule> = {
   placeVisits: "place",
   rentalDays: "rental",
   rentals: "rental",
+  achievementsUnlocked: "achievements",
+  achievementPoints: "achievements",
 };
 const BY_DOMAIN: Record<string, CountingRule> = {
   flight: "flight",

@@ -67,6 +67,7 @@ import { createFromEnrichment, enrichKnown, type KnownRow } from "./stopFindings
 import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from "./enrich";
 import { catchUpOnly, catchUpWriter } from "./catchUp";
 import { autoAcceptDwellBrands } from "./dwellBrands";
+import { chainForStop } from "./chainBranch";
 import type { AskDeps } from "../../plugins/ask";
 
 export const VISIT_DAYS_PER_RUN = 5;
@@ -365,8 +366,13 @@ async function handleStop(
   const near = rows.filter(
     (r) => meters({ lat: r.sourceLat, lon: r.sourceLon }, stop.anchor) <= RADIUS_METERS * 2
   );
+  const key = visitEvidenceKey({ startMs: stop.fromMs, endMs: stop.untilMs, ...stop.anchor });
   if (near.length > 0) {
     const grow = growable(near, stop);
+    // A nameless plain stay finding is not an answer: a chain branch there still names it.
+    const args = { generation, zone, key, existingIds: near.map((r) => r.id), holdOnFailure: true };
+    const chain = grow ? null : await chainForStop(ctx, stop, args);
+    if (chain) return chain;
     if (!grow) {
       result.known++;
       outcome("known");
@@ -405,12 +411,6 @@ async function handleStop(
   }
   const startAt = new Date(stop.fromMs);
   const endAt = new Date(stop.untilMs);
-  const key = visitEvidenceKey({
-    startMs: stop.fromMs,
-    endMs: stop.untilMs,
-    lat: stop.anchor.lat,
-    lon: stop.anchor.lon,
-  });
   // The stop's own local day (the profile zone, as the day view reads it), never the scanned UTC day.
   const startDay = localDay(startAt, ctx.profileZone);
   const why = suppressionReason(stop.anchor, startDay, ctx.suppression);
@@ -451,8 +451,17 @@ async function handleStop(
     outcome("deferred");
     return { open: true, go: true };
   }
+  // No venue named, or the venue layer down: the geocoder's POIs may still name a chain branch.
+  const failed = resolution.kind === "failed";
+  const noVenue = resolution.kind === "none" && resolution.why === "noVenue";
+  // The lookup just made is charged before the chain fallback may spend another.
+  if (failed || noVenue) ctx.lookupsLeft--;
+  const chained =
+    failed || noVenue
+      ? await chainForStop(ctx, stop, { generation, zone, key, holdOnFailure: !failed })
+      : null;
+  if (chained) return chained;
   if (resolution.kind === "failed") {
-    ctx.lookupsLeft--;
     ctx.outage = true;
     ctx.waiting++;
     result.failed[resolution.reason]++;
@@ -461,7 +470,6 @@ async function handleStop(
   }
   const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor };
   if (resolution.kind === "none") {
-    if (resolution.why !== "lodging") ctx.lookupsLeft--;
     // No venue, address only: a calendar event naming a place beside the stop still makes it a
     // suggestion (the business-park case). An own lodging beside it stays nothing.
     const e =

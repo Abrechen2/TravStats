@@ -18,13 +18,15 @@ vi.mock("../../../lib/api/sharing", () => ({
     tripSharing: vi.fn(),
     shareTrip: vi.fn(),
     leaveGroup: vi.fn(),
+    resyncTrip: vi.fn(),
     linkCompanion: vi.fn(),
     markNotSameLocal: vi.fn(),
     requestConsent: vi.fn(),
   },
 }));
+const addToast = vi.hoisted(() => vi.fn());
 vi.mock("../../../store/toastStore", () => ({
-  useToastStore: (sel: (s: { addToast: () => void }) => unknown) => sel({ addToast: vi.fn() }),
+  useToastStore: (sel: (s: { addToast: () => void }) => unknown) => sel({ addToast }),
 }));
 vi.mock("../../../hooks/useIsDemoAccount", () => ({ useIsDemoAccount: () => false }));
 const api = vi.mocked(sharingApi);
@@ -77,6 +79,12 @@ const view: TripSharing = {
   ],
 };
 
+/** The section paints its names at once; wait for the sharing state to land. */
+const loaded = async (): Promise<void> => {
+  await waitFor(() => expect(api.tripSharing).toHaveBeenCalled());
+  await act(async () => {});
+};
+
 const renderSection = () =>
   render(
     <MemoryRouter>
@@ -88,6 +96,13 @@ describe("TripPeopleSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.tripSharing.mockResolvedValue(view);
+  });
+
+  it("carries no leave, resync or other destructive button: those live in the trip's Mehr menu", async () => {
+    renderSection();
+    await screen.findByText("Carl");
+    expect(screen.queryByRole("button", { name: "sharing:people.leave" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "sharing:people.resync" })).toBeNull();
   });
 
   it("shows the names at once, before the sharing state has loaded", () => {
@@ -191,7 +206,7 @@ describe("TripPeopleSection", () => {
         <TripPeopleSection tripId="t1" companionNames={["Ilse", "Papa"]} />
       </MemoryRouter>
     );
-    await screen.findByRole("button", { name: "sharing:people.leave" });
+    await screen.findByRole("button", { name: /sharing:people.actions.link/ });
     // Only Ilse's local row offers to link an account; Papa is not a second local row.
     expect(screen.getAllByRole("button", { name: /sharing:people.actions.link/ })).toHaveLength(1);
     expect(screen.queryAllByText("Papa")).toHaveLength(0);
@@ -202,7 +217,7 @@ describe("TripPeopleSection", () => {
     // names but no `people`; the section must not turn into an empty heading.
     api.tripSharing.mockResolvedValue({ ...view, people: [] });
     renderSection();
-    await screen.findByRole("button", { name: "sharing:people.leave" });
+    await loaded();
     expect(screen.getByText("Ilse")).toBeTruthy();
     expect(screen.getByText("Dora")).toBeTruthy();
   });
@@ -312,7 +327,7 @@ describe("TripPeopleSection", () => {
         <TripPeopleSection tripId="t1" companionNames={["ilse "]} />
       </MemoryRouter>
     );
-    await screen.findByRole("button", { name: "sharing:people.leave" });
+    await loaded();
     expect(screen.getAllByText(/ilse/i)).toHaveLength(1);
   });
 

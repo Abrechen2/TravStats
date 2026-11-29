@@ -352,6 +352,7 @@
     "focusUnplaced": "This entry has no location and is not on the map."
   },
   "legend": {
+    "undatedHidden": "{{count}} hidden without a date",
     "plannedMarker": "Hollow ring: planned only, not yet visited",
     "flightPast": "Flights (flown)",
     "flightUpcoming": "Flights (upcoming)",

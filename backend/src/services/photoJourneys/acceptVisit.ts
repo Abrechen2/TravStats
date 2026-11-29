@@ -12,6 +12,7 @@ import { findPlaceIdByRef } from "../places/placeRefs";
 import { visitColumnsFromResolved } from "../timeModel/visitColumns";
 import { recheckAchievements } from "../../utils/achievements";
 import { scheduleVisitAutoLink } from "../places/visitPhotoAutoLink";
+import { SHARE_TX_TIMEOUT_MS, propagateWrite } from "../sharing/propagate";
 
 /**
  * Accepting a `visit` finding (forgejo#211): the place and the visit are made
@@ -188,52 +189,61 @@ export async function acceptVisitFinding(
   // — the rule `POST /places/:id/visits` applies, from the same predicate.
   const happened = visitPromotesPlace(time);
 
-  const outcome = await prisma.$transaction(async (tx) => {
-    // The claim comes first and is the only guard: without it two accepts in
-    // flight both made a place and a visit, and a DISMISSED finding could be
-    // accepted through PATCH. A concurrent claim waits on the row lock and
-    // then sees the status it changed.
-    const claimed = await tx.photoJourney.updateMany({
-      where: { id: row.id, userId, kind: "visit", status: "pending" },
-      data: { status: "accepted", resolvedAt: new Date() },
-    });
-    if (claimed.count === 0) {
-      throw new AppError("Photo finding already answered", 409, "VISIT_ALREADY_ANSWERED");
-    }
-    const place = toCreate
-      ? await tx.place.create({ data: { ...toCreate, visited: happened }, select: { id: true } })
-      : found!;
-    if (sameDay) {
+  const outcome = await prisma.$transaction(
+    async (tx) => {
+      // The claim comes first and is the only guard: without it two accepts in
+      // flight both made a place and a visit, and a DISMISSED finding could be
+      // accepted through PATCH. A concurrent claim waits on the row lock and
+      // then sees the status it changed.
+      const claimed = await tx.photoJourney.updateMany({
+        where: { id: row.id, userId, kind: "visit", status: "pending" },
+        data: { status: "accepted", resolvedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        throw new AppError("Photo finding already answered", 409, "VISIT_ALREADY_ANSWERED");
+      }
+      const place = toCreate
+        ? await tx.place.create({ data: { ...toCreate, visited: happened }, select: { id: true } })
+        : found!;
+      if (sameDay) {
+        await tx.photoJourney.update({
+          where: { id: row.id },
+          data: { createdPlaceVisitId: sameDay },
+        });
+        return {
+          placeId: place.id,
+          placeVisitId: sameDay,
+          placeCreated: false,
+          visitCreated: false,
+        };
+      }
+      const visit = await tx.placeVisit.create({
+        data: {
+          placeId: place.id,
+          userId,
+          tripId: row.tripId,
+          ...time,
+          writtenVia: "suggestion",
+        },
+        select: { id: true },
+      });
+      if (!toCreate && happened && !found!.visited) {
+        await tx.place.update({ where: { id: place.id }, data: { visited: true } });
+      }
       await tx.photoJourney.update({
         where: { id: row.id },
-        data: { createdPlaceVisitId: sameDay },
+        data: { createdPlaceVisitId: visit.id },
       });
-      return { placeId: place.id, placeVisitId: sameDay, placeCreated: false, visitCreated: false };
-    }
-    const visit = await tx.placeVisit.create({
-      data: {
+      await propagateWrite(tx, userId, "placeVisit", visit.id);
+      return {
         placeId: place.id,
-        userId,
-        tripId: row.tripId,
-        ...time,
-        writtenVia: "suggestion",
-      },
-      select: { id: true },
-    });
-    if (!toCreate && happened && !found!.visited) {
-      await tx.place.update({ where: { id: place.id }, data: { visited: true } });
-    }
-    await tx.photoJourney.update({
-      where: { id: row.id },
-      data: { createdPlaceVisitId: visit.id },
-    });
-    return {
-      placeId: place.id,
-      placeVisitId: visit.id,
-      placeCreated: toCreate !== null,
-      visitCreated: true,
-    };
-  });
+        placeVisitId: visit.id,
+        placeCreated: toCreate !== null,
+        visitCreated: true,
+      };
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
 
   await recheckAchievements(userId, "photo visit accept");
   if (outcome.visitCreated) scheduleVisitAutoLink(userId, outcome.placeVisitId);

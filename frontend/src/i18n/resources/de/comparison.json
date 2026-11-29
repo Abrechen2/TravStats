@@ -45,6 +45,8 @@
     "countries": "Länder",
     "cruisePorts": "Häfen",
     "places": "Orte",
+    "achievementsUnlocked": "Erfolge",
+    "achievementPoints": "Erfolgspunkte",
     "curatedNewSevenWonders": "Neue 7 Weltwunder",
     "curatedAncientWonders": "Weltwunder der Antike",
     "curatedWorldHeritage": "UNESCO-Welterbe",
@@ -412,6 +414,7 @@
     "place": "Ein Ort zählt, wenn er als besucht markiert ist; ein Wunschort mit künftigem Termin zählt nicht. Besuche zählt nur, was schon passiert ist.",
     "daysAway": "Jeder Tag unterwegs zählt einmal. Nur wenn alle Bereiche geteilt werden.",
     "countries": "Länder aus allen deinen Reisen und Orten, jedes einmal. Nur als Gesamtwert über alle Zeit und alle Bereiche.",
+    "achievements": "Gezählt werden die gehaltenen Erfolge, die zwischen den Servern vergleichbar sind, mit ihren Punkten. Nur als Gesamtwert über alle Zeit.",
     "curated": "Von den Zielen einer Standardliste zählt, was du als besucht abgehakt hast. Geteilt wird nur die Anzahl, nie welche Orte."
   },
   "fun": {

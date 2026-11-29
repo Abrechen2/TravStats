@@ -35,6 +35,13 @@ function testDatabaseUrl(): string | undefined {
   return process.env.DATABASE_URL;
 }
 
+/**
+ * Since rc.52 another member's change to a linked trip waits for confirmation by default
+ * (services/sharing/pending/mode.ts). The sharing suites written before test the immediate
+ * apply; they keep doing so through this instance default. The pending suites delete it.
+ */
+process.env.SHARE_CHANGES_DEFAULT_MODE ??= "auto";
+
 const url = testDatabaseUrl();
 if (url) {
   process.env.DATABASE_URL = withConnectionLimit(url);
