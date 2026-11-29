@@ -30,6 +30,7 @@ import {
   type TlsMode,
 } from "./mailFetcher";
 import { processMail } from "./pipeline";
+import { loadRuleSet, ruleVerdict, type RuleSet } from "./classify/rules";
 import { buildRules, judge, type HeaderInfo, type PrefilterRules } from "./prefilter";
 
 export interface RunResult {
@@ -175,6 +176,8 @@ async function readFolder(source: SourceRow, session: MailSession, result: RunRe
   if (restart) await saveCursor(source, { lastUid, uidValidity: session.uidValidity });
 
   const rules = rulesFor(source);
+  // The user's own allow rules widen the pre-filter (inspection only, never past the gate).
+  const userRules = await loadRuleSet(source.userId);
   const listed = (await session.listNew(lastUid)).slice(
     0,
     rules ? MAX_HEADERS_PER_RUN : MAX_MAILS_PER_RUN
@@ -187,7 +190,7 @@ async function readFolder(source: SourceRow, session: MailSession, result: RunRe
       : null;
     let filtered = 0;
     for (const item of batch) {
-      if (rules && headers && !passes(headers.get(item.uid), rules)) {
+      if (rules && headers && !passes(headers.get(item.uid), rules, userRules)) {
         // Not a booking: never downloaded, parsed, stored, logged or flagged. Counted.
         filtered += 1;
         lastUid = item.uid;
@@ -211,8 +214,15 @@ async function readFolder(source: SourceRow, session: MailSession, result: RunRe
   await saveCursor(source, { uidValidity: session.uidValidity });
 }
 
-function passes(header: HeaderInfo | undefined, rules: PrefilterRules): boolean {
-  return !!header && judge(header, rules).take;
+function passes(
+  header: HeaderInfo | undefined,
+  rules: PrefilterRules,
+  userRules: RuleSet
+): boolean {
+  if (!header) return false;
+  return (
+    judge(header, rules).take || ruleVerdict(userRules, header.from, header.subject) === "allow"
+  );
 }
 
 async function takeMail(
@@ -236,6 +246,8 @@ async function takeMail(
         kind: source.kind,
         authservId: source.authservId,
         senderDomains: source.senderDomains,
+        removedSenderDomains: source.removedSenderDomains,
+        neverNewsletters: source.neverNewsletters,
       },
       { uid: item.uid, uidValidity: session.uidValidity, ...fetched }
     );

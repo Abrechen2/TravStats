@@ -32,6 +32,10 @@ export interface HeaderInfo {
   messageId: string | null;
   /** True when the mail carries a List-Id (a mailing list / newsletter). */
   hasListId: boolean;
+  /** Mass-mail headers, for the classifier: evidence of an advert, never a reject on their own. */
+  listUnsubscribe?: boolean;
+  precedence?: string | null;
+  autoSubmitted?: string | null;
 }
 
 export interface SenderDomain {

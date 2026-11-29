@@ -5,15 +5,16 @@
  * yielded nothing. Discarding hides the card and keeps the mail as an unfiled
  * Document until the sweep (spec §7).
  */
-import fsp from "fs/promises";
-
 import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
-import { documentPath } from "../documents/documentStore";
+import { readKept } from "./keptOriginal";
 import { linkDocuments, unfiledDeletesAt } from "../documents/documentService";
 import { SOURCE_ERROR_KINDS, type MessageReason, type SourceErrorKind } from "./errors";
 import { addSender } from "./sourceSettings";
 import { classifyKept } from "./pipeline";
+import { learnFromDismissal, type DismissReason, type Rule } from "./classify/rules";
+import { profileFor } from "./classify/judge";
+import type { MailClass } from "./classify/cues";
 
 const LIMIT = 50;
 const ACTIONABLE = ["proposed", "rejected", "failed", "nothing"] as const;
@@ -24,6 +25,19 @@ const NOTED_REJECTIONS: MessageReason[] = [
   "dmarc_unverified",
   "from_invalid",
 ];
+
+function updateOf(summary: unknown): {
+  intent: "change" | "cancellation" | null;
+  entry: { type: string; id: string } | null;
+} {
+  const s = (summary ?? {}) as { intent?: unknown; entry?: { type?: unknown; id?: unknown } };
+  const intent = s.intent === "change" || s.intent === "cancellation" ? s.intent : null;
+  const entry =
+    typeof s.entry?.type === "string" && typeof s.entry?.id === "string"
+      ? { type: s.entry.type, id: s.entry.id }
+      : null;
+  return { intent: intent && entry ? intent : null, entry: intent ? entry : null };
+}
 
 function foundOf(summary: unknown): number | null {
   const found = (summary as { found?: unknown } | null)?.found;
@@ -62,6 +76,8 @@ export async function buildInbox(userId: string) {
       found: foundOf(row.summary),
       documentId: row.documentId,
       deletesAt: row.document ? (unfiledDeletesAt(row.document)?.toISOString() ?? null) : null,
+      mailClass: (row.mailClass as MailClass | null) ?? null,
+      ...updateOf(row.summary),
     })),
     sourceProblem: problem
       ? { error: problem, at: source?.lastErrorAt ? source.lastErrorAt.toISOString() : null }
@@ -75,9 +91,28 @@ async function ownMessage(userId: string, id: string) {
   return row;
 }
 
-export async function dismissMessage(userId: string, id: string): Promise<void> {
-  await ownMessage(userId, id);
+/**
+ * Discards a card. With a reason, "Werbung" teaches a narrow, reversible rule (exact address,
+ * and for a sender that also books things only this subject stem); returns the rule learned.
+ */
+export async function dismissMessage(
+  userId: string,
+  id: string,
+  reason?: DismissReason
+): Promise<Rule | null> {
+  const row = await ownMessage(userId, id);
   await prisma.mailIntakeMessage.update({ where: { id }, data: { dismissedAt: new Date() } });
+  if (!reason) return null;
+  const source = await prisma.mailIntakeSource.findUnique({ where: { id: row.sourceId } });
+  return learnFromDismissal(
+    userId,
+    {
+      from: row.fromAddress,
+      subject: row.subject,
+      profile: profileFor(row.fromAddress, source ?? {}),
+    },
+    reason
+  );
 }
 
 /** "Allow this sender": takes effect for the next forward; the rejected mail was not kept. */
@@ -96,17 +131,7 @@ export async function retryMessage(userId: string, id: string): Promise<void> {
   if (!row.documentId || !["failed", "nothing"].includes(row.status)) {
     throw new AppError("This mail cannot be read again", 409, "MAIL_DOCUMENT_GONE");
   }
-  const document = await prisma.document.findFirst({
-    where: { id: row.documentId, userId },
-    select: { storedName: true },
-  });
-  let raw: Buffer;
-  try {
-    if (!document) throw new Error("missing");
-    raw = await fsp.readFile(documentPath(document.storedName));
-  } catch {
-    throw new AppError("The kept original is gone", 409, "MAIL_DOCUMENT_GONE");
-  }
+  const raw = await readKept(userId, row.documentId);
   const outcome = await classifyKept(userId, raw, row.receivedAt, row.documentId);
   await prisma.mailIntakeMessage.update({
     where: { id },

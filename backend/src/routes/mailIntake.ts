@@ -22,7 +22,13 @@ import {
   fileOriginalBodySchema,
   scanBodySchema,
   candidateIdsBodySchema,
+  ignoreBodySchema,
+  dismissBodySchema,
+  ruleBodySchema,
+  excludedParamsSchema,
 } from "../schemas/mailIntake";
+import { blockSenderOf, listExcluded, restoreExcluded } from "../services/mailIntake/exclusions";
+import { addRule, deleteRule, listRules } from "../services/mailIntake/classify/rules";
 import { cancelScan, startScan } from "../services/mailIntake/mailboxScan";
 import { ignoreCandidates, listCandidates, startImport } from "../services/mailIntake/candidates";
 import { prisma } from "../db";
@@ -167,8 +173,9 @@ router.get(
 router.post(
   "/messages/:id/dismiss",
   wrap(async (req, res) => {
-    await dismissMessage(req.userId!, idParamsSchema.parse(req.params).id);
-    res.json({ ok: true });
+    const { reason } = dismissBodySchema.parse(req.body ?? {});
+    const learned = await dismissMessage(req.userId!, idParamsSchema.parse(req.params).id, reason);
+    res.json({ ok: true, learned });
   })
 );
 
@@ -248,8 +255,54 @@ router.post(
 router.post(
   "/candidates/ignore",
   wrap(async (req, res) => {
-    const { ids } = candidateIdsBodySchema.parse(req.body);
-    res.json({ ignored: await ignoreCandidates(req.userId!, ids) });
+    const { ids, reason } = ignoreBodySchema.parse(req.body);
+    res.json(await ignoreCandidates(req.userId!, ids, reason));
+  })
+);
+
+// ---- excluded mails and the user's sender rules ----------------------------------------------
+
+router.get(
+  "/excluded",
+  wrap(async (req, res) => void res.json(await listExcluded(req.userId!)))
+);
+
+router.post(
+  "/excluded/:kind/:id/import",
+  connectLimiter,
+  wrap(async (req, res) => {
+    await assertAllowed(req.userId!);
+    const { kind, id } = excludedParamsSchema.parse(req.params);
+    res.json(await restoreExcluded(req.userId!, kind, id));
+  })
+);
+
+router.post(
+  "/excluded/:kind/:id/block",
+  wrap(async (req, res) => {
+    const { kind, id } = excludedParamsSchema.parse(req.params);
+    res.json({ rule: await blockSenderOf(req.userId!, kind, id) });
+  })
+);
+
+router.get(
+  "/rules",
+  wrap(async (req, res) => void res.json({ rules: await listRules(req.userId!) }))
+);
+
+router.post(
+  "/rules",
+  wrap(async (req, res) => {
+    const { effect, value } = ruleBodySchema.parse(req.body);
+    res.json({ rule: await addRule(req.userId!, effect, value) });
+  })
+);
+
+router.delete(
+  "/rules/:id",
+  wrap(async (req, res) => {
+    await deleteRule(req.userId!, idParamsSchema.parse(req.params).id);
+    res.json({ ok: true });
   })
 );
 

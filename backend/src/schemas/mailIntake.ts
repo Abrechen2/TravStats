@@ -7,6 +7,8 @@ import { z } from "./zod";
 import { MESSAGE_REASONS, SOURCE_ERROR_KINDS } from "../services/mailIntake/errors";
 import { FETCH_FROM_OPTIONS } from "../services/mailIntake/constants";
 import { isValidDomain } from "../services/mailIntake/prefilter";
+import { MAIL_CLASSES } from "../services/mailIntake/classify/cues";
+import { DISMISS_REASONS } from "../services/mailIntake/classify/rules";
 
 const host = z.string().trim().min(1).max(253);
 const port = z.number().int().min(1).max(65535);
@@ -20,6 +22,7 @@ const keywordList = z.array(z.string().trim().min(2).max(100)).max(MAX_LIST);
 /** The pre-filter and cursor settings a personal folder takes (privacy for a private INBOX). */
 const prefilterFields = {
   prefilter: z.boolean().optional(),
+  neverNewsletters: z.boolean().optional(),
   keepUnread: z.boolean().optional(),
   fetchFrom: z.enum(FETCH_FROM_OPTIONS).optional(),
   senderDomains: domainList.optional(),
@@ -86,6 +89,8 @@ export const sourceViewSchema = z.object({
   processedCount: z.number(),
   /** Newsletters skipped before parsing (bulk headers, no booking signal). */
   newsletterSkippedCount: z.number(),
+  /** "Nie Newsletter" (default on): a mail classified as an advert never becomes a proposal. */
+  neverNewsletters: z.boolean(),
 });
 
 export const mailIntakeStatusSchema = z.object({
@@ -134,6 +139,11 @@ export const inboxItemSchema = z.object({
   documentId: z.string().nullable(),
   /** When the unfiled mail is swept if nobody files it; null when it is not unfiled. */
   deletesAt: z.string().nullable(),
+  /** What the classifier called the mail; null for a mail judged before it existed. */
+  mailClass: z.enum(MAIL_CLASSES).nullable(),
+  /** A change or cancellation of a matched booking: an update proposal for `entry`. */
+  intent: z.enum(["change", "cancellation"]).nullable(),
+  entry: z.object({ type: z.string(), id: z.string() }).nullable(),
 });
 
 export const inboxSchema = z.object({
@@ -186,6 +196,8 @@ export const scanViewSchema = z.object({
   /** Booking mails already in TravStats (reference or Message-ID). */
   matched: z.number(),
   candidates: z.number(),
+  /** Booking-sender mails the classifier excluded (newsletter, review request, …). */
+  excluded: z.number(),
   error: z.string().nullable(),
   startedAt: z.string(),
   finishedAt: z.string().nullable(),
@@ -203,6 +215,7 @@ export const candidateListSchema = z.object({
       guessedDomain: z.string().nullable(),
       /** `likely_present`: the brand has an entry near this date — maybe already recorded. */
       matchHint: z.enum(["likely_present"]).nullable(),
+      mailClass: z.enum(MAIL_CLASSES).nullable(),
       status: z.enum(["open", "failed"]),
       /** Why an import failed: `mail_gone` or `mail_too_large`. */
       reason: z.string().nullable(),
@@ -212,3 +225,72 @@ export const candidateListSchema = z.object({
 });
 
 export const ignoredResultSchema = z.object({ ignored: z.number() });
+
+export const dismissReasonSchema = z.enum(DISMISS_REASONS);
+
+/** "Ignorieren" with an optional reason; "Werbung" teaches a narrow, reversible rule. */
+export const ignoreBodySchema = z.strictObject({
+  ids: z.array(z.string().uuid()).min(1).max(500),
+  reason: dismissReasonSchema.optional(),
+});
+
+export const dismissBodySchema = z.strictObject({ reason: dismissReasonSchema.optional() });
+
+export const ruleSchema = z.object({
+  id: z.string(),
+  effect: z.enum(["allow", "deny"]),
+  scope: z.enum(["address", "domain"]),
+  value: z.string(),
+  /** Learned rules for a mixed sender apply to one subject stem only; "" = every subject. */
+  subjectStem: z.string(),
+  origin: z.enum(["user", "learned"]),
+  reason: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const learnedResultSchema = z.object({
+  ok: z.literal(true),
+  learned: ruleSchema.nullable(),
+});
+export const ignoredLearnedSchema = z.object({
+  ignored: z.number(),
+  learned: z.array(ruleSchema),
+});
+
+export const ruleBodySchema = z.strictObject({
+  effect: z.enum(["allow", "deny"]),
+  /** An exact address (`a@b.de`) or a domain (`b.de`, also matching its subdomains). */
+  value: z.string().trim().min(3).max(320),
+});
+
+export const ruleListSchema = z.object({ rules: z.array(ruleSchema) });
+
+export const excludedParamsSchema = z.strictObject({
+  kind: z.enum(["candidate", "message"]),
+  id: z.string().uuid(),
+});
+
+export const excludedListSchema = z.object({
+  items: z.array(
+    z.object({
+      id: z.string(),
+      /** `candidate`: header fields only, re-downloaded on import; `message`: a kept original. */
+      kind: z.enum(["candidate", "message"]),
+      receivedAt: z.string().nullable(),
+      from: z.string().nullable(),
+      subject: z.string().nullable(),
+      mailClass: z.enum(MAIL_CLASSES).nullable(),
+      reason: z.string().nullable(),
+      /** The entry a pre-arrival or duplicate mail was attached to. */
+      documentId: z.string().nullable(),
+    })
+  ),
+});
+
+export const restoreResultSchema = z.object({
+  /** A header-only mail is downloaded as a job; a kept one is proposed at once. */
+  jobId: z.string().uuid().nullable(),
+  status: z.string().nullable(),
+});
+
+export const blockResultSchema = z.object({ rule: ruleSchema });

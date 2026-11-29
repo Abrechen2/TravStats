@@ -351,4 +351,50 @@ describe("mail intake routes (forgejo#313)", () => {
       expect(list.body).toEqual({ scan: null, items: [], ignoredCount: 0 });
     });
   });
+
+  describe("sender rules and the excluded list", () => {
+    beforeEach(async () => {
+      await prisma.mailIntakeRule.deleteMany({ where: { userId } });
+    });
+
+    it("adds, lists and removes a rule; a value that is neither address nor domain is a 400", async () => {
+      const added = await request(app)
+        .post("/api/v1/mail-intake/rules")
+        .set("Cookie", cookie)
+        .send({ effect: "deny", value: "News@Berge-Meer.de" });
+      expect(added.status).toBe(200);
+      expect(added.body.rule).toMatchObject({
+        effect: "deny",
+        scope: "address",
+        value: "news@berge-meer.de",
+        origin: "user",
+      });
+      const bad = await request(app)
+        .post("/api/v1/mail-intake/rules")
+        .set("Cookie", cookie)
+        .send({ effect: "allow", value: "not a sender" });
+      expect(bad.status).toBe(400);
+      expect(bad.body.code).toBe("MAIL_RULE_INVALID");
+      const list = await request(app).get("/api/v1/mail-intake/rules").set("Cookie", cookie);
+      expect(list.body.rules).toHaveLength(1);
+      const gone = await request(app)
+        .delete(`/api/v1/mail-intake/rules/${added.body.rule.id}`)
+        .set("Cookie", cookie);
+      expect(gone.status).toBe(200);
+      const other = await request(app)
+        .delete(`/api/v1/mail-intake/rules/${added.body.rule.id}`)
+        .set("Cookie", cookie);
+      expect(other.status).toBe(404);
+    });
+
+    it("the excluded list starts empty, and an unknown dismissal reason is refused", async () => {
+      const list = await request(app).get("/api/v1/mail-intake/excluded").set("Cookie", cookie);
+      expect(list.body).toEqual({ items: [] });
+      const ignore = await request(app)
+        .post("/api/v1/mail-intake/candidates/ignore")
+        .set("Cookie", cookie)
+        .send({ ids: ["00000000-0000-4000-8000-000000000000"], reason: "boring" });
+      expect(ignore.status).toBe(400);
+    });
+  });
 });

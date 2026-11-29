@@ -220,7 +220,7 @@ describe("mailbox scan (Postfach durchsuchen)", () => {
     box.add({ uid: 1, raw: bookingMail(1) });
     await scanAll();
     const [item] = (await listCandidates(userId)).items;
-    expect(await ignoreCandidates(userId, [item.id])).toBe(1);
+    expect(await ignoreCandidates(userId, [item.id])).toMatchObject({ ignored: 1 });
     await scanAll();
     const after = await listCandidates(userId);
     expect(after.items).toHaveLength(0);
@@ -238,8 +238,10 @@ describe("mailbox scan (Postfach durchsuchen)", () => {
     await scanAll();
     expect(await getScan(userId)).toMatchObject({ status: "cancelled", scanned: 500 });
 
-    // a restart: the row says running but no process holds it
-    await prisma.mailIntakeScan.updateMany({ data: { status: "running" } });
+    // a restart: the row says running but no process holds it, and its heartbeat is past the lease
+    await prisma.mailIntakeScan.updateMany({
+      data: { status: "running", heartbeatAt: new Date(Date.now() - 10 * 60_000) },
+    });
     forgetActiveScans();
     expect((await getScan(userId))?.status).toBe("interrupted");
 

@@ -37,6 +37,7 @@ model User {
   mailIntakeMessages              MailIntakeMessage[]
   mailIntakeScans                 MailIntakeScan[]
   mailIntakeCandidates            MailIntakeCandidate[]
+  mailIntakeRules                 MailIntakeRule[]
   comparisonDevices               ComparisonDevice[]
   comparisonPublications          ComparisonPublication[]
   comparisonLinks                 ComparisonLink[]
@@ -8075,6 +8076,9 @@ model MailIntakeSource {
   /// Subject words the user added to the built-in keyword list, and built-in ones switched off.
   subjectKeywords        String[]  @default([]) @map("subject_keywords")
   removedSubjectKeywords String[]  @default([]) @map("removed_subject_keywords")
+  /// "Nie Newsletter": a mail the classifier calls marketing is excluded outright. Off, it
+  /// still never becomes a proposal on its own, but goes through the evidence gate.
+  neverNewsletters       Boolean   @default(true) @map("never_newsletters")
   /// Aggregate counters only: a skipped mail leaves no other trace.
   skippedCount           Int       @default(0) @map("skipped_count")
   processedCount         Int       @default(0) @map("processed_count")
@@ -8120,28 +8124,35 @@ model MailIntakeSender {
 
 /// One fetched mail: the idempotency key (`sourceId`, `messageId`) and the audit.
 model MailIntakeMessage {
-  id          String    @id @default(uuid())
-  sourceId    String    @map("source_id")
+  id                String    @id @default(uuid())
+  sourceId          String    @map("source_id")
   /// The account the mail belongs to; null when no account could be resolved
   /// (an unknown or revoked forwarding token).
-  userId      String?   @map("user_id")
-  messageId   String    @map("message_id")
-  uid         Int
-  receivedAt  DateTime? @map("received_at")
-  fromAddress String?   @map("from_address")
-  subject     String?
-  documentId  String?   @map("document_id")
+  userId            String?   @map("user_id")
+  messageId         String    @map("message_id")
+  uid               Int
+  receivedAt        DateTime? @map("received_at")
+  fromAddress       String?   @map("from_address")
+  subject           String?
+  documentId        String?   @map("document_id")
   /// proposed | duplicate | nothing | rejected | failed
-  status      String
+  status            String
   /// A stable reason code (`sender_not_allowed`, `dmarc_failed`, `parser_timeout`, …).
-  reason      String?
+  reason            String?
   /// Domain the parser detected, and a small preview of what it found.
-  domain      String?
-  summary     Json?
-  authResult  String?   @map("auth_result")
+  domain            String?
+  summary           Json?
+  authResult        String?   @map("auth_result")
   /// The user discarded the proposal; the mail stays an unfiled document until the sweep.
-  dismissedAt DateTime? @map("dismissed_at")
-  createdAt   DateTime  @default(now()) @map("created_at")
+  dismissedAt       DateTime? @map("dismissed_at")
+  /// What the classifier called the mail (booking_confirmation, marketing, …) and why.
+  mailClass         String?   @map("mail_class")
+  classReason       String?   @map("class_reason")
+  /// The classifier version that judged the row; the startup job re-judges older ones.
+  classifierVersion Int       @default(0) @map("classifier_version")
+  /// The status a re-classification moved the row away from, so "doch importieren" restores it.
+  excludedFrom      String?   @map("excluded_from")
+  createdAt         DateTime  @default(now()) @map("created_at")
 
   source   MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   user     User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -8154,26 +8165,35 @@ model MailIntakeMessage {
 
 /// The one-off "search the mailbox" job of a personal folder: headers only, resumable by cursor.
 model MailIntakeScan {
-  id          String    @id @default(uuid())
-  sourceId    String    @unique @map("source_id")
-  userId      String    @map("user_id")
+  id             String    @id @default(uuid())
+  sourceId       String    @unique @map("source_id")
+  userId         String    @map("user_id")
   /// running | done | cancelled | interrupted | failed
-  status      String
-  since       DateTime?
-  before      DateTime?
-  uidValidity String?   @map("uid_validity")
+  status         String
+  since          DateTime?
+  before         DateTime?
+  uidValidity    String?   @map("uid_validity")
   /// Highest UID already judged; a resumed scan continues above it.
-  cursorUid   Int       @default(0) @map("cursor_uid")
-  total       Int       @default(0)
-  scanned     Int       @default(0)
-  skipped     Int       @default(0)
-  matched     Int       @default(0)
-  candidates  Int       @default(0)
+  cursorUid      Int       @default(0) @map("cursor_uid")
+  total          Int       @default(0)
+  scanned        Int       @default(0)
+  skipped        Int       @default(0)
+  matched        Int       @default(0)
+  candidates     Int       @default(0)
+  /// The highest UID in the folder when the scan began: a resumed scan never walks past it.
+  snapshotUid    Int?      @map("snapshot_uid")
+  /// Written with every batch and by a timer while a process holds the scan; a running row
+  /// whose heartbeat is older than the lease died with a restart and is resumed.
+  heartbeatAt    DateTime? @map("heartbeat_at")
+  /// Automatic resumes since the cursor last moved; a scan that keeps dying stops trying.
+  resumeAttempts Int       @default(0) @map("resume_attempts")
+  /// Booking-sender mails the classifier excluded (newsletter, review request, …).
+  excluded       Int       @default(0)
   /// A stable failure kind, never prose.
-  error       String?
-  startedAt   DateTime  @default(now()) @map("started_at")
-  finishedAt  DateTime? @map("finished_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  error          String?
+  startedAt      DateTime  @default(now()) @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   source MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -8184,24 +8204,28 @@ model MailIntakeScan {
 /// A booking mail the scan found that is probably missing in TravStats. Header fields only:
 /// the mail itself is downloaded when (and only when) the user imports it.
 model MailIntakeCandidate {
-  id            String    @id @default(uuid())
-  sourceId      String    @map("source_id")
-  userId        String    @map("user_id")
-  uidValidity   String    @map("uid_validity")
-  uid           Int
-  messageId     String?   @map("message_id")
-  receivedAt    DateTime? @map("received_at")
-  fromAddress   String?   @map("from_address")
-  subject       String?
-  brand         String?
-  guessedDomain String?   @map("guessed_domain")
+  id                String    @id @default(uuid())
+  sourceId          String    @map("source_id")
+  userId            String    @map("user_id")
+  uidValidity       String    @map("uid_validity")
+  uid               Int
+  messageId         String?   @map("message_id")
+  receivedAt        DateTime? @map("received_at")
+  fromAddress       String?   @map("from_address")
+  subject           String?
+  brand             String?
+  guessedDomain     String?   @map("guessed_domain")
   /// null (nothing found) | likely_present (brand + date near an existing entry)
-  matchHint     String?   @map("match_hint")
-  /// open | ignored | imported | failed
-  status        String    @default("open")
-  reason        String?
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  matchHint         String?   @map("match_hint")
+  /// open | ignored | imported | failed | excluded
+  status            String    @default("open")
+  reason            String?
+  /// What the classifier called the mail and why (headers only during a scan).
+  mailClass         String?   @map("mail_class")
+  classReason       String?   @map("class_reason")
+  classifierVersion Int       @default(0) @map("classifier_version")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   source MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -8209,6 +8233,32 @@ model MailIntakeCandidate {
   @@unique([sourceId, uidValidity, uid])
   @@index([userId, status])
   @@map("mail_intake_candidates")
+}
+
+/// A user's allow/deny rule for the mail intake. `allow` lets a sender's mail be inspected; it
+/// never bypasses the evidence gate. A learned rule (from a dismissal) is scoped to one exact
+/// address and, for a mixed sender, one subject stem — it never blocks a whole mixed sender.
+model MailIntakeRule {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  /// allow | deny
+  effect      String
+  /// address | domain
+  scope       String
+  value       String
+  /// Normalised subject without digits; "" applies to every subject.
+  subjectStem String   @default("") @map("subject_stem")
+  /// user | learned
+  origin      String   @default("user")
+  /// marketing | already | not_mine for a learned rule; null for one the user wrote.
+  reason      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, effect, scope, value, subjectStem])
+  @@index([userId])
+  @@map("mail_intake_rules")
 }
 
 /// A document a member put on the plan's trip (spec §6.8, D6). A member reads only the documents

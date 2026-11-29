@@ -27,7 +27,7 @@ const bookingMail = (id: string) =>
   buildMail({
     messageId: `<${id}@b>`,
     from: "Lufthansa <noreply@lufthansa.com>",
-    subject: "Hallo",
+    subject: "Ihre Buchungsbestätigung",
   });
 
 describe("mail intake on a private INBOX", () => {

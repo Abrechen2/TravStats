@@ -13,4 +13,8 @@ export type MailIntakeApiErrorCode =
   /** No such scan candidate, or none of the given ones is still open (404). */
   | "MAIL_CANDIDATE_NOT_FOUND"
   /** A mailbox scan is already running for this source (409). */
-  | "MAIL_SCAN_RUNNING";
+  | "MAIL_SCAN_RUNNING"
+  /** A sender rule names neither an address nor a domain (400). */
+  | "MAIL_RULE_INVALID"
+  /** No such sender rule, or it belongs to someone else (404). */
+  | "MAIL_RULE_NOT_FOUND";

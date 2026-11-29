@@ -1,4 +1,5 @@
 import {
+  bulkFields,
   processedFlags,
   type MailFetcher,
   type MailSession,
@@ -30,7 +31,7 @@ export function headersOf(uid: number, raw: Buffer): HeaderInfo {
     subject: field("Subject"),
     date: date ? new Date(date) : null,
     messageId: field("Message-ID"),
-    hasListId: field("List-Id") !== null,
+    ...bulkFields(head),
   };
 }
 
