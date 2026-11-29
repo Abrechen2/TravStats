@@ -14,7 +14,7 @@ describe("yieldToRequests", () => {
     lagSinceLastSliceMs(); // starts the monitor
     await new Promise((r) => setTimeout(r, 30));
     busy(250);
-    await new Promise((r) => setImmediate(r)); // let the monitor record the stall
+    await new Promise((r) => setTimeout(r, 30)); // timer phase: the monitor records the stall there
     let started = performance.now();
     expect(await yieldToRequests(0)).toBe(true);
     expect(performance.now() - started).toBeGreaterThanOrEqual(LAG_BACKOFF_MS - 5);
