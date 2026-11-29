@@ -10,6 +10,9 @@ vi.mock("../../../hooks/useTranslation", () => ({
   }),
 }));
 // The head's "Mehr" menu asks whether the instance has a text model; the network guard refuses the request.
+vi.mock("../../sharing/useTripLink", () => ({
+  useTripLink: () => ({ groupId: null, busy: false, resync: vi.fn(), unlink: vi.fn() }),
+}));
 vi.mock("../../../hooks/useHasLlm", () => ({ useHasLlm: () => true }));
 vi.mock("../../../hooks/useEnabledDomains", () => ({
   useEnabledDomains: () => ({ isEnabled: () => true }),

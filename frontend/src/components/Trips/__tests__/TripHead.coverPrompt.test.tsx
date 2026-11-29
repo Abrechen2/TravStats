@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -39,15 +39,20 @@ const renderHead = (trip: Trip) =>
   );
 
 describe("trip head cover prompt", () => {
-  it("offers a cover suggestion on a trip without a cover, and only opens it on a click", async () => {
+  it("does not nag on a trip without a cover: the suggestion lives in Bearbeiten", () => {
     renderHead({ ...base, coverImageUrl: null });
-    expect(screen.queryByText("cover-dialog")).toBeNull();
-    await userEvent.click(screen.getByTestId("cover-suggest-prompt"));
-    expect(screen.getByText("cover-dialog")).toBeInTheDocument();
+    expect(screen.queryByTestId("cover-suggest-prompt")).toBeNull();
   });
 
   it("stays quiet on a trip that already has a cover", () => {
     renderHead({ ...base, coverImageUrl: "/api/v1/trips/t1/photos/p/file" });
     expect(screen.queryByTestId("cover-suggest-prompt")).toBeNull();
+  });
+
+  it("still offers a new cover where the current one no longer loads", async () => {
+    renderHead({ ...base, coverImageUrl: "/api/v1/trips/t1/photos/p/file" });
+    fireEvent.error(document.querySelector("img")!);
+    await userEvent.click(screen.getByTestId("cover-unavailable"));
+    expect(screen.getByText("cover-dialog")).toBeInTheDocument();
   });
 });

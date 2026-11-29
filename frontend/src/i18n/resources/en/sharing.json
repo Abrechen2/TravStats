@@ -824,6 +824,14 @@
         "no": "No, someone else",
         "failed": "That did not work. Please try again.",
         "alreadyLinked": "Another companion is already linked to this person."
+      },
+      "linkedWith": "Linked with {{name}} · {{origin}}",
+      "badge": {
+        "connected": "Connected",
+        "paused": "Paused",
+        "waiting": "Waiting",
+        "pendingCount_one": "{{count}} open change",
+        "pendingCount_other": "{{count}} open changes"
       }
     },
     "offers": {

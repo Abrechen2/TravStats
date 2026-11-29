@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
 
-import { useConfirmDialog } from "../../hooks/useConfirmDialog";
 import { useIsDemoAccount } from "../../hooks/useIsDemoAccount";
 import { useTranslation } from "../../hooks/useTranslation";
 import { sharingApi } from "../../lib/api/sharing";
 import { logger } from "../../lib/logger";
 import { formatCurrency } from "../../lib/units";
-import { useToastStore } from "../../store/toastStore";
 import { useTripSharingStore } from "../../store/tripSharingStore";
 import type { TripPerson, TripSharing } from "../../types/sharing";
 import { Button, Pill } from "../ui";
@@ -55,18 +53,14 @@ export default function TripPeopleSection({
 }): JSX.Element | null {
   const { t, i18n } = useTranslation(["sharing", "trips"]);
   const isSharedDemo = useIsDemoAccount();
-  const addToast = useToastStore((s) => s.addToast);
   const revision = useTripSharingStore((s) => s.revision[tripId] ?? 0);
   const bump = useTripSharingStore((s) => s.bump);
-  const { confirm, confirmDialog } = useConfirmDialog();
   // State is tagged with its trip, so a trip change never shows the previous
   // trip's rows, failure or open dialog, not even for one render.
   const [loaded, setLoaded] = useState<ForTrip<TripSharing>>(null);
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const [picked, setPicked] = useState<ForTrip<Picked>>(null);
   const [busy, setBusy] = useState(false);
-  /** What the last resync could not do, shown at its button (a toast is for success only). */
-  const [resyncNotes, setResyncNotes] = useState<ForTrip<string[]>>(null);
   const latestRequest = useRef(0);
   const view = loaded?.tripId === tripId ? loaded.value : null;
   const loadFailed = failedFor === tripId;
@@ -95,70 +89,6 @@ export default function TripPeopleSection({
   const changed = (): void => {
     bump(tripId);
     onChanged?.();
-  };
-
-  const leave = async (): Promise<void> => {
-    if (
-      !(await confirm({ message: t("sharing:trip.leaveConfirm"), confirmText: t(`${NS}.leave`) }))
-    )
-      return;
-    setBusy(true);
-    try {
-      await sharingApi.leaveGroup(tripId);
-      addToast("success", t("sharing:trip.left"));
-      changed();
-    } catch (error) {
-      logger.error("Failed to leave share group:", error);
-      reportPageError(t(sharingErrorKey(error, "sharing:trip.errors.leaveFailed")));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /** "Fehlende Einträge nachholen" (rc.52): each failure of the other side is named, never hidden. */
-  const resync = async (): Promise<void> => {
-    setBusy(true);
-    setResyncNotes(null);
-    try {
-      const result = await sharingApi.resyncTrip(tripId);
-      const notes: string[] = [];
-      // Entries held for another member's confirmation were sent all the same.
-      const sent = result.remote.reduce((n, r) => n + r.sent, result.held);
-      const requested = result.remote.reduce((n, r) => n + r.requested, 0);
-      const withheld = result.remote.reduce((n, r) => n + r.withheld, result.withheld);
-      const moved = result.copied + result.proposed + sent + requested;
-      addToast(
-        "success",
-        moved === 0 && withheld === 0
-          ? t("sharing:trip.resyncNothing")
-          : t("sharing:trip.resyncDone", {
-              copied: result.copied,
-              sent,
-              requested,
-              proposed: result.proposed,
-            })
-      );
-      if (withheld > 0) {
-        logger.warn("Resync withheld entries:", withheld);
-        notes.push(t("sharing:trip.resyncWithheld", { count: withheld }));
-      }
-      for (const r of result.remote) {
-        if (r.status === "unreachable" || r.status === "notMember") {
-          logger.warn("Resync did not reach the other server:", r.origin, r.status);
-          notes.push(t("sharing:trip.resyncUnreachable", { name: r.displayName }));
-        } else if (r.status === "unsupported") {
-          logger.warn("The other server cannot resync yet:", r.origin);
-          notes.push(t("sharing:trip.resyncUnsupported", { name: r.displayName }));
-        }
-      }
-      setResyncNotes({ tripId, value: notes });
-      changed();
-    } catch (error) {
-      logger.error("Failed to resync linked trip:", error);
-      reportPageError(t(sharingErrorKey(error, "sharing:trip.errors.resyncFailed")));
-    } finally {
-      setBusy(false);
-    }
   };
 
   const failure = loadFailed && alertLine(t("sharing:trip.errors.loadFailed"));
@@ -323,18 +253,6 @@ export default function TripPeopleSection({
               <p className="t-caption">{t("sharing:trip.bookingTotalsHint")}</p>
             </div>
           )}
-          {view.groupId && (
-            <div>
-              <Button disabled={busy} onClick={() => void leave()}>
-                {t(`${NS}.leave`)}
-              </Button>{" "}
-              <Button disabled={busy} onClick={() => void resync()}>
-                {t(`${NS}.resync`)}
-              </Button>
-              {resyncNotes?.tripId === tripId &&
-                resyncNotes.value.map((n) => <div key={n}>{alertLine(n)}</div>)}
-            </div>
-          )}
         </div>
       )}
       {pick?.kind === "share" && (
@@ -358,7 +276,6 @@ export default function TripPeopleSection({
           onLinked={changed}
         />
       )}
-      {confirmDialog}
     </>
   );
 }
