@@ -149,4 +149,36 @@ describe("a journey to a pinned place", () => {
     const rows = buildDayPlan({ ...base, stations, stages }, schedule(), days).days;
     expect(rows.find((r) => r.day === "2026-05-04")!.legs.map((l) => l.stage.id)).toEqual(["g2"]);
   });
+
+  it("spends every night of a crossing on board and calls a day without land a sea day", () => {
+    const state = routeState();
+    const cruise = {
+      ...state,
+      stages: state.stages.map((g) =>
+        g.id === "g1" ? { ...g, mode: "ferry" as const, overnight: true } : g
+      ),
+    };
+    const crossing: RouteSchedule = {
+      ...schedule(),
+      stations: [
+        { stationId: "a", arriveDay: "2026-05-01", departDay: "2026-05-03" },
+        { stationId: "b", arriveDay: "2026-05-05", departDay: "2026-05-06" },
+        { stationId: "c", arriveDay: "2026-05-06", departDay: "2026-05-07" },
+      ],
+      stages: [
+        { stageId: "g1", departDay: "2026-05-03", arriveDay: "2026-05-05" },
+        { stageId: "g2", departDay: "2026-05-06", arriveDay: "2026-05-06" },
+      ],
+    };
+    const plan = buildDayPlan(cruise, crossing, days);
+    expect(plan.days.map((d) => [d.day, d.aboard?.stage.id ?? null, d.seaDay])).toEqual([
+      ["2026-05-01", null, false],
+      ["2026-05-02", null, false],
+      ["2026-05-03", "g1", false],
+      ["2026-05-04", "g1", true],
+      ["2026-05-05", null, false],
+      ["2026-05-06", null, false],
+      ["2026-05-07", null, false],
+    ]);
+  });
 });

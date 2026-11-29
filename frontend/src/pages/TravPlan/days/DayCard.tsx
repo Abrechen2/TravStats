@@ -10,7 +10,8 @@ import { planDay } from "../format";
 import { formatMinutes, nightTone, stageTone } from "../route/routeModel";
 import { TONE } from "../route/RouteTimeline";
 import { assignIdeaToDay } from "../ideaAssignment";
-import type { DayLeg, DayRow } from "./dayPlan";
+import { cruisePort, type DayLeg, type DayRow } from "./dayPlan";
+import { effectiveTripType } from "../create/tripType";
 import { IdeaPicker, unplannedIdeas } from "./IdeaPicker";
 import { ItemLine } from "./ItemLine";
 import { QuickStop } from "./QuickStop";
@@ -94,7 +95,9 @@ export function DayCard({
   const { t } = useTranslation("travplan"),
     night = row.night,
     // An overnight crossing is the night: nothing left to find for it.
-    aboard = night ? null : (row.legs.find((l) => l.stage.overnight) ?? null),
+    aboard = row.aboard,
+    cruise = effectiveTripType(ctx.state) === "cruise",
+    port = cruise ? cruisePort(row) : null,
     // A file dropped on the day aims at its night, else at its first journey.
     hint: DropTarget | null = night
       ? { kind: "night", stationId: night.id }
@@ -129,6 +132,8 @@ export function DayCard({
           <h2 className="t-card-title">{planDay(row.day)}</h2>
           <span className="t-caption">
             {t("days.number", { n: number })}
+            {row.seaDay ? " · " + t("days.seaDay") : ""}
+            {port ? " · " + t("days.portDay", { place: port.title }) : ""}
             {row.free ? " · " + t("options.free") : ""}
           </span>
         </div>
@@ -210,7 +215,9 @@ export function DayCard({
             </>
           ) : aboard ? (
             <span className="t-body">
-              {t("days.aboard", { mode: t("route.mode." + aboard.stage.mode) })}
+              {cruise
+                ? t("days.aboardShip")
+                : t("days.aboard", { mode: t("route.mode." + aboard.stage.mode) })}
             </span>
           ) : (
             <>

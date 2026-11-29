@@ -829,6 +829,9 @@
     "nightSearch": "Ort oder Campingplatz suchen",
     "nightOf": "Nacht {{index}} von {{of}}",
     "aboard": "Nacht an Bord ({{mode}})",
+    "aboardShip": "Nacht an Bord",
+    "seaDay": "Seetag",
+    "portDay": "Hafentag {{place}}",
     "map": {
       "moveTitle": "{{place}} verschieben",
       "nightTitle": "Hier übernachten ab {{day}}",

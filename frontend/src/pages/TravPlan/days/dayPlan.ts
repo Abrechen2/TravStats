@@ -24,6 +24,10 @@ export interface DayRow {
   /** Stations reached on this day. */
   arrivals: PlanStation[];
   legs: DayLeg[];
+  /** The overnight crossing the night after this day is spent on, when there is no station night. */
+  aboard: DayLeg | null;
+  /** On board from morning to night: the crossing left before this day and arrives after it. */
+  seaDay: boolean;
   items: PlanItem[];
   /** Bookings on this day that no stage carries (a stage's booking shows with its leg). */
   bookings: PlanBooking[];
@@ -85,23 +89,42 @@ export function buildDayPlan(
         departs = stageRows.find((r) => r.stageId === stage.id)?.departDay ?? null;
       return from && to && travelDay(stage, to, departs) === day ? [{ stage, from, to }] : [];
     });
+  // A crossing holds every night between the day it leaves and the day it arrives, not only the first.
+  const aboardOn = (day: string): { leg: DayLeg; sea: boolean } | null => {
+    for (const stage of state.stages) {
+      if (!stage.overnight) continue;
+      const r = stageRows.find((x) => x.stageId === stage.id),
+        from = station.get(stage.fromStationId),
+        to = station.get(stage.toStationId);
+      if (!r?.departDay || !r.arriveDay || !from || !to) continue;
+      if (r.departDay <= day && day < r.arriveDay)
+        return { leg: { stage, from, to }, sea: r.departDay < day };
+    }
+    return null;
+  };
   const placed = new Set(rows.filter((r) => r.arriveDay !== null).map((r) => r.stationId));
   return {
-    days: days.map((day) => ({
-      day,
-      night: nightAt(day),
-      arrivals: rows
-        .filter((r) => r.arriveDay === day)
-        .flatMap((r) => station.get(r.stationId) ?? [])
-        // The start is not "reached" on the first day; it is where the trip begins.
-        .filter((s) => s.id !== state.stations[0]?.id),
-      legs: legsOn(day),
-      items: state.items.filter((i) => i.day === day && isActive(i)).sort(byTime),
-      bookings: state.bookings.filter((b) => b.day === day && !carried.has(b.id)),
-      // Done tasks stay on their day, ticked, so a tick can be taken back where it was made.
-      tasks: state.tasks.filter((t) => t.due === day),
-      free: state.freeDays.includes(day),
-    })),
+    days: days.map((day) => {
+      const night = nightAt(day),
+        crossing = night ? null : aboardOn(day);
+      return {
+        day,
+        night,
+        aboard: crossing?.leg ?? null,
+        seaDay: crossing?.sea ?? false,
+        arrivals: rows
+          .filter((r) => r.arriveDay === day)
+          .flatMap((r) => station.get(r.stationId) ?? [])
+          // The start is not "reached" on the first day; it is where the trip begins.
+          .filter((s) => s.id !== state.stations[0]?.id),
+        legs: legsOn(day),
+        items: state.items.filter((i) => i.day === day && isActive(i)).sort(byTime),
+        bookings: state.bookings.filter((b) => b.day === day && !carried.has(b.id)),
+        // Done tasks stay on their day, ticked, so a tick can be taken back where it was made.
+        tasks: state.tasks.filter((t) => t.due === day),
+        free: state.freeDays.includes(day),
+      };
+    }),
     undated:
       state.shape === "route"
         ? state.stations.filter(
@@ -111,4 +134,13 @@ export function buildDayPlan(
           )
         : [],
   };
+}
+
+/**
+ * The port a cruise day is spent in (spec 2026-11-28 §4.6): where the ship arrives, else where it
+ * lies overnight, else where it leaves from. A sea day has none.
+ */
+export function cruisePort(row: DayRow): PlanStation | null {
+  if (row.seaDay) return null;
+  return row.arrivals[0] ?? row.night ?? row.legs[0]?.from ?? null;
 }

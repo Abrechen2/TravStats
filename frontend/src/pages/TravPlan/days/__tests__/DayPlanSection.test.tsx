@@ -107,6 +107,42 @@ describe("DayPlanSection", () => {
     expect(within(card("2026-05-03")).queryByText("days.open")).toBeNull();
   });
 
+  it("shows a cruise's port days and sea days, with nothing to plan for a night at sea", () => {
+    const base = routePlan();
+    const cruise = {
+      ...base,
+      state: {
+        ...base.state,
+        tripType: "cruise" as const,
+        stages: base.state.stages.map((g) =>
+          g.id === "g2" ? { ...g, mode: "ferry" as const, overnight: true } : g
+        ),
+        stations: base.state.stations.map((s) => (s.id === "b" ? { ...s, nights: 0 } : s)),
+      },
+      schedule: {
+        ...base.schedule!,
+        stations: [
+          { stationId: "a", arriveDay: "2026-05-01", departDay: "2026-05-03" },
+          { stationId: "b", arriveDay: "2026-05-03", departDay: "2026-05-03" },
+          { stationId: "c", arriveDay: "2026-05-05", departDay: "2026-05-07" },
+        ],
+        stages: [
+          { stageId: "g1", departDay: "2026-05-03", arriveDay: "2026-05-03" },
+          { stageId: "g2", departDay: "2026-05-03", arriveDay: "2026-05-05" },
+        ],
+      },
+    };
+    show(ctx(cruise));
+    const port = within(card("2026-05-03")),
+      sea = within(card("2026-05-04"));
+    expect(port.getByText(/days\.portDay:Gothenburg/)).toBeInTheDocument();
+    expect(port.getByText("days.aboardShip")).toBeInTheDocument();
+    expect(sea.getByText(/days\.seaDay/)).toBeInTheDocument();
+    expect(sea.getByText("days.aboardShip")).toBeInTheDocument();
+    expect(sea.queryByText("days.addNight")).toBeNull();
+    expect(within(card("2026-05-05")).getByText(/days\.portDay:Oslo/)).toBeInTheDocument();
+  });
+
   it("asks for dates when the trip has none", () => {
     show(ctx(routePlan(), []));
     expect(screen.getByText("days.noDates")).toBeInTheDocument();
