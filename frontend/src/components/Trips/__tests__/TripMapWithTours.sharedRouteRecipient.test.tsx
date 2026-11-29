@@ -105,11 +105,14 @@ describe("TripMapWithTours — a recipient without TravTrack of their own", () =
     expect(mocks.sharedRoutes).not.toHaveBeenCalled();
   });
 
-  it("does not ask while the beta key is closed", async () => {
+  // TravTrack left beta (5755c83ec): the shared route follows the instance switch alone, so a
+  // closed beta key no longer hides it. The old "does not ask while the beta key is closed"
+  // case asserted the retired gate and had been red since.
+  it("still sees the shared route with the beta key closed — TravTrack is out of beta", async () => {
     useSettingsStore.setState({ betaFeaturesEnabled: false });
     mocks.capabilities.mockResolvedValue(caps({}));
     render(<TripMapWithTours trip={trip} />);
-    await screen.findByTestId("map");
-    expect(mocks.sharedRoutes).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("trip-shared-route-0")).toBeInTheDocument();
+    expect(mocks.sharedRoutes).toHaveBeenCalledWith("copy-1");
   });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AchievementLeaderboard from "../AchievementLeaderboard";
@@ -63,6 +63,15 @@ const rows: LeaderboardRow[] = [
 
 beforeEach(() => {
   vi.mocked(comparisonApi.leaderboard).mockReset();
+  // The fixtures' ages are measured from NOW. Only `Date` is faked, so the clock the
+  // rendered board reads stands at NOW while testing-library's waits keep real timers;
+  // without this the test turned red once the wall clock passed NOW + the stale limit.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("connected-servers board", () => {
