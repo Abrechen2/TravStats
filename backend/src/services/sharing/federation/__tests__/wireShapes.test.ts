@@ -103,7 +103,7 @@ describe("the wire carries the fact lists and nothing else", () => {
     };
     expect(wireEntrySchema.safeParse(entry).success).toBe(true);
     expect(
-      wireEntrySchema.safeParse({ ...entry, facts: { ...entry.facts, notes: "private" } }).success
+      wireEntrySchema.safeParse({ ...entry, facts: { ...entry.facts, seat: "private" } }).success
     ).toBe(false);
   });
 });
@@ -201,7 +201,7 @@ describe("encoding real rows", () => {
           departureTime: new Date("2030-06-01T08:00:00.000Z"),
           depTimezone: "Europe/Berlin",
           seatNumber: "SEAT-PRIVATE",
-          notes: "NOTE-PRIVATE",
+          notes: "A shared note",
           bookingReference: "PNR-PRIVATE",
           ticketNumber: "TICKET-PRIVATE",
           price: 999.5,
@@ -237,6 +237,8 @@ describe("encoding real rows", () => {
       );
       const text = JSON.stringify([wireFlight, wireRail]);
       expect(text).not.toMatch(/PRIVATE|999\.5/);
+      // The note is a shared fact since 2026-11-29; the seat, booking and price stay behind.
+      expect(wireFlight.facts.notes).toBe("A shared note");
       expect(wireFlight.facts.departureTime).toBe("2030-06-01T08:00:00.000Z");
       expect(wireRail.facts).not.toHaveProperty("depStationId");
       // A station a user added on this server travels as name and position, no key.

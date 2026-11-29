@@ -80,6 +80,10 @@ export async function serveOfferPreview(
   origin: string,
   body: OfferPreview
 ): Promise<OfferPreviewReply> {
+  // An asker from before rc.53 reads strict shapes and would refuse the page over `notes` or a
+  // place visit.
+  const notes = await peerSupports(origin, "entry-notes").catch(() => false);
+  const visits = await peerSupports(origin, "place-visits").catch(() => false);
   return prisma.$transaction(async (tx) => {
     const group = await tx.tripShareGroup.findFirst({
       where: { federatedRef: body.groupRef, homeOrigin: null },
@@ -101,7 +105,9 @@ export async function serveOfferPreview(
     });
     if (!trip) return NOT_OFFERED;
     // Read only: the offer keyed the entries already (`buildOfferBody`).
-    const entries = await wireEntriesOf(tx, member.remote.userId, trip.id, { assign: false });
+    const read = await wireEntriesOf(tx, member.remote.userId, trip.id, { assign: false });
+    const readable = visits ? read : read.filter((e) => e.entity !== "placeVisit");
+    const entries = notes ? readable : readable.map(withoutNotes);
     const where = { origin, groupId: group.id, entries: entries.length };
     if (entries.length > MAX_ENTRIES_PER_TRIP)
       return tooLarge({ ...where, limit: "entries", max: MAX_ENTRIES_PER_TRIP });
@@ -115,6 +121,12 @@ export async function serveOfferPreview(
     if ("refused" in reply) return tooLarge({ ...where, ...reply.refused });
     return reply;
   });
+}
+
+function withoutNotes(entry: WireEntry): WireEntry {
+  if (!("notes" in entry.facts)) return entry;
+  const { notes: _notes, ...facts } = entry.facts;
+  return { ...entry, facts };
 }
 
 const entryId = (e: { entity: string; shareKey: string }): string => `${e.entity}:${e.shareKey}`;

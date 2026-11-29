@@ -75,15 +75,8 @@ async function user(s: Server, firstName: string): Promise<string> {
   return id;
 }
 
-const PRIVATE = [
-  "12A",
-  "secret-note",
-  "ROOM-404",
-  "CABIN-8123",
-  "SEAT-33",
-  "EXCURSION-NOTE",
-  "PNR-XYZ",
-];
+// An entry's note is a shared fact since 2026-11-29 (owner); it is not in this list.
+const PRIVATE = ["12A", "ROOM-404", "CABIN-8123", "SEAT-33", "EXCURSION-NOTE", "PNR-XYZ"];
 
 async function annasTrip(anna: string, cat: Awaited<ReturnType<typeof catalogue>>) {
   const trip = await a.prisma.trip.create({
@@ -302,7 +295,7 @@ describe("a trip offered across two servers", () => {
     expect(flight.status).toBe("scheduled");
     expect(flight).toMatchObject({
       seatNumber: null,
-      notes: null,
+      notes: "secret-note",
       bookingReference: null,
       price: null,
     });
@@ -311,7 +304,7 @@ describe("a trip offered across two servers", () => {
     expect(stay.checkInDate?.toISOString().slice(0, 10)).toBe("2030-06-01");
     expect(stay.checkInAt?.toISOString()).toBe("2030-06-01T14:00:00.000Z");
     expect(stay.stayZone).toBe("Europe/Lisbon");
-    expect(stay).toMatchObject({ roomNumber: null, totalPrice: null, notes: null });
+    expect(stay).toMatchObject({ roomNumber: null, totalPrice: null, notes: "secret-note" });
     expect(stay.lodging).toMatchObject({
       userId: ben,
       name: "Hotel Teste",
@@ -322,7 +315,7 @@ describe("a trip offered across two servers", () => {
     expect(rail.depStationId).toBe(catB.station.id);
     expect(rail.arrStationId).toBeNull();
     expect(rail.arrStationName).toBe("Porto Campanhã");
-    expect(rail).toMatchObject({ seat: null, notes: null });
+    expect(rail).toMatchObject({ seat: null, notes: "secret-note" });
 
     const [cruise] = copy.cruises;
     const userPort = await b.prisma.port.findFirstOrThrow({
@@ -335,7 +328,7 @@ describe("a trip offered across two servers", () => {
       departurePortId: catB.p1.id,
       arrivalPortId: null,
     });
-    expect(cruise).toMatchObject({ cabinNumber: null, notes: null });
+    expect(cruise).toMatchObject({ cabinNumber: null, notes: "secret-note" });
     expect(cruise.startDay?.toISOString().slice(0, 10)).toBe("2030-06-05");
     expect(
       cruise.stops.map((s) => [s.dayNumber, s.portId, s.isAtSea, s.unresolvedPortName])

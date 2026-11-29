@@ -67,6 +67,11 @@ describe("key operations over every registered type", () => {
     await prisma.tripRoute.create({
       data: { userId: anna.id, tripId, name: "Tagestour", mode: "foot", kind: "tour" },
     });
+    // A place visit (shareable since 2026-11-29).
+    const place = await prisma.place.create({
+      data: { userId: anna.id, name: "Belém", category: "sight", lat: 38.69, lon: -9.21 },
+    });
+    await prisma.placeVisit.create({ data: { userId: anna.id, placeId: place.id, tripId } });
     return Promise.all([
       prisma.tripStop.create({
         data: { tripId, routeId: route.id, orderIdx: 10, title: "Station" },
@@ -138,6 +143,12 @@ describe("key operations over every registered type", () => {
         data: { userId: anna.id, tripId: full.trip.id, name: kind, mode: "car", kind },
       });
     }
+    const place = await prisma.place.create({
+      data: { userId: anna.id, name: "Belém", category: "sight", lat: 38.69, lon: -9.21 },
+    });
+    await prisma.placeVisit.create({
+      data: { userId: anna.id, placeId: place.id, tripId: full.trip.id },
+    });
     const group = await prisma.tripShareGroup.create({ data: { createdById: anna.id } });
     await prisma.trip.update({ where: { id: full.trip.id }, data: { shareGroupId: group.id } });
     for (const entity of SHARE_ENTITIES) {

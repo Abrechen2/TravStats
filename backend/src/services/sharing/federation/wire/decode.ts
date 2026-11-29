@@ -45,6 +45,7 @@ const PASSTHROUGH: Readonly<Record<ShareEntity, readonly string[]>> = {
   bus: RAIL_PASSTHROUGH,
   ferry: RAIL_PASSTHROUGH,
   rental: RENTAL_PASSTHROUGH,
+  placeVisit: [],
   roadtrip: [],
   tour: [],
   stop: [],
@@ -260,6 +261,7 @@ const DECODERS: Readonly<
     pickupAirport: ["pickupAirportId", (v, r) => r.airport(v as AirportRef | null)],
     returnAirport: ["returnAirportId", (v, r) => r.airport(v as AirportRef | null)],
   },
+  placeVisit: {},
   roadtrip: {
     stations: [
       "stations",

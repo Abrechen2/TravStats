@@ -18,7 +18,8 @@ import { DOMAIN_SHARING, ROUTE_KINDS, SHARE_ENTITIES, SHARE_TYPES } from "../sha
 const UNWIRED_SHARE_KEY_TABLES: readonly string[] = [];
 
 /** Shareable types the `.travstats` file does not carry yet. Only shrinks. */
-const NOT_IN_TRAVSTATS_FILE: readonly string[] = ["tour"];
+// A place visit is not in the file format either (sharing of visits, 2026-11-29).
+const NOT_IN_TRAVSTATS_FILE: readonly string[] = ["placeVisit", "tour"];
 
 const sharingJson = (lang: "de" | "en") =>
   JSON.parse(

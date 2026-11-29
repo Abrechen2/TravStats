@@ -304,6 +304,7 @@
     "rental": "den Mietwagen",
     "roadtrip": "den Roadtrip",
     "tour": "die Tour",
+    "placeVisit": "den Ortsbesuch",
     "stop": "den Stopp"
   },
   "values": {
@@ -486,7 +487,15 @@
       "website": "Haus: Website",
       "wikidataId": "Haus: Wikidata",
       "amenities": "Haus: Ausstattung"
-    }
+    },
+    "notes": "Notiz",
+    "place": "Ort",
+    "visitedAt": "Besuchszeit",
+    "visitedAtUtc": "Besuchszeit",
+    "visitedZone": "Zeitzone des Besuchs",
+    "visitedPrecision": "Genauigkeit des Besuchs",
+    "purpose": "Zweck",
+    "purposeKey": "Zweck (Detail)"
   },
   "links": {
     "button": "Als Link teilen",
@@ -846,6 +855,8 @@
         "ferryJourneys_other": "{{count}} Fährfahrten",
         "rentals_one": "{{count}} Mietwagen",
         "rentals_other": "{{count}} Mietwagen",
+        "placeVisits_one": "{{count}} Ortsbesuch",
+        "placeVisits_other": "{{count}} Ortsbesuche",
         "roadtrips_one": "{{count}} Roadtrip",
         "roadtrips_other": "{{count}} Roadtrips",
         "tours_one": "{{count}} Tour",
@@ -1052,6 +1063,14 @@
       "share": {
         "label": "Reisen teilen"
       },
+      "places": {
+        "label": "Orte teilen"
+      },
+      "documents": {
+        "label": "Dokumente teilen"
+      },
+      "typesNote": "Ortsbesuche verknüpfter Reisen reisen mit. Aus hält sie in beide Richtungen zurück.",
+      "typesError": "Die Einstellung konnte nicht gespeichert werden.",
       "totals": {
         "label": "Sieht meine Summen"
       },

@@ -21,6 +21,7 @@
  *   held copies nothing (a repeat).
  * - **entry-removed**: a notice only; the copy stays, as locally.
  */
+import { typeAllowed } from "../typePrefs";
 import type { DbTransaction } from "../../../db";
 import logger from "../../../utils/logger";
 import { ADAPTERS, type ShareEntity, type SharedRow } from "../adapters";
@@ -407,6 +408,8 @@ export async function applyEntryCreate(
     : undefined;
   const held = await heldKeys(tx, entity, s.recipient.userId, s.recipient.id, [key]);
   if (held.has(key)) return answered;
+  // A type the recipient switched off for this person ("Orte teilen", 2026-11-29): withheld.
+  if (!(await typeAllowed(tx, entity, s.author, s.recipient.userId))) return answered;
   if (options.resend) {
     // A twin held under another key is proposed, not copied.
     const twin = await proposeTwin(tx, entity, row, s.recipient, s.groupId, s.author);

@@ -106,6 +106,11 @@ export async function undoNewGroup(
   await tx.tripShareGroup.delete({ where: { id: group.id } });
 }
 
+function withoutPlaceVisits(counts: CopyCounts): CopyCounts {
+  const { placeVisits: _visits, ...rest } = counts;
+  return rest as CopyCounts;
+}
+
 type OfferBody = Pick<TripOffer, "trip" | "roster" | "counts" | "self" | "you">;
 
 /**
@@ -121,7 +126,9 @@ export async function buildOfferBody(
   userId: string,
   trip: Parameters<typeof tripFacts>[0] & { id: string },
   group: { id: string; federatedRef: string },
-  member: { rosterRef: string }
+  member: { rosterRef: string },
+  /** Whether the peer reads a count of place visits (`place-visits`, rc.53). */
+  placeVisits = false
 ): Promise<OfferBody> {
   await assignShareKeys(tx, userId, trip.id);
   const counts: CopyCounts = emptyCounts();
@@ -143,6 +150,7 @@ export async function buildOfferBody(
     roster: await homeRoster(tx, group, localOrigin),
     self: userRef(group.federatedRef, userId),
     you: member.rosterRef,
-    counts,
+    // A server from before rc.53 reads a strict count shape: the key goes only to one that names it.
+    counts: placeVisits ? counts : withoutPlaceVisits(counts),
   };
 }

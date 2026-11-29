@@ -15,6 +15,8 @@ export const TOUR_FACT_FIELDS = [
   "activity",
   "tourDate",
   "tourStartMinute",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof TripRoute)[];
 export type TourFactField = (typeof TOUR_FACT_FIELDS)[number];
 

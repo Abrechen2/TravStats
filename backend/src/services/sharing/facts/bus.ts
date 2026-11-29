@@ -40,6 +40,8 @@ export const BUS_FACT_FIELDS = [
   "actualArrivalTime",
   "status",
   "delayMinutes",
+  // The entry's note is a shared fact since 2026-11-29 (owner): whoever travelled together sees it.
+  "notes",
 ] as const satisfies readonly (keyof BusJourney)[];
 
 export type BusFactField = (typeof BUS_FACT_FIELDS)[number];

@@ -13,6 +13,7 @@
  * receiving server copies into that person's trip only. Two people on one server share the
  * server's stream numbering, so they still arrive in order.
  */
+import { typeAllowedToRemote } from "../typePrefs";
 import type { DbTransaction } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
@@ -56,11 +57,18 @@ const ROOM = BODY_BUDGET["fact-update"] - 8_192;
 /** Lines on the map: the one kind of fact that can outgrow a message on its own. */
 const GEOMETRY_FACTS = new Set(["actualRoute", "geometry", "tracks"]);
 
-async function targets(c: DbTransaction, spread: Spread): Promise<RemoteMemberRef[]> {
+async function targets(
+  c: DbTransaction,
+  spread: Spread,
+  entity?: ShareEntity
+): Promise<RemoteMemberRef[]> {
   const seen = new Map<string, RemoteMemberRef>();
   for (const userId of new Set(spread.via)) {
     for (const member of await receivingRemotes(c, spread.groupId, userId, { queueable: true })) {
-      if (member.origin !== spread.fromOrigin) seen.set(member.id, member);
+      if (member.origin === spread.fromOrigin) continue;
+      // A type switched off for this pairing ("Orte teilen", 2026-11-29) does not leave here.
+      if (entity && !(await typeAllowedToRemote(c, entity, userId, member.remoteId))) continue;
+      seen.set(member.id, member);
     }
   }
   return [...seen.values()];
@@ -99,9 +107,10 @@ async function queue(
   spread: Spread,
   kind: Exclude<OutboxKind, "entries">,
   label: string | null,
-  make: () => Promise<Record<string, unknown> | null>
+  make: () => Promise<Record<string, unknown> | null>,
+  entity?: ShareEntity
 ): Promise<number> {
-  const to = await targets(c, spread);
+  const to = await targets(c, spread, entity);
   if (to.length === 0) return 0;
   const body = await make();
   if (!body) return 0;
@@ -148,30 +157,37 @@ export async function queueFactUpdate(
 ): Promise<void> {
   const shareKey = row.shareKey;
   if (!shareKey || keys.length === 0) return;
-  await queue(c, spread, "fact-update", row.label, async () => {
-    const [b, a] = await wireFactsOf(c, entity, [before, row.facts]);
-    let changes = [...new Set(keys.map((k) => wireKeyOf(entity, k)))]
-      .filter((field) => !sameFact(b[field], a[field]))
-      .map((field) => ({ field, before: b[field], after: a[field] }));
-    // A line too long for one message travels without it — a stated loss (spec §4), logged.
-    if (tooLarge(changes)) {
-      const kept = changes.filter((ch) => !GEOMETRY_FACTS.has(ch.field));
-      logger.warn(
-        { operation: "trip_share_update_geometry_dropped", entity, groupId: spread.groupId },
-        "A change carries lines too long for one message; they are not sent"
-      );
-      changes = kept;
-    }
-    if (changes.length === 0) return null;
-    // Still too large: queued all the same, so the delivery parks it as `too-large` and the trip
-    // page names the entry — a change dropped here would vanish without a word.
-    if (tooLarge(changes))
-      logger.warn(
-        { operation: "trip_share_update_too_large", entity, groupId: spread.groupId },
-        "A change is too large for any message; it will be parked, not sent"
-      );
-    return { entity, shareKey, changes };
-  });
+  await queue(
+    c,
+    spread,
+    "fact-update",
+    row.label,
+    async () => {
+      const [b, a] = await wireFactsOf(c, entity, [before, row.facts]);
+      let changes = [...new Set(keys.map((k) => wireKeyOf(entity, k)))]
+        .filter((field) => !sameFact(b[field], a[field]))
+        .map((field) => ({ field, before: b[field], after: a[field] }));
+      // A line too long for one message travels without it — a stated loss (spec §4), logged.
+      if (tooLarge(changes)) {
+        const kept = changes.filter((ch) => !GEOMETRY_FACTS.has(ch.field));
+        logger.warn(
+          { operation: "trip_share_update_geometry_dropped", entity, groupId: spread.groupId },
+          "A change carries lines too long for one message; they are not sent"
+        );
+        changes = kept;
+      }
+      if (changes.length === 0) return null;
+      // Still too large: queued all the same, so the delivery parks it as `too-large` and the trip
+      // page names the entry — a change dropped here would vanish without a word.
+      if (tooLarge(changes))
+        logger.warn(
+          { operation: "trip_share_update_too_large", entity, groupId: spread.groupId },
+          "A change is too large for any message; it will be parked, not sent"
+        );
+      return { entity, shareKey, changes };
+    },
+    entity
+  );
 }
 
 /** A new keyed entry in the shared trip: sent as one wire entry, as the first copy sent it. */
@@ -182,16 +198,23 @@ export async function queueEntryCreate(
   row: SharedRow
 ): Promise<void> {
   if (!row.shareKey || row.excluded) return;
-  await queue(c, spread, "entry-create", row.label, async () => {
-    const [entry] = await toWireEntries(c, entity, [row]);
-    if (!entry) return null;
-    if (tooLarge(entry))
-      logger.warn(
-        { operation: "trip_share_entry_too_large", entity, groupId: spread.groupId },
-        "An entry is too large for any message; it will be parked, not sent"
-      );
-    return { entry };
-  });
+  await queue(
+    c,
+    spread,
+    "entry-create",
+    row.label,
+    async () => {
+      const [entry] = await toWireEntries(c, entity, [row]);
+      if (!entry) return null;
+      if (tooLarge(entry))
+        logger.warn(
+          { operation: "trip_share_entry_too_large", entity, groupId: spread.groupId },
+          "An entry is too large for any message; it will be parked, not sent"
+        );
+      return { entry };
+    },
+    entity
+  );
 }
 
 /** An entry was deleted or moved out: the others are told; their copies stay (decision 3). */
@@ -204,5 +227,12 @@ export async function queueEntryRemoved(
 ): Promise<void> {
   const shareKey = row.shareKey;
   if (!shareKey) return;
-  await queue(c, spread, "entry-removed", row.label, async () => ({ entity, shareKey, reason }));
+  await queue(
+    c,
+    spread,
+    "entry-removed",
+    row.label,
+    async () => ({ entity, shareKey, reason }),
+    entity
+  );
 }

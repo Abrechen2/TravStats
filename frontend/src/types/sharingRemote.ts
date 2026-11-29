@@ -198,6 +198,8 @@ export type OfferCounts = Record<
   roadtrips?: number;
   /** Absent in an offer from a server that predates shared tours (tours-own-domain T1b). */
   tours?: number;
+  /** Absent in an offer from a server that predates shared place visits (rc.53). */
+  placeVisits?: number;
 };
 
 export interface ReceivedOffer {

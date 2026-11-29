@@ -64,6 +64,8 @@ export function delegateOf(c: DbTransaction, delegate: ShareDelegate): KeyedDele
       return c.ferryJourney as unknown as KeyedDelegate;
     case "rentalBooking":
       return c.rentalBooking as unknown as KeyedDelegate;
+    case "placeVisit":
+      return c.placeVisit as unknown as KeyedDelegate;
     case "tripRoute":
       return c.tripRoute as unknown as KeyedDelegate;
     case "tripStop":

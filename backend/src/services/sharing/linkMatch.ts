@@ -177,6 +177,14 @@ function sameStop(a: FactRecord, b: FactRecord): boolean {
   );
 }
 
+/** A place visit: the same place by name, on the same day. */
+function samePlaceVisit(a: FactRecord, b: FactRecord): boolean {
+  const pa = (a.place ?? {}) as FactRecord;
+  const pb = (b.place ?? {}) as FactRecord;
+  const day = (f: FactRecord) => dateDay(f.visitedAtUtc ?? f.visitedAt);
+  return sameNonEmpty(norm(pa.name), norm(pb.name)) && day(a) === day(b);
+}
+
 const SAME: Record<ShareEntity, (a: FactRecord, b: FactRecord) => boolean> = {
   flight: (a, b) =>
     sameFlight(a as unknown as FlightIdentity, b as unknown as FlightIdentity) ||
@@ -190,6 +198,7 @@ const SAME: Record<ShareEntity, (a: FactRecord, b: FactRecord) => boolean> = {
   roadtrip: (a, b) => sameNonEmpty(norm(a.name), norm(b.name)),
   tour: (a, b) =>
     sameNonEmpty(norm(a.name), norm(b.name)) && dateDay(a.tourDate) === dateDay(b.tourDate),
+  placeVisit: samePlaceVisit,
   stop: sameStop,
 };
 
@@ -208,6 +217,7 @@ const TIME_FACT: Record<ShareEntity, string> = {
   rental: "pickupTime",
   roadtrip: "startDate",
   tour: "tourDate",
+  placeVisit: "visitedAtUtc",
   stop: "startUtc",
 };
 

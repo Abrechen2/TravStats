@@ -9,6 +9,7 @@ import { prisma } from "../../db";
 import { recheckAchievements } from "../../utils/achievements";
 import { runUnfiltered } from "../provenance/recordedOnly";
 import { BRAND_RULE, matchesOf, undoAutoAccepted } from "./brandRules";
+import { SHARE_TX_TIMEOUT_MS, propagateDelete, shareSnapshot } from "../sharing/propagate";
 
 /** A write and its bookkeeping land within this of each other; a later update is an edit. */
 const EDIT_GRACE_MS = 5_000;
@@ -65,18 +66,23 @@ async function undoOne(userId: string, visitId: string): Promise<AutoUndoOutcome
     visit.rating !== null ||
     Object.values(visit._count).some((n) => n > 0);
   if (added) return { visitId, outcome: "kept", reason: "ownerAdded" };
-  await prisma.$transaction(async (tx) => {
-    await tx.placeVisit.delete({ where: { id: visit.id } });
-    // The last visit gone, the place is no longer "visited" (every visit counts, a hidden one too).
-    const left = await runUnfiltered(
-      async () => await tx.placeVisit.count({ where: { placeId: visit.placeId } })
-    );
-    if (left === 0)
-      await tx.place.updateMany({
-        where: { id: visit.placeId, userId, visited: true },
-        data: { visited: false },
-      });
-  });
+  await prisma.$transaction(
+    async (tx) => {
+      const gone = await shareSnapshot(tx, "placeVisit", visit.id);
+      await tx.placeVisit.delete({ where: { id: visit.id } });
+      await propagateDelete(tx, userId, gone);
+      // The last visit gone, the place is no longer "visited" (every visit counts, a hidden one too).
+      const left = await runUnfiltered(
+        async () => await tx.placeVisit.count({ where: { placeId: visit.placeId } })
+      );
+      if (left === 0)
+        await tx.place.updateMany({
+          where: { id: visit.placeId, userId, visited: true },
+          data: { visited: false },
+        });
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
   return { visitId, outcome: "removed" };
 }
 

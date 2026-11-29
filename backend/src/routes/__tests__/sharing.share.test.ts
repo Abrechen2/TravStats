@@ -75,6 +75,7 @@ describe("sharing — share a trip", () => {
       busJourneys: 0,
       ferryJourneys: 0,
       rentals: 1,
+      placeVisits: 0,
       roadtrips: 0,
       tours: 0,
       stops: 2,
@@ -107,7 +108,7 @@ describe("sharing — share a trip", () => {
     expect(flight.seatClass).toBeNull();
     expect(flight.bookingReference).toBeNull();
     expect(flight.price).toBeNull();
-    expect(flight.notes).toBeNull();
+    expect(flight.notes).toBe("PRIVATE flight note"); // shared since 2026-11-29
     expect(flight.tags).toEqual([]);
 
     const [stay] = copy.lodgingStays;
@@ -122,7 +123,7 @@ describe("sharing — share a trip", () => {
     expect(stay.totalPrice).toBeNull();
     expect(stay.ratingOverall).toBeNull();
     expect(stay.bookingReference).toBeNull();
-    expect(stay.notes).toBeNull();
+    expect(stay.notes).toBe("PRIVATE stay note");
 
     const [cruise] = copy.cruises;
     expect(cruise.userId).toBe(ben.id);
@@ -149,12 +150,12 @@ describe("sharing — share a trip", () => {
     expect(rental.licensePlate).toBe("AA-00-BB");
     expect(rental.confirmationNumber).toBeNull();
     expect(rental.price).toBeNull();
-    expect(rental.notes).toBeNull();
+    expect(rental.notes).toBe("PRIVATE rental note");
 
     // A stop wrapping the flight wraps the recipient's COPY of it.
     expect(copy.stops.map((s) => s.title)).toEqual(["FRA → LIS", "Belém"]);
     expect(copy.stops[0].sourceId).toBe(flight.id);
-    expect(copy.stops[0].notes).toBeNull();
+    expect(copy.stops[0].notes).toBe("PRIVATE stop note");
 
     // The sharer's own rows are untouched apart from their keys.
     const own = await prisma.flight.findUniqueOrThrow({ where: { id: full.flight.id } });

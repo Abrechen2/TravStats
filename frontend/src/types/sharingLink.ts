@@ -20,6 +20,7 @@ export type LinkEntity =
   | "ferry"
   | "rental"
   | "roadtrip"
+  | "placeVisit"
   | "tour"
   | "stop";
 

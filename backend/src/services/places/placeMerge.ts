@@ -97,6 +97,7 @@ export async function mergePlaces(
 
     await carryRefsIntoMerge(tx, userId, target.id, source.id, refsToAlias);
 
+    // share-exempt: a merge is this account's own catalogue; the other members' visits keep the place they matched
     const visits = await tx.placeVisit.updateMany({
       where: { placeId: source.id, userId },
       data: { placeId: target.id },

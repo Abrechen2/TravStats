@@ -32,7 +32,7 @@ describe("the wire — a tour", () => {
         mode: "foot",
         activity: "hike",
         shareKey: randomUUID(),
-        notes: "NOTE-PRIVATE",
+        notes: "A shared note",
         tags: ["TAG-PRIVATE"],
       },
     });

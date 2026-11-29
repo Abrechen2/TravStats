@@ -3,6 +3,7 @@ import { cruiseAdapter } from "./cruise";
 import { ferryAdapter } from "./ferry";
 import { flightAdapter, railAdapter, rentalAdapter } from "./flat";
 import { lodgingStayAdapter } from "./lodgingStay";
+import { placeVisitAdapter } from "./placeVisit";
 import { roadtripAdapter } from "./roadtrip";
 import { tourAdapter } from "./tour";
 import { stopAdapter } from "./stop";
@@ -18,6 +19,7 @@ export const ADAPTERS: Readonly<Record<ShareEntity, EntityAdapter>> = {
   bus: busAdapter,
   ferry: ferryAdapter,
   rental: rentalAdapter,
+  placeVisit: placeVisitAdapter,
   roadtrip: roadtripAdapter,
   tour: tourAdapter,
   stop: stopAdapter,

@@ -21,6 +21,8 @@ import type {
   FlightFactField,
   LodgingFactField,
   LodgingStayFactField,
+  PlaceFactField,
+  PlaceVisitFactField,
   RailFactField,
   RentalFactField,
   RoadtripFactField,
@@ -44,6 +46,7 @@ export const CATALOGUE_REFS = {
   bus: {},
   ferry: {},
   rental: { pickupAirportId: "pickupAirport", returnAirportId: "returnAirport" },
+  placeVisit: {},
   roadtrip: {},
   tour: {},
   stop: {},
@@ -65,13 +68,22 @@ export const airportRef = z.strictObject({
   lat,
   lon,
 });
+/**
+ * Types a stop's reference never names on the wire: a stop, a roadtrip and a tour wrap nothing,
+ * and a place visit is newer than the wire's reference enum — a server from before rc.53 would
+ * refuse the whole stop over it. A stop that wraps a visit arrives unwrapped.
+ */
+export const WIRE_REF_EXCLUDED: ReadonlySet<ShareEntity> = new Set([
+  "stop",
+  "roadtrip",
+  "tour",
+  "placeVisit",
+]);
 /** The entry a timeline stop wraps, by its share key; resolved like locally (stops come last). */
 export const entryRef = z.strictObject({
   entity: z.enum(
-    SHARE_ENTITIES.filter((e) => e !== "stop" && e !== "roadtrip" && e !== "tour") as [
-      ShareEntity,
-      ...ShareEntity[],
-    ]
+    // A place visit is never a stop's wrapped entry on the wire (`WIRE_REF_EXCLUDED`).
+    SHARE_ENTITIES.filter((e) => !WIRE_REF_EXCLUDED.has(e)) as [ShareEntity, ...ShareEntity[]]
   ),
   shareKey: z.string().uuid(),
 });
@@ -137,6 +149,7 @@ export const FLIGHT_SHAPE = {
   patternLat: C.optLatitude,
   patternLon: C.optLongitude,
   specialData: C.json,
+  notes: C.note,
 } as const satisfies Shape<FlightFactField>;
 
 export const HOUSE_SHAPE = {
@@ -171,6 +184,7 @@ export const STAY_SHAPE = {
   status: C.status,
   board: C.optText(80),
   lodging: C.object(HOUSE_SHAPE),
+  notes: C.note,
 } as const satisfies Shape<LodgingStayFactField | "lodging">;
 
 export const CRUISE_STOP_SHAPE = {
@@ -246,6 +260,7 @@ export const CRUISE_SHAPE = {
   stops: C.list(C.object(CRUISE_STOP_SHAPE), 400),
   legs: C.list(C.object(CRUISE_LEG_SHAPE), 400),
   legRoutes,
+  notes: C.note,
 } as const satisfies Shape<
   Replace<CruiseFactField, (typeof CATALOGUE_REFS)["cruise"]> | "stops" | "legs" | "legRoutes"
 >;
@@ -285,6 +300,7 @@ export const RAIL_SHAPE = {
   status: C.status,
   delayMinutes: C.optInt,
   transitMode: C.railTransitMode,
+  notes: C.note,
 } as const satisfies Shape<Replace<RailFactField, (typeof CATALOGUE_REFS)["rail"]>>;
 
 /** Bus and ferry share their terminal columns; each adds its own service fields. */
@@ -320,6 +336,7 @@ export const BUS_SHAPE = {
   lineName: C.optText(200),
   rideKind: C.optText(40),
   ...TERMINALS,
+  notes: C.note,
 } as const satisfies Shape<BusFactField>;
 
 export const FERRY_SHAPE = {
@@ -327,6 +344,7 @@ export const FERRY_SHAPE = {
   vesselName: C.optText(200),
   ...TERMINALS,
   manualScope: C.ferryManualScope,
+  notes: C.note,
 } as const satisfies Shape<FerryFactField>;
 
 const airport = C.readOnly(airportRef.nullable());
@@ -369,6 +387,7 @@ export const RENTAL_SHAPE = {
   mileageCapKm: C.optInt,
   fuelPolicy: C.optText(80),
   status: C.status,
+  notes: C.note,
 } as const satisfies Shape<Replace<RentalFactField, (typeof CATALOGUE_REFS)["rental"]>>;
 
 const optEntry = C.readOnly(entryRef.nullable());
@@ -388,6 +407,7 @@ export const STOP_SHAPE = {
   precision: C.optText(40),
   sourceRef: optEntry,
   lodgingStayRef: optEntry,
+  notes: C.note,
 } as const satisfies Shape<StopFactField | "sourceRef" | "lodgingStayRef">;
 
 const uuid = C.readOnly(z.string().uuid());
@@ -433,6 +453,7 @@ export const ROADTRIP_SHAPE = {
   vehicleName: C.optText(200),
   stations: C.list(C.object(ROADTRIP_STATION_SHAPE), 400),
   routeLegs: C.list(C.object(ROADTRIP_LEG_SHAPE), 800),
+  notes: C.note,
 } as const satisfies Shape<RoadtripFactField | "stations" | "routeLegs">;
 
 /** The most recorded tracks one tour carries on the wire (the receiver refuses more). */
@@ -467,6 +488,7 @@ export const TOUR_SHAPE = {
   stations: C.list(C.object(ROADTRIP_STATION_SHAPE), 400),
   routeLegs: C.list(C.object(ROADTRIP_LEG_SHAPE), 800),
   tracks: C.list(C.object(TOUR_TRACK_SHAPE), TOUR_MAX_TRACKS),
+  notes: C.note,
 } as const satisfies Shape<TourFactField | "stations" | "routeLegs" | "tracks">;
 
 /** The trip's own facts, as an offer carries them (`TRIP_FACT_FIELDS`). */
@@ -487,6 +509,30 @@ export const TRIP_SHAPE = {
   countries: C.strings,
 } as const satisfies Shape<TripFactField>;
 
+const PLACE_SHAPE = {
+  name: C.name(300),
+  localName: C.optText(300),
+  category: C.text(60),
+  lat: C.latitude,
+  lon: C.longitude,
+  address: C.optText(300),
+  city: C.optText(200),
+  country: C.optText(200),
+  isoCountryCode: C.optText(8),
+  externalRef: C.optText(200),
+} as const satisfies Shape<PlaceFactField>;
+
+export const PLACE_VISIT_SHAPE = {
+  visitedAt: C.optInstant,
+  visitedAtUtc: C.optInstant,
+  visitedZone: C.timeZone,
+  visitedPrecision: C.optText(40),
+  purpose: C.optText(40),
+  purposeKey: C.optText(120),
+  notes: C.note,
+  place: C.object(PLACE_SHAPE),
+} as const satisfies Shape<PlaceVisitFactField | "place">;
+
 export const ENTRY_SHAPES: Readonly<Record<ShareEntity, Readonly<Record<string, Codec>>>> = {
   flight: FLIGHT_SHAPE,
   lodgingStay: STAY_SHAPE,
@@ -495,6 +541,7 @@ export const ENTRY_SHAPES: Readonly<Record<ShareEntity, Readonly<Record<string, 
   bus: BUS_SHAPE,
   ferry: FERRY_SHAPE,
   rental: RENTAL_SHAPE,
+  placeVisit: PLACE_VISIT_SHAPE,
   roadtrip: ROADTRIP_SHAPE,
   tour: TOUR_SHAPE,
   stop: STOP_SHAPE,

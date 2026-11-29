@@ -102,7 +102,8 @@ describe("trip sharing — roadtrips", () => {
     await share();
 
     const copy = await bensRoute();
-    expect(copy).toMatchObject({ name: "Rundreise", vehicle: "car", notes: null });
+    // The route's note is shared since 2026-11-29; a station's stays private.
+    expect(copy).toMatchObject({ name: "Rundreise", vehicle: "car", notes: "PRIVATE route note" });
     expect(copy?.startOdometerKm).toBeNull();
     expect(copy?.stops.map((s) => s.title)).toEqual(["Kiel", "Hamburg", "Malmö"]);
     expect(copy?.stops.every((s) => s.notes === null)).toBe(true);

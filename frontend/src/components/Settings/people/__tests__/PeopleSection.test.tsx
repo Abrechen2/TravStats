@@ -39,6 +39,8 @@ vi.mock("../../../../lib/api/sharing", () => ({
     listCompanions: vi.fn(),
     requestConsent: vi.fn(),
     answerConsent: vi.fn(),
+    typePrefs: vi.fn(),
+    setTypePrefs: vi.fn(),
   },
 }));
 vi.mock("../../../../lib/api/sharingConnections", () => ({
@@ -113,6 +115,7 @@ function setup(opts: {
   } as never);
   if (opts.consentsFail) share.listConsents.mockRejectedValue(new Error("down"));
   share.listCompanions.mockResolvedValue({ companions: [], linkableUsers: [] } as never);
+  share.typePrefs.mockResolvedValue({ places: true, documents: true });
   cmp.people.mockResolvedValue({
     people: opts.people ?? [],
     requests: opts.requests ?? [],
@@ -156,6 +159,32 @@ describe("PeopleSection", () => {
     const row = await switches("c:c1");
     await userEvent.click(row.getByRole("switch", { name: /switches\.share\.label/ }));
     await waitFor(() => expect(share.requestConsent).toHaveBeenCalledWith("jonas"));
+  });
+
+  it("switches 'Orte teilen' off for a person who shares trips, on by default", async () => {
+    share.setTypePrefs.mockResolvedValue({ places: false, documents: true });
+    setup({ companions: [companion({ linkedUser: jonasAccount })], outgoing: [consent({})] });
+    const row = await switches("c:c1");
+    const places = await row.findByRole("switch", { name: /switches\.places\.label/ });
+    await waitFor(() => expect((places as HTMLInputElement).checked).toBe(true));
+    await waitFor(() => expect((places as HTMLInputElement).disabled).toBe(false));
+    await userEvent.click(places);
+    await waitFor(() =>
+      expect(share.setTypePrefs).toHaveBeenCalledWith(
+        { kind: "local", id: "u1" },
+        { places: false }
+      )
+    );
+  });
+
+  it("says a failed 'Orte teilen' save beside the switch", async () => {
+    share.setTypePrefs.mockRejectedValue(new Error("down"));
+    setup({ companions: [companion({ linkedUser: jonasAccount })], outgoing: [consent({})] });
+    const row = await switches("c:c1");
+    const places = await row.findByRole("switch", { name: /switches\.places\.label/ });
+    await waitFor(() => expect((places as HTMLInputElement).disabled).toBe(false));
+    await userEvent.click(places);
+    expect(await row.findByText("sharing:friends.switches.typesError")).toBeTruthy();
   });
 
   it("withdraws the share consent after a question when it is switched off", async () => {

@@ -31,9 +31,11 @@ import {
   tripKeyRefs,
   type PeerAddress,
 } from "./federation/resyncKeys";
-import { heldKeys, keyedRowsOnTrip } from "./keyOps";
+import { assignKeysFor, heldKeys, keyedRowsOnTrip } from "./keyOps";
+import { recordEntryAuthor } from "./federation/entryAuthors";
 import { receivingRemotes, type MemberTrip } from "./members";
 import { mayReceive, recordedAuthor } from "./resyncAuthor";
+import { typeAllowed } from "./typePrefs";
 import { SHARE_TX_TIMEOUT_MS, noticeMeta, recordEntryNotice } from "./propagate";
 import { proposeTwin } from "./resyncTwins";
 import { rememberRequested } from "./federation/resendRequests";
@@ -113,7 +115,12 @@ async function copyMissingInto(
     );
     for (const source of sources) {
       const author = await recordedAuthor(tx, groupId, source.shareKey as string);
-      if (!author || !(await mayReceive(tx, groupId, author, to))) {
+      if (
+        !author ||
+        !(await mayReceive(tx, groupId, author, to)) ||
+        // A type switched off between the two ("Orte teilen", 2026-11-29): withheld too.
+        !(await typeAllowed(tx, entity, author, to.userId))
+      ) {
         tally.withheld += 1;
         continue;
       }
@@ -153,6 +160,21 @@ async function copyMissingInto(
   return tally;
 }
 
+/** Types that became shareable after trips were linked: place visits (2026-11-29). */
+const NEWLY_SHAREABLE: readonly ShareEntity[] = ["placeVisit"];
+
+/**
+ * Entries of a newly shareable type that a linked trip already held are unkeyed: no share ever
+ * saw them. A resync keys them on the side that holds them, as that person's own (they are on
+ * their own trip), and the copy step below brings them over — held for the receiver's
+ * confirmation in confirm mode, as any one-sided entry.
+ */
+async function keyNewlyShareable(tx: DbTransaction, groupId: string, trip: MemberTrip) {
+  for (const entity of NEWLY_SHAREABLE)
+    for (const key of await assignKeysFor(tx, entity, trip.userId, trip.id))
+      await recordEntryAuthor(tx, groupId, key, { kind: "user", id: trip.userId });
+}
+
 /**
  * This server's half: between the caller's trip and every other local trip of the group, both
  * ways. Who may receive what is decided per entry by its author (`copyMissingInto`), not by who
@@ -171,6 +193,7 @@ async function resyncLocal(tx: DbTransaction, userId: string, me: MemberTrip, gr
     select: { id: true, userId: true },
     orderBy: { createdAt: "asc" },
   });
+  for (const trip of [me, ...others]) await keyNewlyShareable(tx, groupId, trip);
   for (const other of others) {
     add(await copyMissingInto(tx, groupId, me, other, userId));
     add(await copyMissingInto(tx, groupId, other, me, userId));

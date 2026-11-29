@@ -101,6 +101,7 @@ async function linkMembers(
   await propagateWrites(tx, userId, "lodgingStay", ids("lodging"));
   await propagateWrites(tx, userId, "roadtrip", ids("roadtrip"));
   await propagateWrites(tx, userId, "tour", ids("tour"));
+  await propagateWrites(tx, userId, "placeVisit", ids("place"));
   return linked;
 }
 
@@ -244,6 +245,7 @@ async function acceptVisit(
   if (!place.visited && visitPromotesPlace(time)) {
     await tx.place.update({ where: { id: place.id }, data: { visited: true } });
   }
+  await propagateWrites(tx, userId, "placeVisit", [visit.id]);
   await recordAnswer(tx, userId, proposal, "accepted", { createdPlaceVisitId: visit.id });
   return { tripId, placeVisitId: visit.id, linked: 0 };
 }

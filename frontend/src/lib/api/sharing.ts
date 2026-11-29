@@ -25,7 +25,32 @@ interface Envelope<T> {
 
 const enc = encodeURIComponent;
 
+/** "Orte teilen" / "Dokumente teilen" for one sharing person (2026-11-29). */
+export interface ShareTypePrefs {
+  places: boolean;
+  documents: boolean;
+}
+export type ShareTypePerson = { kind: "local"; id: string } | { kind: "remote"; id: string };
+
 export const sharingApi = {
+  typePrefs: async (person: ShareTypePerson): Promise<ShareTypePrefs> => {
+    const { data } = await api.get<Envelope<ShareTypePrefs>>(
+      `/sharing/type-prefs/${person.kind}/${enc(person.id)}`
+    );
+    return data.data;
+  },
+
+  setTypePrefs: async (
+    person: ShareTypePerson,
+    patch: Partial<ShareTypePrefs>
+  ): Promise<ShareTypePrefs> => {
+    const { data } = await api.put<Envelope<ShareTypePrefs>>(
+      `/sharing/type-prefs/${person.kind}/${enc(person.id)}`,
+      patch
+    );
+    return data.data;
+  },
+
   listConsents: async (): Promise<ShareConsentList> => {
     const { data } = await api.get<Envelope<ShareConsentList>>("/sharing/consents");
     return data.data;

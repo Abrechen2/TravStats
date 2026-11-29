@@ -21,6 +21,7 @@ import { encodeShape } from "./codec";
 import {
   CATALOGUE_REFS,
   ENTRY_SHAPES,
+  WIRE_REF_EXCLUDED,
   type AirportRef,
   type EntryWireRef,
   TOUR_MAX_TRACKS,
@@ -126,9 +127,7 @@ const ENTITY_OF_DELEGATE = new Map<ShareDelegate, ShareEntity>(
 function entryRef(ref: unknown): EntryWireRef | null {
   const r = ref as EntryRef | null;
   const entity = r ? ENTITY_OF_DELEGATE.get(r.table) : undefined;
-  return r && entity && entity !== "stop" && entity !== "roadtrip" && entity !== "tour"
-    ? { entity, shareKey: r.key }
-    : null;
+  return r && entity && !WIRE_REF_EXCLUDED.has(entity) ? { entity, shareKey: r.key } : null;
 }
 
 /** The facts with every catalogue id replaced by its reference. */

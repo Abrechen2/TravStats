@@ -304,6 +304,7 @@
     "rental": "the rental car",
     "roadtrip": "the roadtrip",
     "tour": "the tour",
+    "placeVisit": "the place visit",
     "stop": "the stop"
   },
   "values": {
@@ -486,7 +487,15 @@
       "website": "House: Website",
       "wikidataId": "House: Wikidata",
       "amenities": "House: Amenities"
-    }
+    },
+    "notes": "Note",
+    "place": "Place",
+    "visitedAt": "Visit time",
+    "visitedAtUtc": "Visit time",
+    "visitedZone": "Visit time zone",
+    "visitedPrecision": "Visit precision",
+    "purpose": "Purpose",
+    "purposeKey": "Purpose (detail)"
   },
   "links": {
     "button": "Share as link",
@@ -846,6 +855,8 @@
         "ferryJourneys_other": "{{count}} ferry crossings",
         "rentals_one": "{{count}} rental",
         "rentals_other": "{{count}} rentals",
+        "placeVisits_one": "{{count}} place visit",
+        "placeVisits_other": "{{count}} place visits",
         "roadtrips_one": "{{count}} roadtrip",
         "roadtrips_other": "{{count}} roadtrips",
         "tours_one": "{{count}} tour",
@@ -1052,6 +1063,14 @@
       "share": {
         "label": "Share trips"
       },
+      "places": {
+        "label": "Share places"
+      },
+      "documents": {
+        "label": "Share documents"
+      },
+      "typesNote": "Place visits of linked trips travel along. Off holds them back both ways.",
+      "typesError": "The setting could not be saved.",
       "totals": {
         "label": "Sees my totals"
       },

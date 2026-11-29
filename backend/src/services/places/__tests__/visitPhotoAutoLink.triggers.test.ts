@@ -23,7 +23,11 @@ function sources(dir: string): string[] {
   });
 }
 
-const EXEMPT: Record<string, string> = {};
+const EXEMPT: Record<string, string> = {
+  "services/sharing/adapters/placeVisit.ts":
+    "a trip-sharing copy, made inside the sharer's transaction: it would query the receiver's " +
+    "photo sources from the sharer's request; photos stay with each account (2026-11-29)",
+};
 
 const creators = sources(SRC)
   .filter((p) => /placeVisit\.create(Many)?\(/.test(readFileSync(p, "utf8")))

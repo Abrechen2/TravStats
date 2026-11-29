@@ -117,6 +117,8 @@ export interface ShareCounts {
   busJourneys: number;
   ferryJourneys: number;
   rentals: number;
+  /** Absent from a server before rc.53 (shared place visits). */
+  placeVisits?: number;
   roadtrips: number;
   tours: number;
   stops: number;
@@ -146,6 +148,7 @@ export type ShareEntityType =
   | "ferry"
   | "rental"
   | "roadtrip"
+  | "placeVisit"
   | "tour"
   | "stop";
 

@@ -23,6 +23,7 @@ export const SHARE_ENTITIES = [
   "bus",
   "ferry",
   "rental",
+  "placeVisit",
   "roadtrip",
   "tour",
   "stop",
@@ -38,6 +39,7 @@ export type ShareDelegate =
   | "busJourney"
   | "ferryJourney"
   | "rentalBooking"
+  | "placeVisit"
   | "tripRoute"
   | "tripStop";
 
@@ -116,6 +118,14 @@ export const SHARE_TYPES = {
     countKey: "rentals",
     exchangeKind: "rental",
   },
+  placeVisit: {
+    domain: "poi",
+    delegate: "placeVisit",
+    table: "place_visits",
+    countKey: "placeVisits",
+    // The .travstats file carries no place visits.
+    exchangeKind: null,
+  },
   roadtrip: {
     domain: "roadtrip",
     delegate: "tripRoute",
@@ -157,7 +167,9 @@ export const DOMAIN_SHARING: Readonly<Record<DomainKey, ShareEntity | { notShare
   flight: "flight",
   cruise: "cruise",
   lodging: "lodgingStay",
-  poi: { notShared: "A place visit is the visitor's own; owner decision 2 keeps it private." },
+  // Owner, 2026-11-29: whoever shares the trip was there too. Reverses decision 2 of 2026-10-09;
+  // each account can still switch places off per sharing person (`typePrefs.ts`).
+  poi: "placeVisit",
   roadtrip: "roadtrip",
   rail: "rail",
   rental: "rental",

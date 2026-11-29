@@ -55,6 +55,8 @@ function span(entity: LinkRow["entity"], f: Facts): [number, number] | null {
       return pick("tourDate", "tourDate");
     case "stop":
       return pick("startUtc", "endUtc") ?? pick("startDate", "endDate");
+    case "placeVisit":
+      return pick("visitedAtUtc", "visitedAtUtc") ?? pick("visitedAt", "visitedAt");
     default:
       return null;
   }
@@ -77,6 +79,10 @@ function placeOf(entity: LinkRow["entity"], f: Facts): { lat: number; lon: numbe
     return at(house.lat, house.lon);
   }
   if (entity === "rental") return at(f.pickupLat, f.pickupLon);
+  if (entity === "placeVisit") {
+    const place = (f.place ?? {}) as Facts;
+    return at(place.lat, place.lon);
+  }
   return at(f.depLat, f.depLon) ?? at(f.lat, f.lon);
 }
 
@@ -110,6 +116,11 @@ function sameThing(entity: LinkRow["entity"], a: Facts, b: Facts): boolean {
     case "stop":
       if (text(a.title) !== "" && text(a.title) === text(b.title)) return true;
       break;
+    case "placeVisit": {
+      const name = (f: Facts) => text(((f.place ?? {}) as Facts).name);
+      if (name(a) !== "" && name(a) === name(b)) return true;
+      break;
+    }
     default:
       break;
   }

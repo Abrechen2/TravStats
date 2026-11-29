@@ -135,13 +135,16 @@ async function stillSendable(id: string): Promise<boolean> {
 
 /**
  * Facts a peer reads only when its ping names their feature: `legRoutes` (hand-drawn cruise lines,
- * 2026-11-24) and a ferry's `manualScope` (rc.46). A server from before them has strict shapes
+ * 2026-11-24), a ferry's `manualScope` (rc.46) and an entry's `notes` (rc.53). A server from before them has strict shapes
  * that would refuse the whole message over the key, so it gets the message without it — a ferry's
  * line then arrives as that crossing's own, as it did before.
  */
 const GATED_FACTS: ReadonlyArray<{ key: string; feature: TripShareFeature }> = [
   { key: "legRoutes", feature: "leg-routes" },
   { key: "manualScope", feature: "ferry-manual-scope" },
+  { key: "notes", feature: "entry-notes" },
+  // An offer's count of place visits (rc.53): a server from before them has a strict count shape.
+  { key: "placeVisits", feature: "place-visits" },
 ];
 
 /**
@@ -166,6 +169,32 @@ export function withoutFact(payload: unknown, key: string): unknown {
   const changes = stripped.changes;
   return Array.isArray(changes) && changes.length === 0 ? null : stripped;
 }
+
+/**
+ * Entry types a peer reads only when its ping names their feature: place visits (rc.53). A server
+ * from before them refuses an unknown `entity` in its strict shapes, so a message about one is
+ * dropped for it and a list loses those entries — the rest of the trip still arrives.
+ */
+const GATED_ENTITIES: ReadonlyArray<{ entity: string; feature: TripShareFeature }> = [
+  { entity: "placeVisit", feature: "place-visits" },
+];
+
+/** The payload without any entry of `entity`; null when the message is about one. */
+export function withoutEntity(payload: unknown, entity: string): unknown {
+  const isOf = (v: unknown) =>
+    !!v && typeof v === "object" && (v as { entity?: unknown }).entity === entity;
+  if (isOf(payload)) return null;
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.filter((v) => !isOf(v)).map(strip);
+    if (value && typeof value === "object")
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, strip(v)]));
+    return value;
+  };
+  return strip(payload);
+}
+
+const mentionsEntity = (payload: unknown, entity: string): boolean =>
+  JSON.stringify(payload ?? null).includes(`"entity":"${entity}"`);
 
 /** The payload without hand-drawn cruise lines, for a peer from before them. */
 export const withoutLegRoutes = (payload: unknown): unknown => withoutFact(payload, "legRoutes");
@@ -344,6 +373,17 @@ async function deliverStream(
         run.failed++;
         unreachable = true;
         break;
+      }
+    }
+    for (const gated of unreachable ? [] : GATED_ENTITIES) {
+      if (payload === null || !mentionsEntity(payload, gated.entity)) continue;
+      try {
+        if (!(await peerSupports(peerOrigin, gated.feature)))
+          payload = withoutEntity(payload, gated.entity);
+      } catch (error) {
+        await failed(row, kindOf(error), now);
+        run.failed++;
+        unreachable = true;
       }
     }
     if (unreachable) return;
