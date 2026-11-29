@@ -117,3 +117,10 @@ toast is held while a step runs; afterwards one `toast.undoable({label})` whose 
 
 - [ ] tsc, eslint, prettier, TravPlan suites, check:size; Codex review of the slice diff; push to
       forgejo; message the coordinator about the `batch` operation; report to the owner.
+
+## Open — waiting on the server
+
+- `batch` operation accepted by the coordinator (2026-11-29): `{type:"batch", operations}`, 1–10
+  ops, one mutation, undo restores the pre-batch state; branch `feat/travplan-batch-op`, min server
+  2.8.0-rc.54. When it lands, `makeRunStep` sends one batch and undoes through the server's `undo`;
+  `runSteps`' client-side inverse stays only as the fallback for older servers.
