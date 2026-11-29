@@ -54,6 +54,7 @@ export const daySourceSummarySchema = z
       .describe("A constant clock offset seen between two sources; reported, never applied"),
     truncated: z.boolean(),
     questionable: z.boolean(),
+    inaccurate: z.boolean(),
   })
   .describe("Which source the day is drawn and counted from, and why");
 

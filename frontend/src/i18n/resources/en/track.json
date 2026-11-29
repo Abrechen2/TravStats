@@ -938,6 +938,7 @@
     "segment": "{{source}} from {{from}}",
     "none": "no source",
     "notScored": "The sources of this day are still being rated; until then every point is drawn.",
+    "inaccurate": "imprecise (import only)",
     "choose": "Source",
     "auto": "Automatic (best source)",
     "option": "{{source}} – quality {{score}} %, {{count}} points",
