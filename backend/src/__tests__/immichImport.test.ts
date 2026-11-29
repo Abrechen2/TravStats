@@ -163,8 +163,8 @@ describe("startAlbumImport", () => {
 
     await startAlbumImport("u1", "link-1");
 
-    expect(fetchAssetStream).toHaveBeenCalledWith("p1", "original");
-    expect(fetchAssetStream).toHaveBeenCalledWith("p2", "original");
+    expect(fetchAssetStream).toHaveBeenCalledWith("p1", "original", undefined);
+    expect(fetchAssetStream).toHaveBeenCalledWith("p2", "original", undefined);
     expect(photoCreate).toHaveBeenCalledTimes(2);
     expect(photoCreate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -202,7 +202,7 @@ describe("startAlbumImport", () => {
     await startAlbumImport("u1", "link-1");
 
     expect(fetchAssetStream).toHaveBeenCalledTimes(1);
-    expect(fetchAssetStream).toHaveBeenCalledWith("p2", "original");
+    expect(fetchAssetStream).toHaveBeenCalledWith("p2", "original", undefined);
   });
 
   it("skips videos and disallowed mime types without failing the job", async () => {
@@ -216,7 +216,7 @@ describe("startAlbumImport", () => {
 
     expect(IMPORT_ALLOWED_MIME_TYPES).not.toContain("image/heic");
     expect(fetchAssetStream).toHaveBeenCalledTimes(1);
-    expect(fetchAssetStream).toHaveBeenCalledWith("p1", "original");
+    expect(fetchAssetStream).toHaveBeenCalledWith("p1", "original", undefined);
   });
 
   it("counts a per-asset failure, keeps the successes, and still completes", async () => {
@@ -334,7 +334,7 @@ describe("startAlbumImport per-asset byte cap (M2)", () => {
 
     // The oversized asset must not even be fetched.
     expect(fetchAssetStream).toHaveBeenCalledTimes(1);
-    expect(fetchAssetStream).toHaveBeenCalledWith("ok", "original");
+    expect(fetchAssetStream).toHaveBeenCalledWith("ok", "original", undefined);
     expect(loggerWarn).toHaveBeenCalledWith(
       expect.objectContaining({
         message: "immich_import_asset_too_large",
