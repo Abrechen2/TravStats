@@ -19,8 +19,8 @@ const schedule = (s: PlanState): RouteSchedule =>
   }) as unknown as RouteSchedule;
 
 const added = (ops: ReturnType<typeof addNightOps>) =>
-  ops.find((o) => o.type === "upsert" && o.collection === "stations")!
-    .value as unknown as PlanStation;
+  (ops.find((o) => o.type === "upsert" && o.collection === "stations") as { value: unknown })
+    .value as PlanStation;
 
 describe("addNightOps", () => {
   it("on the first open day follows the night before, unpinned", () => {

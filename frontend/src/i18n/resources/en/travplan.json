@@ -361,45 +361,20 @@
   },
   "create": {
     "title": {
-      "1": "Plan a new trip",
-      "2": "Bookings and placeholders"
+      "1": "Plan a new trip"
     },
-    "shape": "Kind of plan",
-    "shapeStay": "One destination",
-    "shapeRoute": "A route",
-    "destination": "Where to?",
-    "destinationSearch": "Search a place, port or region",
-    "start": "Start",
-    "startSearch": "Search the starting place",
-    "goal": "Destination",
-    "back": "Return to the start",
     "name": "Trip name",
-    "taken": "Taken from the place - you can change it.",
-    "weather": "The weather is fetched for {{place}}.",
-    "next": "Next",
-    "back1": "Back",
-    "bookingsIntro": "Add a placeholder for what is open; a real booking replaces it later.",
-    "addPlaceholder": "Add a placeholder",
-    "estimate": "Estimate",
-    "finish": "Create plan",
-    "openPlan": "Open plan",
-    "partial": "The plan was created, but not everything could be added: {{reason}}",
-    "zoneUnknown": "Time zone not set yet",
-    "legMode": "How do you get to {{place}}?",
-    "removeStop": "Remove {{place}}",
-    "addStop": "Next stop or goal",
-    "stopHint": "Ferry port, stopover or goal. The last stop is the goal; for each stop you choose how you get there.",
-    "vehicle": "Travelling by",
-    "vehicleNone": "No vehicle of my own",
-    "legPlaceholder": "Added as a placeholder on this leg. The real booking replaces it later.",
-    "overnight": "overnight",
-    "stopNights": "Nights in {{place}}",
-    "goalNights_one": "{{count}} night",
-    "goalNights_other": "{{count}} nights",
-    "nightsLabel": "nights",
-    "nights": {
-      "tooMany": "The stops and the nights on board need more nights than the trip has. Shorten a stop or lengthen the trip.",
-      "goalTooLong": "A stop can hold at most {{max}} nights. Spread them over several stops."
+    "start": "Start (optional)",
+    "startSearch": "Search the start",
+    "budget": "Budget (optional)",
+    "finish": "Create trip",
+    "partial": "The trip was created, but not everything could be added: {{reason}}",
+    "type": {
+      "label": "How are you travelling?",
+      "motorhome": "Motorhome / car",
+      "flight_hotel": "Flight + hotel",
+      "cruise": "Cruise",
+      "other": "Other"
     }
   },
   "deletePlan": {

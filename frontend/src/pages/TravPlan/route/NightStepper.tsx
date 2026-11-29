@@ -6,7 +6,7 @@ import { entryRecord } from "../planContext";
 import { planDay } from "../format";
 import { PlanNotice } from "../planLayout";
 import { fixedAfter } from "./nightStep";
-import { MAX_STATION_NIGHTS } from "../create/routeDraft";
+import { MAX_STATION_NIGHTS } from "./routeModel";
 
 /**
  * One night more or less at a station, where the nights are read. When a booked leg or a pinned

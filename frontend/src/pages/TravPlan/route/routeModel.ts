@@ -139,3 +139,6 @@ export const wroteRecords = (state: PlanState, stationId: string) =>
 /** Day trips of a station: items anchored to it. */
 export const dayTripsOf = (state: PlanState, stationId: string) =>
   state.items.filter((i) => i.stationId === stationId);
+
+/** The server's limit for one place's nights (`schema.ts`). */
+export const MAX_STATION_NIGHTS = 60;
