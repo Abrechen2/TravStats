@@ -79,6 +79,7 @@ registry.registerPath({
             success: z.literal(true),
             data: z.object({
               total: z.number().int(),
+              shown: z.number().int().describe("How many notices this answer lists"),
               notices: z.array(
                 z.object({
                   id: z.string(),

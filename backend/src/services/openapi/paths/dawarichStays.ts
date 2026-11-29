@@ -35,6 +35,22 @@ const stay = z.object({
     resolvedAt: timeValueSchema.nullable(),
   }),
   ...prismaColumns("DawarichStay"),
+  evidence: z
+    .object({
+      zone: z.string().optional().describe("IANA zone the finding's local times were read in"),
+      coveredBy: z
+        .record(z.string(), z.unknown())
+        .optional()
+        .describe("The logbook entry that covers the finding (`covered` status)"),
+      coverUndone: z
+        .unknown()
+        .optional()
+        .describe("Present once the user took a `covered` finding back"),
+    })
+    .passthrough()
+    .describe(
+      "What the finding was derived from. Open-ended: unknown keys are ignored by clients; the keys named here are the ones a client may read"
+    ),
   visit: z.object({ id: z.string(), placeId: z.string() }).nullable().optional(),
   beforeSourceSwitch: z
     .literal(true)
