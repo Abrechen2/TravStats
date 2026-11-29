@@ -65,6 +65,7 @@ router.get(
 /** The inbox badge: synced like the list, so both agree. */
 router.get(
   "/notices/count",
+  statsLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       res.json({ success: true, data: { count: await countProvenanceNotices(req.userId!) } });

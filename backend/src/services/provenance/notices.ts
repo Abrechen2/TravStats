@@ -106,7 +106,10 @@ export function syncProvenanceNotices(userId: string): Promise<void> {
   // reopen notices after a newer pass has finished.
   const run = (syncChains.get(userId) ?? Promise.resolve())
     .catch(() => undefined)
-    .then(() => syncOnce(userId));
+    .then(() => syncOnce(userId))
+    .then(() => {
+      lastSyncedAt.set(userId, Date.now());
+    });
   syncChains.set(userId, run);
   void run
     .finally(() => {
@@ -117,6 +120,15 @@ export function syncProvenanceNotices(userId: string): Promise<void> {
 }
 
 const syncChains = new Map<string, Promise<void>>();
+
+/** The badge poll re-syncs an account at most this often; any real sync restarts the window. */
+export const COUNT_SYNC_INTERVAL_MS = 5 * 60 * 1000;
+const lastSyncedAt = new Map<string, number>();
+
+/** Test hook: forget when each account last synced. */
+export function resetProvenanceSyncThrottle(): void {
+  lastSyncedAt.clear();
+}
 
 async function syncOnce(userId: string): Promise<void> {
   const current = await findContradictions(userId);
@@ -201,6 +213,11 @@ export async function dismissProvenanceNotice(userId: string, id: string): Promi
 /** The inbox badge's number: stored pending rows only — one indexed count, no recomputation. */
 export async function countProvenanceNotices(userId: string): Promise<number> {
   // The list syncs before it reads; a count that skipped it disagreed with the list (forgejo#441).
-  await syncProvenanceNotices(userId);
+  const inFlight = syncChains.get(userId);
+  const last = lastSyncedAt.get(userId);
+  if (inFlight) await inFlight;
+  else if (last === undefined || Date.now() - last >= COUNT_SYNC_INTERVAL_MS) {
+    await syncProvenanceNotices(userId);
+  }
   return prisma.provenanceNotice.count({ where: { userId, status: "pending" } });
 }
