@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { germanUseTranslation } from "../../../__tests__/helpers/germanT";
 import UnconfirmedCountries from "../UnconfirmedCountries";
 
@@ -36,8 +36,27 @@ describe("UnconfirmedCountries", () => {
         locale="de"
       />
     );
-    expect(screen.getByText(/aus deinem Standortverlauf/)).toBeInTheDocument();
+    expect(screen.getByText(/Aufenthalt von einer Stunde/)).toBeInTheDocument();
     expect(screen.getByText(/^Dawarich · Standorttage/)).toBeInTheDocument();
     expect(screen.getByText(/^TravTrack · Standorttage/)).toBeInTheDocument();
+  });
+
+  it("confirms a country with one tap through the override, with the first observed day", async () => {
+    const onReview = vi.fn().mockResolvedValue(undefined);
+    render(
+      <UnconfirmedCountries countries={[row("TD", "travtrack")]} locale="de" onReview={onReview} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bestätigen" }));
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith("TD", "ground", "2026-10-12"));
+  });
+
+  it("dismisses a country, and says so when the save fails", async () => {
+    const onReview = vi.fn().mockRejectedValue(new Error("500"));
+    render(
+      <UnconfirmedCountries countries={[row("TD", "travtrack")]} locale="de" onReview={onReview} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Verwerfen" }));
+    await waitFor(() => expect(onReview).toHaveBeenCalledWith("TD", "excluded", "2026-10-12"));
+    expect(await screen.findByText(/konnte nicht gespeichert werden/)).toBeInTheDocument();
   });
 });

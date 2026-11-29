@@ -58,8 +58,11 @@ export const statsApi = {
    * The passport. Derived server-side on purpose: the mobile app draws the same
    * screen, and two client-side derivations of one set of numbers drift.
    */
-  getPassport: async (): Promise<Passport> => {
-    const { data } = await api.get<Passport>("/stats/passport");
+  getPassport: async (year?: number): Promise<Passport> => {
+    const { data } = await api.get<Passport>(
+      "/stats/passport",
+      year === undefined ? undefined : { params: { year } }
+    );
     return data;
   },
 

@@ -26,11 +26,6 @@ const DE_DIR = path.join(__dirname, "..", "resources", "de");
  */
 const ALLOWED: Array<{ file: string; fragment: string; why: string }> = [
   {
-    file: "passport.json",
-    fragment: "Sie können von Überflügen oder ungenauen Positionen stammen",
-    why: "third person plural: the Dawarich locations, not the reader",
-  },
-  {
     file: "immich.json",
     fragment: "Sie lassen sich erst bearbeiten, wenn sie geladen sind.",
     why: "third person plural: the SETTINGS, not the reader",

@@ -3,6 +3,10 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { Passport, PassportCountry } from "../../types/passport";
 
+vi.mock("../../components/Passport/PassportWorldMap", () => ({
+  default: () => <div data-testid="map-stub" />,
+}));
+
 vi.mock("../../hooks/useBetaFeatures", () => ({
   useBetaFeatureAccess: () => "allowed",
   useBetaFeatures: () => ({ betaFeaturesEnabled: true, isFeatureVisible: () => true }),
@@ -118,7 +122,7 @@ describe("PassportPage — the counting-changed notice (§5)", () => {
         <PassportPage />
       </MemoryRouter>
     );
-    await screen.findAllByText("passport:summary.countries");
+    await screen.findByTestId("passport-kpis");
     expect(screen.queryByText(/countingChanged\.text/)).toBeNull();
   });
 
@@ -138,7 +142,7 @@ describe("PassportPage — the counting-changed notice (§5)", () => {
         <PassportPage />
       </MemoryRouter>
     );
-    await screen.findAllByText("passport:summary.countries");
+    await screen.findByTestId("passport-kpis");
     expect(screen.queryByText(/countingChanged\.text/)).toBeNull();
   });
 });

@@ -113,11 +113,16 @@
     "dismiss": "Verstanden"
   },
   "unconfirmed": {
-    "title": "Unbestätigte Standorttage",
-    "explanation": "Diese Dawarich-Standorte belegen keinen Bodenkontakt. Sie können von Überflügen oder ungenauen Positionen stammen und erhöhen weder Länderzahlen noch Aufenthaltstage. Ein bestätigter Ortsbesuch oder Reiseeintrag wird unabhängig davon gezählt.",
-    "explanationLocation": "Diese Standorte aus deinem Standortverlauf belegen keinen Bodenkontakt. Sie können von Überflügen oder ungenauen Positionen stammen und erhöhen weder Länderzahlen noch Aufenthaltstage. Ein bestätigter Ortsbesuch oder Reiseeintrag wird unabhängig davon gezählt.",
+    "title": "Prüfen: nur im Standortverlauf",
+    "explanation": "Diese Dawarich-Standorte belegen noch keinen Bodenkontakt (etwa Überflüge). Länder, die ein Eintrag schon belegt, fehlen hier.",
+    "explanationLocation": "Diese Standorte belegen noch keinen Bodenkontakt (etwa Überflüge). Länder, die ein Eintrag oder ein Aufenthalt von einer Stunde schon belegt, fehlen hier.",
     "observation": "Dawarich · Standorttage: {{days}} · Punkte: {{points}}",
-    "observationTravTrack": "TravTrack · Standorttage: {{days}} · Punkte: {{points}}"
+    "observationTravTrack": "TravTrack · Standorttage: {{days}} · Punkte: {{points}}",
+    "confirm": "Bestätigen",
+    "dismiss": "Verwerfen",
+    "confirmNote": "Bodenkontakt im Standortverlauf bestätigt",
+    "dismissNote": "Im Standortverlauf verworfen",
+    "actionError": "Das konnte nicht gespeichert werden. Bitte versuch es noch einmal."
   },
   "countingRule": "Bodenkontakt zählt Umstiege mit. Ein Besuch braucht einen belegten Aufenthalt.",
   "overrides": {
@@ -162,5 +167,123 @@
     "excludedExplanation": "Diese Länder hast du aus dem Pass genommen. Bis du sie wieder zählst, fehlen diese Länder in allen Zahlen.",
     "restore": "Wieder zählen",
     "restoreError": "Das Land konnte nicht wieder aufgenommen werden. Bitte versuch es noch einmal."
+  },
+  "view": {
+    "subtitle": "Deine Welt bis heute",
+    "subtitleYear": "Deine Welt im Jahr {{year}}",
+    "yearLabel": "Jahr",
+    "tabsLabel": "Ansicht",
+    "tabs": {
+      "overview": "Überblick",
+      "countries": "Länder"
+    },
+    "howCounted": "So wird gezählt"
+  },
+  "kpi": {
+    "countries": "Länder besucht",
+    "of": "von {{total}}",
+    "continents": "Kontinente",
+    "airports": "Flughäfen",
+    "transfers_one": "davon {{count}} Umstieg",
+    "transfers_other": "davon {{count}} Umstiege",
+    "daysAbroad": "Tage im Ausland",
+    "daysAbroadOf": "aus Belegen",
+    "deltaYear_one": "+{{value}} dieses Jahr",
+    "deltaYear_other": "+{{value}} dieses Jahr",
+    "deltaInYear_one": "+{{value}} neu im Jahr {{year}}",
+    "deltaInYear_other": "+{{value}} neu im Jahr {{year}}",
+    "daysYear": "{{value}} davon dieses Jahr",
+    "daysInYear": "im Jahr {{year}}",
+    "countriesInfo": "Besuche, Aufenthalte, Ziele und Landgänge – keine reinen Umstiege. 195 = UN-Staaten plus zwei Beobachter.",
+    "continentsInfo": "Kontinente mit mindestens einem besuchten Land.",
+    "airportsInfo": "Alle geflogenen Flughäfen. Umstieg: nur zum Umsteigen genutzt.",
+    "airportsInfoTop": "Alle geflogenen Flughäfen. Umstieg: nur zum Umsteigen genutzt. Meistgenutzt: {{iata}}.",
+    "daysAbroadInfo": "Kalendertage mit einem Beleg außerhalb deines Wohnlands."
+  },
+  "map": {
+    "title": "Weltkarte",
+    "info": "Eingefärbt nach Beleg. Antippen zeigt das Land, ein Klick öffnet die Details.",
+    "legendLabel": "Legende",
+    "legend": {
+      "visited": "Besucht",
+      "transfer": "Nur Umstieg",
+      "review": "Prüfen"
+    },
+    "loadError": "Die Weltkarte konnte nicht geladen werden. Die Länderliste unter „Länder“ zeigt alles.",
+    "ariaLabel": "Weltkarte deiner Länder, eingefärbt nach Beleg",
+    "days_one": "{{count}} Tag",
+    "days_other": "{{count}} Tage",
+    "firstLast": "{{first}} – {{last}}",
+    "open": "Details öffnen"
+  },
+  "badge": {
+    "visited": "Belegt",
+    "transfer": "Umstieg",
+    "review": "Prüfen",
+    "trackStay": "Track: Aufenthalt"
+  },
+  "milestones": {
+    "title": "Meilensteine",
+    "info": "Erste Male aus deinen Belegen, mit Datum und Quelle.",
+    "empty": "Noch keine Meilensteine – sie entstehen aus datierten Belegen.",
+    "kind": {
+      "firstOutsideEurope": "Erstes Land außerhalb Europas",
+      "countryCount": "{{n}}. Land",
+      "continent": "{{n}}. Kontinent: {{continent}}",
+      "airportCount": "{{n}}. Flughafen",
+      "longestTrip_one": "Längste Reise: {{count}} Tag",
+      "longestTrip_other": "Längste Reise: {{count}} Tage",
+      "farthestPoint": "Weitester Punkt: {{km}} km von zu Hause"
+    },
+    "source": "Quelle: {{kind}}",
+    "trip": "Reise",
+    "openTrip": "Reise „{{name}}“ öffnen"
+  },
+  "continentName": {
+    "africa": "Afrika",
+    "antarctica": "Antarktis",
+    "asia": "Asien",
+    "europe": "Europa",
+    "northAmerica": "Nordamerika",
+    "oceania": "Ozeanien",
+    "southAmerica": "Südamerika"
+  },
+  "next": {
+    "title": "Noch offen",
+    "countryCount": "{{target}}. Land – noch {{remaining}}",
+    "airportCount": "{{target}}. Flughafen – noch {{remaining}}",
+    "continent": "Fehlt noch: {{continents}}",
+    "none": "Alles erreicht."
+  },
+  "years": {
+    "title": "Länder über die Jahre",
+    "info": "Neue besuchte Länder pro Jahr.",
+    "bar": "{{year}}: {{count}} neu",
+    "empty": "Noch keine datierten Besuche."
+  },
+  "cards": {
+    "filterLabel": "Kontinent",
+    "filterAll": "Alle",
+    "sortLabel": "Sortieren",
+    "sort": {
+      "recent": "Zuletzt besucht",
+      "days": "Meiste Tage",
+      "first": "Erster Besuch",
+      "name": "Name"
+    },
+    "trips": "Reisen",
+    "days": "Tage",
+    "places": "Orte",
+    "first": "Erstmals",
+    "last": "Zuletzt",
+    "empty": "Keine Länder in dieser Auswahl.",
+    "viewLabel": "Darstellung",
+    "viewCards": "Karten",
+    "viewTable": "Tabelle"
+  },
+  "detail": {
+    "first": "Erster Beleg",
+    "last": "Letzter Beleg",
+    "reviewOnly": "Nur im Standortverlauf gesehen. Bestätige oder verwirf das Land unter „Prüfen“."
   }
 }
