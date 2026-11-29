@@ -3,19 +3,24 @@ import { useState, type JSX } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { parseCoordinateInput } from "../../../lib/coordinateParse";
 import {
+  categoryOf,
+  PLACE_RADIUS_DEFAULT,
   PLACE_RADIUS_MAX,
   PLACE_RADIUS_MIN,
   type FixedPlace,
   type FixedPlaceInput,
+  type GeocodeCandidate,
   type PlaceWindow,
 } from "../../../lib/api/travtrackPlaces";
+import AddressPicker from "./AddressPicker";
 import Button from "../../ui/Button";
 import { Field, Input, Select } from "../../ui/Field";
 import { RowFailure } from "../location/useRowAction";
 
 const NS = "settings:tt.places";
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
-const DEFAULT_RADIUS = 150;
+/** What the category select offers; `own` is `other` with the user's own label. */
+type CategoryChoice = "office" | "customer" | "other" | "own";
 const DEFAULT_WINDOW: PlaceWindow = { days: [1, 2, 3, 4, 5], from: "08:00", until: "18:00" };
 
 /** What the editor hands back: the full body, or radius and window for home. */
@@ -47,22 +52,45 @@ export default function PlaceEditor({
   const { t } = useTranslation(["settings"]);
   const home = place?.kind === "home";
   const [name, setName] = useState(place?.name ?? "");
-  const [kind, setKind] = useState<"work" | "custom">(place?.kind === "work" ? "work" : "custom");
+  const initialCategory = place ? categoryOf(place) : "office";
+  const [category, setCategory] = useState<CategoryChoice>(
+    place?.categoryLabel ? "own" : initialCategory === "home" ? "other" : initialCategory
+  );
+  const [label, setLabel] = useState(place?.categoryLabel ?? "");
+  // A place picked by address keeps it; one typed as coordinates opens in the coordinate field.
+  const [byAddress, setByAddress] = useState(!place || !!place.address);
+  const [picked, setPicked] = useState<GeocodeCandidate | null>(
+    place?.address && place.lat != null && place.lon != null
+      ? {
+          address: place.address,
+          lat: place.lat,
+          lon: place.lon,
+          zone: place.zone ?? null,
+          externalRef: place.externalRef ?? null,
+        }
+      : null
+  );
+  const [validFrom, setValidFrom] = useState(place?.validFrom ?? "");
+  const [validUntil, setValidUntil] = useState(place?.validUntil ?? "");
   const [centre, setCentre] = useState(
     place?.lat != null && place.lon != null ? `${place.lat}, ${place.lon}` : ""
   );
-  const [radius, setRadius] = useState(String(place?.radiusM ?? DEFAULT_RADIUS));
+  const [radius, setRadius] = useState(String(place?.radiusM ?? PLACE_RADIUS_DEFAULT));
   const [timed, setTimed] = useState(place?.window != null);
   const [days, setDays] = useState<number[]>(place?.window?.days ?? DEFAULT_WINDOW.days);
   const [from, setFrom] = useState(place?.window?.from ?? DEFAULT_WINDOW.from);
   const [until, setUntil] = useState(place?.window?.until ?? DEFAULT_WINDOW.until);
 
-  const point = parseCoordinateInput(centre);
+  const typed = parseCoordinateInput(centre);
+  const point = byAddress ? (picked ? { lat: picked.lat, lon: picked.lon } : null) : typed;
+  const labelOk = category !== "own" || label.trim() !== "";
+  const datesOk = !validFrom || !validUntil || validUntil >= validFrom;
   const radiusM = Number(radius);
   const radiusOk =
     Number.isInteger(radiusM) && radiusM >= PLACE_RADIUS_MIN && radiusM <= PLACE_RADIUS_MAX;
   const windowOk = !timed || (days.length > 0 && from !== "" && until !== "");
-  const valid = radiusOk && windowOk && (home || (name.trim() !== "" && point !== null));
+  const valid =
+    radiusOk && windowOk && (home || (name.trim() !== "" && point !== null && labelOk && datesOk));
   const window: PlaceWindow | null = timed ? { days: [...days].sort(), from, until } : null;
 
   const save = (): void => {
@@ -70,9 +98,23 @@ export default function PlaceEditor({
     if (home) {
       onSave({ home: true, input: { radiusM, window } });
     } else if (point) {
+      const stored = category === "own" ? "other" : category;
       onSave({
         home: false,
-        input: { name: name.trim(), kind, lat: point.lat, lon: point.lon, radiusM, window },
+        input: {
+          name: name.trim(),
+          kind: stored === "office" ? "work" : "custom",
+          category: stored,
+          categoryLabel: category === "own" ? label.trim() : null,
+          lat: point.lat,
+          lon: point.lon,
+          address: byAddress && picked ? picked.address : null,
+          externalRef: byAddress && picked ? picked.externalRef : null,
+          radiusM,
+          window,
+          validFrom: validFrom || null,
+          validUntil: validUntil || null,
+        },
       });
     }
   };
@@ -106,27 +148,68 @@ export default function PlaceEditor({
           <Field label={t(`${NS}.editor.kind`)} htmlFor="tt-place-kind">
             <Select
               id="tt-place-kind"
-              value={kind}
-              onChange={(e) => setKind(e.target.value as "work" | "custom")}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as CategoryChoice)}
             >
-              <option value="work">{t(`${NS}.kinds.work`)}</option>
-              <option value="custom">{t(`${NS}.kinds.custom`)}</option>
+              <option value="office">{t(`${NS}.categories.office`)}</option>
+              <option value="customer">{t(`${NS}.categories.customer`)}</option>
+              <option value="other">{t(`${NS}.categories.other`)}</option>
+              <option value="own">{t(`${NS}.categories.own`)}</option>
             </Select>
           </Field>
-          <Field
-            label={t(`${NS}.editor.centre`)}
-            htmlFor="tt-place-centre"
-            hint={t(`${NS}.editor.centreHint`)}
-            error={
-              centre.trim() !== "" && point === null ? t(`${NS}.editor.centreInvalid`) : undefined
-            }
-          >
-            <Input
-              id="tt-place-centre"
-              value={centre}
-              onChange={(e) => setCentre(e.target.value)}
-            />
-          </Field>
+          {category === "own" ? (
+            <Field label={t(`${NS}.editor.ownKind`)} htmlFor="tt-place-own-kind">
+              <Input
+                id="tt-place-own-kind"
+                value={label}
+                maxLength={40}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+            </Field>
+          ) : null}
+          {byAddress ? (
+            <AddressPicker selected={picked} onSelect={setPicked} />
+          ) : (
+            <Field
+              label={t(`${NS}.editor.centre`)}
+              htmlFor="tt-place-centre"
+              hint={t(`${NS}.editor.centreHint`)}
+              error={
+                centre.trim() !== "" && typed === null ? t(`${NS}.editor.centreInvalid`) : undefined
+              }
+            >
+              <Input
+                id="tt-place-centre"
+                value={centre}
+                onChange={(e) => setCentre(e.target.value)}
+              />
+            </Field>
+          )}
+          <Button onClick={() => setByAddress((v) => !v)}>
+            {byAddress ? t(`${NS}.editor.useCoordinates`) : t(`${NS}.editor.useAddress`)}
+          </Button>
+          <div className="flex flex-wrap" style={{ gap: "var(--ts-space-sm)" }}>
+            <Field label={t(`${NS}.editor.validFrom`)} htmlFor="tt-place-valid-from">
+              <DateField
+                id="tt-place-valid-from"
+                kind="date"
+                value={validFrom}
+                onChange={(e) => setValidFrom(e.target.value)}
+              />
+            </Field>
+            <Field
+              label={t(`${NS}.editor.validUntil`)}
+              htmlFor="tt-place-valid-until"
+              error={datesOk ? undefined : t(`${NS}.editor.validOrder`)}
+            >
+              <DateField
+                id="tt-place-valid-until"
+                kind="date"
+                value={validUntil}
+                onChange={(e) => setValidUntil(e.target.value)}
+              />
+            </Field>
+          </div>
         </>
       )}
       <Field

@@ -397,7 +397,8 @@
     "stats": "Statistics",
     "stays": "Stays",
     "imports": "Imports",
-    "gaps": "Gaps"
+    "gaps": "Gaps",
+    "time": "Time at places"
   },
   "map": {
     "panel": "Layers and appearance",
@@ -1059,5 +1060,99 @@
       "saveFailed": "The setting could not be saved.",
       "undoFailed": "Undo failed."
     }
+  },
+  "timeAtPlaces": {
+    "year": "Year",
+    "loading": "Loading …",
+    "placesLink": "Edit fixed places",
+    "coverage": "measured on {{measured}} of {{total}} days",
+    "pending_one": "{{count}} day is still being computed.",
+    "pending_other": "{{count}} days are still being computed.",
+    "truncated": "One stretch had too many points and is only partly computed.",
+    "rebuild": "Compute now",
+    "rebuildQueued": "Started – reload the page in a moment.",
+    "rebuildFailed": "The computation could not be started.",
+    "hours": "{{value}} h",
+    "days_one": "View {{count}} day",
+    "days_other": "View {{count}} days",
+    "allDays": "show all",
+    "reasons": {
+      "noData": "No measured days.",
+      "thinCoverage": "Too little measured for a reliable figure.",
+      "noPlace": "Add a fixed place for this first.",
+      "privacyZone": "The place lies in a privacy zone – nothing is measured there."
+    },
+    "office": {
+      "title": "Office rhythm",
+      "info": "Days with at least 30 minutes at the office, the hours there and the typical uninterrupted block.",
+      "days": "office days",
+      "hours": "at the office",
+      "block": "typical block",
+      "months": "Office days per month",
+      "daysShort_one": "{{count}} day",
+      "daysShort_other": "{{count}} days"
+    },
+    "home": {
+      "title": "Home",
+      "info": "Measured time at home. Without points (phone off) nothing counts.",
+      "total": "at home",
+      "perDay": "per measured day"
+    },
+    "hotels": {
+      "title": "Hotel: presence and nights",
+      "info": "Measured time at the hotel beside the booked nights – never nights × 24.",
+      "nights": "nights",
+      "presence": "measured present",
+      "stayLine": "{{nights}} n. · {{presence}}"
+    },
+    "customers": {
+      "title": "At customers",
+      "info": "Time at fixed places of the kind “Customer”.",
+      "total": "at customers"
+    },
+    "budget": {
+      "title": "Business/private time budget",
+      "info": "Stays by purpose. Office or home alone make nothing business or private.",
+      "business": "Business",
+      "private": "Private",
+      "mixed": "Mixed",
+      "unknown": "Unknown",
+      "builtin": "Purpose: {{key}}"
+    },
+    "tripPrivate": {
+      "title": "Private time on business trips",
+      "info": "Explicitly private time on trips of the category “Business”.",
+      "line": "{{private}} private of {{total}}"
+    },
+    "habits": {
+      "title": "Habits",
+      "info": "Smart lists: visits, measured hours, favourite branches and the gap between visits.",
+      "visits": "visits",
+      "hours": "measured",
+      "revisit": "typical gap",
+      "daysValue": "{{value}} d",
+      "favourites": "Most often: {{list}}"
+    },
+    "commute": {
+      "title": "Commute per office hour",
+      "info": "Travel time home↔office divided by the office time.",
+      "unit": "min/h",
+      "perHour": "commute per office hour",
+      "total_one": "travel time, {{count}} leg",
+      "total_other": "travel time, {{count}} legs"
+    },
+    "recovery": {
+      "title": "Recovery between trips",
+      "info": "Days between two trips and the measured time at home.",
+      "median": "days between (typical)",
+      "between_one": "{{after}} → {{before}}: {{count}} day",
+      "between_other": "{{after}} → {{before}}: {{count}} days",
+      "home": "{{home}} at home"
+    },
+    "dashboardLabel": "Time at places {{year}}",
+    "dashboardOffice_one": "Office: {{count}} day, {{hours}}",
+    "dashboardOffice_other": "Office: {{count}} days, {{hours}}",
+    "dashboardHome": "Home: {{hours}} per day",
+    "dashboardFailed": "Time at places could not be loaded."
   }
 }

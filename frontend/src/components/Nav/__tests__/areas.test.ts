@@ -31,12 +31,13 @@ describe("trackMenu", () => {
   const menu = trackMenu(t);
   const active = (path: string) => menu.filter((l) => isLeafActive(l, path)).map((l) => l.id);
 
-  it("offers Karte, Erkundet, Statistik, Aufenthalte, Lücken and Importe, in that order", () => {
+  it("offers Karte, Erkundet, Statistik, Aufenthalte, Zeit an Orten, Lücken and Importe, in that order", () => {
     expect(menu.map((l) => [l.path, l.label])).toEqual([
       ["/track", "track:menu.map"],
       ["/track/explored", "track:menu.explored"],
       ["/track/months", "track:menu.stats"],
       ["/track/stays", "track:menu.stays"],
+      ["/track/time", "track:menu.time"],
       ["/track/gaps", "track:menu.gaps"],
       ["/track/imports", "track:menu.imports"],
     ]);
