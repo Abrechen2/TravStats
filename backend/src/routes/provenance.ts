@@ -55,16 +55,17 @@ router.get(
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const notices = await listProvenanceNotices(req.userId!);
-      res.json({ success: true, data: { notices, total: notices.length } });
+      res.json({ success: true, data: { notices, total: notices.length, shown: notices.length } });
     } catch (err) {
       next(err);
     }
   }
 );
 
-/** The inbox badge: stored rows only, kept current on write (services/provenance/noticeTriggers.ts). */
+/** The inbox badge: synced like the list, so both agree. */
 router.get(
   "/notices/count",
+  statsLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       res.json({ success: true, data: { count: await countProvenanceNotices(req.userId!) } });

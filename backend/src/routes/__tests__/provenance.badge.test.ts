@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "@jest/globals";
 import request from "supertest";
 
+import { resetProvenanceSyncThrottle } from "../../services/provenance/notices";
 import app from "../../index";
 import { prisma, observeQueries } from "../../db";
 import { hashPassword } from "../../utils/password";
@@ -77,15 +78,45 @@ describe("provenance notice badge", () => {
     expect(await count()).toBe(1);
   });
 
-  it("the badge's poll makes one query and recomputes nothing", async () => {
+  it("the first count after a stale window syncs, so it equals the list length (forgejo#441)", async () => {
+    await prisma.provenanceNotice.deleteMany({ where: { userId } });
+    resetProvenanceSyncThrottle();
+    const counted = await count();
+    const list = await request(app).get("/api/v1/provenance/notices").set("Cookie", cookie);
+    expect(list.body.data.notices.length).toBe(1);
+    expect(counted).toBe(list.body.data.notices.length);
+    expect(list.body.data.shown).toBe(list.body.data.notices.length);
+  });
+
+  it("a second count within five minutes does not sync: one query, no recomputation", async () => {
+    await count();
     const seen: string[] = [];
     const stop = observeQueries((q) => seen.push(`${q.model}.${q.operation}`));
     await count();
     stop();
-    // Auth bookkeeping aside, the only entry or notice query is the one indexed count.
     expect(seen.filter((q) => !/^(RevokedSession|User|undefined)\./.test(q))).toEqual([
       "ProvenanceNotice.count",
     ]);
+  });
+
+  it("two concurrent counts run one sync", async () => {
+    resetProvenanceSyncThrottle();
+    const seen: string[] = [];
+    const stop = observeQueries((q) => seen.push(`${q.model}.${q.operation}`));
+    await Promise.all([count(), count()]);
+    stop();
+    // One sync reads the existing rows once; the second count rides on it.
+    expect(seen.filter((q) => q === "ProvenanceNotice.findMany")).toHaveLength(1);
+  });
+
+  it("a list call restarts the throttle window", async () => {
+    resetProvenanceSyncThrottle();
+    await request(app).get("/api/v1/provenance/notices").set("Cookie", cookie);
+    const seen: string[] = [];
+    const stop = observeQueries((q) => seen.push(`${q.model}.${q.operation}`));
+    await count();
+    stop();
+    expect(seen.filter((q) => /^ProvenanceNotice\./.test(q))).toEqual(["ProvenanceNotice.count"]);
   });
 
   it("a change of the entry that removes the contradiction resolves the notice by itself", async () => {
@@ -132,9 +163,9 @@ describe("provenance notice badge", () => {
     });
     await settle();
     await prisma.provenanceNotice.deleteMany({ where: { userId } });
-    expect(await count()).toBe(0);
+    expect(await prisma.provenanceNotice.count({ where: { userId } })).toBe(0);
     await sweepAllAccounts();
-    expect(await count()).toBe(1);
+    expect(await prisma.provenanceNotice.count({ where: { userId } })).toBe(1);
   });
 
   it("overlapping sweeps run at most one sweep plus one rerun", async () => {

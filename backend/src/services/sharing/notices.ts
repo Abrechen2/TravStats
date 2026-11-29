@@ -65,17 +65,46 @@ export function remoteActorOf(
 /** Up to this many notices per list answer; the inbox shows the newest. */
 const NOTICE_CAP = 200;
 
+/**
+ * The notices that still count on the inbox badge: unread, and not undone (an undo stamps
+ * `readAt` too, so the second clause only guards the odd row). The count reads this one
+ * predicate, so the badge cannot drift from the inbox (forgejo#441).
+ */
+export function unreadNoticeWhere(userId: string): {
+  userId: string;
+  readAt: null;
+  undoneAt: null;
+} {
+  return { userId, readAt: null, undoneAt: null };
+}
+
+export interface NoticeList {
+  notices: ShareNoticeView[];
+  /** Every notice the account holds; `shown` is how many the capped answer carries. */
+  total: number;
+  shown: number;
+  cap: number;
+}
+
+/** The notices alone; the inbox route answers `listNoticePage`. */
 export async function listNotices(userId: string): Promise<ShareNoticeView[]> {
-  const rows = await prisma.shareNotice.findMany({
-    where: { userId },
-    include: {
-      actor: { select: PERSON_SELECT },
-      remoteActor: { select: { displayName: true, origin: true } },
-    },
-    orderBy: { createdAt: "desc" },
-    take: NOTICE_CAP,
-  });
-  return rows.map((row) => ({
+  return (await listNoticePage(userId)).notices;
+}
+
+export async function listNoticePage(userId: string): Promise<NoticeList> {
+  const [total, rows] = await Promise.all([
+    prisma.shareNotice.count({ where: { userId } }),
+    prisma.shareNotice.findMany({
+      where: { userId },
+      include: {
+        actor: { select: PERSON_SELECT },
+        remoteActor: { select: { displayName: true, origin: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: NOTICE_CAP,
+    }),
+  ]);
+  const notices = rows.map((row) => ({
     id: row.id,
     // A value the database refuses cannot be read either; a parse failure is a
     // 500 with the value in the log, never a silently dropped notice.
@@ -93,6 +122,7 @@ export async function listNotices(userId: string): Promise<ShareNoticeView[]> {
     changes:
       row.kind === "updated" || row.kind === "conflict" ? noticeChanges(row.before, row.after) : [],
   }));
+  return { notices, total, shown: notices.length, cap: NOTICE_CAP };
 }
 
 export async function markNoticeRead(userId: string, noticeId: string): Promise<void> {
@@ -110,7 +140,7 @@ export async function markNoticeRead(userId: string, noticeId: string): Promise<
 export async function inboxCount(userId: string): Promise<number> {
   const [requests, notices] = await Promise.all([
     prisma.shareConsent.count({ where: { targetId: userId, status: "pending" } }),
-    prisma.shareNotice.count({ where: { userId, readAt: null } }),
+    prisma.shareNotice.count({ where: unreadNoticeWhere(userId) }),
   ]);
   return requests + notices;
 }
