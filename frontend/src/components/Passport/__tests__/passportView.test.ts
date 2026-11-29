@@ -67,7 +67,7 @@ describe("passport evidence colours (passport-weltbilanz)", () => {
       )
     );
     expect(Object.fromEntries(states)).toEqual({ DE: "visited", QA: "transfer", NE: "review" });
-    expect(EVIDENCE_STATE_TOKEN).toEqual({ visited: "accent", transfer: "info", review: "warn" });
+    expect(EVIDENCE_STATE_TOKEN).toEqual({ visited: "accent", transfer: "info", review: "bad" });
   });
 
   it("never paints a confirmed country as Prüfen, even if the server still listed it", () => {

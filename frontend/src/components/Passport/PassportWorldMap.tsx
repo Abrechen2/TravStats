@@ -80,7 +80,7 @@ export default function PassportWorldMap({
     () => ({
       visited: cssToken(EVIDENCE_STATE_TOKEN.visited, "#f0a947"),
       transfer: cssToken(EVIDENCE_STATE_TOKEN.transfer, "#6fa0d6"),
-      review: cssToken(EVIDENCE_STATE_TOKEN.review, "#d8952f"),
+      review: cssToken(EVIDENCE_STATE_TOKEN.review, "#ee6c61"),
       none: cssToken("tile", "#1a1f26"),
       line: cssToken("canvas", "#07090c"),
       sea: cssToken("surface2", "#101317"),

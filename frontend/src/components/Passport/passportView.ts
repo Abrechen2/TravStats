@@ -27,7 +27,7 @@ export type EvidenceState = "visited" | "transfer" | "review";
 export const EVIDENCE_STATE_TOKEN: Record<EvidenceState, string> = {
   visited: "accent",
   transfer: "info",
-  review: "warn",
+  review: "bad",
 };
 
 /** One country as the map, the tooltip and the cards show it. */
