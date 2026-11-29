@@ -79,6 +79,14 @@ export const CRON_JOBS: CronJob[] = [
       (await import("./elapsedPlanSweepScheduler")).startElapsedPlanSweepScheduler(),
     stop: async () => (await import("./elapsedPlanSweepScheduler")).stopElapsedPlanSweepScheduler(),
   },
+  // Nightly and once at start: suggestions the "already in the trip" rule now covers.
+  {
+    name: "suggestion_reconcile",
+    start: async () =>
+      (await import("./suggestionReconcileScheduler")).startSuggestionReconcileScheduler(),
+    stop: async () =>
+      (await import("./suggestionReconcileScheduler")).stopSuggestionReconcileScheduler(),
+  },
   {
     name: "place_address_backfill",
     start: async () =>

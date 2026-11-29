@@ -1,5 +1,11 @@
 import { describe, it, expect } from "@jest/globals";
-import { judgeCover, coverDays, type CoverContext, type CoverVisit } from "../covered";
+import {
+  judgeCover,
+  coverDays,
+  coveredByTripEntry,
+  type CoverContext,
+  type CoverVisit,
+} from "../covered";
 
 /**
  * The shared "already recorded" rule (forgejo#439). Freiburg, 11 Nov 2026:
@@ -149,5 +155,81 @@ describe("judgeCover — a hotel's check-out morning", () => {
       kind: "lodging",
       day: "2026-11-26",
     });
+  });
+});
+
+/**
+ * Prod 2026-11-29: "Kockelscheuer" was still offered on the trip "Luxemburg mit dem Wohnmobil
+ * 2026" for 26 Apr, the day the campsite stay held. The photos lay 5.6 km from the campsite pin
+ * and the geocoder named the neighbourhood, which the stay's name contains.
+ */
+describe("a campsite stay covers what the trip already holds", () => {
+  const CAMP = { lat: 49.620896, lon: 6.141171 };
+  const metersNorth = (m: number) => ({ lat: CAMP.lat + m / 111_195, lon: CAMP.lon });
+  const LUX_TRIP = "trip-lux";
+  const stay = {
+    id: "stay-1",
+    tripId: LUX_TRIP,
+    checkIn: null,
+    checkOut: null,
+    checkInDate: new Date("2026-04-25T00:00:00Z"),
+    checkOutDate: new Date("2026-04-29T00:00:00Z"),
+    lodging: { id: "l1", name: "Camping Kockelscheuer", ...CAMP },
+  };
+  const at = (pos: { lat: number; lon: number }, over = {}) => ({
+    startAt: new Date("2026-04-26T10:02:00Z"),
+    endAt: new Date("2026-04-26T10:21:00Z"),
+    ...pos,
+    zone: "Europe/Luxembourg",
+    tripId: LUX_TRIP,
+    ...over,
+  });
+  const ctx = (extra: Partial<CoverContext> = {}): CoverContext => ({
+    visits: [],
+    lodgingStays: [stay],
+    ...extra,
+  });
+
+  it("covers a photo cluster at the stay's coordinates during the stay", () => {
+    expect(judgeCover(at(CAMP), ctx()).covered).toMatchObject({ kind: "lodging", id: "stay-1" });
+  });
+
+  it("does not cover a cluster 2 km away that carries no name", () => {
+    expect(judgeCover(at(metersNorth(2000)), ctx()).covered).toBeNull();
+  });
+
+  it("covers a cluster 5.6 km away that a lookup named after the stay", () => {
+    const far = at(metersNorth(5600), { name: "Kockelscheuer" });
+    expect(judgeCover(far, ctx()).covered).toMatchObject({
+      kind: "lodging",
+      name: "Camping Kockelscheuer",
+    });
+    expect(judgeCover({ ...far, name: "Forum" }, ctx()).covered).toBeNull();
+  });
+
+  it("does not cover on the name once the stay is over", () => {
+    const late = at(metersNorth(5600), {
+      name: "Kockelscheuer",
+      startAt: new Date("2026-05-02T10:00:00Z"),
+      endAt: new Date("2026-05-02T10:20:00Z"),
+    });
+    expect(judgeCover(late, ctx()).covered).toBeNull();
+  });
+
+  it("is covered by a stop of the trip at that point and day", () => {
+    const stop = {
+      id: "stop-1",
+      tripId: LUX_TRIP,
+      title: "Mittagspause",
+      ...metersNorth(5600),
+      startDate: new Date("2026-04-26T00:00:00Z"),
+      endDate: null,
+    };
+    const c = ctx({ lodgingStays: [], tripStops: [stop] });
+    expect(judgeCover(at(metersNorth(5700)), c).covered).toMatchObject({ kind: "stop" });
+    expect(coveredByTripEntry(c, LUX_TRIP, metersNorth(5700), at(CAMP))).toMatchObject({
+      kind: "stop",
+    });
+    expect(coveredByTripEntry(c, "other-trip", metersNorth(5700), at(CAMP))).toBeNull();
   });
 });

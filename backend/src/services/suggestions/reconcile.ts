@@ -44,6 +44,8 @@ interface Row {
   zone: string | null;
   tripId: string | null;
   evidenceKey: string | null;
+  /** What a lookup called it; a name inside a covering stay's name covers it too. */
+  name: string | null;
   /** A `visit` photo finding with no place yet: "place exists, visit missing" fills it. */
   canPrefill: boolean;
   /** Taken back from `covered` by the user. */
@@ -109,6 +111,7 @@ export async function reconcilePhotoSuggestions(
       tripId: true,
       placeId: true,
       resolution: true,
+      suggestedName: true,
     },
   });
   const rows: Row[] = found.map((r) => ({
@@ -121,6 +124,7 @@ export async function reconcilePhotoSuggestions(
     zone: zoneOfCoordinates(r.lat, r.lon),
     tripId: r.tripId,
     evidenceKey: null,
+    name: r.suggestedName,
     // A `place` finding already names its place; only a `visit` one is pre-filled.
     canPrefill: r.kind === "visit" && r.placeId === null,
     undone: "coverUndone" in asRecord(r.resolution),
@@ -202,6 +206,7 @@ export async function reconcileStaySuggestions(
       zone: r.zone,
       tripId: r.tripId,
       evidenceKey: r.evidenceKey,
+      name: null,
       canPrefill: false,
       undone: "coverUndone" in evidenceOf.get(r.id)!,
     }));
@@ -319,4 +324,38 @@ export function queueSuggestionReconcile(userId: string): Promise<void> {
     if (inFlight.get(userId) === next) inFlight.delete(userId);
   });
   return next;
+}
+
+/**
+ * Every account's pending place-shaped suggestions re-judged — the one-time cleanup at start and
+ * the nightly pass. A row the rule now covers is closed as `covered` ("erledigt, bereits in der
+ * Reise"), never deleted, and can be taken back. One account's failure ends nothing for the rest.
+ */
+export async function reconcileAllAccounts(): Promise<{ users: number; covered: number }> {
+  const [photos, stays] = await Promise.all([
+    prisma.photoJourney.findMany({
+      where: { kind: { in: PLACE_KINDS }, status: "pending" },
+      select: { userId: true },
+      distinct: ["userId"],
+    }),
+    prisma.dawarichStay.findMany({
+      where: { status: "pending" },
+      select: { userId: true },
+      distinct: ["userId"],
+    }),
+  ]);
+  const users = [...new Set([...photos, ...stays].map((r) => r.userId))];
+  let covered = 0;
+  for (const userId of users) {
+    try {
+      const done = await reconcileSuggestions(userId);
+      covered += done.photos.covered + done.stays.covered;
+    } catch (error) {
+      logger.warn({
+        message: "suggestion_reconcile_all_failed",
+        context: { userId, error: error instanceof Error ? error.message : String(error) },
+      });
+    }
+  }
+  return { users: users.length, covered };
 }

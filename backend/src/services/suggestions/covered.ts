@@ -33,6 +33,13 @@ export const VENUE_RADIUS_M = 400;
 export const POINT_VENUE_RADIUS_M = 150;
 /** A hotel is a building with grounds — the stay scan's measured radius. */
 export const LODGING_RADIUS_M = 250;
+/**
+ * A suggestion named after the lodging it sits at (forgejo prod 2026-11-29: "Kockelscheuer" for
+ * Camping Kockelscheuer, photos 5.6 km from the pin on a day the stay held) is covered by that
+ * stay out to this distance; a different place elsewhere never shares the name.
+ */
+export const NAME_RADIUS_M = 10_000;
+const MIN_NAME_LENGTH = 5;
 /** An airport's reference point sits far from its terminals. */
 export const AIRPORT_RADIUS_M = 1000;
 /** Categories whose venue is a door, not a site (`shared/placeCategories.ts`). */
@@ -56,6 +63,12 @@ export interface CoverTarget {
   tripId?: string | null;
   /** A finding's neutral key: a visit made by accepting it never covers it. */
   evidenceKey?: string | null;
+  /**
+   * What the suggestion is called, where a lookup named it. A geocoder names a
+   * campsite's neighbourhood ("Kockelscheuer") for photos taken a few km from
+   * the pin, so a name that sits inside a stay's name also covers it (`NAME_RADIUS_M`).
+   */
+  name?: string | null;
 }
 
 export interface CoverVisit {
@@ -77,6 +90,17 @@ export interface CoverLodgingStay {
   checkInDate: Date | null;
   checkOutDate: Date | null;
   lodging: { id: string; name: string; lat: number | null; lon: number | null };
+}
+
+/** A stop of the trip (a timeline stop, a roadtrip station) with a pin and days. */
+export interface CoverTripStop {
+  id: string;
+  tripId: string | null;
+  title: string;
+  lat: number;
+  lon: number;
+  startDate: Date | null;
+  endDate: Date | null;
 }
 
 export interface CoverFlight {
@@ -106,13 +130,15 @@ export interface CoverPlace {
 export interface CoverContext {
   visits: readonly CoverVisit[];
   lodgingStays: readonly CoverLodgingStay[];
+  /** Stops and roadtrip stations of a trip (`loadCoverContext` always reads them). */
+  tripStops?: readonly CoverTripStop[];
   flights?: readonly CoverFlight[];
   /** Only for "the place exists, the visit is missing" (`nearPlace`). */
   places?: readonly CoverPlace[];
 }
 
 export interface Covering {
-  kind: "visit" | "lodging" | "flight";
+  kind: "visit" | "lodging" | "flight" | "stop";
   /** The place visit, the lodging stay or the flight. */
   id: string;
   placeId?: string;
@@ -168,6 +194,23 @@ function lodgingDays(
   return first && last ? { first, last } : null;
 }
 
+const normalizeName = (s: string): string =>
+  s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Whether a suggestion's name sits inside the lodging's name (or the other way round). */
+export function namesLodging(suggestion: string | null | undefined, lodging: string): boolean {
+  if (!suggestion) return false;
+  const a = normalizeName(suggestion);
+  const b = normalizeName(lodging);
+  if (a.length < MIN_NAME_LENGTH || b.length < MIN_NAME_LENGTH) return false;
+  return ` ${b} `.includes(` ${a} `) || ` ${a} `.includes(` ${b} `);
+}
+
 /** An entry on another trip than the one the suggestion names does not cover it. */
 const tripAllows = (target: CoverTarget, entryTripId: string | null | undefined): boolean =>
   !target.tripId || !entryTripId || entryTripId === target.tripId;
@@ -213,7 +256,26 @@ export function judgeCover(target: CoverTarget, ctx: CoverContext): CoverVerdict
         distanceM: Math.round(meters({ lat, lon }, target)),
         day,
       },
-      LODGING_RADIUS_M
+      namesLodging(target.name, s.lodging.name)
+        ? Math.max(LODGING_RADIUS_M, NAME_RADIUS_M)
+        : LODGING_RADIUS_M
+    );
+  }
+  for (const st of ctx.tripStops ?? []) {
+    if (!tripAllows(target, st.tripId)) continue;
+    const from = st.startDate ? st.startDate.toISOString().slice(0, 10) : null;
+    const to = st.endDate ? st.endDate.toISOString().slice(0, 10) : from;
+    const day = from && to ? [...days].find((d) => d >= from && d <= to) : undefined;
+    if (!day) continue;
+    consider(
+      {
+        kind: "stop",
+        id: st.id,
+        name: st.title,
+        distanceM: Math.round(meters(st, target)),
+        day,
+      },
+      VENUE_RADIUS_M
     );
   }
   for (const f of ctx.flights ?? []) {
@@ -262,7 +324,7 @@ export async function loadCoverContext(
   const lo = new Date(Date.parse(from.toISOString().slice(0, 10)) - 2 * DAY_MS);
   const hi = new Date(Date.parse(to.toISOString().slice(0, 10)) + 3 * DAY_MS);
   const range = { gte: lo, lte: hi };
-  const [visits, lodgingStays, flights, places] = await Promise.all([
+  const [visits, lodgingStays, tripStops, flights, places] = await Promise.all([
     prisma.placeVisit.findMany({
       where: {
         userId,
@@ -299,6 +361,24 @@ export async function loadCoverContext(
         lodging: { select: { id: true, name: true, lat: true, lon: true } },
       },
     }),
+    prisma.tripStop.findMany({
+      where: {
+        trip: { userId },
+        lat: { not: null },
+        lon: { not: null },
+        startDate: { lte: hi },
+        OR: [{ endDate: { gte: lo } }, { endDate: null, startDate: { gte: lo } }],
+      },
+      select: {
+        id: true,
+        tripId: true,
+        title: true,
+        lat: true,
+        lon: true,
+        startDate: true,
+        endDate: true,
+      },
+    }),
     opts.flights
       ? prisma.flight.findMany({
           where: {
@@ -329,5 +409,27 @@ export async function loadCoverContext(
         })
       : Promise.resolve([]),
   ]);
-  return { visits, lodgingStays, flights, places };
+  return {
+    visits,
+    lodgingStays,
+    tripStops: tripStops.flatMap((t) =>
+      t.lat === null || t.lon === null ? [] : [{ ...t, lat: t.lat, lon: t.lon }]
+    ),
+    flights,
+    places,
+  };
+}
+
+/**
+ * The one question every suggestion generator asks before offering a place on a trip: does an
+ * entry of that trip (a stay, a stop or station, a visit) already hold this point at this time?
+ * Null when not. A thin name over `judgeCover`, so a generator never carries a rule of its own.
+ */
+export function coveredByTripEntry(
+  ctx: CoverContext,
+  trip: string | null,
+  point: { lat: number; lon: number; name?: string | null },
+  time: { startAt: Date; endAt: Date; zone: string | null }
+): Covering | null {
+  return judgeCover({ ...time, ...point, tripId: trip }, ctx).covered;
 }
