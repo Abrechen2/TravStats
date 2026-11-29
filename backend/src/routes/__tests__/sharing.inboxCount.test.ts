@@ -53,4 +53,20 @@ describe("sharing — inbox count agrees with the lists", () => {
     expect(list.cap).toBe(200);
     expect((await get("/sharing/inbox/count").expect(200)).body.data.count).toBe(205);
   });
+
+  it("the notice list's unreadTotal equals the inbox count, uncapped and without read or undone rows", async () => {
+    const base = { userId: ben.id, kind: "updated", after: {} };
+    await prisma.shareNotice.createMany({
+      data: [
+        ...Array.from({ length: 203 }, () => ({ ...base })),
+        { ...base, readAt: new Date() },
+        { ...base, undoneAt: new Date() },
+      ],
+    });
+    const list = (await get("/sharing/notices").expect(200)).body.data;
+    const count = (await get("/sharing/inbox/count").expect(200)).body.data;
+    expect(list.shown).toBe(200);
+    expect(list.unreadTotal).toBe(203);
+    expect(list.unreadTotal).toBe(count.count);
+  });
 });

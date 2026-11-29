@@ -318,7 +318,23 @@ registry.registerPath({
   path: "/sharing/notices",
   summary: "Notices about shared trips, newest first (up to 200)",
   tags,
-  responses: { 200: ok("Notices", z.object({ notices: z.array(notice) })) },
+  responses: {
+    200: ok(
+      "Notices",
+      z.object({
+        notices: z.array(notice),
+        total: z.number().int().describe("Every notice the account holds"),
+        shown: z.number().int().describe("How many notices this capped answer carries"),
+        cap: z.number().int().describe("The most notices one answer carries"),
+        unreadTotal: z
+          .number()
+          .int()
+          .describe(
+            "Unread, not undone notices, uncapped — the notices' share of `/sharing/inbox/count`"
+          ),
+      })
+    ),
+  },
 });
 
 registry.registerPath({

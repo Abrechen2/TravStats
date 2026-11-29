@@ -84,6 +84,11 @@ export interface NoticeList {
   total: number;
   shown: number;
   cap: number;
+  /**
+   * Every notice that still counts on the badge — `unreadNoticeWhere`, uncapped — so a client
+   * can show the same number as `/inbox/count` without counting the capped page (forgejo#441).
+   */
+  unreadTotal: number;
 }
 
 /** The notices alone; the inbox route answers `listNoticePage`. */
@@ -92,8 +97,9 @@ export async function listNotices(userId: string): Promise<ShareNoticeView[]> {
 }
 
 export async function listNoticePage(userId: string): Promise<NoticeList> {
-  const [total, rows] = await Promise.all([
+  const [total, unreadTotal, rows] = await Promise.all([
     prisma.shareNotice.count({ where: { userId } }),
+    prisma.shareNotice.count({ where: unreadNoticeWhere(userId) }),
     prisma.shareNotice.findMany({
       where: { userId },
       include: {
@@ -122,7 +128,7 @@ export async function listNoticePage(userId: string): Promise<NoticeList> {
     changes:
       row.kind === "updated" || row.kind === "conflict" ? noticeChanges(row.before, row.after) : [],
   }));
-  return { notices, total, shown: notices.length, cap: NOTICE_CAP };
+  return { notices, total, shown: notices.length, cap: NOTICE_CAP, unreadTotal };
 }
 
 export async function markNoticeRead(userId: string, noticeId: string): Promise<void> {
