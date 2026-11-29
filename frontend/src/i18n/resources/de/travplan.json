@@ -881,6 +881,7 @@
     "create": "Neu anlegen",
     "created": "Übernachtung in {{place}} angelegt",
     "noPlace": "„{{place}}“ wurde nicht gefunden. Bitte die Übernachtung von Hand anlegen.",
-    "placeFailed": "Die Ortssuche ist fehlgeschlagen."
+    "placeFailed": "Die Ortssuche ist fehlgeschlagen.",
+    "pastEnd": "Die Buchung reicht über das Reiseende ({{day}}) hinaus. Bitte erst die Reise verlängern."
   }
 }

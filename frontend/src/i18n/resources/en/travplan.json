@@ -881,6 +881,7 @@
     "create": "Create new",
     "created": "Night in {{place}} created",
     "noPlace": "“{{place}}” was not found. Please add the night by hand.",
-    "placeFailed": "The place search failed."
+    "placeFailed": "The place search failed.",
+    "pastEnd": "The booking runs past the end of the trip ({{day}}). Please extend the trip first."
   }
 }

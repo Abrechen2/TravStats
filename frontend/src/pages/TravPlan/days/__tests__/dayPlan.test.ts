@@ -181,4 +181,37 @@ describe("a journey to a pinned place", () => {
       ["2026-05-07", null, false],
     ]);
   });
+
+  it("puts a crossing to a later pinned place on the night before it lands, not on the gap", () => {
+    const state = routeState();
+    const pinned = {
+      ...state,
+      stages: state.stages.map((g) =>
+        g.id === "g1" ? { ...g, mode: "ferry" as const, overnight: true } : g
+      ),
+      stations: state.stations.map((s) => (s.id === "b" ? { ...s, pinnedDay: "2026-05-07" } : s)),
+    };
+    const gap: RouteSchedule = {
+      ...schedule(),
+      stations: [
+        { stationId: "a", arriveDay: "2026-05-01", departDay: "2026-05-03" },
+        { stationId: "b", arriveDay: "2026-05-07", departDay: "2026-05-08" },
+        { stationId: "c", arriveDay: "2026-05-08", departDay: "2026-05-10" },
+      ],
+      stages: [
+        { stageId: "g1", departDay: "2026-05-03", arriveDay: "2026-05-04" },
+        { stageId: "g2", departDay: "2026-05-08", arriveDay: "2026-05-08" },
+      ],
+    };
+    const plan = buildDayPlan(pinned, gap, days);
+    expect(plan.days.map((d) => [d.day, d.aboard?.stage.id ?? null, d.legs.length])).toEqual([
+      ["2026-05-01", null, 0],
+      ["2026-05-02", null, 0],
+      ["2026-05-03", null, 0],
+      ["2026-05-04", null, 0],
+      ["2026-05-05", null, 0],
+      ["2026-05-06", "g1", 1],
+      ["2026-05-07", null, 0],
+    ]);
+  });
 });

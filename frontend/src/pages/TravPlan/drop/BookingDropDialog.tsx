@@ -129,10 +129,16 @@ export function BookingDropDialog({
       return;
     }
     const lastDay = ctx.days[ctx.days.length - 1] ?? state.endDay ?? b.endDay ?? b.day!;
-    void apply(
-      createNight(state, plan.schedule, b, place, lastDay),
-      t("drop.created", { place: place.name })
-    );
+    const made = createNight(state, plan.schedule, b, place, lastDay);
+    if ("refused" in made) {
+      setError(
+        made.refused === "pastEnd"
+          ? t("drop.pastEnd", { day: planDay(made.lastDay) })
+          : t("drop.conflict", { place: made.place })
+      );
+      return;
+    }
+    void apply(made, t("drop.created", { place: place.name }));
   }
   const take = (b: PlanBooking, target: DropTarget) => {
     const step = assignBooking(state, plan.schedule, b, target);

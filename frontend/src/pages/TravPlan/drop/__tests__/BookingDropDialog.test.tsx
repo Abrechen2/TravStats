@@ -132,6 +132,27 @@ describe("BookingDropDialog", () => {
     expect(runStep).not.toHaveBeenCalled();
   });
 
+  it("refuses a new night past the trip's end and writes nothing", async () => {
+    mocks.read.mockResolvedValue({
+      drafts: [draft({ kind: "hotel", day: "2026-05-11", endDay: "2026-05-14", place: "Bergen" })],
+      note: null,
+    });
+    mocks.named.mockResolvedValue({
+      name: "Bergen",
+      lat: 60.39,
+      lon: 5.32,
+      country: "NO",
+      zone: null,
+      ref: null,
+    });
+    const runStep = setup();
+    await userEvent.type(screen.getByLabelText("drop.paste"), "hotel mail");
+    await userEvent.click(screen.getByRole("button", { name: "drop.read" }));
+    await userEvent.click(await screen.findByRole("button", { name: "drop.create" }));
+    expect(await screen.findByText("drop.pastEnd:2026-05-12")).toBeInTheDocument();
+    expect(runStep).not.toHaveBeenCalled();
+  });
+
   it("says when nothing was read and stays open", async () => {
     mocks.read.mockResolvedValue({ drafts: [], note: null });
     setup();

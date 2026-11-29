@@ -89,16 +89,19 @@ export function buildDayPlan(
         departs = stageRows.find((r) => r.stageId === stage.id)?.departDay ?? null;
       return from && to && travelDay(stage, to, departs) === day ? [{ stage, from, to }] : [];
     });
-  // A crossing holds every night between the day it leaves and the day it arrives, not only the first.
+  // A crossing holds every night from the day it is travelled (see travelDay) until the place it
+  // reaches takes over, not only the first.
   const aboardOn = (day: string): { leg: DayLeg; sea: boolean } | null => {
     for (const stage of state.stages) {
       if (!stage.overnight) continue;
       const r = stageRows.find((x) => x.stageId === stage.id),
         from = station.get(stage.fromStationId),
         to = station.get(stage.toStationId);
-      if (!r?.departDay || !r.arriveDay || !from || !to) continue;
-      if (r.departDay <= day && day < r.arriveDay)
-        return { leg: { stage, from, to }, sea: r.departDay < day };
+      if (!r?.departDay || !from || !to) continue;
+      const leaves = travelDay(stage, to, r.departDay)!,
+        reached = rows.find((x) => x.stationId === to.id)?.arriveDay ?? r.arriveDay,
+        lands = reached && reached > leaves ? reached : addDays(leaves, 1);
+      if (leaves <= day && day < lands) return { leg: { stage, from, to }, sea: leaves < day };
     }
     return null;
   };
