@@ -91,34 +91,3 @@ export function buildDayPlan(
     undated: state.shape === "route" ? state.stations.filter((s) => !placed.has(s.id)) : [],
   };
 }
-
-export interface DaySpan {
-  /** The first day's row; a span of quiet days shares its night. */
-  row: DayRow;
-  /** Zero-based index of the first and last day in the trip. */
-  first: number;
-  last: number;
-  lastDay: string;
-}
-
-const quiet = (r: DayRow) =>
-  !r.legs.length && !r.items.length && !r.bookings.length && !r.tasks.length && !r.free;
-
-/**
- * Consecutive days with nothing on them and the same night fold into one span, so three weeks
- * on one campsite read as one line, not twenty-one empty cards. A day with anything on it
- * always stands alone, and so does the last day, which has no night to share.
- */
-export function foldQuietDays(days: DayRow[]): DaySpan[] {
-  return days.reduce<DaySpan[]>((spans, row, i) => {
-    const prev = spans[spans.length - 1];
-    const joins =
-      prev &&
-      i < days.length - 1 &&
-      quiet(prev.row) &&
-      quiet(row) &&
-      prev.row.night?.id === row.night?.id;
-    if (joins) return [...spans.slice(0, -1), { ...prev, last: i, lastDay: row.day }];
-    return [...spans, { row, first: i, last: i, lastDay: row.day }];
-  }, []);
-}

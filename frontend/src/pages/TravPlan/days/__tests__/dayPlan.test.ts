@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildDayPlan, foldQuietDays } from "../dayPlan";
+import { buildDayPlan } from "../dayPlan";
 import { routePlan, routeState } from "../../route/__tests__/routeFixture";
 import { calendarDays } from "../../planContext";
 import type { PlanItem, RouteSchedule } from "../../../../lib/api/travplan";
@@ -99,21 +99,6 @@ describe("day plan", () => {
     };
     const plan = buildDayPlan(state, schedule(), days);
     expect(plan.days[2].bookings.map((b) => b.id)).toEqual(["bk-hold"]);
-  });
-});
-
-describe("folding quiet days", () => {
-  it("folds empty days with the same night and keeps busy days apart", () => {
-    const state = { ...routeState(), items: [item("museum", "2026-05-05", "10:00")] };
-    const spans = foldQuietDays(buildDayPlan(state, schedule(), days).days);
-    expect(spans.map((s) => [s.row.day, s.lastDay])).toEqual([
-      ["2026-05-01", "2026-05-02"],
-      ["2026-05-03", "2026-05-03"],
-      ["2026-05-04", "2026-05-04"],
-      ["2026-05-05", "2026-05-05"],
-      ["2026-05-06", "2026-05-06"],
-      ["2026-05-07", "2026-05-07"],
-    ]);
   });
 });
 

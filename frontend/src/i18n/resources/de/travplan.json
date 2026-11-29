@@ -795,16 +795,12 @@
   "days": {
     "number": "Tag {{n}}",
     "night": "Übernachtung: {{place}}",
-    "nightUnknown": "Übernachtung noch offen – der Tag ist noch nicht berechnet.",
-    "empty": "Noch nichts geplant.",
     "task": "Erledigen: {{title}}",
     "notMeasured": "Strecke noch nicht berechnet",
     "noDates": "Noch keine Reisedaten",
     "noDatesHint": "Trag Beginn und Ende der Reise ein, dann steht hier jeder Tag.",
     "undated": "Noch ohne Tag: {{places}}. Davor fehlt eine Fahrzeit.",
     "toRoute": "Zur Route",
-    "numbers": "Tag {{from}}–{{to}}",
-    "pickDay": "An welchem Tag?",
     "pickIdea": "Idee einplanen",
     "pickIdeaPrompt_one": "+ Idee einplanen ({{count}} offen)",
     "pickIdeaPrompt_other": "+ Idee einplanen ({{count}} offen)",
@@ -822,6 +818,13 @@
       "meal": "Essen",
       "break": "Pause",
       "service": "Ver- und Entsorgung"
-    }
+    },
+    "home": "Heimreise",
+    "open": "Übernachtung noch offen",
+    "addNight": "+ Übernachtung",
+    "addNightTitle": "Übernachtung ab Tag {{n}} ({{day}})",
+    "nights": "Nächte",
+    "nightSearch": "Ort oder Campingplatz suchen",
+    "nightOf": "Nacht {{index}} von {{of}}"
   }
 }
