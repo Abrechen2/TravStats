@@ -24,6 +24,7 @@ vi.mock("../../../lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() 
 
 const sharingApiMock = vi.hoisted(() => ({
   groupId: null as string | null,
+  loadFailed: false,
   leaveGroup: vi.fn(),
   resyncTrip: vi.fn(),
 }));
@@ -31,6 +32,7 @@ const sharingApiMock = vi.hoisted(() => ({
 vi.mock("../../sharing/useTripLink", () => ({
   useTripLink: () => ({
     groupId: sharingApiMock.groupId,
+    loadFailed: sharingApiMock.loadFailed,
     busy: false,
     resync: () => sharingApiMock.resyncTrip(),
     unlink: async () => {
@@ -246,6 +248,7 @@ describe("TripMoreMenu — origin, purpose and the link live in Mehr, not on the
     vi.clearAllMocks();
     demo.shared = false;
     sharingApiMock.groupId = null;
+    sharingApiMock.loadFailed = false;
   });
 
   it("opens the origin of the facts and the purpose transfer as dialogs from Mehr", () => {
@@ -263,6 +266,15 @@ describe("TripMoreMenu — origin, purpose and the link live in Mehr, not on the
     renderMenu();
     open();
     expect(entry("trips:menu.unlink")).toBeNull();
+  });
+
+  it("says the link state could not be read instead of silently dropping the unlink entry", () => {
+    sharingApiMock.loadFailed = true;
+    renderMenu();
+    open();
+    const item = screen.getByRole("menuitem", { name: "trips:menu.unlink" });
+    expect(item).toBeDisabled();
+    expect(item).toHaveAttribute("title", "trips:menu.linkLoadFailed");
   });
 
   it("unlinks through ONE modal: only the link, or delete my copy, each with its endpoint", async () => {

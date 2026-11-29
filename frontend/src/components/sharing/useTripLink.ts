@@ -12,6 +12,8 @@ import { sharingErrorKey } from "./sharingCopy";
 export interface TripLink {
   /** The share group the trip is linked through; null when it is not linked. */
   groupId: string | null;
+  /** The link state could not be read: the menu says so instead of silently offering nothing. */
+  loadFailed: boolean;
   busy: boolean;
   /** "Fehlende Einträge nachholen": send again what one side of the linked trip lacks. */
   resync: () => Promise<void>;
@@ -30,6 +32,7 @@ export function useTripLink(tripId: string, onChanged: () => void): TripLink {
   const revision = useTripSharingStore((s) => s.revision[tripId] ?? 0);
   const bump = useTripSharingStore((s) => s.bump);
   const [loaded, setLoaded] = useState<{ tripId: string; groupId: string | null } | null>(null);
+  const [failedFor, setFailedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
 
@@ -39,10 +42,13 @@ export function useTripLink(tripId: string, onChanged: () => void): TripLink {
     void (async () => {
       try {
         const view = await sharingApi.tripSharing(tripId);
-        if (request === latest.current) setLoaded({ tripId, groupId: view.groupId });
+        if (request !== latest.current) return;
+        setLoaded({ tripId, groupId: view.groupId });
+        setFailedFor(null);
       } catch (error) {
-        // The menu simply offers no link actions; the sharing dialog says the load failed.
+        if (request !== latest.current) return;
         logger.error("Failed to load the trip's link state:", error);
+        setFailedFor(tripId);
       }
     })();
   }, [tripId, revision, isSharedDemo]);
@@ -115,6 +121,7 @@ export function useTripLink(tripId: string, onChanged: () => void): TripLink {
 
   return {
     groupId: !isSharedDemo && loaded?.tripId === tripId ? loaded.groupId : null,
+    loadFailed: failedFor === tripId,
     busy,
     resync,
     unlink,

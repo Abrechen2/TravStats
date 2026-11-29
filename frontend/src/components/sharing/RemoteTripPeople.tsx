@@ -22,7 +22,7 @@ import RemoteAddRequest from "./RemoteAddRequest";
 import RemoteCompanionLink from "./RemoteCompanionLink";
 import RemotePersonField from "./RemotePersonField";
 import RemoteTripRoster, { RosterDecision } from "./RemoteTripRoster";
-import { isSamePerson, linkBadge, originHost } from "./remoteLinkRow";
+import { linkBadge, originHost, rosterEntryOf } from "./remoteLinkRow";
 import { remoteSharingError, type RemoteSharingError } from "./remoteSharingCopy";
 import InlineError from "../ui/InlineError";
 
@@ -184,9 +184,6 @@ export default function RemoteTripPeople({
     return ok;
   };
 
-  const rosterOf = (m: RemoteMember, roster: readonly RosterPerson[]): RosterPerson | undefined =>
-    roster.find((p) => isSamePerson(m, p));
-
   const reasonLine = (m: RemoteMember): string | null =>
     m.stateReason
       ? t(`${NS}.reason.${KNOWN_REASONS.has(m.stateReason) ? m.stateReason : "other"}`, {
@@ -251,7 +248,7 @@ export default function RemoteTripPeople({
       {current && current.members.length > 0 && (
         <ul className="flex flex-col gap-2" data-testid="remote-members">
           {current.members.map((m) => {
-            const rostered = rosterOf(m, current.roster);
+            const rostered = rosterEntryOf(m, current.members, current.roster);
             const badge = linkBadge(m, rostered);
             return (
               <li key={m.id} className="flex flex-col gap-1" data-testid="remote-member-row">
@@ -292,7 +289,10 @@ export default function RemoteTripPeople({
       )}
       {current && (
         <RemoteTripRoster
-          roster={current.roster.filter((p) => !current.members.some((m) => isSamePerson(m, p)))}
+          roster={current.roster.filter(
+            (p) =>
+              !current.members.some((m) => rosterEntryOf(m, current.members, current.roster) === p)
+          )}
           busy={busy}
           onDecide={decide}
         />

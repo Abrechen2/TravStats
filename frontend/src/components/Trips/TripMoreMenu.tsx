@@ -137,7 +137,16 @@ export default function TripMoreMenu({
             onSelect: () => setPanel("unlink"),
           },
         ]
-      : []),
+      : link.loadFailed
+        ? [
+            {
+              key: "unlink",
+              label: t("trips:menu.unlink"),
+              disabled: true,
+              disabledReason: t("trips:menu.linkLoadFailed"),
+            },
+          ]
+        : []),
     { key: "delete", label: t("common:buttons.delete"), danger: true, onSelect: onDelete },
   ];
 

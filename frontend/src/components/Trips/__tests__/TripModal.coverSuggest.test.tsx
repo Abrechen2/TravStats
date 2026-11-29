@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, fireEvent, screen } from "@testing-library/react";
+import { render, fireEvent, screen, waitFor } from "@testing-library/react";
 import TripModal from "../TripModal";
 import type { Trip } from "../../../types";
 
@@ -12,6 +12,8 @@ vi.mock("@/hooks/useTagSuggestions", () => ({ useTagSuggestions: () => [] }));
 vi.mock("@/hooks/useTripEntrySuggestions", () => ({
   useTripEntrySuggestions: () => ({ origins: [], destinations: [] }),
 }));
+const getById = vi.hoisted(() => vi.fn());
+vi.mock("../../../lib/api", () => ({ tripsApi: { getById } }));
 vi.mock("../CoverSuggestDialog", () => ({
   default: ({ onChosen }: { onChosen: () => void }) => (
     <button onClick={onChosen}>cover-dialog</button>
@@ -29,13 +31,17 @@ const trip = {
 } as unknown as Trip;
 
 describe("TripModal — the cover suggestion", () => {
-  it("offers 'Deckblatt vorschlagen' at the cover field of an existing trip and reloads on a pick", () => {
+  it("offers 'Deckblatt vorschlagen' at the cover field of an existing trip and keeps typed edits on a pick", async () => {
+    getById.mockResolvedValue({ ...trip, coverImageUrl: "/api/v1/trips/t1/photos/p/file" });
     const onSaved = vi.fn();
     render(<TripModal trip={trip} onClose={vi.fn()} onSaved={onSaved} />);
     fireEvent.click(screen.getByText("trips:modalTabs.appearance"));
     fireEvent.click(screen.getByTestId("cover-suggest-prompt"));
     fireEvent.click(screen.getByText("cover-dialog"));
-    expect(onSaved).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(getById).toHaveBeenCalledWith("t1"));
+    // The dialog stays open: closing it would discard the other fields.
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByTestId("cover-suggest-prompt")).toBeInTheDocument();
   });
 
   it("has no suggestion on a trip that does not exist yet (it needs an id to read photos for)", () => {

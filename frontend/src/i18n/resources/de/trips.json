@@ -1145,7 +1145,8 @@
     "purpose": "Zweck auf Einträge übertragen …",
     "purposeHint": "Setzt den Zweck der Reise bei allen ihren Einträgen.",
     "resyncHint": "Schickt erneut, was einer Seite der verknüpften Reise fehlt.",
-    "unlink": "Verknüpfung lösen …"
+    "unlink": "Verknüpfung lösen …",
+    "linkLoadFailed": "Der Verknüpfungsstatus konnte nicht geladen werden."
   },
   "bookingPackage": {
     "title": "Paketbuchung",

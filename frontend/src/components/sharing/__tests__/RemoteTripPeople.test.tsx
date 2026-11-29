@@ -355,6 +355,28 @@ describe("RemoteTripPeople", () => {
     expect(screen.queryByRole("button", { name: /unlink|leave/ })).toBeNull();
   });
 
+  it("never hands one person's roster buttons to a namesake on the same server", async () => {
+    const twin = { ...view().members[0], id: "m2", remoteId: "r2" };
+    api.tripSharing.mockResolvedValue(
+      view({
+        members: [view().members[0], twin],
+        roster: [
+          {
+            ref: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+            displayName: "Ben",
+            origin: FAR,
+            relation: "pending",
+          },
+        ],
+      })
+    );
+    render(<RemoteTripPeople tripId="t1" />);
+    await screen.findByTestId("remote-members");
+    expect(screen.getAllByTestId("remote-member-row")).toHaveLength(2);
+    // The decision stays on the roster entry, which keeps its own block.
+    expect(screen.getByTestId("remote-roster")).toBeInTheDocument();
+  });
+
   it("asks about a newcomer on the roster and sends the answer", async () => {
     const cleo = {
       ref: "11111111-2222-4333-8444-555555555555",

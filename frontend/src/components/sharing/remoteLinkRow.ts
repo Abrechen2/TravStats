@@ -33,3 +33,22 @@ export function linkBadge(
     return { key: "badge.paused", color: "var(--ts-warn)" };
   return { key: `state.${m.state}`, color: "var(--ts-muted)" };
 }
+
+/**
+ * The roster entry that is this member — only when the name and server pick out exactly one person
+ * on each side. The roster carries no account id, so two people of the same name on one server
+ * cannot be told apart; they stay two rows rather than getting each other's accept/decline buttons.
+ */
+export function rosterEntryOf(
+  m: RemoteMember,
+  members: readonly RemoteMember[],
+  roster: readonly RosterPerson[]
+): RosterPerson | undefined {
+  const entries = roster.filter((p) => isSamePerson(m, p));
+  const twins = members.filter((o) => entries.some((p) => isSamePerson(o, p)) && isSameName(o, m));
+  return entries.length === 1 && twins.length === 1 ? entries[0] : undefined;
+}
+
+const isSameName = (a: RemoteMember, b: RemoteMember): boolean =>
+  originHost(a.origin).toLowerCase() === originHost(b.origin).toLowerCase() &&
+  a.displayName.trim().toLowerCase() === b.displayName.trim().toLowerCase();

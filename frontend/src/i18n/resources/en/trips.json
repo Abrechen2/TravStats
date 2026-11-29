@@ -1145,7 +1145,8 @@
     "purpose": "Apply purpose to entries …",
     "purposeHint": "Sets the trip's purpose on all of its entries.",
     "resyncHint": "Sends again what one side of the linked trip lacks.",
-    "unlink": "Unlink trip …"
+    "unlink": "Unlink trip …",
+    "linkLoadFailed": "The link state could not be loaded."
   },
   "bookingPackage": {
     "title": "Package booking",
