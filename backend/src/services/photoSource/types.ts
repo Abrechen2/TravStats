@@ -105,7 +105,18 @@ export interface PhotoSourceStream {
   stream: Readable | NodeJS.ReadableStream;
   contentType: string;
   contentLength: number | null;
+  /**
+   * How the source answered a forwarded `Range`: the part it sent (206), or `unsatisfiable`
+   * (416, with the total when it named one). Absent when no range was sent or the source
+   * answered whole (200).
+   */
+  range?: UpstreamRange;
 }
+
+export type UpstreamRange =
+  | { kind: "partial"; start: number; end: number; total: number }
+  | { kind: "unsatisfiable"; total: number | null }
+  | { kind: "invalid" };
 
 export interface PhotoSourceTestResult {
   success: boolean;
@@ -136,5 +147,6 @@ export interface PhotoSourceProvider {
   /** The named people of the library, read on demand and never stored. */
   listPeople(): Promise<PhotoSourcePerson[]>;
   streamThumbnail(assetId: string, size: PhotoSourceThumbnailSize): Promise<PhotoSourceStream>;
-  streamOriginal(assetId: string): Promise<PhotoSourceStream>;
+  /** `range`: the bounded `Range` header to forward (`byteRange.upstreamRangeHeader`). */
+  streamOriginal(assetId: string, range?: string): Promise<PhotoSourceStream>;
 }

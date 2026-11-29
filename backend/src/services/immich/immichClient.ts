@@ -11,6 +11,8 @@
  *  - `size=original` on `/assets/:id/thumbnail` is deprecated in v3; the
  *    original has its own endpoint.
  */
+import { rangeStatusOk, upstreamRangeOf } from "./byteRange";
+import type { UpstreamRange } from "../photoSource/types";
 import axios, { AxiosRequestConfig } from "axios";
 import type { ClientRequest } from "http";
 import logger from "../../utils/logger";
@@ -58,6 +60,7 @@ export interface ImmichAssetStream {
   stream: NodeJS.ReadableStream;
   contentType: string;
   contentLength: number | null;
+  range?: UpstreamRange;
 }
 
 export interface ImmichIdentity {
@@ -96,7 +99,11 @@ export interface ImmichClient {
    * clusters are left out: nobody can recognise themselves in "Person 1042".
    */
   listPeople(): Promise<ImmichPerson[]>;
-  fetchAssetStream(assetId: string, size: ImmichAssetSize): Promise<ImmichAssetStream>;
+  fetchAssetStream(
+    assetId: string,
+    size: ImmichAssetSize,
+    range?: string
+  ): Promise<ImmichAssetStream>;
   /**
    * The id of the library asset whose content has this checksum, or null.
    *
@@ -488,18 +495,25 @@ export function createImmichClient(
      * returned — anything else is refused as `protocol`, so the proxy can never
      * serve upstream HTML or JSON from this origin.
      */
-    async fetchAssetStream(assetId: string, size: ImmichAssetSize): Promise<ImmichAssetStream> {
+    async fetchAssetStream(
+      assetId: string,
+      size: ImmichAssetSize,
+      range?: string
+    ): Promise<ImmichAssetStream> {
       const suffix =
         size === "original"
           ? `/assets/${assetId}/original`
           : `/assets/${assetId}/thumbnail?size=${size}`;
+      // A range is forwarded for the original only (a video's seek); a thumbnail is small.
+      const forwarded = size === "original" ? range : undefined;
 
       let response;
       try {
         response = await axios.get(url(suffix), {
-          headers,
+          headers: forwarded ? { ...headers, Range: forwarded } : headers,
           timeout: STREAM_TIMEOUT_MS,
           responseType: "stream",
+          validateStatus: rangeStatusOk(forwarded),
           ...transport,
         });
       } catch (error) {
@@ -508,6 +522,13 @@ export function createImmichClient(
       }
 
       const stream = response.data as NodeJS.ReadableStream & { destroy?: () => void };
+      const rangeAnswer = forwarded
+        ? upstreamRangeOf(response.status, response.headers["content-range"])
+        : undefined;
+      if (rangeAnswer?.kind === "unsatisfiable") {
+        stream.destroy?.();
+        return { stream, contentType: "", contentLength: null, range: rangeAnswer };
+      }
       const contentType = asString(response.headers["content-type"], "");
       if (!STREAMABLE_CONTENT_TYPE.test(contentType) || ACTIVE_IMAGE_TYPE.test(contentType)) {
         stream.destroy?.();
@@ -530,6 +551,7 @@ export function createImmichClient(
         stream,
         contentType,
         contentLength: Number.isFinite(contentLength) ? contentLength : null,
+        ...(rangeAnswer ? { range: rangeAnswer } : {}),
       };
     },
   };

@@ -53,6 +53,6 @@ export function createImmichPhotoSource(connection: ImmichConnection): PhotoSour
     listPeople: () => client.listPeople(),
 
     streamThumbnail: (assetId, size) => client.fetchAssetStream(assetId, size),
-    streamOriginal: (assetId) => client.fetchAssetStream(assetId, "original"),
+    streamOriginal: (assetId, range) => client.fetchAssetStream(assetId, "original", range),
   };
 }
