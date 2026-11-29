@@ -9,7 +9,8 @@
  *   17 Februar 2024"); without a date in the subject only the flight number counts, and only
  *   for a flight within a few days of the mail;
  * - a stay whose lodging name the subject names ("Ihre Buchung ist bestätigt: Hotel Belair"),
- *   with its check-in on the subject's date or, without one, in the year after the mail.
+ *   with its check-in on the subject's date or, without one, in the year after the mail — and
+ *   then only a stay no other day's confirmation has already accounted for (`claims`).
  *
  * A miss means "not proven present", never "missing for sure". Both sides are read once per
  * scan or reclassify run.
@@ -47,6 +48,13 @@ interface KnownStay {
 export interface Presence {
   flights: KnownFlight[];
   stays: KnownStay[];
+  /**
+   * Which stay a dateless confirmation already accounted for, and on which day that mail came
+   * (index → UTC day). Deliberately stateful within one run: a stay answers for one booking —
+   * the same mail sent twice that day — so a second reservation at the same house on another
+   * day stays missing instead of hiding behind the first.
+   */
+  claims: Map<number, number>;
 }
 
 /** Normalised words separated by single spaces, a parenthesis dropped ("Helsinki (Vantaa)"). */
@@ -107,6 +115,7 @@ export function buildPresence(rows: PresenceRows): Presence {
     stays: rows.stays
       .filter((s) => s.checkIn && alnumKey(s.lodgingName).length >= MIN_NAME_KEY)
       .map((s) => ({ nameKey: alnumKey(s.lodgingName), at: s.checkIn!.getTime() })),
+    claims: new Map(),
   };
 }
 
@@ -285,11 +294,21 @@ export function isPresent(
   let flightHit: boolean;
   if (day !== null) {
     const onDay = presence.flights.filter((f) => Math.abs(f.at - day) <= DATE_SLACK_MS);
-    // Both ends, possibly on two legs of one itinerary (MUC-DFW flown via FRA): a home airport
-    // alone names nearly every flight of the account.
+    // Both ends, on one flight or on two connected legs of one itinerary (MUC-DFW flown via
+    // FRA): a home airport alone names nearly every flight of the account, and an intermediate
+    // airport named twice is no itinerary.
     flightHit =
       onDay.some((f) => f.number !== null && numbers.has(f.number)) ||
-      (onDay.some((f) => names(f.dep)) && onDay.some((f) => names(f.arr)));
+      onDay.some(
+        (d) =>
+          names(d.dep) &&
+          onDay.some(
+            (a) =>
+              names(a.arr) &&
+              d.dep.code !== a.arr.code &&
+              (a === d || (d.arr.code !== null && d.arr.code === a.dep.code && d.at < a.at))
+          )
+      );
   } else {
     flightHit = presence.flights.some(
       (f) =>
@@ -303,11 +322,23 @@ export function isPresent(
 
   const subjectKey = alnumKey(subject);
   const tail = nameAfterColon(subject);
-  return presence.stays.some((s) => {
-    const named = subjectKey.includes(s.nameKey) || (tail !== null && s.nameKey.includes(tail));
-    if (!named) return false;
-    if (day !== null) return Math.abs(s.at - day) <= DATE_SLACK_MS;
-    if (received === null) return false;
-    return s.at >= received - STAY_WINDOW.beforeMs && s.at <= received + STAY_WINDOW.afterMs;
+  const named = (s: KnownStay): boolean =>
+    subjectKey.includes(s.nameKey) || (tail !== null && s.nameKey.includes(tail));
+  if (day !== null) {
+    return presence.stays.some((s) => named(s) && Math.abs(s.at - day) <= DATE_SLACK_MS);
+  }
+  if (received === null) return false;
+  const mailDay = Math.floor(received / DAY_MS);
+  // The nearest named stay in the window that no other day's mail has accounted for.
+  let best: number | null = null;
+  presence.stays.forEach((s, i) => {
+    if (!named(s)) return;
+    if (s.at < received - STAY_WINDOW.beforeMs || s.at > received + STAY_WINDOW.afterMs) return;
+    const claim = presence.claims.get(i);
+    if (claim !== undefined && claim !== mailDay) return;
+    if (best === null || s.at < presence.stays[best].at) best = i;
   });
+  if (best === null) return false;
+  presence.claims.set(best, mailDay);
+  return true;
 }

@@ -82,9 +82,12 @@ export const CUES = {
     "einmal passcode",
     "passcode",
   ],
+  /** A card problem that threatens a cancellation: checked before the cancellation cues. */
+  paymentIssue: ["kartenueberpruefung", "ungueltige kreditkarte"],
   /**
    * A receipt, invoice or card notice: attaches to an existing booking as a document and never
-   * creates one. Checked before the cancellation cues ("… um eine Stornierung zu vermeiden").
+   * creates one. Checked after the explicit confirmation cues, so "booking confirmation and
+   * invoice" stays a booking.
    */
   payment: [
     "zahlungsbeleg",
@@ -102,8 +105,6 @@ export const CUES = {
     "ihre rechnung",
     "rechnung oder gutschrift",
     "invoice",
-    "kartenueberpruefung",
-    "ungueltige kreditkarte",
     "ihre karte wurde aktualisiert",
     "wallet gutschein",
   ],

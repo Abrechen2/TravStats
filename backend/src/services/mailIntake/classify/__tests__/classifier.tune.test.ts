@@ -134,6 +134,7 @@ const CASES: Array<[string, string, MailClass]> = [
     "review_request",
   ],
   // Real bookings stay bookings.
+  ["booking@air.example", "Flight booking confirmation and invoice", "booking_confirmation"],
   [
     "do-not-reply@notification.activity.example",
     "Buchung ABC123 bestätigt | Ticket-Anweisungen",
@@ -301,6 +302,28 @@ describe("already entered (dedupe against existing entries)", () => {
         presence
       )
     ).toBe(false);
+  });
+
+  it("an intermediate airport named twice is no itinerary (CCC-EEE against AAA-CCC + CCC-DDD)", () => {
+    expect(
+      isPresent(
+        "Buchungsdetails | Abflug: 18 November 2030 | CCC-EEE",
+        at("2030-09-05T00:00:00Z"),
+        presence
+      )
+    ).toBe(false);
+  });
+
+  it("a second reservation at the same house on another day stays missing; the same mail twice does not", () => {
+    const own = buildPresence({
+      flights: [],
+      airports: [],
+      stays: [{ checkIn: new Date("2030-10-04T00:00:00Z"), lodgingName: "Hotel Example Garden" }],
+    });
+    const subject = "Danke! Ihre Buchung ist bestätigt: Hotel Example Garden";
+    expect(isPresent(subject, at("2030-09-01T08:00:00Z"), own)).toBe(true);
+    expect(isPresent(subject, at("2030-09-01T09:00:00Z"), own)).toBe(true);
+    expect(isPresent(subject, at("2030-09-20T08:00:00Z"), own)).toBe(false);
   });
 
   it("the scan excludes a confirmation already entered as already_present, but lists a change of it", () => {

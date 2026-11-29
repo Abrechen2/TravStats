@@ -47,6 +47,8 @@ async function reclassifyCandidates(result: ReclassifyResult): Promise<void> {
     const rows = await prisma.mailIntakeCandidate.findMany({
       where: { status: "open", classifierVersion: { lt: CLASSIFIER_VERSION } },
       include: { source: true },
+      // Oldest first, as a scan reads them: a stay is claimed by the first confirmation of it.
+      orderBy: [{ receivedAt: "asc" }, { uid: "asc" }],
       take: BATCH,
     });
     if (rows.length === 0) return;
@@ -62,15 +64,19 @@ async function reclassifyCandidates(result: ReclassifyResult): Promise<void> {
         presenceOf.set(row.userId, presence);
       }
       // The same decision a fresh scan makes, so a deploy leaves no "other" in the list.
+      const travel = hasTravelEvidence({
+        subject: row.subject,
+        from: row.fromAddress,
+        // A sender added to the catalogue since the scan counts too.
+        kind: row.guessedDomain ?? sender?.kind ?? null,
+      });
       const decision = decideScan(c, {
         neverNewsletters: row.source.neverNewsletters,
-        travel: hasTravelEvidence({
-          subject: row.subject,
-          from: row.fromAddress,
-          // A sender added to the catalogue since the scan counts too.
-          kind: row.guessedDomain ?? sender?.kind ?? null,
-        }),
-        present: isPresent(row.subject, row.receivedAt, presence),
+        travel,
+        present:
+          travel &&
+          c.mailClass === "booking_confirmation" &&
+          isPresent(row.subject, row.receivedAt, presence),
       });
       const out = decision.action === "exclude";
       await prisma.mailIntakeCandidate.update({

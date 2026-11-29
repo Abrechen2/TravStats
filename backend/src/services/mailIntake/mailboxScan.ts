@@ -424,17 +424,22 @@ async function judgeHeader(
     return;
   }
   const match = found === "likely_present" ? found : null;
+  const travel = hasTravelEvidence({
+    subject: header.subject,
+    from: header.from,
+    kind: verdict.kind,
+  });
   const decision =
     rule === "deny"
       ? { action: "exclude" as const, reason: "sender_denied" }
       : decideScan(classification, {
           neverNewsletters: ctx.neverNewsletters,
-          travel: hasTravelEvidence({
-            subject: header.subject,
-            from: header.from,
-            kind: verdict.kind,
-          }),
-          present: isPresent(header.subject, header.date, ctx.presence),
+          travel,
+          // Only a confirmation may claim a stay (`candidatePresence.ts`).
+          present:
+            travel &&
+            classification.mailClass === "booking_confirmation" &&
+            isPresent(header.subject, header.date, ctx.presence),
         });
   if (decision.action === "exclude") {
     const wrote = await recordExcludedCandidate({

@@ -131,7 +131,7 @@ function subjectClass(subjectN: string): SubjectClass {
   if (findCue("accountStrong", subjectN)) {
     return { mailClass: "account_notice", signal: "subject:account", strong: true };
   }
-  if (findCue("payment", subjectN)) {
+  if (findCue("paymentIssue", subjectN)) {
     return { mailClass: "payment_receipt", signal: "subject:payment", strong: true };
   }
   if (findCue("cancellation", subjectN)) {
@@ -152,6 +152,9 @@ function subjectClass(subjectN: string): SubjectClass {
   }
   if (findCue("strongConfirmation", subjectN)) {
     return { mailClass: "booking_confirmation", signal: "subject:confirmation", strong: true };
+  }
+  if (findCue("payment", subjectN)) {
+    return { mailClass: "payment_receipt", signal: "subject:payment", strong: true };
   }
   if (findCue("review", subjectN)) {
     return { mailClass: "review_request", signal: "subject:review", strong: true };
