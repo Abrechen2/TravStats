@@ -316,5 +316,39 @@
     "already": "Schon drin",
     "not_mine": "Nicht meins",
     "learned": "Gelernt: solche Mails von {{sender}} werden aussortiert (Absender-Regeln)."
+  },
+  "results": {
+    "title": "Mails auswerten",
+    "evaluateAll": "Alle auswerten",
+    "progress": "{{done}} von {{total}} Mails ausgewertet",
+    "done": "Erledigt.",
+    "undo": "Rückgängig",
+    "autoAttached": "automatisch angehängt",
+    "states": {
+      "recorded": "Schon eingetragen",
+      "documentMissing": "Eintrag da, Mail fehlt dort",
+      "new": "Neue Buchung",
+      "ambiguous": "Unklar, welcher Eintrag",
+      "update": "Änderung einer Buchung",
+      "cancellation": "Stornierung einer Buchung",
+      "nothingFound": "Nichts erkannt",
+      "error": "Nicht gelesen"
+    },
+    "actions": {
+      "attach": "Anhängen",
+      "create": "Anlegen",
+      "assign": "Zuordnen: {{label}}",
+      "applyUpdate": "Änderung übernehmen",
+      "applyCancellation": "Stornieren",
+      "dismiss": "Ausblenden",
+      "retry": "Erneut lesen"
+    },
+    "errors": {
+      "generic": "Das hat nicht geklappt.",
+      "ALREADY_RECORDED": "Schon eingetragen – es wurde nichts doppelt angelegt.",
+      "MAIL_IMPORT_RUNNING": "Es läuft schon eine Auswertung.",
+      "MAIL_RESULT_NOTHING_TO_DO": "Keine offenen Mails zum Auswerten.",
+      "runFailed": "Die Auswertung ist abgebrochen."
+    }
   }
 }

@@ -24,3 +24,25 @@ describe("OpenAPI rc.55 gaps", () => {
     expect(evidence?.properties).toHaveProperty("zone");
   });
 });
+
+describe("OpenAPI rc.58 mail-intake contract gaps", () => {
+  it("lists the mail-intake job kinds and the source-error codes on GET /jobs/{id}", () => {
+    const job = okData("/jobs/{id}") as Node & {
+      properties: Record<string, Node & { enum?: string[]; description?: string }>;
+    };
+    expect(job.properties.kind.enum).toEqual(
+      expect.arrayContaining(["mailIntake.import", "mailIntake.scan"])
+    );
+    const code = (
+      job.properties.error as Node & { properties: Record<string, { description?: string }> }
+    ).properties.code;
+    expect(code.description).toContain("auth_failed");
+    expect(code.description).toContain("blocked_host");
+  });
+
+  it("names evidence.explanation, uncertainties and visit on a stay suggestion", () => {
+    const evidence = okData("/dawarich-stays").items?.properties?.evidence;
+    for (const key of ["explanation", "uncertainties", "visit"])
+      expect(evidence?.properties).toHaveProperty(key);
+  });
+});

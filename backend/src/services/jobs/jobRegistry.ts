@@ -56,7 +56,8 @@ export type JobKind =
   | "plugins.backfill"
   | "stats.wrapped"
   | "mailIntake.scan"
-  | "mailIntake.import";
+  | "mailIntake.import"
+  | "mailIntake.results";
 
 export type JobStatus = "running" | "succeeded" | "failed";
 

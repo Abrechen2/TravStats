@@ -224,6 +224,8 @@ const settingsSchema = z
     // true). The explicit "detect trips" button is not gated by this.
     autoCreateTrips: z.boolean().optional(),
     // Inbox suggestion switches (forgejo#306), column-backed like the one above.
+    // Mail import results: file a mail with its entry on an exact match (spec 2026-11-30).
+    mailAutoAttachExact: z.boolean().optional(),
     tripSuggestions: tripSuggestionsSettingsSchema.optional(),
     staySuggestions: staySuggestionsSettingsSchema.optional(),
     // Whether the Companion's trip positions are stored (forgejo#316).

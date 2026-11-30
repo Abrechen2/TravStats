@@ -106,6 +106,24 @@ export function authResultsOf(raw: Buffer, authservId: string | null): string | 
 }
 
 /**
+ * The TOPMOST Authentication-Results header, and only when the configured receiver wrote it.
+ * The receiving provider prepends its header, so anything further down was written before it —
+ * possibly by the sender. No configured authserv-id → null: nothing counts as authenticated.
+ * Used where a verdict acts without the user (mail import auto-attach).
+ */
+export function topAuthResultsOf(raw: Buffer, authservId: string | null): string | null {
+  const wanted = authservId?.trim().toLowerCase();
+  if (!wanted) return null;
+  for (const line of headerLines(raw)) {
+    const match = /^authentication-results:\s*(.*)$/i.exec(line);
+    if (!match) continue;
+    const id = match[1].split(";")[0].trim().split(/\s+/)[0].toLowerCase();
+    return id === wanted ? match[1] : null;
+  }
+  return null;
+}
+
+/**
  * DMARC's verdict FOR THE FROM ADDRESS. `pass` only when the clause says pass
  * and, where it names `header.from`, that domain is the From address's own —
  * a pass for some other domain authorises nothing.
