@@ -37,6 +37,7 @@ import UnfiledDocumentsSection from "../components/inbox/UnfiledDocumentsSection
 import DocumentLinkSuggestionsSection from "../components/inbox/DocumentLinkSuggestionsSection";
 import ProvenanceNoticesSection from "../components/inbox/ProvenanceNoticesSection";
 import MailIntakeSection from "../components/inbox/MailIntakeSection";
+import MailImportResultsSection from "../components/inbox/MailImportResultsSection";
 import MailboxScanSection from "../components/inbox/MailboxScanSection";
 import { usePhotoJourneysVisible } from "../components/inbox/usePhotoJourneysVisible";
 import PluginsTab from "../components/inbox/plugins/PluginsTab";
@@ -111,6 +112,7 @@ export default function PendingUpdatesPage(): JSX.Element {
         {/* Lockouts and uploads with retention deadlines precede record questions. */}
         <div hidden={tab !== "inbox"}>
           <PasswordResetRequestsSection />
+          <MailImportResultsSection />
           <MailIntakeSection />
           <MailboxScanSection />
           {documentsWaiting !== null && documentsWaiting > 0 && (

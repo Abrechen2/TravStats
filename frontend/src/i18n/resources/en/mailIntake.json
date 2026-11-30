@@ -316,5 +316,39 @@
     "already": "Already in",
     "not_mine": "Not mine",
     "learned": "Learned: such mails from {{sender}} are set aside (sender rules)."
+  },
+  "results": {
+    "title": "Evaluate mails",
+    "evaluateAll": "Evaluate all",
+    "progress": "{{done}} of {{total}} mails evaluated",
+    "done": "Done.",
+    "undo": "Undo",
+    "autoAttached": "attached automatically",
+    "states": {
+      "recorded": "Already recorded",
+      "documentMissing": "Entry exists, mail not filed",
+      "new": "New booking",
+      "ambiguous": "Unclear which entry",
+      "update": "Booking changed",
+      "cancellation": "Booking cancelled",
+      "nothingFound": "Nothing recognised",
+      "error": "Not read"
+    },
+    "actions": {
+      "attach": "Attach",
+      "create": "Create",
+      "assign": "Assign: {{label}}",
+      "applyUpdate": "Apply change",
+      "applyCancellation": "Cancel",
+      "dismiss": "Hide",
+      "retry": "Read again"
+    },
+    "errors": {
+      "generic": "That did not work.",
+      "ALREADY_RECORDED": "Already recorded – nothing was created twice.",
+      "MAIL_IMPORT_RUNNING": "An evaluation is already running.",
+      "MAIL_RESULT_NOTHING_TO_DO": "No open mails to evaluate.",
+      "runFailed": "The evaluation stopped."
+    }
   }
 }
