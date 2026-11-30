@@ -459,7 +459,8 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   mail_intake_messages: excluded(BOOKKEEPING),
   // Import runs and their per-mail results are the mail intake's own bookkeeping; what a result recorded is an entry that travels as itself.
   mail_import_runs: owner(),
-  mail_import_results: owner(),
+  // A result's single-use undo token and the data it needs are credentials of the old server.
+  mail_import_results: owner({ strip: ["undo_token", "undo_data"] }),
   // A mailbox scan and its found mails hang off a mail_intake_sources row, which does not travel.
   mail_intake_scans: excluded(BOOKKEEPING),
   mail_intake_candidates: excluded(BOOKKEEPING),
