@@ -45,6 +45,7 @@ import {
   retryMessage,
 } from "../services/mailIntake/inbox";
 import { runSource } from "../services/mailIntake/runSource";
+import resultsRouter from "./mailIntake/results";
 import {
   addSender,
   buildStatus,
@@ -64,6 +65,8 @@ router.use((req: AuthRequest, res: Response, next: NextFunction) =>
   req.method === "GET" ? next() : requireWriteScope(req, res, next)
 );
 router.use(rejectDemoWrites);
+// Mail import results (spec 2026-11-30): the run, its results and their actions.
+router.use(resultsRouter);
 
 /** "Jetzt prüfen" and "Verbindung testen" open a socket to a third party: bounded per user. */
 const connectLimiter = rateLimit({

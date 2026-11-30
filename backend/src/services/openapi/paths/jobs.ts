@@ -36,6 +36,7 @@ export const jobSchema = z.object({
     "travtrack.dawarichImport",
     "mailIntake.import",
     "mailIntake.scan",
+    "mailIntake.results",
   ]),
   status: z.enum(["running", "succeeded", "failed"]),
   startedAt: z.string().datetime(),

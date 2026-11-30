@@ -37,6 +37,8 @@ model User {
   mailIntakeMessages              MailIntakeMessage[]
   mailIntakeScans                 MailIntakeScan[]
   mailIntakeCandidates            MailIntakeCandidate[]
+  mailImportRuns                  MailImportRun[]
+  mailImportResults               MailImportResult[]
   mailIntakeRules                 MailIntakeRule[]
   comparisonDevices               ComparisonDevice[]
   comparisonPublications          ComparisonPublication[]
@@ -8156,7 +8158,8 @@ model MailIntakeMessage {
 
   source   MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   user     User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  document Document?        @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  document     Document?         @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  importResult MailImportResult?
 
   @@unique([sourceId, messageId, userId])
   @@index([userId, status])
@@ -8228,11 +8231,78 @@ model MailIntakeCandidate {
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
   source MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  importResult MailImportResult?
 
   @@unique([sourceId, uidValidity, uid])
   @@index([userId, status])
   @@map("mail_intake_candidates")
+}
+
+/// One "Alle auswerten" / single mail import run (spec 2026-11-30-mail-import-results). Stored so
+/// its progress outlives the job registry's memory; the id is the job id.
+model MailImportRun {
+  id         String    @id
+  userId     String    @map("user_id")
+  total      Int
+  done       Int       @default(0)
+  /// running | succeeded | failed
+  status     String    @default("running")
+  error      String?
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  results MailImportResult[]
+
+  @@index([userId, startedAt])
+  @@map("mail_import_runs")
+}
+
+/// What the server made of one mail: its state, its matches and the actions left to the user.
+/// One row per mail (or per candidate that could not be downloaded); a later run updates it.
+model MailImportResult {
+  id               String    @id @default(uuid())
+  userId           String    @map("user_id")
+  runId            String?   @map("run_id")
+  messageId        String?   @unique @map("message_id")
+  candidateId      String?   @unique @map("candidate_id")
+  /// recorded | documentMissing | new | ambiguous | update | cancellation | nothingFound | error
+  state            String
+  kind             String?
+  provider         String?
+  startDate        String?   @map("start_date")
+  endDate          String?   @map("end_date")
+  label            String?
+  bookingReference String?   @map("booking_reference")
+  existingEntry    Json?     @map("existing_entry")
+  candidates       Json      @default("[]")
+  suggestedTrips   Json      @default("[]") @map("suggested_trips")
+  change           Json?
+  errorCode        String?   @map("error_code")
+  errorRetryable   Boolean   @default(false) @map("error_retryable")
+  documentId       String?   @map("document_id")
+  /// attach | create | assign | applyUpdate | applyCancellation | dismiss; null while open
+  resolution       String?
+  resolvedAt       DateTime? @map("resolved_at")
+  resolvedEntry    Json?     @map("resolved_entry")
+  auto             Boolean   @default(false)
+  dismissReason    String?   @map("dismiss_reason")
+  /// The latest action's single-use undo token and what undoing it needs.
+  undoToken        String?   @unique @map("undo_token")
+  undoData         Json?     @map("undo_data")
+  evaluatedAt      DateTime  @default(now()) @map("evaluated_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  run       MailImportRun?       @relation(fields: [runId], references: [id], onDelete: SetNull)
+  message   MailIntakeMessage?   @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  candidate MailIntakeCandidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+
+  @@index([userId, resolution])
+  @@index([runId, evaluatedAt])
+  @@map("mail_import_results")
 }
 
 /// A user's allow/deny rule for the mail intake. `allow` lets a sender's mail be inspected; it

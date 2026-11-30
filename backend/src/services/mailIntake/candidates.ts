@@ -156,8 +156,10 @@ export async function startImport(
   });
 }
 
-type SourceRow = NonNullable<Awaited<ReturnType<typeof prisma.mailIntakeSource.findUnique>>>;
-type CandidateRow = NonNullable<Awaited<ReturnType<typeof prisma.mailIntakeCandidate.findUnique>>>;
+export type SourceRow = NonNullable<Awaited<ReturnType<typeof prisma.mailIntakeSource.findUnique>>>;
+export type CandidateRow = NonNullable<
+  Awaited<ReturnType<typeof prisma.mailIntakeCandidate.findUnique>>
+>;
 
 async function fail(row: CandidateRow, reason: CandidateReason): Promise<"failed"> {
   await prisma.mailIntakeCandidate.update({
@@ -167,7 +169,7 @@ async function fail(row: CandidateRow, reason: CandidateReason): Promise<"failed
   return "failed";
 }
 
-async function importOne(
+export async function importOne(
   source: SourceRow,
   session: MailSession,
   row: CandidateRow
