@@ -1,4 +1,4 @@
-CONTRACT READY (see the commit that added this line; phase 2 status below)
+CONTRACT READY 2177900b3 (phase 2 status below)
 
 # Mail import results — the mail import without a "Prüfen" step
 
