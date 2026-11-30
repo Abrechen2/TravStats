@@ -59,6 +59,10 @@ vi.mock("../../components/NavigationBar", () => ({
 vi.mock("../../components/inbox/MailIntakeSection", () => ({
   default: () => null,
 }));
+// The mail import results list loads on mount; it has its own tests.
+vi.mock("../../components/inbox/MailImportResultsSection", () => ({
+  default: () => null,
+}));
 vi.mock("../../components/inbox/MailboxScanSection", () => ({
   default: () => null,
 }));
