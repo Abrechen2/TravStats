@@ -292,6 +292,8 @@ export const NON_TRAVEL_RELATIONS = [
   "mailIntakeSources",
   "mailIntakeSenders",
   "mailIntakeRules",
+  "mailImportRuns",
+  "mailImportResults",
   "mailIntakeMessages",
   "mailIntakeScans",
   "mailIntakeCandidates",
