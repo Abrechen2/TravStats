@@ -3,8 +3,8 @@
  * (security review of 2026-11-30, spec "Auto-attach"). Each failing guard leaves the result
  * `documentMissing` with "Anhängen" as the user's action — never an error.
  *
- * 1. Authenticated sender: the kept mail's Authentication-Results (from the source's own
- *    authserv-id) show DMARC pass for the From domain, or DKIM pass with a signing domain
+ * 1. Authenticated sender: the TOPMOST Authentication-Results header of the kept mail, written
+ *    by the source's configured authserv-id (none configured → never authenticated), shows DMARC pass for the From domain, or DKIM pass with a signing domain
  *    aligned to it — AND that domain is a known booking provider of the sender catalogue.
  * 2. Not a blocked or excluded sender: no deny rule of the account matches, and the classifier
  *    did not exclude the mail.
@@ -14,7 +14,7 @@
 import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { readKept } from "../keptOriginal";
-import { authResultsOf, dmarcOf, fromAddressOf } from "../mailHeaders";
+import { dmarcOf, fromAddressOf, topAuthResultsOf } from "../mailHeaders";
 import { brandOf } from "../prefilter";
 import { prefilterRulesOf } from "../classify/judge";
 import { loadRuleSet, ruleVerdict } from "../classify/rules";
@@ -49,7 +49,8 @@ export async function authenticatedProvider(
   userId: string,
   message: GuardMessage
 ): Promise<boolean> {
-  if (!message.documentId) return false;
+  // Fail closed: without the receiver's authserv-id any header could be the sender's own.
+  if (!message.documentId || !message.source.authservId) return false;
   let raw: Buffer;
   try {
     raw = await readKept(userId, message.documentId);
@@ -60,7 +61,7 @@ export async function authenticatedProvider(
   // The From of the kept bytes, not the stored column: what the authentication vouched for.
   const from = fromAddressOf(raw);
   if (!from || from.toLowerCase() !== (message.fromAddress ?? "").toLowerCase()) return false;
-  const results = authResultsOf(raw, message.source.authservId);
+  const results = topAuthResultsOf(raw, message.source.authservId);
   const authenticated = dmarcOf(results, from) === "pass" || dkimAligned(results, from);
   return authenticated && !!brandOf(from, prefilterRulesOf(message.source));
 }

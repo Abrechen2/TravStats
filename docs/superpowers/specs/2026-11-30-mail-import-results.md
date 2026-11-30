@@ -187,8 +187,10 @@ This feature reopens it for exact matches only, and keeps every guard that justi
 5. **Switchable.** Account setting `mailAutoAttachExact` (default `true`), read and written
    through the existing settings route (`GET/PUT /api/v1/settings`, field
    `mailAutoAttachExact: boolean`). Off → the same mail reads `documentMissing`.
-6. **Authenticated provider** (security review 2026-11-30). The kept mail's
-   Authentication-Results (the source's authserv-id) show DMARC pass for the From domain, or
+6. **Authenticated provider** (security review 2026-11-30). The TOPMOST
+   Authentication-Results header of the kept mail, written by the source's configured
+   authserv-id (fail closed: none configured → never authenticated; a header further down is
+   never read), shows DMARC pass for the From domain, or
    DKIM pass with a signing domain aligned to it, AND the From domain is a known booking
    provider in the sender catalogue (`bookingSenders.json` plus the source's own list).
 7. **No blocked or excluded sender.** No deny rule of the account matches the mail, and the
@@ -215,5 +217,13 @@ The guards live in `services/mailIntake/results/autoAttachGuards.ts`, one test e
   `409 MAIL_RESULT_ACTION_NOT_ALLOWED` (field `airport`).
 - An unmatched change or cancellation mail reads `ambiguous` (same-day candidates) or `new`.
 - Undo of a `create` with `newTrip` removes the entry, not the trip that was made for it.
+- Further 409 codes: `MAIL_RESULT_STALE` (apply-update/-cancellation when the entry changed since
+  the evaluation; the result then carries the fresh `change`). `create` of a lodging mail with
+  several stays answers `MAIL_RESULT_ACTION_NOT_ALLOWED` (finish it in the import dialog).
+- Undo of `create` refuses (`MAIL_UNDO_STALE`) after ANY later edit of a created entry; undo of
+  `applyUpdate`/`applyCancellation` refuses when the written values no longer stand.
+- A flight booking's segments are created all or none.
+- A source without an authserv-id never auto-attaches; set it under the mailbox settings. No
+  automatic detection on the first fetch (a sender could place the first header).
 - The "mail from the instance mailbox" guard is `source.kind === "imap_folder"` with the
   account as owner; forwarded mail (`instance_mailbox`) is never auto-attached.

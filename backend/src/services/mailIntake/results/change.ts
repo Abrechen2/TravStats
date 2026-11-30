@@ -37,7 +37,7 @@ const dbDayOf = (v: Date | null): string | null => {
 };
 
 /** Spelling does not count ("TA 100" is "TA100"); a field the mail does not name is no change. */
-const same = (a: string | null, b: string | null) =>
+export const same = (a: string | null, b: string | null) =>
   (a ?? "").replace(/\s+/g, "").toUpperCase() === (b ?? "").replace(/\s+/g, "").toUpperCase();
 
 function differing(fields: Field[]): Field[] {
@@ -132,4 +132,44 @@ export async function buildChange(
     fields = await stayFields(userId, target.id, obj(payload));
   }
   return { intent, target, fields, summary: summaryOf(fields) };
+}
+
+/** The stored values of the fields `applyUpdate` / `applyCancellation` write, by field name. */
+export async function currentValues(
+  userId: string,
+  target: EntryRefView
+): Promise<Record<string, string | null>> {
+  if (target.type === "flight") {
+    const f = await prisma.flight.findFirst({
+      where: { id: target.id, userId },
+      select: {
+        flightNumber: true,
+        status: true,
+        departureTime: true,
+        arrivalTime: true,
+        depTimezone: true,
+        arrTimezone: true,
+      },
+    });
+    if (!f) return {};
+    return {
+      flightNumber: f.flightNumber,
+      status: f.status,
+      departureLocal: localOf(f.departureTime, f.depTimezone),
+      arrivalLocal: localOf(f.arrivalTime, f.arrTimezone),
+    };
+  }
+  if (target.type === "lodgingStay") {
+    const st = await prisma.lodgingStay.findFirst({
+      where: { id: target.id, userId },
+      select: { status: true, checkInDate: true, checkOutDate: true },
+    });
+    if (!st) return {};
+    return {
+      status: st.status,
+      checkIn: dbDayOf(st.checkInDate),
+      checkOut: dbDayOf(st.checkOutDate),
+    };
+  }
+  return {};
 }

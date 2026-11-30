@@ -147,7 +147,7 @@ async function work(
     try {
       await evaluateMessage(userId, id, { runId, reparse });
     } catch (error) {
-      logger.warn({ operation: "mail_import_result_failed", err: error });
+      await recordEvaluationFailure(userId, runId, id, error);
     }
     await step();
   }
@@ -198,7 +198,7 @@ async function importCandidate(
   try {
     await evaluateMessage(userId, message.id, { runId, candidateId: row.id });
   } catch (error) {
-    logger.warn({ operation: "mail_import_result_failed", err: error });
+    await recordEvaluationFailure(userId, runId, message.id, error);
   }
 }
 
@@ -221,4 +221,27 @@ export async function getRun(userId: string, runId: string): Promise<RunView | n
     finishedAt: run.finishedAt ? run.finishedAt.toISOString() : null,
     error: run.error,
   };
+}
+
+/** A mail the evaluation broke on still gets a result: an error the user sees and can retry. */
+async function recordEvaluationFailure(
+  userId: string,
+  runId: string,
+  messageId: string,
+  error: unknown
+): Promise<void> {
+  logger.warn({ operation: "mail_import_result_failed", err: error });
+  const data = {
+    userId,
+    runId,
+    state: "error",
+    errorCode: "evaluation_failed",
+    errorRetryable: true,
+    evaluatedAt: new Date(),
+  };
+  await prisma.mailImportResult.upsert({
+    where: { messageId },
+    update: { ...data, resolution: null },
+    create: { ...data, messageId },
+  });
 }

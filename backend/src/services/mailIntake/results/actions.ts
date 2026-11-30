@@ -25,6 +25,7 @@ import {
   type Created,
 } from "./create";
 import { isLinked } from "./evaluate";
+import { buildChange, currentValues, same } from "./change";
 import { callHandler } from "./internalCall";
 import {
   allowedActionsOf,
@@ -54,7 +55,14 @@ export interface ActionAnswer {
 }
 
 type UndoData =
-  | { kind: "unlink"; entry: EntryRefView; previousState: ResultState; previousEntry?: unknown }
+  | {
+      kind: "unlink";
+      entry: EntryRefView;
+      previousState: ResultState;
+      previousEntry?: unknown;
+      /** False when the link existed before the action: undo then leaves it. Absent = linked. */
+      linked?: boolean;
+    }
   | { kind: "create"; created: Created["undo"]; previousState: ResultState }
   | {
       kind: "restore";
@@ -139,7 +147,37 @@ export class AlreadyRecordedAnswer extends Error {
   }
 }
 
-export async function performAction(
+/**
+ * One action at a time per account (the process is one Node process, like the job registry):
+ * two taps on the same result can never both write before either records its resolution.
+ */
+const queues = new Map<string, Promise<unknown>>();
+function serialized<T>(userId: string, work: () => Promise<T>): Promise<T> {
+  const before = queues.get(userId) ?? Promise.resolve();
+  const next = before.catch(() => undefined).then(work);
+  queues.set(userId, next);
+  void next
+    .finally(() => {
+      if (queues.get(userId) === next) queues.delete(userId);
+    })
+    .catch(() => undefined);
+  return next;
+}
+
+export function performAction(
+  userId: string,
+  resultId: string,
+  action: MutatingAction,
+  body: ActionBody
+): Promise<ActionAnswer> {
+  return serialized(userId, () => performActionNow(userId, resultId, action, body));
+}
+
+export function undoAction(userId: string, undoToken: string): Promise<MailImportResult> {
+  return serialized(userId, () => undoActionNow(userId, undoToken));
+}
+
+async function performActionNow(
   userId: string,
   resultId: string,
   action: MutatingAction,
@@ -170,21 +208,26 @@ export async function performAction(
       const entry = (row.existingEntry as EntryRefView | null) ?? change?.target ?? null;
       if (!entry)
         throw new AppError("No entry to attach to", 409, "MAIL_RESULT_ACTION_NOT_ALLOWED");
-      await file(userId, row, entry);
-      return resolve(row, action, "recorded", entry, { kind: "unlink", entry, previousState });
+      const linked = await file(userId, row, entry);
+      return resolve(row, action, "recorded", entry, {
+        kind: "unlink",
+        entry,
+        previousState,
+        linked,
+      });
     }
     case "assign": {
       const type = body.entryType ?? (row.kind ? KIND_ENTRY_TYPE[row.kind] : undefined);
       const facts = type && body.entryId ? await entryFacts(userId, type, body.entryId) : null;
       if (!facts) throw new AppError("No such entry", 404, "MAIL_RESULT_ENTRY_NOT_FOUND");
       const { startDay: _s, number: _n, ...entry } = facts as typeof facts & { number?: unknown };
-      await file(userId, row, entry);
+      const linked = await file(userId, row, entry);
       return resolve(
         row,
         action,
         "recorded",
         entry,
-        { kind: "unlink", entry, previousState, previousEntry: row.existingEntry },
+        { kind: "unlink", entry, previousState, previousEntry: row.existingEntry, linked },
         { existingEntry: json(entry) }
       );
     }
@@ -256,6 +299,29 @@ async function writeFields(
   await updateStayRecord(userId, stay, updateStaySchema.parse(values), "machine");
 }
 
+/** Field by field: stored JSON (jsonb) does not keep key order. */
+const sameFields = (a: ChangeView["fields"], b: ChangeView["fields"]) =>
+  a.length === b.length &&
+  a.every((f, i) => f.field === b[i].field && f.before === b[i].before && f.after === b[i].after);
+
+/** Whether every field the action wrote still holds the written value. */
+async function stillApplied(
+  userId: string,
+  target: EntryRefView,
+  fields: ChangeView["fields"]
+): Promise<boolean> {
+  const now = await currentValues(userId, target);
+  return fields.every((f) => same(now[f.field] ?? null, f.after));
+}
+
+async function unlinkQuietly(userId: string, row: MailImportResult, entry: EntryRefView) {
+  if (!row.documentId) return;
+  await unlinkFromEntry(userId, row.documentId, {
+    type: entry.type as EntryType,
+    id: entry.id,
+  }).catch(() => undefined);
+}
+
 const valuesOf = (fields: ChangeView["fields"], side: "before" | "after") =>
   Object.fromEntries(fields.map((f) => [f.field, f[side]]));
 
@@ -266,8 +332,20 @@ async function apply(
   change: ChangeView,
   previousState: ResultState
 ): Promise<ActionAnswer> {
-  await writeFields(userId, change.target, valuesOf(change.fields, "after"));
+  // Read again now: a change the user made since the evaluation is not overwritten blindly.
+  const fresh = await buildChange(userId, change.intent, change.target, await payloadOf(row));
+  if (!sameFields(fresh.fields, change.fields)) {
+    await prisma.mailImportResult.update({ where: { id: row.id }, data: { change: json(fresh) } });
+    throw new AppError("The entry changed since; read the result again", 409, "MAIL_RESULT_STALE");
+  }
+  // Filed first: a filing failure then leaves the entry as it was.
   const linked = await file(userId, row, change.target);
+  try {
+    await writeFields(userId, change.target, valuesOf(change.fields, "after"));
+  } catch (error) {
+    if (linked) await unlinkQuietly(userId, row, change.target);
+    throw error;
+  }
   return resolve(row, action, "recorded", change.target, {
     kind: "restore",
     target: change.target,
@@ -277,7 +355,7 @@ async function apply(
   });
 }
 
-export async function undoAction(userId: string, undoToken: string): Promise<MailImportResult> {
+async function undoActionNow(userId: string, undoToken: string): Promise<MailImportResult> {
   const row = await prisma.mailImportResult.findFirst({ where: { userId, undoToken } });
   if (!row || !row.resolution) throw new AppError("No such undo", 404, "MAIL_UNDO_NOT_FOUND");
   const undo = row.undoData as unknown as UndoData;
@@ -295,17 +373,22 @@ export async function undoAction(userId: string, undoToken: string): Promise<Mai
   let existingEntry: unknown = row.existingEntry;
   switch (undo.kind) {
     case "unlink":
-      await unlink(undo.entry);
+      if (undo.linked !== false) await unlink(undo.entry);
       if (undo.previousEntry !== undefined) existingEntry = undo.previousEntry;
       break;
     case "create":
       await undoCreate(userId, undo.created, row.resolvedAt ?? row.updatedAt);
       existingEntry = null;
       break;
-    case "restore":
+    case "restore": {
+      // Only what the action wrote is put back, and only while it is still what it wrote.
+      if (!(await stillApplied(userId, undo.target, undo.fields))) {
+        throw new AppError("The entry was edited since", 409, "MAIL_UNDO_STALE");
+      }
       await writeFields(userId, undo.target, valuesOf(undo.fields, "before"));
       if (undo.linked) await unlink(undo.target);
       break;
+    }
     case "dismiss":
       if (row.messageId) {
         await prisma.mailIntakeMessage.update({

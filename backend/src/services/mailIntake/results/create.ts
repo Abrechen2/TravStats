@@ -24,8 +24,8 @@ export interface Created {
   entry: EntryRefView;
   /** What undo needs: the flights created, or the lodging import batch. */
   undo:
-    | { kind: "deleteFlights"; ids: string[] }
-    | { kind: "revertLodging"; batchId: string; stayId: string };
+    | { kind: "deleteFlights"; ids: string[]; stamps?: Record<string, string> }
+    | { kind: "revertLodging"; batchId: string; stayId: string; stamps?: Record<string, string> };
 }
 
 /** Raised when the re-check finds the booking already recorded; nothing was written. */
@@ -93,6 +93,43 @@ async function createFlights(
   const bodies = await Promise.all(segments.map((s) => flightBody(s, tripId)));
   const created: string[] = [];
   let first: EntryRefView | null = null;
+  try {
+    first = await createSegments(userId, bodies, documentId, created);
+  } catch (error) {
+    // All segments or none: a half-made booking would be left without an undo.
+    await deleteFlights(userId, created);
+    throw error;
+  }
+  if (tripId) await fillTripDatesFromSegments(tripId);
+  return {
+    entry: first,
+    undo: { kind: "deleteFlights", ids: created, stamps: await flightStamps(userId, created) },
+  };
+}
+
+async function deleteFlights(userId: string, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const answer = await callHandler(deleteFlightHandler, { userId, params: { id } });
+    if (answer.status >= 400) throw new AppError("The flight could not be removed", answer.status);
+  }
+}
+
+/** Each created entry's `updatedAt` once the action is done: undo refuses after a later edit. */
+async function flightStamps(userId: string, ids: readonly string[]) {
+  const rows = await prisma.flight.findMany({
+    where: { userId, id: { in: [...ids] } },
+    select: { id: true, updatedAt: true },
+  });
+  return Object.fromEntries(rows.map((r) => [r.id, r.updatedAt.toISOString()]));
+}
+
+async function createSegments(
+  userId: string,
+  bodies: Array<Awaited<ReturnType<typeof flightBody>>>,
+  documentId: string | null,
+  created: string[]
+): Promise<EntryRefView> {
+  let first: EntryRefView | null = null;
   for (const [index, body] of bodies.entries()) {
     const withDocument = index === 0 && documentId ? { ...body, documentIds: [documentId] } : body;
     const answer = await callHandler(createFlightHandler, { userId, body: withDocument });
@@ -114,8 +151,7 @@ async function createFlights(
     if (answer.status === 201) created.push(flight.id);
     first ??= { type: "flight", id: flight.id };
   }
-  if (tripId) await fillTripDatesFromSegments(tripId);
-  return { entry: first!, undo: { kind: "deleteFlights", ids: created } };
+  return first!;
 }
 
 async function createStay(
@@ -127,6 +163,10 @@ async function createStay(
   const candidates = list(payload["candidates"]) as unknown as LodgingImportCandidate[];
   if (candidates.length === 0) {
     throw new AppError("The mail holds no stay", 409, "MAIL_RESULT_ACTION_NOT_ALLOWED");
+  }
+  // One stay per result: a mail with several is finished in the import dialog, never cut short.
+  if (candidates.length > 1) {
+    throw new AppError("The mail holds several stays", 409, "MAIL_RESULT_ACTION_NOT_ALLOWED");
   }
   const { rows } = await buildLodgingPreviewRows(userId, [candidates[0]]);
   const row = rows[0];
@@ -160,7 +200,16 @@ async function createStay(
   }
   return {
     entry: { type: "lodgingStay", id: ref.stayId, parentId: ref.lodgingId },
-    undo: { kind: "revertLodging", batchId: result.batchId, stayId: ref.stayId },
+    undo: {
+      kind: "revertLodging",
+      batchId: result.batchId,
+      stayId: ref.stayId,
+      stamps: {
+        [ref.stayId]: (
+          await prisma.lodgingStay.findUniqueOrThrow({ where: { id: ref.stayId } })
+        ).updatedAt.toISOString(),
+      },
+    },
   };
 }
 
@@ -204,35 +253,34 @@ export async function createFromPayload(
   throw new AppError("This kind cannot be created here", 409, "MAIL_RESULT_ACTION_NOT_ALLOWED");
 }
 
-/** Slack between the create and the entry's own `updatedAt` (enrichment writes right after). */
-const EDIT_SLACK_MS = 60_000;
-
 /** Undoes a create, unless the user edited what it made since: then nothing is deleted. */
 export async function undoCreate(
   userId: string,
   undo: Created["undo"],
   resolvedAt: Date
 ): Promise<void> {
-  const edited = (updatedAt: Date | null | undefined) =>
-    !!updatedAt && updatedAt.getTime() > resolvedAt.getTime() + EDIT_SLACK_MS;
+  // Older undo data has no stamps: then the action's own time is the bound.
+  const edited = (id: string, updatedAt: Date) =>
+    updatedAt.getTime() > Date.parse(undo.stamps?.[id] ?? resolvedAt.toISOString());
   if (undo.kind === "deleteFlights") {
     const flights = await prisma.flight.findMany({
       where: { userId, id: { in: undo.ids } },
       select: { id: true, updatedAt: true },
     });
-    if (flights.some((f) => edited(f.updatedAt))) {
+    if (flights.some((f) => edited(f.id, f.updatedAt))) {
       throw new AppError("The entry was edited since", 409, "MAIL_UNDO_STALE");
     }
-    for (const flight of flights) {
-      await callHandler(deleteFlightHandler, { userId, params: { id: flight.id } });
-    }
+    await deleteFlights(
+      userId,
+      flights.map((f) => f.id)
+    );
     return;
   }
   const stay = await prisma.lodgingStay.findFirst({
     where: { userId, id: undo.stayId },
     select: { updatedAt: true },
   });
-  if (stay && edited(stay.updatedAt)) {
+  if (stay && edited(undo.stayId, stay.updatedAt)) {
     throw new AppError("The entry was edited since", 409, "MAIL_UNDO_STALE");
   }
   await revertLodgingImportBatch(userId, undo.batchId);

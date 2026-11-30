@@ -28,6 +28,8 @@ export type MailIntakeApiErrorCode =
   | "MAIL_RESULT_NOT_FOUND"
   /** The action is not among the result's allowed actions (409). */
   | "MAIL_RESULT_ACTION_NOT_ALLOWED"
+  /** The entry changed since the evaluation; the result now shows the fresh change (409). */
+  | "MAIL_RESULT_STALE"
   /** The result was already resolved with another action (409). */
   | "MAIL_RESULT_RESOLVED"
   /** The entry to assign to is not the account's (404). */

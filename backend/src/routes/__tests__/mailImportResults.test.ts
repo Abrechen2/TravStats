@@ -10,6 +10,8 @@ import { encrypt } from "../../utils/encryption";
 import { createDocument } from "../../services/documents/documentService";
 import { clearRunLocks, startResultsRun } from "../../services/mailIntake/results/run";
 import { FakeMailbox } from "../../services/mailIntake/__tests__/helpers";
+import { callHandler } from "../../services/mailIntake/results/internalCall";
+import { createFlightHandler } from "../flights/create";
 
 /**
  * Mail import results (spec docs/superpowers/specs/2026-11-30-mail-import-results.md). The mails
@@ -58,6 +60,8 @@ describe("mail import results", () => {
     source?: string;
     /** The Authentication-Results header of the kept mail; default a DMARC pass for its From. */
     auth?: string | null;
+    /** Further Authentication-Results headers below the first (as a sender could add them). */
+    lowerAuth?: string[];
     from?: string;
   }): Promise<{ id: string; documentId: string }> {
     seq += 1;
@@ -67,7 +71,9 @@ describe("mail import results", () => {
     const { document } = await createDocument({
       userId,
       buffer: Buffer.from(
-        `${auth ? `Authentication-Results: ${auth}\r\n` : ""}From: ${from}\r\n` +
+        `${auth ? `Authentication-Results: ${auth}\r\n` : ""}` +
+          (opts.lowerAuth ?? []).map((h) => `Authentication-Results: ${h}\r\n`).join("") +
+          `From: ${from}\r\n` +
           `Subject: booking ${prefix}-${seq}\r\n\r\nbody ${seq}\r\n`
       ),
       originalName: `m${seq}.eml`,
@@ -102,26 +108,33 @@ describe("mail import results", () => {
   async function flight(
     opts: { ref?: string; day?: string; number?: string } = {}
   ): Promise<string> {
-    const res = await request(app)
-      .post("/api/v1/flights")
-      .set("Cookie", cookie)
-      .send({
+    // The create handler itself, past the route's rate limiter (this suite makes many flights).
+    const res = await callHandler(createFlightHandler, {
+      userId,
+      body: {
         flightNumber: opts.number ?? "TA 100",
         departure: { iata: DEP, lat: 50, lon: 8.5 },
         arrival: { iata: ARR, lat: 40.6, lon: -73.7 },
         departureLocal: `${opts.day ?? "2027-03-10"}T08:00`,
         arrivalLocal: `${opts.day ?? "2027-03-10"}T12:00`,
         bookingReference: opts.ref ?? "QZX123",
-      });
+      },
+    });
     expect(res.status).toBe(201);
-    return res.body.flight.id;
+    return (res.body.flight as { id: string }).id;
   }
 
   /** Starts a run and waits until it finished; answers its results. */
-  async function run(body: object) {
-    const start = await request(app).post(`${API}/import-jobs`).set("Cookie", cookie).send(body);
-    expect(start.status).toBe(202);
-    const { jobId } = start.body as { jobId: string };
+  let routeStarts = 0;
+  async function run(body: { mailIds?: string[] }) {
+    // The first runs go through the route; the rest start in-process, past its rate limiter.
+    routeStarts += 1;
+    const jobId =
+      routeStarts <= 5
+        ? (await request(app).post(`${API}/import-jobs`).set("Cookie", cookie).send(body)).body
+            .jobId
+        : (await startResultsRun(userId, body)).jobId;
+    expect(jobId).toEqual(expect.any(String));
     for (let i = 0; i < 100; i += 1) {
       const res = await request(app)
         .get(`${API}/import-jobs/${jobId}/results`)
@@ -171,7 +184,14 @@ describe("mail import results", () => {
     // The sender catalogue knows air.example as a booking provider for this mailbox.
     sourceId = (
       await prisma.mailIntakeSource.create({
-        data: { ...common, kind: "imap_folder", userId, senderDomains: ["air.example"] },
+        data: {
+          ...common,
+          kind: "imap_folder",
+          userId,
+          senderDomains: ["air.example"],
+          // The receiving provider's authserv-id: only its topmost header counts.
+          authservId: "mx.test",
+        },
       })
     ).id;
     instanceSourceId = (
@@ -647,6 +667,41 @@ describe("mail import results", () => {
       await expectNoAutoAttach(await mail({ from: "b@unknown-sender.example" }), flightId);
     });
 
+    it("guard 1 fails closed: without a configured authserv-id a forged pass header is not trusted", async () => {
+      await prisma.mailIntakeSource.update({ where: { id: sourceId }, data: { authservId: null } });
+      try {
+        const flightId = await flight();
+        await expectNoAutoAttach(await mail({}), flightId);
+      } finally {
+        await prisma.mailIntakeSource.update({
+          where: { id: sourceId },
+          data: { authservId: "mx.test" },
+        });
+      }
+    });
+
+    it("guard 1: only the topmost Authentication-Results counts, never a pass further down", async () => {
+      const flightId = await flight();
+      await expectNoAutoAttach(
+        await mail({
+          auth: "mx.test; dmarc=none",
+          lowerAuth: ["mx.test; dmarc=pass header.from=air.example"],
+        }),
+        flightId
+      );
+    });
+
+    it("guard 1: a topmost header of another receiver is not the provider's", async () => {
+      const flightId = await flight();
+      await expectNoAutoAttach(
+        await mail({
+          auth: "forger.example; dmarc=pass header.from=air.example",
+          lowerAuth: ["mx.test; dmarc=pass header.from=air.example"],
+        }),
+        flightId
+      );
+    });
+
     it("guard 2: a sender the account blocked is not auto-attached", async () => {
       const rule = await request(app)
         .post(`${API}/rules`)
@@ -686,6 +741,94 @@ describe("mail import results", () => {
       const flightId = await flight();
       await prisma.flight.update({ where: { id: flightId }, data: { shareKey: `${prefix}-key` } });
       await expectNoAutoAttach(await mail({}), flightId);
+    });
+  });
+  describe("review fixes: no blind writes, no double writes", () => {
+    it("undo of a create refuses once the user edited the flight, and deletes nothing", async () => {
+      const m = await mail({ payload: flightPayload({ ref: "EDITED11" }) });
+      const result = await single(m.id);
+      const created = await request(app)
+        .post(`${API}/results/${result.resultId}/create`)
+        .set("Cookie", cookie)
+        .send({});
+      const flightId = created.body.entry.id as string;
+      await new Promise((r) => setTimeout(r, 20));
+      const edit = await request(app)
+        .put(`/api/v1/flights/${flightId}`)
+        .set("Cookie", cookie)
+        .send({ seatNumber: "12A" });
+      expect(edit.status).toBe(200);
+      const undo = await request(app)
+        .post(`${API}/results/undo`)
+        .set("Cookie", cookie)
+        .send({ undoToken: created.body.undoToken });
+      expect(undo.status).toBe(409);
+      expect(undo.body.code).toBe("MAIL_UNDO_STALE");
+      expect(await prisma.flight.count({ where: { id: flightId } })).toBe(1);
+    });
+
+    it("apply-update refuses when the entry changed since the evaluation", async () => {
+      const flightId = await flight();
+      const m = await mail({
+        payload: flightPayload({ time: "09:30" }),
+        mailClass: "booking_change",
+      });
+      const result = await single(m.id);
+      const edit = await request(app)
+        .put(`/api/v1/flights/${flightId}`)
+        .set("Cookie", cookie)
+        .send({ departureLocal: "2027-03-10T09:00" });
+      expect(edit.status).toBe(200);
+      const apply = await request(app)
+        .post(`${API}/results/${result.resultId}/apply-update`)
+        .set("Cookie", cookie)
+        .send({});
+      expect(apply.status).toBe(409);
+      expect(apply.body.code).toBe("MAIL_RESULT_STALE");
+      const stored = await prisma.flight.findUniqueOrThrow({ where: { id: flightId } });
+      expect(stored.departureTime?.toISOString()).toBe("2027-03-10T08:00:00.000Z");
+    });
+
+    it("undo of an attach leaves a link that existed before the action", async () => {
+      await prisma.userSettings.create({ data: { userId, data: { mailAutoAttachExact: false } } });
+      const flightId = await flight();
+      const m = await mail({});
+      const result = await single(m.id);
+      await prisma.mailImportResult.update({
+        where: { id: result.resultId },
+        data: { state: "documentMissing" },
+      });
+      await request(app)
+        .post(`/api/v1/documents/${m.documentId}/links`)
+        .set("Cookie", cookie)
+        .send({ links: [{ entry: { type: "flight", id: flightId } }] });
+      const linkedBefore = await linked(m.documentId, flightId);
+      const attach = await request(app)
+        .post(`${API}/results/${result.resultId}/attach`)
+        .set("Cookie", cookie)
+        .send({});
+      expect(attach.status).toBe(200);
+      await request(app)
+        .post(`${API}/results/undo`)
+        .set("Cookie", cookie)
+        .send({ undoToken: attach.body.undoToken });
+      expect(await linked(m.documentId, flightId)).toBe(linkedBefore);
+    });
+
+    it("two simultaneous creates make one flight", async () => {
+      const m = await mail({ payload: flightPayload({ ref: "TWICE22" }) });
+      const result = await single(m.id);
+      const [a, b] = await Promise.all(
+        [0, 1].map(() =>
+          request(app)
+            .post(`${API}/results/${result.resultId}/create`)
+            .set("Cookie", cookie)
+            .send({})
+        )
+      );
+      expect([a.status, b.status]).toEqual([200, 200]);
+      expect(b.body.entry.id).toBe(a.body.entry.id);
+      expect(await prisma.flight.count({ where: { userId } })).toBe(1);
     });
   });
 });
