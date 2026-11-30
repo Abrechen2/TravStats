@@ -1,4 +1,4 @@
-CONTRACT READY 2177900b3 (phase 2 status below)
+CONTRACT READY 2177900b3 (phase 2 status: "As built" at the end)
 
 # Mail import results — the mail import without a "Prüfen" step
 
@@ -46,7 +46,7 @@ elsewhere in this router.
 
 `202` → `{ "jobId": string, "total": number }` — `total` counts mails.
 
-Errors: `400 VALIDATION_ERROR`; `404 MAIL_SOURCE_NOT_FOUND` (candidates given and no mailbox);
+Errors: `400 VALIDATION_FAILED`; `404 MAIL_SOURCE_NOT_FOUND` (candidates given and no mailbox);
 `409 MAIL_INTAKE_OFF`; `404 MAIL_RESULT_NOTHING_TO_DO` (no id resolved to a mail of this
 account); `409 MAIL_IMPORT_RUNNING` with `{ jobId }` (one import run per account at a time —
 the answer names the running one).
@@ -117,7 +117,7 @@ they are in their run's results. `{ items: [Result], nextCursor }`.
 | `new` | something was read, no entry matches | `create`¹, `assign`, `dismiss` |
 | `ambiguous` | no exact match, but `candidates` | `assign`, `create`¹, `dismiss` |
 | `update` | a change mail for `change.target` | `applyUpdate`², `attach`, `dismiss` |
-| `cancellation` | a cancellation mail for `change.target` | `applyCancellation`, `attach`, `dismiss` |
+| `cancellation` | a cancellation mail for `change.target` | `applyCancellation`², `attach`, `dismiss` |
 | `nothingFound` | the mail was read, no booking in it | `retry`, `dismiss` |
 | `error` | download or parse failed | `retry` (when `error.retryable`), `dismiss` |
 
@@ -125,8 +125,9 @@ they are in their run's results. `{ items: [Result], nextCursor }`.
 lodging in rc.58**. For the other kinds the web keeps its import dialog; the phone shows the
 result with `assign`/`dismiss` and a hint to finish it on the web. More kinds arrive without a
 contract change (they simply appear in `allowedActions`).
-² `applyUpdate` is offered when `change.fields` is non-empty and the target kind is flight or
-lodging; otherwise only `attach`/`dismiss`.
+² `applyUpdate` / `applyCancellation` are offered when `change.fields` is non-empty and the
+target is a flight or a stay (rc.58); otherwise only `attach`/`dismiss`. `applyUpdate` writes
+`flightNumber`, `departureLocal`, `arrivalLocal` (flight) and `checkIn`, `checkOut` (stay).
 
 A resolved result has `allowedActions: []` except as noted under undo.
 
@@ -142,7 +143,7 @@ All `POST /results/:resultId/<action>`; each answers
 | `assign` | `{ entryId: string, entryType?: string }` | files the original with that entry (one of `candidates`, or any own entry of the result's kind; `entryType` defaults to the kind's type) |
 | `apply-update` | `{}` | writes `change.fields` onto the target, files the original |
 | `apply-cancellation` | `{}` | sets the target's status to cancelled, files the original |
-| `dismiss` | `{ reason?: "not_travel"\|"advert"\|"duplicate"\|"other" }` | hides the result (and its inbox card); `advert` teaches the same rule as the inbox's dismiss |
+| `dismiss` | `{ reason?: "marketing"\|"already"\|"not_mine" }` | hides the result (and its inbox card); a reason teaches the same rule as the inbox's dismiss (the existing `DISMISS_REASONS`) |
 | `retry` | `{}` | starts a run over this one mail → `202 { jobId, total: 1 }` (no undo) |
 
 Undo: `POST /results/undo` with `{ undoToken }` → `200 { result: Result }` — the result returns
@@ -186,8 +187,33 @@ This feature reopens it for exact matches only, and keeps every guard that justi
 5. **Switchable.** Account setting `mailAutoAttachExact` (default `true`), read and written
    through the existing settings route (`GET/PUT /api/v1/settings`, field
    `mailAutoAttachExact: boolean`). Off → the same mail reads `documentMissing`.
+6. **Authenticated provider** (security review 2026-11-30). The kept mail's
+   Authentication-Results (the source's authserv-id) show DMARC pass for the From domain, or
+   DKIM pass with a signing domain aligned to it, AND the From domain is a known booking
+   provider in the sender catalogue (`bookingSenders.json` plus the source's own list).
+7. **No blocked or excluded sender.** No deny rule of the account matches the mail, and the
+   classifier did not exclude it.
+8. **Not shared.** The entry is not a shared copy (`shareKey`) and not on a linked trip
+   (`shareGroupId`): a link there would propagate into another account.
+
+Any failing guard leaves the result `documentMissing` with `attach` as the user's action.
+The guards live in `services/mailIntake/results/autoAttachGuards.ts`, one test each.
 
 ## Interim notes
 
 - Kinds that `create` supports in rc.58: flight, lodging.
 - Results live in `mail_import_results` (one per mail), runs in `mail_import_runs`.
+
+## As built (phase 2a/2b)
+
+- Server: `services/mailIntake/results/*`, routes `routes/mailIntake/results.ts`, OpenAPI
+  `services/openapi/paths/mailImportResults.ts`, tests `routes/__tests__/mailImportResults.test.ts`.
+- Changed against the first contract commit: the dismiss reasons are the existing
+  `marketing | already | not_mine`; a validation error is `VALIDATION_FAILED` (the router's
+  code); `applyCancellation` is limited to flight and stay like `applyUpdate`.
+- A flight `create` whose airport the catalogue does not know answers
+  `409 MAIL_RESULT_ACTION_NOT_ALLOWED` (field `airport`).
+- An unmatched change or cancellation mail reads `ambiguous` (same-day candidates) or `new`.
+- Undo of a `create` with `newTrip` removes the entry, not the trip that was made for it.
+- The "mail from the instance mailbox" guard is `source.kind === "imap_folder"` with the
+  account as owner; forwarded mail (`instance_mailbox`) is never auto-attached.

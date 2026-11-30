@@ -24,6 +24,7 @@ import { judgeMail } from "../classify/judge";
 import { extractFacts, type Extracted } from "./extract";
 import { findCandidates, findExisting, suggestTrips, type EntryHit } from "./match";
 import { buildChange } from "./change";
+import { passesAutoAttachGuards } from "./autoAttachGuards";
 import type { ResultState } from "./view";
 
 const RETRYABLE = new Set(["parse_failed", "parser_timeout"]);
@@ -234,6 +235,8 @@ async function maybeAutoAttach(
     return row;
   }
   const entry = { type: decided.existing.type as EntryType, id: decided.existing.id };
+  // Authenticated known provider, no blocked or excluded sender, no shared entry or trip.
+  if (!(await passesAutoAttachGuards(userId, message, entry))) return row;
   try {
     await addLinks(userId, row.documentId, [{ entry, provenance: "parser" }]);
   } catch (error) {

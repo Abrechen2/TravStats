@@ -56,12 +56,19 @@ describe("mail import results", () => {
     reason?: string | null;
     mailClass?: string;
     source?: string;
+    /** The Authentication-Results header of the kept mail; default a DMARC pass for its From. */
+    auth?: string | null;
+    from?: string;
   }): Promise<{ id: string; documentId: string }> {
     seq += 1;
+    const from = opts.from ?? "a@air.example";
+    const auth =
+      opts.auth === undefined ? `mx.test; dmarc=pass header.from=${from.split("@")[1]}` : opts.auth;
     const { document } = await createDocument({
       userId,
       buffer: Buffer.from(
-        `From: a@air.example\r\nSubject: booking ${prefix}-${seq}\r\n\r\nbody ${seq}\r\n`
+        `${auth ? `Authentication-Results: ${auth}\r\n` : ""}From: ${from}\r\n` +
+          `Subject: booking ${prefix}-${seq}\r\n\r\nbody ${seq}\r\n`
       ),
       originalName: `m${seq}.eml`,
       declaredFormat: "eml",
@@ -80,7 +87,7 @@ describe("mail import results", () => {
         userId,
         messageId: `<${prefix}-${seq}@air.example>`,
         uid: seq,
-        fromAddress: "a@air.example",
+        fromAddress: from,
         subject: `booking ${seq}`,
         documentId: document.id,
         status: opts.status ?? "proposed",
@@ -161,8 +168,11 @@ describe("mail import results", () => {
       folder: "TravStats",
       enabled: true,
     };
+    // The sender catalogue knows air.example as a booking provider for this mailbox.
     sourceId = (
-      await prisma.mailIntakeSource.create({ data: { ...common, kind: "imap_folder", userId } })
+      await prisma.mailIntakeSource.create({
+        data: { ...common, kind: "imap_folder", userId, senderDomains: ["air.example"] },
+      })
     ).id;
     instanceSourceId = (
       await prisma.mailIntakeSource.create({
@@ -605,5 +615,77 @@ describe("mail import results", () => {
       .set("Cookie", cookie)
       .send({ undoToken: created.body.undoToken });
     expect(await prisma.lodgingStay.count({ where: { id: stayId } })).toBe(0);
+  });
+  describe("auto-attach guards (security review 2026-11-30)", () => {
+    const expectNoAutoAttach = async (m: { id: string; documentId: string }, flightId: string) => {
+      expect(await single(m.id)).toMatchObject({ state: "documentMissing", resolution: null });
+      expect(await linked(m.documentId, flightId)).toBe(0);
+    };
+
+    it("guard 1: a mail without authentication is not auto-attached", async () => {
+      const flightId = await flight();
+      await expectNoAutoAttach(await mail({ auth: null }), flightId);
+    });
+
+    it("guard 1: a DMARC pass for another domain is not authentication", async () => {
+      const flightId = await flight();
+      await expectNoAutoAttach(
+        await mail({ auth: "mx.test; dmarc=pass header.from=evil.example" }),
+        flightId
+      );
+    });
+
+    it("guard 1: an aligned DKIM pass is enough", async () => {
+      const flightId = await flight();
+      const m = await mail({ auth: "mx.test; dkim=pass header.d=air.example; dmarc=none" });
+      expect(await single(m.id)).toMatchObject({ state: "recorded", resolution: { auto: true } });
+      expect(await linked(m.documentId, flightId)).toBe(1);
+    });
+
+    it("guard 1: an authenticated sender the catalogue does not know is not auto-attached", async () => {
+      const flightId = await flight();
+      await expectNoAutoAttach(await mail({ from: "b@unknown-sender.example" }), flightId);
+    });
+
+    it("guard 2: a sender the account blocked is not auto-attached", async () => {
+      const rule = await request(app)
+        .post(`${API}/rules`)
+        .set("Cookie", cookie)
+        .send({ effect: "deny", value: "a@air.example" });
+      expect(rule.status).toBe(200);
+      try {
+        const flightId = await flight();
+        await expectNoAutoAttach(await mail({}), flightId);
+      } finally {
+        await prisma.mailIntakeRule.deleteMany({ where: { userId } });
+      }
+    });
+
+    it("guard 2: a mail the classifier excluded is not auto-attached", async () => {
+      const flightId = await flight();
+      await expectNoAutoAttach(await mail({ status: "excluded" }), flightId);
+    });
+
+    it("guard 3: an entry on a linked trip is not auto-attached", async () => {
+      const group = await prisma.tripShareGroup.create({ data: { createdById: userId } });
+      const trip = await prisma.trip.create({
+        data: { userId, name: `${prefix} shared`, shareGroupId: group.id },
+      });
+      try {
+        const flightId = await flight();
+        await prisma.flight.update({ where: { id: flightId }, data: { tripId: trip.id } });
+        await expectNoAutoAttach(await mail({}), flightId);
+      } finally {
+        await prisma.flight.deleteMany({ where: { userId } });
+        await prisma.trip.delete({ where: { id: trip.id } });
+        await prisma.tripShareGroup.delete({ where: { id: group.id } });
+      }
+    });
+
+    it("guard 3: a shared copy of an entry is not auto-attached", async () => {
+      const flightId = await flight();
+      await prisma.flight.update({ where: { id: flightId }, data: { shareKey: `${prefix}-key` } });
+      await expectNoAutoAttach(await mail({}), flightId);
+    });
   });
 });
