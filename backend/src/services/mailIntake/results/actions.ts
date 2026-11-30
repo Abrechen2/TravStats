@@ -385,8 +385,9 @@ async function undoActionNow(userId: string, undoToken: string): Promise<MailImp
       if (!(await stillApplied(userId, undo.target, undo.fields))) {
         throw new AppError("The entry was edited since", 409, "MAIL_UNDO_STALE");
       }
-      await writeFields(userId, undo.target, valuesOf(undo.fields, "before"));
+      // Unlinked first: a retry after a failed restore still finds the written values in place.
       if (undo.linked) await unlink(undo.target);
+      await writeFields(userId, undo.target, valuesOf(undo.fields, "before"));
       break;
     }
     case "dismiss":

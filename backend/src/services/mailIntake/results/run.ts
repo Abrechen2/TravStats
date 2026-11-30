@@ -239,9 +239,14 @@ async function recordEvaluationFailure(
     errorRetryable: true,
     evaluatedAt: new Date(),
   };
-  await prisma.mailImportResult.upsert({
-    where: { messageId },
-    update: { ...data, resolution: null },
-    create: { ...data, messageId },
+  // A resolved result is the user's decision and keeps it (and its undo).
+  const { count } = await prisma.mailImportResult.updateMany({
+    where: { messageId, resolution: null },
+    data,
   });
+  if (count > 0) return;
+  if (await prisma.mailImportResult.findUnique({ where: { messageId }, select: { id: true } })) {
+    return;
+  }
+  await prisma.mailImportResult.create({ data: { ...data, messageId } });
 }
