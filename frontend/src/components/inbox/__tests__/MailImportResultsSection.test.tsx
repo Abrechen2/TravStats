@@ -108,4 +108,24 @@ describe("MailImportResultsSection", () => {
     await waitFor(() => expect(api.open).toHaveBeenCalled());
     expect(container.innerHTML).toBe("");
   });
+
+  it("reads a finished run to its last page, so no auto-attached result loses its undo", async () => {
+    api.open.mockResolvedValue([]);
+    api.start.mockResolvedValue({ jobId: "j1", total: 51 });
+    const done = { jobId: "j1", status: "succeeded" as const, done: 51, total: 51, error: null };
+    const fill = Array.from({ length: 50 }, (_, i) => result({ resultId: `p${i}` }));
+    const last = result({
+      resultId: "last",
+      state: "recorded",
+      allowedActions: [],
+      resolution: { action: "attach", auto: true, entry: null, undoToken: "u-last" },
+    });
+    api.runResults
+      .mockResolvedValueOnce({ run: done, items: fill, nextCursor: "c1" })
+      .mockResolvedValueOnce({ run: done, items: [last], nextCursor: "c2" });
+    render(<MailImportResultsSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "mailIntake:results.evaluateAll" }));
+    expect(await screen.findByRole("button", { name: "mailIntake:results.undo" })).toBeTruthy();
+    expect(api.runResults).toHaveBeenLastCalledWith("j1", "c1");
+  });
 });

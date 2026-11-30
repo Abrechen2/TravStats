@@ -13,6 +13,7 @@ import {
 import { Card } from "../ui/Card";
 
 const POLL_MS = 1000;
+const PAGE_SIZE = 50;
 
 const errorCode = (error: unknown): string | null =>
   isAxiosError(error)
@@ -67,8 +68,10 @@ export default function MailImportResultsSection(): JSX.Element | null {
       cursor = page.nextCursor ?? cursor;
       autoDone.push(...page.items.filter((i) => i.resolution?.auto));
       setRun(page.run);
-      if (page.run.status !== "running") break;
-      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+      // A full page means more results wait; a finished run is read to its end before stopping.
+      const fullPage = page.items.length >= PAGE_SIZE;
+      if (page.run.status !== "running" && !fullPage) break;
+      if (!fullPage) await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
     setAuto(autoDone);
   };
