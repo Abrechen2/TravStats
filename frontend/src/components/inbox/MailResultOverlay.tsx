@@ -11,6 +11,12 @@ import {
 import Dialog from "../ui/Dialog";
 
 /** The first value under one of `keys`, searched in the payload and its first array members. */
+/** The dialog takes nearly the whole window: the booking mail is wide and must not be cut. */
+export const OVERLAY_MAX_WIDTH = "min(1400px, 96vw)";
+/** About 68% mail, 32% read fields; the fields column wraps below the mail on a narrow window. */
+export const OVERLAY_COLUMNS = "minmax(0, 2.1fr) minmax(min(100%, 280px), 1fr)";
+const MAIL_FRAME_HEIGHT = "min(78vh, 900px)";
+
 function pick(payload: unknown, keys: string[]): string | null {
   const queue: unknown[] = [payload];
   for (let i = 0; i < queue.length && i < 20; i += 1) {
@@ -91,13 +97,13 @@ export default function MailResultOverlay({ item, actions, onClose }: Props): JS
       onClose={onClose}
       title={item.subject ?? o("noSubject")}
       dismissLabel={t("common:buttons.close")}
-      maxWidth={1100}
+      maxWidth={OVERLAY_MAX_WIDTH}
     >
       <div
         style={{
           display: "grid",
           gap: "var(--ts-space-lg)",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
+          gridTemplateColumns: OVERLAY_COLUMNS,
         }}
       >
         <section
@@ -126,13 +132,17 @@ export default function MailResultOverlay({ item, actions, onClose }: Props): JS
               title={o("mail")}
               sandbox=""
               srcDoc={mail.html}
-              style={{ width: "100%", height: 420, border: "1px solid var(--ts-border)" }}
+              style={{
+                width: "100%",
+                height: MAIL_FRAME_HEIGHT,
+                border: "1px solid var(--ts-border)",
+              }}
             />
           ) : (
             mail && (
               <pre
                 data-testid="mail-text"
-                style={{ whiteSpace: "pre-wrap", maxHeight: 420, overflow: "auto" }}
+                style={{ whiteSpace: "pre-wrap", maxHeight: MAIL_FRAME_HEIGHT, overflow: "auto" }}
               >
                 {mail.text}
               </pre>

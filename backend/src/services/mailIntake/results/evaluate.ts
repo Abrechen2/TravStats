@@ -25,6 +25,7 @@ import { extractFacts, type Extracted } from "./extract";
 import { findCandidates, findExisting, suggestTrips, type EntryHit } from "./match";
 import { buildChange } from "./change";
 import { passesAutoAttachGuards } from "./autoAttachGuards";
+import { changeDatesImplausible } from "./datePlausibility";
 import type { ResultState } from "./view";
 
 const RETRYABLE = new Set(["parse_failed", "parser_timeout"]);
@@ -130,6 +131,23 @@ async function decide(userId: string, message: Message, facts: Extracted): Promi
   if (message.status === "nothing" || !facts.kind) return { state: "nothingFound", ...none };
   const intent = await intentOf(userId, message);
   const match = await findExisting(userId, facts);
+  if (match && intent === "change") {
+    const doubt = changeDatesImplausible({
+      mailed: facts.startDate,
+      stored: match.startDay,
+      receivedAt: message.receivedAt,
+    });
+    if (doubt) {
+      // Unclear reading: the entry is offered, nothing is proposed against it.
+      return {
+        state: "ambiguous",
+        existing: null,
+        exact: false,
+        candidates: [{ ...match.entry, reason: doubt }],
+        change: null,
+      };
+    }
+  }
   if (match && intent) {
     return {
       state: intent === "cancellation" ? "cancellation" : "update",

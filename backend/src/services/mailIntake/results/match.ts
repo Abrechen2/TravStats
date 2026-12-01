@@ -23,7 +23,15 @@ export interface EntryHit {
 }
 
 export interface CandidateHit extends EntryHit {
-  reason: "same_day" | "same_flight_number" | "same_lodging" | "same_route";
+  reason:
+    | "same_day"
+    | "same_flight_number"
+    | "same_lodging"
+    | "same_route"
+    // The reference names this entry, but the mail's dates cannot be a change of it
+    // (`datePlausibility.ts`): offered for the user to judge, never applied.
+    | "dates_far"
+    | "dates_implausible";
 }
 
 export interface TripHit {
@@ -206,6 +214,8 @@ export interface ExistingMatch {
   entry: EntryHit;
   /** Reference AND start day agree: the only match auto-attach may act on. */
   exact: boolean;
+  /** The entry's local start day, for the plausibility check of a change. */
+  startDay: string | null;
 }
 
 /** The entry whose booking reference the mail names, if any. */
@@ -213,16 +223,50 @@ export async function findExisting(
   userId: string,
   facts: Extracted
 ): Promise<ExistingMatch | null> {
-  if (!facts.bookingReference || normalizeReference(facts.bookingReference).length < 5) return null;
   const wanted = facts.kind ? KIND_ENTRY_TYPE[facts.kind] : undefined;
-  const hit = await findBookingByReference(userId, [facts.bookingReference]);
-  // A reference that names an entry of another kind (a hotel PNR that is also a flight's) is
-  // not this booking.
-  if (!hit || (wanted && hit.type !== wanted)) return null;
-  const found = await entryFacts(userId, hit.type, hit.id);
-  if (!found) return null;
-  const { startDay, number: _number, ...entry } = found;
-  return { entry, exact: !!facts.startDate && startDay === facts.startDate };
+  if (facts.bookingReference && normalizeReference(facts.bookingReference).length >= 5) {
+    const hit = await findBookingByReference(userId, [facts.bookingReference]);
+    // A reference that names an entry of another kind (a hotel PNR that is also a flight's)
+    // is not this booking.
+    if (hit && (!wanted || hit.type === wanted)) {
+      const found = await entryFacts(userId, hit.type, hit.id);
+      if (found) {
+        const { startDay, number: _number, ...entry } = found;
+        return { entry, exact: !!facts.startDate && startDay === facts.startDate, startDay };
+      }
+    }
+  }
+  return facts.kind === "ferry" ? findFerryByRoute(userId, facts) : null;
+}
+
+/** The first place name of a station label: "Bari – Fährterminal" and "Bari" are one place. */
+const placeKey = (value: string | null | undefined) =>
+  (value ?? "")
+    .split(/\s[–-]\s|,/)[0]
+    .trim()
+    .toLowerCase();
+
+/**
+ * A crossing is often stored under the agent's reference (Direct Ferries `DFP…`) while the
+ * operator's mail names its own number: the same crossing is then found by route and day. Never
+ * `exact` — only a reference match may file a document without asking.
+ */
+async function findFerryByRoute(userId: string, facts: Extracted): Promise<ExistingMatch | null> {
+  if (!facts.startDate || !facts.label) return null;
+  const [dep, arr] = facts.label.split(" → ").map(placeKey);
+  if (!dep || !arr) return null;
+  const rows = await FACTS.ferryJourney(
+    userId,
+    await idsAround(userId, "ferryJourney", facts.startDate)
+  );
+  const hit = rows.find((r) => {
+    if (r.startDay !== facts.startDate) return false;
+    const [d, a] = (r.label ?? "").split(" → ").map(placeKey);
+    return d === dep && a === arr;
+  });
+  if (!hit) return null;
+  const { startDay, number: _number, ...entry } = hit;
+  return { entry, exact: false, startDay };
 }
 
 /** Same-kind entries on the booking's start day, each with the reason it is offered. */

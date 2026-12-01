@@ -194,6 +194,24 @@ function lookupDomain(domain: string, rules: PrefilterRules): SenderDomain | nul
   return null;
 }
 
+/**
+ * The parse target a built-in sender fixes by itself. Detection (`auto`) never answers ferry or
+ * bus — they are explicit-only targets — so a Direct Ferries confirmation read as `auto` came out
+ * as a cruise; a sender that only sells crossings or coaches is read as exactly that.
+ */
+export function explicitTargetOf(from: string | null): "ferry" | null {
+  const address = from?.match(/[^\s<>"]+@[^\s<>"]+/)?.[0];
+  const domain = address ? domainOf(address) : null;
+  if (!domain) return null;
+  const labels = domain.split(".");
+  for (let i = 0; i < labels.length - 1; i++) {
+    const kind = defaultSenderDomains().find((d) => d.domain === labels.slice(i).join("."))?.kind;
+    if (kind === "ferry") return kind;
+    if (kind) return null;
+  }
+  return null;
+}
+
 /** The brand a sender domain belongs to, for the scan's "probably missing" list. */
 export function brandOf(from: string | null, rules: PrefilterRules): SenderDomain | null {
   const domain = from ? domainOf(from) : null;
