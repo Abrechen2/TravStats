@@ -32,6 +32,7 @@ import {
   type SourceState,
   type WindowSearch,
 } from "./matcher";
+import { dropImmichDuplicates } from "./dedupe";
 import { queueAutoCover, repairAutoCovers } from "../coverSuggestions/autoCover";
 
 /**
@@ -96,15 +97,28 @@ export async function listEntryLinks(
     where: { userId, ...fkOf(kind, id), refused: false },
     orderBy: [{ takenAt: "asc" }, { createdAt: "asc" }],
   });
-  return rows.map((r) => ({
-    id: r.id,
-    url: `/api/v1/entry-photos/${kind}/${id}/photos/${r.id}/file`,
-    provider: toKind(r.provider),
-    assetId: r.assetId,
-    provenance: r.provenance === "auto" ? "auto" : "manual",
-    takenAt: r.takenAt?.toISOString() ?? null,
-    mimetype: r.mimetype,
-  }));
+  // PhotoPrism is the record, Immich its subset: the same picture shows once, from PhotoPrism.
+  // The Immich duplicates stay in the table (a user's data is never deleted here).
+  const kept = new Set(
+    dropImmichDuplicates(
+      rows.map((r) => ({
+        id: r.id,
+        provider: toKind(r.provider),
+        takenMs: r.takenAt?.getTime() ?? null,
+      }))
+    ).map((x) => x.id)
+  );
+  return rows
+    .filter((r) => kept.has(r.id))
+    .map((r) => ({
+      id: r.id,
+      url: `/api/v1/entry-photos/${kind}/${id}/photos/${r.id}/file`,
+      provider: toKind(r.provider),
+      assetId: r.assetId,
+      provenance: r.provenance === "auto" ? "auto" : "manual",
+      takenAt: r.takenAt?.toISOString() ?? null,
+      mimetype: r.mimetype,
+    }));
 }
 
 export interface Found {
@@ -395,18 +409,37 @@ export async function autoLinkEntry(
       where: { id: { in: stale.map((l) => l.id) }, provenance: "auto", refused: false },
     });
   }
-  const linkedKeys = new Set(
-    (
-      await prisma.entryPhotoLink.findMany({
-        where: { userId, ...fk, refused: false },
-        select: { provider: true, assetId: true },
-      })
-    ).map((l) => refusalKey(toKind(l.provider), l.assetId))
-  );
+  const linkedRows = await prisma.entryPhotoLink.findMany({
+    where: { userId, ...fk, refused: false },
+    select: { provider: true, assetId: true, takenAt: true },
+  });
+  const linkedKeys = new Set(linkedRows.map((l) => refusalKey(toKind(l.provider), l.assetId)));
+  // An Immich picture PhotoPrism also has (matched now, or already linked) is not linked
+  // again; existing duplicate links stay and are only hidden when listed.
+  const prismSeen = dropImmichDuplicates([
+    ...fits.matched.map((m) => ({
+      key: refusalKey(m.provider, m.asset.id),
+      provider: m.provider,
+      takenMs: m.asset.fileCreatedAt ? Date.parse(m.asset.fileCreatedAt) : null,
+      width: m.asset.width,
+      height: m.asset.height,
+    })),
+    ...linkedRows
+      .filter((l) => toKind(l.provider) === "photoprism")
+      .map((l) => ({
+        key: refusalKey("photoprism", l.assetId),
+        provider: "photoprism" as const,
+        takenMs: l.takenAt?.getTime() ?? null,
+      })),
+  ]);
+  const notDuplicate = new Set(prismSeen.map((x) => x.key));
   // The user's own picks count toward the cap, so a swapped choice leaves no room.
   const room = Math.max(0, (await photoCapFor(userId)) - linkedKeys.size);
   const fresh = capMatches(
-    fits.matched.filter((m) => !linkedKeys.has(refusalKey(m.provider, m.asset.id))),
+    fits.matched.filter((m) => {
+      const key = refusalKey(m.provider, m.asset.id);
+      return !linkedKeys.has(key) && notDuplicate.has(key);
+    }),
     room
   );
   const linked = await writeLinks(userId, kind, id, fresh, "auto");
