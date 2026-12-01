@@ -1141,5 +1141,27 @@
     "confirm": "Position stimmt",
     "confirmed": "Als geprüft markiert.",
     "confirmFailed": "Die Markierung konnte nicht gespeichert werden."
+  },
+  "staysList": {
+    "search": "Suchen: Reise, Zimmer, Buchungsnummer",
+    "sort": "Sortierung",
+    "direction": "Richtung umkehren",
+    "sortBy": {
+      "date": "Datum",
+      "nights": "Nächte",
+      "price": "Preis",
+      "rating": "Bewertung"
+    },
+    "status": "Status",
+    "purpose": "Zweck",
+    "allPurposes": "Alle Zwecke",
+    "purposeOf": {
+      "private": "Privat",
+      "business": "Geschäftlich",
+      "unknown": "Nicht festgelegt"
+    },
+    "noMatch": "Kein Aufenthalt passt.",
+    "loadMore": "Mehr laden ({{count}})",
+    "spendOriginal": "Original"
   }
 }

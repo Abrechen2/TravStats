@@ -24,12 +24,23 @@ import { usePhotoViewer } from "./photoViewer/usePhotoViewer";
 import { largeUrl, sourceOf, type ViewerPhoto } from "./photoViewer/viewerPhoto";
 import InlineError from "../ui/InlineError";
 import { reportPageError } from "../../store/pageErrorStore";
+import Button from "../ui/Button";
+import ConfirmModal from "../ui/ConfirmModal";
+import { dedupeEntryPhotos, immichTwinsOf } from "../../lib/entryPhotoDedupe";
 
 interface Props {
   kind: EntryPhotoKind;
   entryId: string;
   /** False where a surrounding section already carries the title. */
   heading?: boolean;
+  /**
+   * The strip inside a stay row: one picture once (PhotoPrism wins over its Immich twin), no
+   * provenance caption, no inline remove and no menu of its own. Everything that changes the
+   * links happens in manage mode, which the row's ⋯ switches on (`managing`).
+   */
+  compact?: boolean;
+  managing?: boolean;
+  onManagingChange?: (managing: boolean) => void;
 }
 
 const PROVIDERS: EntryPhotoProvider[] = ["immich", "photoprism"];
@@ -44,7 +55,14 @@ const TILE = 72;
  * refusal) or adds from what the matcher found. A failing photo source is said
  * on screen, never shown as "no photos".
  */
-export function EntryPhotos({ kind, entryId, heading = true }: Props): JSX.Element {
+export function EntryPhotos({
+  kind,
+  entryId,
+  heading = true,
+  compact = false,
+  managing = false,
+  onManagingChange,
+}: Props): JSX.Element {
   const { t } = useTranslation(["common"]);
   const addToast = useToastStore((s) => s.addToast);
   const [photos, setPhotos] = useState<EntryPhotoLink[] | null>(null);
@@ -53,6 +71,7 @@ export function EntryPhotos({ kind, entryId, heading = true }: Props): JSX.Eleme
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [confirmingAll, setConfirmingAll] = useState(false);
   const viewer = usePhotoViewer();
 
   const reload = useCallback(async (): Promise<void> => {
@@ -91,8 +110,10 @@ export function EntryPhotos({ kind, entryId, heading = true }: Props): JSX.Eleme
 
   const remove = (photo: EntryPhotoLink): Promise<void> =>
     guarded(async () => {
-      await removeEntryPhoto(kind, entryId, photo.id);
-      setPhotos((prev) => (prev ?? []).filter((p) => p.id !== photo.id));
+      // The hidden Immich twin goes with it, or it would take the removed picture's place.
+      const gone = [photo, ...(compact ? immichTwinsOf(photo, photos ?? []) : [])];
+      for (const link of gone) await removeEntryPhoto(kind, entryId, link.id);
+      setPhotos((prev) => (prev ?? []).filter((p) => !gone.some((g) => g.id === p.id)));
       addToast("success", t("common:entryPhotos.removed"));
     }, t("common:entryPhotos.removeFailed"));
 
@@ -201,7 +222,8 @@ export function EntryPhotos({ kind, entryId, heading = true }: Props): JSX.Eleme
     padding: 0,
   } as const;
 
-  const linkedItems: ViewerPhoto[] = (photos ?? []).map((p) => ({
+  const shown = compact ? dedupeEntryPhotos(photos ?? []) : (photos ?? []);
+  const linkedItems: ViewerPhoto[] = shown.map((p) => ({
     id: p.id,
     url: largeUrl(p.url),
     takenAt: p.takenAt,
@@ -216,24 +238,63 @@ export function EntryPhotos({ kind, entryId, heading = true }: Props): JSX.Eleme
     >
       {viewer.viewer}
       {/* The photos stay in view; the rare actions are one section ⋯, remove-all last, red and
-          confirmed (owner, 2026-11-22). */}
-      <div className="flex items-center justify-between gap-2">
-        {heading ? <h3 className="t-label">{t("common:entryPhotos.title")}</h3> : <span />}
-        <OverflowMenu
-          label={t("common:entryPhotos.menuLabel")}
-          testId="entry-photos-menu"
-          entries={menuEntries}
-        />
-      </div>
+          confirmed (owner, 2026-11-22). In a stay row the actions are plain buttons in manage mode. */}
+      {compact ? (
+        managing && (
+          <div className="flex flex-wrap items-center gap-2" data-testid="entry-photos-manage">
+            {menuEntries.map((e) => (
+              <Button
+                key={e.key}
+                data-testid={e.testId}
+                disabled={e.disabled}
+                onClick={() => (e.confirm ? setConfirmingAll(true) : e.onSelect?.())}
+              >
+                {e.label}
+              </Button>
+            ))}
+            <Button
+              variant="primary"
+              data-testid="entry-photos-manage-done"
+              onClick={() => onManagingChange?.(false)}
+            >
+              {t("common:entryPhotos.manageDone")}
+            </Button>
+          </div>
+        )
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          {heading ? <h3 className="t-label">{t("common:entryPhotos.title")}</h3> : <span />}
+          <OverflowMenu
+            label={t("common:entryPhotos.menuLabel")}
+            testId="entry-photos-menu"
+            entries={menuEntries}
+          />
+        </div>
+      )}
+      <ConfirmModal
+        isOpen={confirmingAll}
+        onClose={() => setConfirmingAll(false)}
+        onConfirm={() => {
+          setConfirmingAll(false);
+          void removeAuto();
+        }}
+        title={t("common:entryPhotos.removeAllConfirmTitle")}
+        message={t("common:entryPhotos.removeAllConfirmMessage")}
+        confirmText={t("common:entryPhotos.removeAll")}
+      />
       {loadFailed && <InlineError>{t("common:entryPhotos.loadFailed")}</InlineError>}
-      {photos !== null && photos.length === 0 && !loadFailed && (
+      {photos !== null && shown.length === 0 && !loadFailed && (
         <p className="t-caption">{t("common:entryPhotos.none")}</p>
       )}
-      {photos !== null && photos.length > 0 && (
+      {photos !== null && shown.length > 0 && (
         <ul className="flex flex-wrap gap-3">
-          {photos.map((p) => (
-            <li key={p.id} className="flex flex-col gap-1" style={{ width: TILE + 24 }}>
-              <EnlargeButton onOpen={() => viewer.open(linkedItems, photos.indexOf(p))}>
+          {shown.map((p) => (
+            <li
+              key={p.id}
+              className="flex flex-col gap-1"
+              style={{ width: TILE + (compact ? 0 : 24) }}
+            >
+              <EnlargeButton onOpen={() => viewer.open(linkedItems, shown.indexOf(p))}>
                 <img
                   src={p.url}
                   alt={t("common:entryPhotos.alt")}
@@ -243,18 +304,22 @@ export function EntryPhotos({ kind, entryId, heading = true }: Props): JSX.Eleme
                   style={{ width: TILE, height: TILE, objectFit: "cover", borderRadius: 6 }}
                 />
               </EnlargeButton>
-              <span className="text-[10px] leading-4" style={{ color: "var(--text-muted)" }}>
-                {label(p)}
-              </span>
-              <button
-                type="button"
-                onClick={() => void remove(p)}
-                disabled={busy}
-                className="self-start text-[11px] underline-offset-2 hover:underline disabled:opacity-50"
-                style={quiet}
-              >
-                {t("common:entryPhotos.remove")}
-              </button>
+              {!compact && (
+                <span className="text-[10px] leading-4" style={{ color: "var(--text-muted)" }}>
+                  {label(p)}
+                </span>
+              )}
+              {(!compact || managing) && (
+                <button
+                  type="button"
+                  onClick={() => void remove(p)}
+                  disabled={busy}
+                  className="self-start text-[11px] underline-offset-2 hover:underline disabled:opacity-50"
+                  style={quiet}
+                >
+                  {t("common:entryPhotos.remove")}
+                </button>
+              )}
             </li>
           ))}
         </ul>

@@ -38,8 +38,8 @@ describe("LodgingStayCard documents", () => {
     mounted.length = 0;
     render(
       <>
-        <LodgingStayCard stay={stay("s1")} />
-        <LodgingStayCard stay={stay("s2")} />
+        <LodgingStayCard defaultExpanded stay={stay("s1")} />
+        <LodgingStayCard defaultExpanded stay={stay("s2")} />
       </>
     );
     expect(mounted).toEqual([

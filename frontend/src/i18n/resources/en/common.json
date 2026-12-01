@@ -491,7 +491,9 @@
     "linked_other": "{{count}} photos linked.",
     "linkFailed": "The photos could not be linked.",
     "undo": "Offer removed photos again",
-    "undoFailed": "The removed photos could not be restored."
+    "undoFailed": "The removed photos could not be restored.",
+    "manage": "Manage photos",
+    "manageDone": "Done"
   },
   "photoChoose": {
     "open": "Choose photos",

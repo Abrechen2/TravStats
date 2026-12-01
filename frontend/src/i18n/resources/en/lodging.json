@@ -1141,5 +1141,27 @@
     "confirm": "Position is correct",
     "confirmed": "Marked as checked.",
     "confirmFailed": "The mark could not be saved."
+  },
+  "staysList": {
+    "search": "Search: trip, room, booking number",
+    "sort": "Sort",
+    "direction": "Reverse order",
+    "sortBy": {
+      "date": "Date",
+      "nights": "Nights",
+      "price": "Price",
+      "rating": "Rating"
+    },
+    "status": "Status",
+    "purpose": "Purpose",
+    "allPurposes": "All purposes",
+    "purposeOf": {
+      "private": "Private",
+      "business": "Business",
+      "unknown": "Not set"
+    },
+    "noMatch": "No stay matches.",
+    "loadMore": "Load more ({{count}})",
+    "spendOriginal": "Original"
   }
 }

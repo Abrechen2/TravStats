@@ -63,7 +63,7 @@ const baseStay: LodgingStay = {
 
 describe("LodgingStayCard names the rate's source", () => {
   it("calls a CDN rate a market rate, never an ECB one", () => {
-    render(<LodgingStayCard stay={baseStay} />);
+    render(<LodgingStayCard defaultExpanded stay={baseStay} />);
     const readout = screen.getByTestId("stay-fx-readout-stay-fx");
     // `\b` alone would not do: "lodging:fx.source" is a prefix of
     // "lodging:fx.sourceMarket", so the ECB label is matched by what FOLLOWS it.
@@ -74,6 +74,7 @@ describe("LodgingStayCard names the rate's source", () => {
   it("marks a hand-typed rate as the user's own, never as an ECB one", () => {
     render(
       <LodgingStayCard
+        defaultExpanded
         stay={{ ...baseStay, currency: "AED", fxRate: 0.2489, fxSource: "manual" }}
       />
     );
@@ -86,7 +87,9 @@ describe("LodgingStayCard names the rate's source", () => {
   });
 
   it("keeps saying ECB for a rate the ECB actually published", () => {
-    render(<LodgingStayCard stay={{ ...baseStay, currency: "NOK", fxSource: "ecb" }} />);
+    render(
+      <LodgingStayCard defaultExpanded stay={{ ...baseStay, currency: "NOK", fxSource: "ecb" }} />
+    );
     expect(screen.getByTestId("stay-fx-readout-stay-fx").textContent).toMatch(
       /lodging:fx\.source\s/
     );
@@ -98,6 +101,7 @@ describe("LodgingStayCard names the rate's source", () => {
   it("does not mark a base-currency price without a snapshot as unconverted", () => {
     render(
       <LodgingStayCard
+        defaultExpanded
         stay={{
           ...baseStay,
           currency: "EUR",
@@ -116,6 +120,7 @@ describe("LodgingStayCard names the rate's source", () => {
   it("still marks a foreign price that has no rate", () => {
     render(
       <LodgingStayCard
+        defaultExpanded
         stay={{
           ...baseStay,
           currency: "USD",
