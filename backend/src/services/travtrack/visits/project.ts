@@ -13,17 +13,15 @@
  * split into observed and assumed time, the building chosen and its
  * sub-venue as an alternative, and the distance to it.
  *
- * Bounded: at most `VISIT_LOOKUPS_PER_RUN` venue lookups (one per stop, never
- * per fix, through the shared throttled clients) and `VISIT_FINDINGS_PER_RUN`
- * new findings per run; the rest waits for the next. A provider that did not
- * answer leaves the day open and is reported by reason (`failed`) — an outage
- * is never remembered as "no venues". Nothing is accepted here: no finding
- * becomes a visit without the owner (that is V3).
+ * Bounded: at most `VISIT_LOOKUPS_PER_RUN` venue lookups (one per stop, through
+ * the shared throttled clients) and `VISIT_FINDINGS_PER_RUN` new findings per
+ * run; the rest waits. A provider that did not answer leaves the day open and
+ * is reported by reason (`failed`) — an outage
+ * is never remembered as "no venues". Nothing is accepted here (that is V3).
  *
  * Permission is the stay scan's own (consent, Places domain, stay switch,
- * TravTrack as the provider, the instance's TravTrack on). An account without
- * it has its days acknowledged unread — enabling suggestions later does not
- * ask about the past; "scan now" does (`rescanVisitDays`).
+ * TravTrack provider and instance on). Without it days are acknowledged
+ * unread; "scan now" asks about the past (`rescanVisitDays`).
  */
 import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
@@ -68,6 +66,7 @@ import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from ".
 import { catchUpOnly, catchUpWriter } from "./catchUp";
 import { autoAcceptDwellBrands } from "./dwellBrands";
 import { chainForStop } from "./chainBranch";
+import { fromEvidenceAlone } from "./evidenceOnly";
 import { yieldToRequests } from "../../jobs/yieldToRequests";
 import type { AskDeps } from "../../plugins/ask";
 
@@ -201,7 +200,7 @@ const permitted = async (userId: string): Promise<boolean> =>
     select: { userId: true },
   }));
 
-type RunContext = {
+export type RunContext = {
   userId: string;
   rev: number;
   circles: CircleSet;
@@ -316,33 +315,6 @@ async function autoAccept(
 }
 
 /** One stop. Returns false when the run must stop (permission or history changed). */
-/**
- * A stop the venue lookup could not answer (the building layer down, or held back by the run's
- * outage): the plugins and the calendar are asked anyway, and a place they name makes the
- * finding now. Overpass answered 502 or timed out on every run of 30.11.2026, and a customer
- * appointment the plugin's archive knew waited for a page open instead. Null: nothing named
- * the stop, which stays owed to the lookup.
- */
-async function fromEvidenceAlone(
-  ctx: RunContext,
-  stop: Stop,
-  finding: Parameters<typeof createFromEnrichment>[4],
-  outcome: (what: string) => void,
-  /** `plugins`: only a plugin's place may name the stop (a silenced place). */
-  from: "any" | "plugins" = "any"
-): Promise<{ open: boolean; go: boolean } | null> {
-  if (!ctx.plugins && (from === "plugins" || !ctx.calendar)) return null;
-  const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor };
-  const e = await enrichStop(ctx, { ...span, zone: finding.zone }, null, undefined);
-  const place = await placeOfEnrichment(
-    ctx.userId,
-    from === "plugins" ? { ...e, calendar: null } : e
-  );
-  if (!place) return null;
-  outcome(`created:${place.createdFrom}`);
-  return createFromEnrichment(ctx, stop, place, e, finding);
-}
-
 async function handleStop(
   ctx: RunContext,
   stop: Stop,
@@ -444,8 +416,7 @@ async function handleStop(
   const finding = { key, generation, startAt, endAt, startDay, zone, readCoverage };
   const why = suppressionReason(stop.anchor, startDay, ctx.suppression);
   if (why) {
-    // A plugin that knows the place breaks the two-rejection silence (owner, 01.12.2026): an
-    // appointment in its archive is a new answer about the place. Home stays silent.
+    // A plugin that knows the place breaks the two-rejection silence (owner, 01.12.2026).
     const made =
       why === "rejected" ? await fromEvidenceAlone(ctx, stop, finding, outcome, "plugins") : null;
     if (made) return made;
@@ -480,8 +451,7 @@ async function handleStop(
         ctx.deps.resolve
       );
   if (resolution.kind === "deferred") {
-    // Held back by this run's outage: the plugins and the calendar need no lookup, so they are
-    // asked now instead of waiting for the building layer to come back.
+    // Held back by the outage: plugins and calendar need no lookup, so ask them now.
     const made = ctx.outage ? await fromEvidenceAlone(ctx, stop, finding, outcome) : null;
     if (made) return made;
     if (ctx.outage) ctx.waiting++;
@@ -500,7 +470,6 @@ async function handleStop(
       : null;
   if (chained) return chained;
   if (resolution.kind === "failed") {
-    // The outage holds for the rest of the run whether or not the evidence names this stop.
     ctx.outage = true;
     result.failed[resolution.reason]++;
     const made = await fromEvidenceAlone(ctx, stop, finding, outcome);
