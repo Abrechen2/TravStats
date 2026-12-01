@@ -25,7 +25,7 @@ import { publicTrip, tripIdOf, type PublicTrip } from "../services/locationEvide
 import type { EvidenceSuggested } from "../services/locationEvidence/types";
 import { tripSuggestionsEnabled } from "../services/settings/suggestionSwitches";
 import type { PurposeMeta } from "../services/tripSuggestions/purposeGate";
-import { openTripCards } from "../services/tripSuggestions/stream";
+import { openTripCards, travTrackQuestionPurpose } from "../services/tripSuggestions/stream";
 import { recordTravTrackTripDecision } from "../services/tripSuggestions/travTrackDecision";
 
 /**
@@ -170,7 +170,16 @@ router.post("/:id/accept", rejectDemo, async (req: AuthRequest, res, next) => {
       row = await acceptJourneyRun(userId, id, journeyAcceptSchema.parse(req.body ?? {}));
     } else if (kind === "trip") {
       await refuseWhileOff(userId);
-      row = await acceptTripSuggestion(userId, id, tripAcceptSchema.parse(req.body ?? {}));
+      const answer = tripAcceptSchema.parse(req.body ?? {});
+      // An evidenced business question, not mixed: the new trip is a business trip.
+      const purpose = await travTrackQuestionPurpose(userId, id);
+      row = await acceptTripSuggestion(
+        userId,
+        id,
+        answer,
+        {},
+        purpose?.purpose === "business" ? "business" : null
+      );
       if (row.status === "accepted") await recordTravTrackTripDecision(userId, id, "accepted");
     } else throw unanswerable();
     res.json({ success: true, data: await answer(userId, row) });

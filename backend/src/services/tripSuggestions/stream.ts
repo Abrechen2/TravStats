@@ -182,6 +182,33 @@ export async function gatedEngineSuggestions(userId: string): Promise<TripSugges
   return gateEngine(result.suggestions, result.entries, ctx).shown;
 }
 
+/** One TravTrack question under the purpose switches; only its own nights back it. */
+function judgeTravTrackRow(row: TravTrackRow, ctx: GateContext) {
+  return judgeCandidate(
+    { startDay: row.fromDay, endDay: row.toDay, members: [], newTrip: !row.tripId },
+    // A question of an older build carries no nights: none are backed.
+    { ...ctx, travTrackNights: new Set(row.nights ?? []) }
+  );
+}
+
+/**
+ * The business decoration of one open TravTrack question, judged fresh at answer time
+ * (null: not a shown business card). Accepting it as a new trip presets the category
+ * only when this says `purpose: business` — a mixed one leaves it to the user.
+ */
+export async function travTrackQuestionPurpose(
+  userId: string,
+  id: string
+): Promise<PurposeMeta | null> {
+  const switches = await readSuggestionSwitches(userId);
+  if (!switches.tripSuggestionsEnabled) return null;
+  const row = (await pendingTravTrackTrips(userId)).find((r) => r.id === id);
+  if (!row) return null;
+  const ctx = await loadGateContext(userId, switches.tripSuggestionPurposes, new Set());
+  const verdict = judgeTravTrackRow(row, ctx);
+  return verdict.show ? verdict.meta : null;
+}
+
 export async function openTripCards(userId: string): Promise<TripCardStream | null> {
   const switches = await readSuggestionSwitches(userId);
   if (!switches.tripSuggestionsEnabled) return null;
@@ -202,16 +229,7 @@ export async function openTripCards(userId: string): Promise<TripCardStream | nu
   const travTrackMeta = new Map<string, PurposeMeta>();
   const travTrackHidden = new Map<string, keyof HiddenCounts | null>();
   for (const row of rows) {
-    const verdict = judgeCandidate(
-      {
-        startDay: row.fromDay,
-        endDay: row.toDay,
-        members: [],
-        newTrip: !row.tripId,
-        // A question of an older build carries no nights: none are backed.
-      },
-      { ...ctx, travTrackNights: new Set(row.nights ?? []) }
-    );
+    const verdict = judgeTravTrackRow(row, ctx);
     if (!verdict.show) travTrackHidden.set(row.id, verdict.hidden);
     else if (verdict.meta) travTrackMeta.set(row.id, verdict.meta);
   }

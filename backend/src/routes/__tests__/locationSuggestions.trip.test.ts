@@ -119,6 +119,71 @@ describe("trip questions", () => {
     expect(await prisma.trip.count({ where: { userId } })).toBe(1);
   });
 
+  describe("by purpose (spec 2026-12-01)", () => {
+    /** A visit finding on the 10th that a calendar event under a business rule matched. */
+    const calendarVisit = () =>
+      prisma.dawarichStay.create({
+        data: {
+          userId,
+          fingerprint: `${PREFIX}cal`,
+          sourceStartAt: new Date("2026-10-10T08:00:00Z"),
+          sourceEndAt: new Date("2026-10-10T10:00:00Z"),
+          sourceLat: AWAY.lat,
+          sourceLon: AWAY.lon,
+          startAt: new Date("2026-10-10T08:00:00Z"),
+          endAt: new Date("2026-10-10T10:00:00Z"),
+          lat: AWAY.lat,
+          lon: AWAY.lon,
+          zone: "Europe/Berlin",
+          pointCount: 10,
+          name: "Musterfirma",
+          provider: "travtrack",
+          evidence: {
+            calendar: {
+              title: "WAR: Musterfirma",
+              rule: { id: "r", kind: "keyword", purpose: "business" },
+            },
+            suggestedPurpose: "business",
+            suggestedPurposeFrom: "calendar",
+          },
+        },
+      });
+    const createdTrip = async (id: string) =>
+      prisma.trip.findUniqueOrThrow({ where: { id: (await row(id)).acceptedEntryId! } });
+
+    afterEach(() => prisma.dawarichStay.deleteMany({ where: { userId } }));
+
+    it("an evidenced business question is created as a business trip", async () => {
+      await prisma.userSettings.update({
+        where: { userId },
+        data: {
+          tripSuggestionPurposes: {
+            business: { enabled: true, requireEvidence: true },
+            private: { enabled: false },
+          },
+        },
+      });
+      await calendarVisit();
+      const id = await question();
+      const listed = await request(app)
+        .get("/api/v1/location-suggestions?status=pending")
+        .set("Cookie", cookie);
+      expect(listed.body.data[0].trip.purpose).toMatchObject({
+        purpose: "business",
+        evidence: { calendar: 1, plugin: 0 },
+        customers: ["Musterfirma"],
+      });
+      expect((await accept(id, { action: "create", name: "Dienstreise" })).status).toBe(200);
+      expect((await createdTrip(id)).category).toBe("business");
+    });
+
+    it("a question with no business evidence presets no category", async () => {
+      const id = await question();
+      expect((await accept(id, { action: "create", name: "München" })).status).toBe(200);
+      expect((await createdTrip(id)).category).toBeNull();
+    });
+  });
+
   it("two concurrent accepts make one trip", async () => {
     const id = await question();
     const answers = await Promise.all([

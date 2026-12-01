@@ -193,7 +193,7 @@ and the all-members test narrowed to anchor members.
   0.01° cell; no geocoder is asked. No town known: the name is "Dienstreise: WAR".
 - **TravTrack questions** carry the decoration as `trip.purpose` on
   `GET /location-suggestions`; the web prefills the name from it. Accepting a
-  TravTrack question does not yet set `category = business`.
+  TravTrack question as a new trip sets `category = business` when the fresh verdict says `purpose: business` (a mixed one never).
 - **Backed nights from TravTrack** are stored on new and grown questions
   (`evidence.nights`); a question of an older build has none and so cannot be a
   business trip until the nightly sweep rewrites it.

@@ -98,13 +98,20 @@ async function widen(tx: DbTransaction, userId: string, tripId: string, run: Tri
   return trip.id;
 }
 
-async function create(tx: DbTransaction, userId: string, name: string, run: TripEvidence) {
+async function create(
+  tx: DbTransaction,
+  userId: string,
+  name: string,
+  run: TripEvidence,
+  category: "business" | null
+) {
   const startDate = dayDate(run.fromDay);
   const endDate = dayDate(run.toDay);
   const trip = await tx.trip.create({
     data: {
       userId,
       name,
+      ...(category ? { category } : {}),
       color: await newTripColor(userId, 0, tx),
       startDate,
       endDate,
@@ -137,7 +144,10 @@ export function validSpan(asked: TripEvidence, now: readonly AwayRun[]): ValidSp
   return fromDay <= toDay && awayDays.length > 0 ? { fromDay, toDay, awayDays } : null;
 }
 
-export function tripAcceptKind(answer: TripAnswer): SuggestionKind {
+export function tripAcceptKind(
+  answer: TripAnswer,
+  category: "business" | null = null
+): SuggestionKind {
   /** What the latest re-check found valid; `apply` writes only this. */
   let valid: ValidSpan | null = null;
   return {
@@ -173,7 +183,7 @@ export function tripAcceptKind(answer: TripAnswer): SuggestionKind {
       const run: TripEvidence = { ...asked, ...valid };
       const tripId =
         answer.action === "create"
-          ? await create(tx, row.userId, answer.name, run)
+          ? await create(tx, row.userId, answer.name, run, category)
           : await widen(tx, row.userId, answer.tripId, run);
       return {
         status: "accepted",
@@ -190,9 +200,11 @@ export async function acceptTripSuggestion(
   userId: string,
   id: string,
   answer: TripAnswer,
-  hooks: AcceptHooks = {}
+  hooks: AcceptHooks = {},
+  /** A business question (spec 2026-12-01): a NEW trip is made with this category. */
+  category: "business" | null = null
 ): Promise<StoredSuggestion> {
-  const row = await acceptSuggestion(userId, id, tripAcceptKind(answer), hooks);
+  const row = await acceptSuggestion(userId, id, tripAcceptKind(answer, category), hooks);
   // A trip was made or widened: the logbook's own trip suggestions are stale,
   // and a trip that holds entries converges its status from them.
   invalidateTripSuggestions(userId);
