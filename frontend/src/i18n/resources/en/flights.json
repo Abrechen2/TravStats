@@ -228,7 +228,7 @@
     "timeArr": "arr",
     "timeUtcFallback": "No timezone is on file for this airport — the clock shown is UTC, not local time.",
     "status": "Status",
-    "flightTime": "Flight Time (h)",
+    "flightTime": "Duration",
     "aircraft": "Aircraft",
     "price": "Price",
     "actions": "Actions",
