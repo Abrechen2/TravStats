@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSX } from "react";
+import { Link } from "react-router-dom";
 import { useCoarsePointer } from "../../../hooks/useCoarsePointer";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { trackErrorKey } from "../../../lib/api/travtrack";
@@ -148,11 +149,25 @@ export default function TrackStopPlace({
   const foldCount = stop.folded?.fixCount ?? 0;
 
   let body: JSX.Element;
+  // A place visit the owner holds for the stop (an accepted suggestion, say) links to that visit.
+  const visitHref =
+    derivedSource === "visit" && stop.place?.placeId
+      ? `/places/${encodeURIComponent(stop.place.placeId)}${
+          stop.place.placeVisitId ? `#visit-${stop.place.placeVisitId}` : ""
+        }`
+      : null;
   if (derivedSource !== null && name !== null) {
+    const label = t("track:stop.place.accepted", { name });
     body = (
       <div className="flex flex-wrap items-center gap-2">
         <span className="t-body" style={{ fontWeight: 600 }} data-testid="track-stop-place-name">
-          {t("track:stop.place.accepted", { name })}
+          {visitHref ? (
+            <Link to={visitHref} className="underline" data-testid="track-stop-place-visit">
+              {label}
+            </Link>
+          ) : (
+            label
+          )}
         </span>
         <span className="t-caption" data-testid="track-stop-place-source">
           {t(`track:stop.place.${derivedSource}`)}

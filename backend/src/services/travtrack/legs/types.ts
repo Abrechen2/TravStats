@@ -89,9 +89,12 @@ export type StopPlace = {
   /** Where the named place lies; null when the owner named it without a position. */
   lat: number | null;
   lon: number | null;
-  source: "accepted" | "fixed" | "lodging";
-  /** `FixedPlace.id` of a `fixed` place. */
+  /** `visit`: a place visit the owner holds for this stop (`visitPlaces.ts`); additive. */
+  source: "accepted" | "fixed" | "lodging" | "visit";
+  /** `FixedPlace.id` of a `fixed` place; the catalogue `Place.id` of a `visit`. */
   placeId?: string;
+  /** The `PlaceVisit` of a `visit` place. */
+  placeVisitId?: string;
   /** The `LodgingStay` of a `lodging` place. */
   lodgingStayId?: string;
 };
@@ -104,6 +107,17 @@ export type StopPlaceRow = {
   lat: number | null;
   lon: number | null;
   updatedAtMs: number;
+};
+
+/** A place visit of the account, dated to the minute or finer, with its place's position. */
+export type StopVisitRow = {
+  id: string;
+  placeId: string;
+  name: string;
+  lat: number;
+  lon: number;
+  /** `visited_at_utc`. */
+  atMs: number;
 };
 
 /** A stored mode correction, bound to a span of time. */
@@ -122,4 +136,6 @@ export type StayCandidate = {
   untilMs: number;
   /** The stay finding's evidence JSON; read only by `stopEvidenceView`. */
   evidence?: unknown;
+  /** The place visit accepting the stay wrote; names the stop (`visitPlaces.ts`). */
+  visitId?: string | null;
 };

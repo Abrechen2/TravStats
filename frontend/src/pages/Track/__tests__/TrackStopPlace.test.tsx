@@ -114,6 +114,30 @@ describe("TrackStopPlace in the stop row", () => {
     expect(legsApi.stopIdentity).not.toHaveBeenCalled();
   });
 
+  it("a stop the owner holds a place visit for (accepted suggestion) names it, links the visit and asks nothing", () => {
+    renderList(
+      stop({
+        place: {
+          name: "Kloster Maulbronn",
+          lat: 49.0,
+          lon: 8.81,
+          source: "visit",
+          placeId: "p1",
+          placeVisitId: "v1",
+        },
+      })
+    );
+    expect(screen.getByTestId("track-stop-place-name")).toHaveTextContent("Kloster Maulbronn");
+    expect(screen.getByTestId("track-stop-place-visit").getAttribute("href")).toBe(
+      "/places/p1#visit-v1"
+    );
+    expect(screen.getByTestId("track-stop-place-source")).toHaveTextContent(
+      "track:stop.place.visit"
+    );
+    expect(screen.queryByTestId("track-stop-place-remove")).toBeNull();
+    expect(legsApi.stopIdentity).not.toHaveBeenCalled();
+  });
+
   it("says the lookup failed (and offers a retry) instead of showing no suggestion", async () => {
     legsApi.stopIdentity.mockRejectedValueOnce({ response: { status: 500, data: {} } });
     legsApi.stopIdentity.mockResolvedValueOnce(identity());
