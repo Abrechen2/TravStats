@@ -42,6 +42,7 @@ jest.mock("../../dawarichClient", () => ({
 import app from "../../../../index";
 import { runDawarichStaySweep } from "../../../../jobs/dawarichStayScheduler";
 import { reserveScan, scanStays } from "../scan";
+import { clearOverpassCooldowns } from "../../../openData/overpass";
 
 const PREFIX = "stay-scan-provider-";
 const GOLDEN = path.join(__dirname, "fixtures", "scan.provider.golden.json");
@@ -231,6 +232,7 @@ describe("Dawarich: today's code path", () => {
   });
 
   beforeEach(async () => {
+    clearOverpassCooldowns(); // a failed endpoint cools down for the file otherwise
     await resetAccount(userId);
   });
 

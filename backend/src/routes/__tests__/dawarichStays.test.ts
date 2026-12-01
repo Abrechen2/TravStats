@@ -7,6 +7,7 @@ import { generateToken } from "../../utils/jwt";
 import { reserveScan, scanStays } from "../../services/dawarich/stays/scan";
 import { DawarichError } from "../../services/dawarich/errors";
 import type { DawarichClient, DawarichPoint } from "../../services/dawarich/dawarichClient";
+import { clearOverpassCooldowns } from "../../services/openData/overpass";
 jest.mock("../../utils/achievements", () => ({ recheckAchievements: jest.fn(async () => {}) }));
 // Accepting a stay completes the new place's address from its pin; no test reaches Nominatim.
 jest.mock("../../services/geo/nominatim", () => ({
@@ -62,6 +63,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 beforeEach(async () => {
+  clearOverpassCooldowns(); // a failed endpoint cools down for the file otherwise
   await prisma.userSettings.upsert({
     where: { userId },
     create: { userId, enabledDomains: ["poi"], data: {} },
