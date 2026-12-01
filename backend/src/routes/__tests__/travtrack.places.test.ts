@@ -373,7 +373,7 @@ describe("TravTrack — fixed places", () => {
         .send({ fromMs: first.fromMs, untilMs: first.untilMs, place: { name: "My desk" } })
         .expect(200);
       const after = (await getDay().expect(200)).body.stops[0];
-      expect(after.place).toMatchObject({ source: "accepted", name: "My desk" });
+      expect(after.place).toMatchObject({ source: "visit", name: "My desk" });
       expect(after.folded).not.toBeNull();
     });
   });

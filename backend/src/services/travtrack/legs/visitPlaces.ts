@@ -54,8 +54,11 @@ export function nameStopsFromVisits(
 ): Stop[] {
   if (visits.length === 0) return [...stops];
   return stops.map((stop) => {
-    if (stop.place !== null) return stop;
+    const named = stop.place;
+    if (named !== null && named.source !== "fixed" && named.source !== "lodging") return stop;
     const visit = visitFor(stop, visits, stays);
+    // A fixed place or lodging keeps its name unless the owner accepted another one for the stop.
+    if (named !== null && !visit?.fromAccept) return stop;
     if (!visit || nearPrivacyZone(stop.anchor, circles) || nearPrivacyZone(visit, circles))
       return stop;
     return {

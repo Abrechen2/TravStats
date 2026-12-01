@@ -341,6 +341,7 @@ describe("TravTrack as the source", () => {
   });
 
   beforeEach(async () => {
+    clearOverpassCooldowns(); // a failed endpoint cools down for the file otherwise
     await switches.set({ beta: true, config: true });
     await resetAccount(userId);
     await prisma.userSettings.update({
@@ -631,6 +632,7 @@ describe("which accounts the schedule and scan now reach", () => {
   });
 
   beforeEach(async () => {
+    clearOverpassCooldowns(); // a failed endpoint cools down for the file otherwise
     await switches.set({ beta: true, config: true });
     await resetAccount(travtrackUser);
     await resetAccount(noneUser);

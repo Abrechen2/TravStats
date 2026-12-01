@@ -29,6 +29,7 @@ import request from "supertest";
 
 import app from "../../index";
 import { prisma } from "../../db";
+import { statsLimiter } from "../../middleware/rateLimit";
 import { clearImmichAssetCache } from "../../services/immich/immichAssetCache";
 import { ImmichError } from "../../services/immich/types";
 import { settleAllJobs } from "../../services/jobs/jobRegistry";
@@ -295,6 +296,8 @@ describe("automatic photo links for every entry type", () => {
   });
 
   beforeEach(async () => {
+    // statsLimiter allows 30 requests a minute and this file now sends more than that.
+    await statsLimiter.resetKey(`user:${userId}`);
     clearImmichAssetCache();
     connected.immich = true;
     connected.photoprism = false;

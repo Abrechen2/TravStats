@@ -122,6 +122,8 @@ export type StopVisitRow = {
   lon: number;
   /** `visited_at_utc`; null when the visit is known only to the day (or not dated). */
   atMs: number | null;
+  /** Made by the owner's explicit accept in the day view: that name outranks a fixed place or lodging. */
+  fromAccept?: boolean;
 };
 
 /** A stored mode correction, bound to a span of time. */

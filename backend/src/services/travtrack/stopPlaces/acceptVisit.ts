@@ -5,7 +5,13 @@ import { recheckAchievements } from "../../../utils/achievements";
 import logger from "../../../utils/logger";
 import { meters } from "../../dawarich/stays/detect";
 import { SAME_STOP_M, askPlugins, type PluginAnswer, type StopForPlugins } from "../../plugins/ask";
-import { propagateDelete, propagateWrite, shareSnapshot } from "../../sharing/propagate";
+import {
+  SHARE_TX_TIMEOUT_MS,
+  propagateDelete,
+  propagateWrite,
+  shareSnapshot,
+} from "../../sharing/propagate";
+import { scheduleVisitAutoLink } from "../../places/visitPhotoAutoLink";
 import { VISIT_TIME_SLACK_MS } from "../legs/visitPlaces";
 import { takeTravTrackLock } from "../lock";
 import type { Stop } from "../legs/types";
@@ -134,35 +140,48 @@ export async function recordAcceptedVisit(
   stop: Stop,
   named: Named
 ): Promise<AcceptedVisit> {
-  const result = await prisma.$transaction(async (tx) => {
-    await takeTravTrackLock(tx, userId);
-    const { place, created } = await placeFor(tx, userId, stop, named);
-    const existing = await visitOf(tx, userId, stop, place.id);
-    let visit = existing;
-    if (!visit) {
-      visit = await tx.placeVisit.create({
-        data: {
-          userId,
-          placeId: place.id,
-          ...timeColumns(stop.fromMs, place),
-          writtenVia: "suggestion",
-          provenance: "recorded",
-          createdBy: TRACK_DAY,
-        },
-      });
-    } else if (visit.placeId !== place.id) {
-      // The owner picked another name for the same stop: the visit follows, the old place stays
-      // only if something else holds it.
-      const oldPlaceId = visit.placeId;
-      visit = await tx.placeVisit.update({ where: { id: visit.id }, data: { placeId: place.id } });
-      await dropOrphan(tx, userId, oldPlaceId);
-    }
-    if (!place.visited) await tx.place.update({ where: { id: place.id }, data: { visited: true } });
-    await propagateWrite(tx, userId, "placeVisit", visit.id);
-    return { placeId: place.id, visitId: visit.id, placeCreated: created };
-  });
+  const result = await prisma.$transaction(
+    async (tx) => {
+      await takeTravTrackLock(tx, userId);
+      const { place, created } = await placeFor(tx, userId, stop, named);
+      const existing = await visitOf(tx, userId, stop, place.id);
+      let visit = existing;
+      if (!visit) {
+        visit = await tx.placeVisit.create({
+          data: {
+            userId,
+            placeId: place.id,
+            ...timeColumns(stop.fromMs, place),
+            writtenVia: "suggestion",
+            provenance: "recorded",
+            createdBy: TRACK_DAY,
+          },
+        });
+      } else if (visit.placeId !== place.id) {
+        // The owner picked another name for the same stop: the visit follows, the old place stays
+        // only if something else holds it.
+        const oldPlaceId = visit.placeId;
+        visit = await tx.placeVisit.update({
+          where: { id: visit.id },
+          data: { placeId: place.id },
+        });
+        await dropOrphan(tx, userId, oldPlaceId);
+      }
+      if (!place.visited)
+        await tx.place.update({ where: { id: place.id }, data: { visited: true } });
+      await propagateWrite(tx, userId, "placeVisit", visit.id);
+      return {
+        placeId: place.id,
+        visitId: visit.id,
+        placeCreated: created,
+        visitCreated: !existing,
+      };
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
+  if (result.visitCreated) scheduleVisitAutoLink(userId, result.visitId);
   await recheckAchievements(userId, "TravTrack day view accept");
-  return result;
+  return { placeId: result.placeId, visitId: result.visitId, placeCreated: result.placeCreated };
 }
 
 /**
@@ -170,25 +189,28 @@ export async function recordAcceptedVisit(
  * the owner has since given a note or a rating stays — it is theirs now.
  */
 export async function removeAcceptedVisit(userId: string, stop: Stop): Promise<number> {
-  const removed = await prisma.$transaction(async (tx) => {
-    await takeTravTrackLock(tx, userId);
-    const visits = await tx.placeVisit.findMany({
-      where: {
-        userId,
-        createdBy: TRACK_DAY,
-        visitedAtUtc: { gte: new Date(stop.fromMs), lte: new Date(stop.fromMs) },
-        notes: null,
-        rating: null,
-      },
-    });
-    for (const v of visits) {
-      const before = await shareSnapshot(tx, "placeVisit", v.id);
-      await tx.placeVisit.delete({ where: { id: v.id } });
-      await propagateDelete(tx, userId, before);
-      await dropOrphan(tx, userId, v.placeId);
-    }
-    return visits.length;
-  });
+  const removed = await prisma.$transaction(
+    async (tx) => {
+      await takeTravTrackLock(tx, userId);
+      const visits = await tx.placeVisit.findMany({
+        where: {
+          userId,
+          createdBy: TRACK_DAY,
+          visitedAtUtc: { gte: new Date(stop.fromMs), lte: new Date(stop.fromMs) },
+          notes: null,
+          rating: null,
+        },
+      });
+      for (const v of visits) {
+        const before = await shareSnapshot(tx, "placeVisit", v.id);
+        await tx.placeVisit.delete({ where: { id: v.id } });
+        await propagateDelete(tx, userId, before);
+        await dropOrphan(tx, userId, v.placeId);
+      }
+      return visits.length;
+    },
+    { timeout: SHARE_TX_TIMEOUT_MS }
+  );
   if (removed > 0) await recheckAchievements(userId, "TravTrack day view undo");
   return removed;
 }
@@ -237,11 +259,18 @@ export async function reaskPlugins(
     const top = [...asked.answers].sort(
       (a, b) => b.suggestion.confidence - a.suggestion.confidence
     )[0];
-    if (top?.suggestion.purpose)
-      await prisma.placeVisit.updateMany({
-        where: { id: visitId, userId, purpose: null },
-        data: { purpose: top.suggestion.purpose },
-      });
+    const purpose = top?.suggestion.purpose;
+    if (purpose)
+      await prisma.$transaction(
+        async (tx) => {
+          const set = await tx.placeVisit.updateMany({
+            where: { id: visitId, userId, purpose: null },
+            data: { purpose },
+          });
+          if (set.count > 0) await propagateWrite(tx, userId, "placeVisit", visitId);
+        },
+        { timeout: SHARE_TX_TIMEOUT_MS }
+      );
     return asked.answers;
   } catch (error) {
     logger.warn(

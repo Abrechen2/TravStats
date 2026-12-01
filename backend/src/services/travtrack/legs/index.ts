@@ -1,3 +1,4 @@
+import { TRACK_DAY } from "../stopPlaces/acceptVisit";
 import { clipCoverage } from "./coverage";
 import { prisma } from "../../../db";
 import {
@@ -103,6 +104,7 @@ async function visitsIn(
       id: true,
       visitedAtUtc: true,
       visitedPrecision: true,
+      createdBy: true,
       place: { select: { id: true, name: true, lat: true, lon: true } },
     },
   });
@@ -112,6 +114,7 @@ async function visitsIn(
     name: r.place.name,
     lat: r.place.lat,
     lon: r.place.lon,
+    fromAccept: r.createdBy === TRACK_DAY,
     atMs: r.visitedAtUtc === null || r.visitedPrecision === "day" ? null : r.visitedAtUtc.getTime(),
   }));
 }

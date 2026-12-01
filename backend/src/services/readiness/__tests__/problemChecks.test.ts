@@ -8,6 +8,7 @@ import { buildReadinessView, evaluateChecks } from "../evaluate";
 import { CHECKS } from "../registry";
 import { PROBLEM_RULES, resetZoneMismatchCache } from "../problemEntries";
 import type { CheckId } from "../../../shared/readinessCatalogue";
+import { ALL_PROJECTION_BITS } from "../../travtrack/dirtyDays";
 
 /**
  * The visible-problem checks (owner, 2026-11-23): each fires on the rows it is
@@ -441,7 +442,7 @@ describe("visible-problem checks", () => {
         prisma.travTrackDirtyDay.create({
           data: { userId, day: new Date(d), version: BigInt(1), done },
         });
-      await day("2026-10-01", 15); // every derived figure done
+      await day("2026-10-01", ALL_PROJECTION_BITS); // every derived figure done
       expect(await statusOf("user.travtrackDerivation")).toBeUndefined();
       await day("2026-10-02", 8); // only the visit scan done
       await day("2026-10-03", 1);
@@ -449,7 +450,10 @@ describe("visible-problem checks", () => {
         status: "needsAction",
         count: 2,
       });
-      await prisma.travTrackDirtyDay.updateMany({ where: { userId }, data: { done: 15 } });
+      await prisma.travTrackDirtyDay.updateMany({
+        where: { userId },
+        data: { done: ALL_PROJECTION_BITS },
+      });
       expect(await statusOf("user.travtrackDerivation")).toBeUndefined();
     });
 
