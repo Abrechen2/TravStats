@@ -22,15 +22,18 @@ function visitFor(
   visits: readonly StopVisitRow[],
   stays: readonly StayCandidate[]
 ): StopVisitRow | null {
-  const stayVisitId = stop.stayRef
-    ? stays.find((s) => s.id === stop.stayRef!.id)?.visitId
-    : undefined;
-  const linked = stayVisitId ? visits.find((v) => v.id === stayVisitId) : undefined;
-  if (linked) return linked;
   const dist = (v: StopVisitRow) => distanceM(stop.anchor, { lat: v.lat, lon: v.lon });
+  // A stay is matched to a stop by time alone; its visit must also lie where the stop is.
+  const stay = stop.stayRef ? stays.find((s) => s.id === stop.stayRef!.id) : undefined;
+  const linked =
+    stay?.status === "accepted" && stay.visitId
+      ? visits.find((v) => v.id === stay.visitId && dist(v) <= VISIT_REACH_M)
+      : undefined;
+  if (linked) return linked;
   return visits
     .filter(
       (v) =>
+        v.atMs !== null &&
         v.atMs >= stop.fromMs - VISIT_TIME_SLACK_MS &&
         v.atMs <= stop.untilMs &&
         dist(v) <= VISIT_REACH_M

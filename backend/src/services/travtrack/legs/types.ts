@@ -109,15 +109,15 @@ export type StopPlaceRow = {
   updatedAtMs: number;
 };
 
-/** A place visit of the account, dated to the minute or finer, with its place's position. */
+/** A place visit of the account, with its place's position. */
 export type StopVisitRow = {
   id: string;
   placeId: string;
   name: string;
   lat: number;
   lon: number;
-  /** `visited_at_utc`. */
-  atMs: number;
+  /** `visited_at_utc`; null when the visit is known only to the day (or not dated). */
+  atMs: number | null;
 };
 
 /** A stored mode correction, bound to a span of time. */

@@ -125,15 +125,13 @@ describe("TravTrack — stops named by an existing place visit", () => {
     expect(await prisma.travTrackStopPlace.count({ where: { userId } })).toBe(0);
   });
 
-  it("the visit an accepted stay wrote names its stop even when the visit's own time lies elsewhere", async () => {
-    await stand(0, 115);
-    const { visit } = await visitAt(T0 - 5 * 60 * MIN, { name: "McDonald's Merklingen" });
-    await prisma.dawarichStay.create({
+  const acceptedStay = (visitId: string, fingerprint: string) =>
+    prisma.dawarichStay.create({
       data: {
         userId,
         provider: "travtrack",
         status: "accepted",
-        fingerprint: "stopvisits-1",
+        fingerprint,
         sourceStartAt: new Date(T0),
         sourceEndAt: new Date(T0 + 115 * MIN),
         sourceLat: LAT0,
@@ -145,9 +143,14 @@ describe("TravTrack — stops named by an existing place visit", () => {
         zone: "Europe/Berlin",
         pointCount: 24,
         evidence: {},
-        visitId: visit.id,
+        visitId,
       },
     });
+
+  it("the visit an accepted stay wrote names its stop even when the visit is dated days away", async () => {
+    await stand(0, 115);
+    const { visit } = await visitAt(T0 - 3 * 24 * 60 * MIN, { name: "McDonald's Merklingen" });
+    await acceptedStay(visit.id, "stopvisits-1");
     const { stops } = (await getDay()).body;
     expect(stops[0].stayRef).toMatchObject({ status: "accepted" });
     expect(stops[0].place).toMatchObject({
@@ -155,6 +158,14 @@ describe("TravTrack — stops named by an existing place visit", () => {
       source: "visit",
       placeVisitId: visit.id,
     });
+  });
+
+  it("an accepted stay's visit far from the stop does not name it", async () => {
+    await stand(0, 115);
+    const { visit } = await visitAt(T0 + 10 * MIN, { dLatM: 3000, name: "Elsewhere" });
+    await acceptedStay(visit.id, "stopvisits-2");
+    const { stops } = (await getDay()).body;
+    expect(stops[0].place).toBeNull();
   });
 
   it("a visit known only to the day, or one far from the stop, names nothing", async () => {

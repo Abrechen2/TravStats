@@ -75,21 +75,34 @@ async function stopPlacesIn(userId: string, window: Span): Promise<StopPlaceRow[
   }));
 }
 
-/** The account's place visits dated inside the window to the minute or finer (`visitPlaces.ts`). */
-async function visitsIn(userId: string, window: Span): Promise<StopVisitRow[]> {
+/**
+ * The account's place visits dated inside the window to the minute or finer, plus the visits the
+ * window's accepted stays wrote, whatever their date (`visitPlaces.ts`).
+ */
+async function visitsIn(
+  userId: string,
+  window: Span,
+  linkedIds: readonly string[]
+): Promise<StopVisitRow[]> {
   const rows = await prisma.placeVisit.findMany({
     where: {
       userId,
-      visitedAtUtc: {
-        gte: new Date(window.fromMs - VISIT_TIME_SLACK_MS),
-        lt: new Date(window.untilMs),
-      },
-      // A visit known only to the day says nothing about which stop it was.
-      OR: [{ visitedPrecision: null }, { visitedPrecision: { not: "day" } }],
+      OR: [
+        {
+          visitedAtUtc: {
+            gte: new Date(window.fromMs - VISIT_TIME_SLACK_MS),
+            lt: new Date(window.untilMs),
+          },
+          // A visit known only to the day says nothing about which stop it was.
+          OR: [{ visitedPrecision: null }, { visitedPrecision: { not: "day" } }],
+        },
+        ...(linkedIds.length > 0 ? [{ id: { in: [...linkedIds] } }] : []),
+      ],
     },
     select: {
       id: true,
       visitedAtUtc: true,
+      visitedPrecision: true,
       place: { select: { id: true, name: true, lat: true, lon: true } },
     },
   });
@@ -99,7 +112,7 @@ async function visitsIn(userId: string, window: Span): Promise<StopVisitRow[]> {
     name: r.place.name,
     lat: r.place.lat,
     lon: r.place.lon,
-    atMs: r.visitedAtUtc!.getTime(),
+    atMs: r.visitedAtUtc === null || r.visitedPrecision === "day" ? null : r.visitedAtUtc.getTime(),
   }));
 }
 
@@ -182,15 +195,16 @@ export async function travTrackLegs(
   const wide = context
     ? { fromMs: window.fromMs - STAY_CONTEXT_MS, untilMs: window.untilMs + STAY_CONTEXT_MS }
     : window;
-  const [windows, overrides, stays, places, fold, dismissals, visits] = await Promise.all([
+  const [windows, overrides, stays, places, fold, dismissals] = await Promise.all([
     movementWindows(userId, wide),
     overridesIn(userId, wide),
     staysIn(userId, wide),
     stopPlacesIn(userId, wide),
     foldContextFor(userId, wide, day),
     dismissalsIn(userId, wide),
-    visitsIn(userId, wide),
   ]);
+  const linked = stays.flatMap((s) => (s.status === "accepted" && s.visitId ? [s.visitId] : []));
+  const visits = await visitsIn(userId, wide, linked);
   const current = nowMs !== undefined && nowMs >= window.fromMs && nowMs < window.untilMs;
   const inputs = { windows, overrides, stays, places, fold, current };
   const derived = deriveLegs(read, inputs);
