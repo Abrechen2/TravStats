@@ -3,7 +3,7 @@ import { prisma } from "../../../db";
 import type { MailImportResult, Prisma } from "../../../prisma";
 import { AppError } from "../../../middleware/errorHandler";
 import { ownResult } from "./actions";
-import { startResultsRun } from "./run";
+import { countUnevaluated, startResultsRun } from "./run";
 import { allowedActionsOf, viewOf, type ResultState, type ResultView } from "./view";
 
 export interface Page {
@@ -103,12 +103,16 @@ export function listRunResults(userId: string, runId: string, options: Page) {
   );
 }
 
-export function listOpenResults(userId: string, options: Page) {
-  return page(
-    { userId, resolution: null, ...(options.state ? { state: options.state } : {}) },
-    options,
-    "desc"
-  );
+export async function listOpenResults(userId: string, options: Page) {
+  const [listed, unevaluatedCount] = await Promise.all([
+    page(
+      { userId, resolution: null, ...(options.state ? { state: options.state } : {}) },
+      options,
+      "desc"
+    ),
+    countUnevaluated(userId),
+  ]);
+  return { ...listed, unevaluatedCount };
 }
 
 /** "Erneut lesen": a run over this one mail that reads its kept original again. */

@@ -27,10 +27,25 @@ export const RESULT_ACTIONS = [
 ] as const;
 export type ResultAction = (typeof RESULT_ACTIONS)[number];
 
-/** The kinds the server can create an entry for from the parsed payload. */
-export const CREATABLE_KINDS: ReadonlySet<string> = new Set(["flight", "lodging"]);
+/** The kinds the server can create an entry for from the parsed payload (`place` = activity). */
+export const CREATABLE_KINDS: ReadonlySet<string> = new Set([
+  "flight",
+  "lodging",
+  "rail",
+  "rental",
+  "cruise",
+  "ferry",
+  "place",
+]);
 /** The entry types `applyUpdate` and `applyCancellation` can write. */
-export const UPDATABLE_TYPES: ReadonlySet<string> = new Set(["flight", "lodgingStay"]);
+export const UPDATABLE_TYPES: ReadonlySet<string> = new Set([
+  "flight",
+  "lodgingStay",
+  "railJourney",
+  "rentalBooking",
+  "cruise",
+  "ferryJourney",
+]);
 
 export interface EntryRefView {
   type: string;

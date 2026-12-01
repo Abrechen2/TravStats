@@ -99,9 +99,15 @@ export const mailImportResultsApi = {
         params: { limit: 50, ...(cursor ? { cursor } : {}) },
       })
     ).data,
-  open: async (): Promise<MailImportResult[]> =>
-    (await api.get<{ items: MailImportResult[] }>(`${base}/results`, { params: { limit: 50 } }))
-      .data.items,
+  /** The open results, and how many mails "Alle auswerten" would read that have no result yet
+   * (null from a server before 2.8.0-rc.59). */
+  open: async (): Promise<{ items: MailImportResult[]; unevaluatedCount: number | null }> => {
+    const { data } = await api.get<{ items: MailImportResult[]; unevaluatedCount?: number }>(
+      `${base}/results`,
+      { params: { limit: 50 } }
+    );
+    return { items: data.items, unevaluatedCount: data.unevaluatedCount ?? null };
+  },
   act: async (
     resultId: string,
     action: Exclude<MailResultAction, "retry">,

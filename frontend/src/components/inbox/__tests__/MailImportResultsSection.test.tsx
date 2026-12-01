@@ -57,7 +57,7 @@ describe("MailImportResultsSection", () => {
   });
 
   it("offers exactly the actions the server allows for a result", async () => {
-    api.open.mockResolvedValue([result({})]);
+    api.open.mockResolvedValue({ items: [result({})], unevaluatedCount: null });
     render(<MailImportResultsSection />);
     expect(await screen.findByText("mailIntake:results.states.new")).toBeTruthy();
     expect(screen.getByRole("button", { name: "mailIntake:results.actions.create" })).toBeTruthy();
@@ -65,7 +65,7 @@ describe("MailImportResultsSection", () => {
   });
 
   it("says when the booking is already recorded instead of failing silently", async () => {
-    api.open.mockResolvedValue([result({})]);
+    api.open.mockResolvedValue({ items: [result({})], unevaluatedCount: null });
     api.act.mockRejectedValue({
       isAxiosError: true,
       response: { status: 409, data: { code: "ALREADY_RECORDED" } },
@@ -80,7 +80,7 @@ describe("MailImportResultsSection", () => {
   });
 
   it("runs Alle auswerten, shows progress and an auto-attached result with its undo", async () => {
-    api.open.mockResolvedValue([]);
+    api.open.mockResolvedValue({ items: [], unevaluatedCount: null });
     api.start.mockResolvedValue({ jobId: "j1", total: 1 });
     api.runResults.mockResolvedValue({
       run: { jobId: "j1", status: "succeeded", done: 1, total: 1, error: null },
@@ -103,14 +103,14 @@ describe("MailImportResultsSection", () => {
 
   it("renders nothing on an account without a mailbox and no results", async () => {
     vi.mocked(mailIntakeApi.status).mockResolvedValue({ source: null } as never);
-    api.open.mockResolvedValue([]);
+    api.open.mockResolvedValue({ items: [], unevaluatedCount: null });
     const { container } = render(<MailImportResultsSection />);
     await waitFor(() => expect(api.open).toHaveBeenCalled());
     expect(container.innerHTML).toBe("");
   });
 
   it("reads a finished run to its last page, so no auto-attached result loses its undo", async () => {
-    api.open.mockResolvedValue([]);
+    api.open.mockResolvedValue({ items: [], unevaluatedCount: null });
     api.start.mockResolvedValue({ jobId: "j1", total: 51 });
     const done = { jobId: "j1", status: "succeeded" as const, done: 51, total: 51, error: null };
     const fill = Array.from({ length: 50 }, (_, i) => result({ resultId: `p${i}` }));
@@ -127,5 +127,14 @@ describe("MailImportResultsSection", () => {
     fireEvent.click(await screen.findByRole("button", { name: "mailIntake:results.evaluateAll" }));
     expect(await screen.findByRole("button", { name: "mailIntake:results.undo" })).toBeTruthy();
     expect(api.runResults).toHaveBeenLastCalledWith("j1", "c1");
+  });
+
+  it("counts only the unevaluated mails on 'Alle auswerten', never the resolved ones", async () => {
+    api.open.mockResolvedValue({ items: [result({})], unevaluatedCount: 3 });
+    render(<MailImportResultsSection />);
+    expect(
+      await screen.findByRole("button", { name: "mailIntake:results.evaluateAllCount" })
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "mailIntake:results.evaluateAll" })).toBeNull();
   });
 });

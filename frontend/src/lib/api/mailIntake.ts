@@ -106,6 +106,8 @@ export interface MailSourceInput extends Partial<MailPrefilterSettings> {
   password?: string;
   folder: string;
   enabled?: boolean;
+  /** The receiving provider's authserv-id; absent keeps the stored one, null clears it. */
+  authservId?: string | null;
 }
 
 export interface MailInstanceInput extends MailSourceInput {
@@ -263,6 +265,13 @@ export const mailIntakeApi = {
   status: async (): Promise<MailIntakeStatus> => (await api.get<MailIntakeStatus>(base)).data,
   saveSource: async (input: MailSourceInput): Promise<MailSourceView> =>
     (await api.put<MailSourceView>(`${base}/source`, input)).data,
+  /** A value the user may confirm for the folder's authserv-id; never set by the server. */
+  authservSuggestion: async (): Promise<{ authservId: string; mailCount: number } | null> =>
+    (
+      await api.get<{ suggestion: { authservId: string; mailCount: number } | null }>(
+        `${base}/source/authserv-suggestion`
+      )
+    ).data.suggestion,
   removeSource: async (): Promise<void> => {
     await api.delete(`${base}/source`);
   },

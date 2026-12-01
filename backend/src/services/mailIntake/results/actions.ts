@@ -27,6 +27,7 @@ import {
 import { isLinked } from "./evaluate";
 import { buildChange, currentValues, same } from "./change";
 import { callHandler } from "./internalCall";
+import { hasEntryWrites, updateEntry } from "./entryWrites";
 import {
   allowedActionsOf,
   type ChangeView,
@@ -292,6 +293,10 @@ async function writeFields(
       body: values,
     });
     if (answer.status >= 400) throw new AppError("The flight could not be changed", answer.status);
+    return;
+  }
+  if (hasEntryWrites(target.type)) {
+    await updateEntry(userId, target.type, target.id, values);
     return;
   }
   const stay = await prisma.lodgingStay.findFirst({ where: { id: target.id, userId } });

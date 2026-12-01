@@ -85,13 +85,20 @@ function lodging(body: Obj): Omit<Extracted, "kind"> {
 }
 
 function cruise(body: Obj): Omit<Extracted, "kind"> {
-  const first = list(body["cruises"])[0];
-  if (!first) return EMPTY;
+  const entry = list(body["cruises"])[0];
+  if (!entry) return EMPTY;
+  // The parse route answers resolved cruises (`{ input, ship, … }`); the bare parser shape is
+  // the fallback for a body kept by an older version.
+  const first = obj(entry["input"]) ?? entry;
   return {
     ...EMPTY,
     provider: str(first["cruiseLine"]),
     ...span(day(first["startDate"]), day(first["endDate"])),
-    label: str(first["routeName"]) ?? str(first["shipName"]),
+    label:
+      str(first["routeName"]) ??
+      str(first["shipName"]) ??
+      str(first["shipNameOverride"]) ??
+      str(obj(entry["ship"])?.["name"]),
     bookingReference: str(first["bookingReference"]),
   };
 }
@@ -152,7 +159,9 @@ function travelPackage(body: Obj): Omit<Extracted, "kind"> {
 
 function place(body: Obj): Omit<Extracted, "kind"> {
   const first = list(body["candidates"])[0];
-  return first ? { ...EMPTY, label: str(first["name"]) } : EMPTY;
+  return first
+    ? { ...EMPTY, label: str(first["name"]), startDate: day(first["visitedAt"]) }
+    : EMPTY;
 }
 
 const READERS: Record<string, (body: Obj) => Omit<Extracted, "kind">> = {

@@ -36,7 +36,9 @@ const ERRORS = {
   409: {
     description:
       "MAIL_IMPORT_RUNNING (with jobId), MAIL_INTAKE_OFF, MAIL_RESULT_ACTION_NOT_ALLOWED, " +
-      "MAIL_RESULT_RESOLVED, ALREADY_RECORDED (with entry), MAIL_DOCUMENT_GONE or MAIL_UNDO_STALE",
+      "MAIL_RESULT_RESOLVED, ALREADY_RECORDED (with entry), MAIL_RESULT_STALE (apply-update / " +
+      "apply-cancellation: the entry changed since the evaluation; the result then carries the " +
+      "fresh `change`), MAIL_DOCUMENT_GONE or MAIL_UNDO_STALE",
     content: errorContent,
   },
 };
@@ -88,7 +90,8 @@ path(
   "get",
   "/results",
   "The account's open import results",
-  "Not resolved and not dismissed, newest first. Auto-attached results are resolved.",
+  "Not resolved and not dismissed, newest first. Auto-attached results are resolved. " +
+    '`unevaluatedCount`: the mails "Alle auswerten" would read that have no result yet.',
   resultListSchema,
   { query: pageQuerySchema }
 );
@@ -120,8 +123,10 @@ const actions: Array<[string, string, string, ZodType | undefined]> = [
   [
     "create",
     "Create the entry from the mail",
-    "Flight and lodging. Re-checks the match first: an entry recorded since answers " +
-      "ALREADY_RECORDED and nothing is created.",
+    "Flight, lodging, rail, rental, cruise, ferry and place (activity: a place with its visit). " +
+      "Re-checks the match first: an entry recorded since answers ALREADY_RECORDED and nothing " +
+      "is created. A reading the server cannot finish alone (a station without a position, " +
+      "several bookings in one mail) answers MAIL_RESULT_ACTION_NOT_ALLOWED naming the field.",
     createBodySchema,
   ],
   [
@@ -133,13 +138,15 @@ const actions: Array<[string, string, string, ZodType | undefined]> = [
   [
     "apply-update",
     "Write a change mail's fields onto its entry",
-    "Files the mail as well.",
+    "Files the mail as well. 409 MAIL_RESULT_STALE when the entry changed since the evaluation " +
+      "(nothing is written; read the result again for the fresh `change`).",
     undefined,
   ],
   [
     "apply-cancellation",
     "Cancel the entry a cancellation mail names",
-    "Files the mail as well.",
+    "Files the mail as well. 409 MAIL_RESULT_STALE when the entry changed since the evaluation " +
+      "(nothing is written; read the result again for the fresh `change`).",
     undefined,
   ],
   [

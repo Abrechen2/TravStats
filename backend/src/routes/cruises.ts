@@ -207,7 +207,7 @@ router.get(
   }
 );
 
-router.post("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
+export async function createCruiseHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     // An outbox replay carries the key it minted (forgejo#283): a repeat
@@ -264,7 +264,9 @@ router.post("/", async (req: AuthRequest, res: Response, next: NextFunction) => 
   } catch (err) {
     next(err);
   }
-});
+}
+
+router.post("/", createCruiseHandler);
 
 async function createCruise(
   userId: string,
@@ -351,7 +353,7 @@ async function createCruise(
   return { cruise };
 }
 
-router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+export async function updateCruiseHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     const existing = await prisma.cruise.findFirst({ where: { id: req.params.id, userId } });
@@ -653,9 +655,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction)
   } catch (err) {
     next(err);
   }
-});
+}
 
-router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+router.patch("/:id", updateCruiseHandler);
+
+export async function deleteCruiseHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     const existing = await prisma.cruise.findFirst({ where: { id: req.params.id, userId } });
@@ -674,6 +678,8 @@ router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction
   } catch (err) {
     next(err);
   }
-});
+}
+
+router.delete("/:id", deleteCruiseHandler);
 
 export default router;

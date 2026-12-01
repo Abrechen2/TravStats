@@ -31,7 +31,11 @@
     "removeConfirm": {
       "title": "Ordner entfernen?",
       "message": "Die Verbindung zum Ordner „{{folder}}“ wird gelöscht, samt dem gespeicherten Passwort. Deine Mails bleiben unberührt."
-    }
+    },
+    "authservId": "Authserv-ID deines Anbieters (optional)",
+    "authservHelp": "Nötig für automatisches Anhängen: nur der oberste Authentication-Results-Header mit dieser Kennung zählt.",
+    "authservSuggest": "Vorschlag: {{id}} übernehmen",
+    "authservSuggestHint": "Steht in {{count}} deiner Mails ganz oben."
   },
   "status": {
     "never": "Noch nie geprüft.",
@@ -349,6 +353,7 @@
       "MAIL_IMPORT_RUNNING": "Es läuft schon eine Auswertung.",
       "MAIL_RESULT_NOTHING_TO_DO": "Keine offenen Mails zum Auswerten.",
       "runFailed": "Die Auswertung ist abgebrochen."
-    }
+    },
+    "evaluateAllCount": "Alle auswerten ({{count}})"
   }
 }

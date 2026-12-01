@@ -42,6 +42,28 @@ export function clearRunLocks(): void {
   running.clear();
 }
 
+/**
+ * Mails "Alle auswerten" would read that have no result yet — open or resolved alike: the inbox
+ * mails it takes and the scan candidates it downloads, each without a stored result. The button
+ * counts this, so a mail already evaluated (or resolved) is never counted again.
+ */
+export async function countUnevaluated(userId: string): Promise<number> {
+  const [mails, candidates] = await Promise.all([
+    prisma.mailIntakeMessage.count({
+      where: {
+        userId,
+        dismissedAt: null,
+        status: { in: OPEN_MAIL_STATUSES },
+        importResult: { is: null },
+      },
+    }),
+    prisma.mailIntakeCandidate.count({
+      where: { userId, status: { in: ["open", "failed"] }, importResult: { is: null } },
+    }),
+  ]);
+  return mails + candidates;
+}
+
 async function resolveTargets(userId: string, request: RunRequest) {
   const mails = await prisma.mailIntakeMessage.findMany({
     where: request.all

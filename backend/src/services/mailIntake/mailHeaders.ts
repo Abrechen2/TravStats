@@ -124,6 +124,20 @@ export function topAuthResultsOf(raw: Buffer, authservId: string | null): string
 }
 
 /**
+ * The authserv-id of the TOPMOST Authentication-Results header, lower-cased, or null when the
+ * mail carries none. Evidence for a suggestion only: on a single mail the sender may have
+ * written it (a receiver that adds no header of its own leaves the sender's on top).
+ */
+export function topAuthservIdOf(raw: Buffer): string | null {
+  for (const line of headerLines(raw)) {
+    const match = /^authentication-results:\s*(.*)$/i.exec(line);
+    if (!match) continue;
+    return match[1].split(";")[0].trim().split(/\s+/)[0].toLowerCase() || null;
+  }
+  return null;
+}
+
+/**
  * DMARC's verdict FOR THE FROM ADDRESS. `pass` only when the clause says pass
  * and, where it names `header.from`, that domain is the From address's own —
  * a pass for some other domain authorises nothing.

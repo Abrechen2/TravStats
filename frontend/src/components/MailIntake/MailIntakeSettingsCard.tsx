@@ -18,6 +18,7 @@ import MailPrefilterSettings, {
 } from "./MailPrefilterSettings";
 import MailSenderRules from "./MailSenderRules";
 import MailExcludedList from "./MailExcludedList";
+import { MailAuthservField } from "./MailAuthservField";
 
 interface Draft {
   host: string;
@@ -27,6 +28,7 @@ interface Draft {
   password: string;
   folder: string;
   enabled: boolean;
+  authservId: string;
 }
 
 const EMPTY: Draft = {
@@ -37,6 +39,7 @@ const EMPTY: Draft = {
   password: "",
   folder: "TravStats",
   enabled: false,
+  authservId: "",
 };
 
 /**
@@ -71,6 +74,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
           password: "",
           folder: next.source.folder,
           enabled: next.source.enabled,
+          authservId: next.source.authservId ?? "",
         });
         setPrefs({
           prefilter: next.source.prefilter ?? true,
@@ -105,7 +109,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
     }
   };
 
-  const save = (): Promise<void> =>
+  const save = (authservId: string = draft.authservId): Promise<void> =>
     run(async () => {
       const input: MailSourceInput = {
         host: draft.host.trim(),
@@ -114,6 +118,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
         username: draft.username.trim(),
         folder: draft.folder.trim(),
         enabled: draft.enabled,
+        authservId: authservId.trim() || null,
         ...(draft.password ? { password: draft.password } : {}),
         prefilter: prefs.prefilter,
         neverNewsletters: prefs.neverNewsletters,
@@ -254,6 +259,17 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
                 />
               </label>
             </div>
+            <MailAuthservField
+              value={draft.authservId}
+              stored={source?.authservId ?? null}
+              hasSource={!!source}
+              disabled={isDemo || busy}
+              onChange={(value) => set("authservId", value)}
+              onAdopt={(value) => {
+                set("authservId", value);
+                void save(value);
+              }}
+            />
             {status.prefilterDefaults && (
               <MailPrefilterSettings
                 draft={prefs}

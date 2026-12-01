@@ -1,4 +1,4 @@
-CONTRACT READY 2177900b3 (phase 2 status: "As built" at the end)
+CONTRACT READY 2177900b3 (phase 2 status: "As built" at the end; rc.59 additions in "As built (rc.59 follow-ups)")
 
 # Mail import results — the mail import without a "Prüfen" step
 
@@ -18,7 +18,8 @@ keep working unchanged — this is additive.
 | 2a | server | `mail_import_runs` + `mail_import_results`, the import job, the evaluator (all states), the actions, undo, auto-attach, OpenAPI, the account setting | branch `feat/mail-import-results` |
 | 2b | web | a minimal results list in the inbox's mail section ("Alle auswerten", one row per result, its actions) | branch `feat/mail-import-results` |
 | 3 | companion | results screen against these routes | travstats-companion |
-| later | server | `create` for the remaining kinds (cruise, rail, rental, bus, ferry, package, place) | open |
+| 2c | server + web | rc.59 follow-ups: own-mailbox authserv-id + suggestion, `unevaluatedCount`, `create`/`applyUpdate`/`applyCancellation` for rail, rental, cruise, ferry, place | branch `feat/mail-results-followups` |
+| later | server | `create` for bus and package | open |
 
 ## Contract
 
@@ -75,7 +76,10 @@ another account or an unknown id.
 
 `GET /results?state=<state>&cursor=&limit=` — every **open** result of the account (newest
 first): not resolved and not dismissed. Auto-attached results are resolved and not listed here;
-they are in their run's results. `{ items: [Result], nextCursor }`.
+they are in their run's results. `{ items: [Result], nextCursor, unevaluatedCount }` —
+`unevaluatedCount` (rc.59, integer) counts the mails `all: true` would read that have no result
+yet, open or resolved: open inbox mails (proposed, nothing, failed; not dismissed) and open or
+failed scan candidates, each without a stored result. "Alle auswerten (N)" shows it.
 
 `GET /results/:resultId` → `{ result: Result }`; `404 MAIL_RESULT_NOT_FOUND`.
 
@@ -122,12 +126,15 @@ they are in their run's results. `{ items: [Result], nextCursor }`.
 | `error` | download or parse failed | `retry` (when `error.retryable`), `dismiss` |
 
 ¹ `create` is offered for the kinds the server can create from the payload: **flight and
-lodging in rc.58**. For the other kinds the web keeps its import dialog; the phone shows the
+lodging in rc.58; rail, rental, cruise, ferry and place (activity) since rc.59**. For the other kinds the web keeps its import dialog; the phone shows the
 result with `assign`/`dismiss` and a hint to finish it on the web. More kinds arrive without a
 contract change (they simply appear in `allowedActions`).
 ² `applyUpdate` / `applyCancellation` are offered when `change.fields` is non-empty and the
-target is a flight or a stay (rc.58); otherwise only `attach`/`dismiss`. `applyUpdate` writes
-`flightNumber`, `departureLocal`, `arrivalLocal` (flight) and `checkIn`, `checkOut` (stay).
+target is a flight or a stay (rc.58), or since rc.59 a `railJourney`, `rentalBooking`, `cruise`
+or `ferryJourney`; otherwise only `attach`/`dismiss`. `applyUpdate` writes `flightNumber`,
+`departureLocal`, `arrivalLocal` (flight), `checkIn`, `checkOut` (stay), `departureLocal`,
+`arrivalLocal` (rail, ferry), `pickupLocal`, `returnLocal` (rental) and `startDate`, `endDate`
+(cruise, `YYYY-MM-DD`).
 
 A resolved result has `allowedActions: []` except as noted under undo.
 
@@ -163,7 +170,9 @@ two entries.
 Action errors: `404 MAIL_RESULT_NOT_FOUND`; `409 MAIL_RESULT_ACTION_NOT_ALLOWED` (not in
 `allowedActions`); `409 MAIL_RESULT_RESOLVED`; `409 ALREADY_RECORDED`; `404 TRIP_NOT_FOUND`;
 `404 MAIL_RESULT_ENTRY_NOT_FOUND` (assign to an entry not the account's);
-`409 MAIL_DOCUMENT_GONE` (the kept original was deleted); `404 MAIL_UNDO_NOT_FOUND` (unknown,
+`409 MAIL_DOCUMENT_GONE` (the kept original was deleted); `409 MAIL_RESULT_STALE`
+(apply-update / apply-cancellation: the entry changed since the evaluation; nothing is written
+and the result carries the fresh `change`); `404 MAIL_UNDO_NOT_FOUND` (unknown,
 used or superseded token); `409 MAIL_UNDO_STALE` (undo of `create` after the entry was edited —
 nothing is deleted then).
 
@@ -225,5 +234,41 @@ The guards live in `services/mailIntake/results/autoAttachGuards.ts`, one test e
 - A flight booking's segments are created all or none.
 - A source without an authserv-id never auto-attaches; set it under the mailbox settings. No
   automatic detection on the first fetch (a sender could place the first header).
+- (rc.59) The own mailbox takes `authservId` too: `PUT /source` with `authservId`
+  (`string | null`, optional; absent keeps the stored one, null clears it, a move to another
+  host/user/folder drops it). `GET /source/authserv-suggestion` →
+  `{ suggestion: { authservId, mailCount } | null }`: the authserv-id of the topmost
+  Authentication-Results header of the newest kept mails, offered only when ≥ 10 mails carry the
+  same id and none carries another. Never stored by the server; the web offers
+  "Vorschlag: <id> übernehmen" and saves on the click.
 - The "mail from the instance mailbox" guard is `source.kind === "imap_folder"` with the
   account as owner; forwarded mail (`instance_mailbox`) is never auto-attached.
+
+## As built (rc.59 follow-ups)
+
+- Contract additions (all additive): `authservId` on the personal source body,
+  `GET /source/authserv-suggestion`, `unevaluatedCount` on `GET /results`, `create` for rail,
+  rental, cruise, ferry and place, `applyUpdate`/`applyCancellation` for rail, rental, cruise,
+  ferry; `MAIL_RESULT_STALE` now published in the OpenAPI.
+- Before rc.59 auto-attach could never fire for an account: the personal source refused
+  `authservId` as an unknown key.
+- `create` per kind goes through the create path the import dialog uses (`createKinds.ts`):
+  rail `createRailRideOnce` (legs chained, all or none), rental `applyConfirmation`, cruise and
+  ferry their create handlers, place `previewPlaceImport` + `commitPlaceImport` (entry
+  `placeVisit` with `parentId` = place). Undo deletes through the DELETE handlers (place: the
+  import batch is reverted) and refuses with `MAIL_UNDO_STALE` after a later edit.
+- `create` answers `409 MAIL_RESULT_ACTION_NOT_ALLOWED` with a `field` for what the dialog must
+  finish: `station` (a rail station without a position; a ferry port that is neither one of the
+  account's own crossings nor a single catalogue port of that name — nothing is geocoded),
+  `reservation`, `transit` (a non-train leg), `kind` (rental document that is not a
+  confirmation), `input` (the create schema refused the reading), `visitedAt`/`position` (place),
+  `place` (the place exists without a visit that day), `booking`/`rental`/`cruise`/`ticket`
+  (none or several in one mail). The fly & cruise flights of a cruise mail are not created.
+- The re-check for place is the place preview's match plus a visit within a day of the ticket's
+  day (`ALREADY_RECORDED` with the `placeVisit`).
+- The cruise result facts read the resolved `input` (the parse route's shape); before, a cruise
+  result showed no provider, dates or reference.
+- A change mail with several legs/crossings compares the one leaving from the entry's station;
+  none or several → no fields. A restore of a derived status (completed, in progress) writes
+  `scheduled`.
+- Not built: `create` for bus and package.
