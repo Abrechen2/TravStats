@@ -89,7 +89,7 @@ async function staysIn(userId: string, window: Span): Promise<StayCandidate[]> {
       startAt: { lt: new Date(window.untilMs) },
       endAt: { gt: new Date(window.fromMs) },
     },
-    select: { id: true, status: true, startAt: true, endAt: true, evidence: true },
+    select: { id: true, status: true, startAt: true, endAt: true, evidence: true, name: true },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -97,6 +97,7 @@ async function staysIn(userId: string, window: Span): Promise<StayCandidate[]> {
     fromMs: r.startAt.getTime(),
     untilMs: r.endAt.getTime(),
     evidence: r.evidence,
+    name: r.name,
   }));
 }
 

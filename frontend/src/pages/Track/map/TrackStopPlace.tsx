@@ -87,9 +87,12 @@ export default function TrackStopPlace({
     );
   }, [stop]);
 
+  // The background run already named the stop: its answer is shown as it is, and the lookup
+  // (Photon + Overpass, slow while Overpass is down) runs only when the owner asks for others.
+  const precomputed = stop.stayRef?.name ?? null;
   useEffect(() => {
-    if (name === null && visible) ask();
-  }, [name, visible, ask]);
+    if (name === null && precomputed === null && visible) ask();
+  }, [name, precomputed, visible, ask]);
 
   const store = async (place: { name: string; lat?: number; lon?: number } | null) => {
     setBusy(true);
@@ -117,6 +120,7 @@ export default function TrackStopPlace({
   const identity = lookup.state === "ready" ? lookup.identity : null;
   const probable = identity?.probable ?? null;
   const known = identity?.known[0];
+  const probableName = probable?.name ?? precomputed;
   // The owner's own places first (all of them, not only the probable one), then the geocoder's.
   const options = identity
     ? [
@@ -179,6 +183,35 @@ export default function TrackStopPlace({
           style={{ minHeight: height }}
         >
           {t("track:stop.place.remove")}
+        </button>
+      </div>
+    );
+  } else if (precomputed !== null && lookup.state === "idle") {
+    body = (
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="t-body" data-testid="track-stop-place-probable">
+          {t("track:stop.place.probable", { name: precomputed })}
+        </span>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void store({ name: precomputed })}
+          data-testid="track-stop-place-accept"
+          style={pillStyle(true, height)}
+        >
+          {t(busy ? "track:stop.place.accepting" : "track:stop.place.accept")}
+        </button>
+        <button
+          type="button"
+          className="underline t-caption"
+          onClick={() => {
+            setOthers(true);
+            ask();
+          }}
+          data-testid="track-stop-place-others"
+          style={{ minHeight: height }}
+        >
+          {t("track:stop.place.others")}
         </button>
       </div>
     );
@@ -293,10 +326,10 @@ export default function TrackStopPlace({
           onStore={(p) => void store(p)}
         />
       )}
-      {zone && (name !== null || probable) && (
+      {zone && (name !== null || probableName) && (
         <TrackStopToPlaces
-          key={`${name ?? probable?.name ?? ""}|${stop.place?.lat ?? ""}|${stop.place?.lon ?? ""}`}
-          name={name ?? probable?.name ?? ""}
+          key={`${name ?? probableName ?? ""}|${stop.place?.lat ?? ""}|${stop.place?.lon ?? ""}`}
+          name={name ?? probableName ?? ""}
           lat={stop.place?.lat ?? transferPoint.lat}
           lon={stop.place?.lon ?? transferPoint.lon}
           day={stopDay(stop.fromMs, zone)}

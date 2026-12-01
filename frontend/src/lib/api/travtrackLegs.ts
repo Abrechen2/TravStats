@@ -42,7 +42,8 @@ export interface TravTrackStop {
   untilMs: number;
   anchor: { lat: number; lon: number };
   /** An existing stay suggestion / lodging; null when none (or suggestions are off). */
-  stayRef: { id: string; status: string } | null;
+  /** `name`: what the background run already named the stop (an open question only). */
+  stayRef: { id: string; status: string; name?: string } | null;
   /** Where the suggestion came from and how sure it is; absent without evidence or on an older server. */
   evidence?: StopEvidenceView;
   /**

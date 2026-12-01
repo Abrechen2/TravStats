@@ -114,6 +114,35 @@ describe("TrackStopPlace in the stop row", () => {
     expect(legsApi.stopIdentity).not.toHaveBeenCalled();
   });
 
+  it("shows the name the background run gave the stop without a lookup on open (Krone Lamm, 30.11.2026)", async () => {
+    legsApi.stopIdentity.mockResolvedValue(identity());
+    legsApi.setStopPlace.mockResolvedValue(
+      stop({ place: { name: "Hotel Kronelamm", lat: null, lon: null, source: "accepted" } })
+    );
+    renderList(stop({ stayRef: { id: "s1", status: "pending", name: "Hotel Kronelamm" } }));
+    expect(screen.getByTestId("track-stop-place-probable")).toHaveTextContent("Hotel Kronelamm");
+    expect(legsApi.stopIdentity).not.toHaveBeenCalled();
+    // The lookup runs only when the owner asks for other suggestions.
+    fireEvent.click(screen.getByTestId("track-stop-place-others"));
+    expect(await screen.findAllByTestId("track-stop-place-candidate-accept")).toHaveLength(2);
+    expect(legsApi.stopIdentity).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts the background run's name for the stop", async () => {
+    legsApi.setStopPlace.mockResolvedValue(
+      stop({ place: { name: "Hotel Kronelamm", lat: null, lon: null, source: "accepted" } })
+    );
+    renderList(stop({ stayRef: { id: "s1", status: "pending", name: "Hotel Kronelamm" } }));
+    fireEvent.click(screen.getByTestId("track-stop-place-accept"));
+    await waitFor(() =>
+      expect(legsApi.setStopPlace).toHaveBeenCalledWith(
+        { fromMs: 1_000_000, untilMs: 1_000_000 + 40 * 60_000 },
+        { name: "Hotel Kronelamm" }
+      )
+    );
+    expect(legsApi.stopIdentity).not.toHaveBeenCalled();
+  });
+
   it("says the lookup failed (and offers a retry) instead of showing no suggestion", async () => {
     legsApi.stopIdentity.mockRejectedValueOnce({ response: { status: 500, data: {} } });
     legsApi.stopIdentity.mockResolvedValueOnce(identity());

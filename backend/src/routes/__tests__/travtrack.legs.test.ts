@@ -218,6 +218,39 @@ describe("TravTrack — legs, stops and the mode correction", () => {
     expect((await getDay()).body.stops[0].evidence).toBeUndefined();
   });
 
+  it("a stop carries the name its open finding already gave it, so the day view needs no lookup", async () => {
+    await trainEntry();
+    await store(day().fixes);
+    const at = { start: new Date(T0 + 40 * MIN), end: new Date(T0 + 70 * MIN) };
+    const row = await prisma.dawarichStay.create({
+      data: {
+        userId,
+        fingerprint: "named",
+        sourceStartAt: at.start,
+        sourceEndAt: at.end,
+        sourceLat: LAT0,
+        sourceLon: LON0,
+        startAt: at.start,
+        endAt: at.end,
+        lat: LAT0,
+        lon: LON0,
+        zone: "UTC",
+        pointCount: 3,
+        evidence: {},
+        name: "Hotel Kronelamm",
+        provider: "travtrack",
+      },
+    });
+    expect((await getDay()).body.stops[0].stayRef).toEqual({
+      id: row.id,
+      status: "pending",
+      name: "Hotel Kronelamm",
+    });
+    // A rejected question is no "probably".
+    await prisma.dawarichStay.update({ where: { id: row.id }, data: { status: "rejected" } });
+    expect((await getDay()).body.stops[0].stayRef).toEqual({ id: row.id, status: "rejected" });
+  });
+
   it("a figure that cannot be derived is null, never 0", async () => {
     await trainEntry();
     await store(day().fixes);

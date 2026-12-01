@@ -158,7 +158,10 @@ function stayFor(span: { fromMs: number; untilMs: number }, stays: readonly Stay
     const share = overlapShare(span, s);
     if (share >= 0.5 && share > bestShare) [best, bestShare] = [s, share];
   }
-  return best ? { id: best.id, status: best.status } : null;
+  if (!best) return null;
+  // Only an open question names the stop: a rejected or covered one is no "probably".
+  const name = best.status === "pending" && best.name ? best.name : null;
+  return { id: best.id, status: best.status, ...(name ? { name } : {}) };
 }
 
 /** The evidence view of the stay a span belongs to, as an optional property to spread. */
