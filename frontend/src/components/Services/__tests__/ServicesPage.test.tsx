@@ -101,13 +101,13 @@ describe("ServicesPage", () => {
     act(() => resetWriteQueue());
   });
 
-  it("draws one card per catalogue entry — 37 — and asks the server's side of nobody but an admin", async () => {
+  it("draws one card per catalogue entry — 38 — and asks the server's side of nobody but an admin", async () => {
     await show(false);
     await waitFor(
-      () => expect(document.querySelectorAll("[data-service-card-id]")).toHaveLength(37),
+      () => expect(document.querySelectorAll("[data-service-card-id]")).toHaveLength(38),
       WAIT
     );
-    expect(SERVICE_CARDS).toHaveLength(37);
+    expect(SERVICE_CARDS).toHaveLength(38);
     expect(api.adminOverview).not.toHaveBeenCalled();
   });
 
@@ -717,7 +717,7 @@ describe("ServicesPage", () => {
       cleanup();
       useSettingsLevelStore.setState({ level: "expert" });
       await showSide("server");
-      await waitFor(() => expect(ids()).toHaveLength(31), WAIT);
+      await waitFor(() => expect(ids()).toHaveLength(32), WAIT);
       // Nothing of the account's half on the server's page.
       expect(document.querySelector("[data-service-side='account']")).toBeNull();
     });

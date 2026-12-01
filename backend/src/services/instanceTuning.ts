@@ -12,6 +12,7 @@ import { decryptApiKey } from "../utils/encryption";
 export interface InstanceTuning {
   ownGeoUrl: string | null;
   marketOverpassUrl: string | null;
+  overpassFallbackUrls: string | null;
   railLookupContact: string | null;
   /** null = the official endpoint, "" = never send. */
   usageStatsEndpoint: string | null;
@@ -21,6 +22,7 @@ export interface InstanceTuning {
 const EMPTY: InstanceTuning = {
   ownGeoUrl: null,
   marketOverpassUrl: null,
+  overpassFallbackUrls: null,
   railLookupContact: null,
   usageStatsEndpoint: null,
   aisstreamApiKey: null,
@@ -37,6 +39,7 @@ export async function refreshInstanceTuning(): Promise<void> {
     select: {
       ownGeoUrl: true,
       marketOverpassUrl: true,
+      overpassFallbackUrls: true,
       railLookupContact: true,
       usageStatsEndpoint: true,
       globalAisstreamApiKey: true,
@@ -45,6 +48,7 @@ export async function refreshInstanceTuning(): Promise<void> {
   snapshot = {
     ownGeoUrl: row?.ownGeoUrl || null,
     marketOverpassUrl: row?.marketOverpassUrl || null,
+    overpassFallbackUrls: row?.overpassFallbackUrls ?? null,
     railLookupContact: row?.railLookupContact || null,
     usageStatsEndpoint: row?.usageStatsEndpoint ?? null,
     aisstreamApiKey: row?.globalAisstreamApiKey

@@ -75,6 +75,7 @@ export const ENV_IMPORT_MAP: readonly Mapping[] = [
   { env: "NOMINATIM_URL", column: "nominatimUrl" },
   { env: "TRAVSTATS_GEO_URL", column: "ownGeoUrl", validate: https },
   { env: "MARKET_OVERPASS_URL", column: "marketOverpassUrl" },
+  { env: "OVERPASS_FALLBACK_URLS", column: "overpassFallbackUrls" },
   { env: "RAIL_LOOKUP_CONTACT", column: "railLookupContact" },
   { env: "OLLAMA_URL", column: "ollamaUrl", group: "ollama" },
   { env: "OLLAMA_MODEL", column: "ollamaModel", group: "ollama" },

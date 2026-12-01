@@ -520,6 +520,16 @@ export const SERVICES: readonly ServiceDef[] = [
     enabled: { kind: "adminColumns", columns: ["aiSuggestionHelpEnabled"] },
   }),
 
+  // Public Overpass infrastructure (overpass.kumi.systems), on by default.
+  // Its own policy switch and the internet master gate are enforced by fetchOverpass.
+  svc({
+    id: "overpassFallback",
+    category: "openData",
+    level: "instance",
+    credential: "none",
+    keyless: true,
+    fields: [admin("overpassFallbackUrls", "text", "overpassFallbackUrls", true)],
+  }),
   // ---- open data & logos ---------------------------------------------------------
   svc({
     id: "openData",

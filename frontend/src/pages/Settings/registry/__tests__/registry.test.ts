@@ -47,14 +47,14 @@ describe("the settings registry follows the settings v3 page model", () => {
     }
   });
 
-  it("counts 34 pages, 129 groups and cards (50 of them service cards: 19 the account's, 31 the server's) and 276 rows", () => {
+  it("counts 34 pages, 130 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 276 rows", () => {
     const sections = SETTINGS_REGISTRY.flatMap((p) => p.sections);
     expect(SETTINGS_REGISTRY).toHaveLength(34);
-    // +2 since rc.46: the AI help and road matching cards (owner 2026-11-25); +1 the public routing fallback.
-    expect(sections).toHaveLength(129);
-    expect(sections.filter((s) => s.serviceCategory)).toHaveLength(50);
+    // +2 since rc.46: the AI help and road matching cards (owner 2026-11-25); +1 the public routing fallback, +1 the Overpass fallback.
+    expect(sections).toHaveLength(130);
+    expect(sections.filter((s) => s.serviceCategory)).toHaveLength(51);
     expect(registryPage("dienstek")!.sections).toHaveLength(19);
-    expect(registryPage("dienste")!.sections).toHaveLength(31);
+    expect(registryPage("dienste")!.sections).toHaveLength(32);
     expect(sections.flatMap((s) => s.rows)).toHaveLength(276);
   });
 
@@ -445,12 +445,13 @@ describe("the server area follows the prototype (settings v3 S5)", () => {
     }
     // The prototype's 21 cards, then the four that are left of the folded ones (expert;
     // vessel data since 2026-11-22), and the AI help and road matching since rc.46.
-    expect(cards).toHaveLength(31);
+    expect(cards).toHaveLength(32);
     const expertCards = registryPage("dienste")!.sections.filter((c) => c.level === "expert");
     expect(expertCards.map((c) => c.id)).toEqual([
       "railTimetables",
       "openData",
       "airportData",
+      "overpassFallback",
       "vesselData",
     ]);
   });

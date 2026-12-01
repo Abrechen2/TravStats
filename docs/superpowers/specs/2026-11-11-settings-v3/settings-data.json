@@ -4582,6 +4582,26 @@
           "x": 1
         },
         {
+          "id": "overpassFallback",
+          "cat": "open",
+          "svc": {
+            "n": ["Overpass-Fallback", "Overpass fallback"],
+            "de": "Zweiter Overpass-Server bei Ausfall des ersten",
+            "en": "Second Overpass server when the first fails",
+            "st": ["An", "On"],
+            "tone": "muted"
+          },
+          "use": ["on"],
+          "rows": [],
+          "ov": {
+            "on": {
+              "v": true
+            }
+          },
+          "ad": 1,
+          "x": 1
+        },
+        {
           "id": "vesselData",
           "cat": "open",
           "svc": {

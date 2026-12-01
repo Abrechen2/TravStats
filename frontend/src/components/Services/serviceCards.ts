@@ -32,6 +32,7 @@ export const FOLDED_INTO_INTERNET: ReadonlySet<string> = new Set([
   "openData",
   "airportData",
   "vesselData",
+  "overpassFallback",
 ]);
 
 /**
@@ -48,7 +49,10 @@ export const OUTBOUND_EXPERT_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Cards whose "on" switch the master internet switch gates. */
-export const INTERNET_GATED_SWITCH_CARDS: ReadonlySet<string> = new Set(["openData"]);
+export const INTERNET_GATED_SWITCH_CARDS: ReadonlySet<string> = new Set([
+  "openData",
+  "overpassFallback",
+]);
 
 /**
  * Cards that moved to a page of their own (settings v3 S5): E-Mail, Datenschutz,
@@ -216,6 +220,11 @@ export const SERVICE_CARDS: readonly ServiceCardDef[] = [
   },
   {
     id: "airportData",
+    group: "open",
+    use: ["on"],
+  },
+  {
+    id: "overpassFallback",
     group: "open",
     use: ["on"],
   },

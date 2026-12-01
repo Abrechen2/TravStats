@@ -1760,6 +1760,8 @@ model AdminSettings {
   ownGeoUrl             String?   @map("own_geo_url")
   /// Overpass endpoint for the market-visit catalogue. Null = overpass-api.de.
   marketOverpassUrl     String?   @map("market_overpass_url")
+  /// Comma-separated fallback Overpass URLs. Null = overpass.kumi.systems.
+  overpassFallbackUrls String? @map("overpass_fallback_urls")
   /// An e-mail or URL put into the rail lookup's User-Agent, so Transitous can reach the operator.
   railLookupContact     String?   @map("rail_lookup_contact")
   /// AISStream key (encrypted), the ferry live position.

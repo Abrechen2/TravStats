@@ -1,3 +1,4 @@
+import { overpassEndpoint } from "./overpass";
 import { z } from "zod";
 
 import { haversineKm } from "../../shared/geo/haversine";
@@ -30,7 +31,6 @@ export async function osmTagsOf(
   return parsed.success ? (parsed.data.elements[0].tags ?? {}) : null;
 }
 
-const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 /** The server's budget per Overpass call. The web client's timeout for these
  *  endpoints (`OPEN_DATA_CLIENT_TIMEOUT_MS.overpass`) must stay above it. */
 export const OVERPASS_ENRICH_TIMEOUT_MS = 20_000;
@@ -99,7 +99,7 @@ export async function findOsmLodging(
     `[out:json][timeout:15];` +
     `nwr(around:${SEARCH_RADIUS_M},${lat},${lon})["tourism"~"^(${LODGING_TOURISM})$"]["name"];` +
     `out tags center 25;`;
-  const answer = await fetchOpenData("overpass", OVERPASS_URL, {
+  const answer = await fetchOpenData("overpass", overpassEndpoint(), {
     form: { data: query },
     timeoutMs: OVERPASS_ENRICH_TIMEOUT_MS,
   });
@@ -171,7 +171,7 @@ export async function nearbyLodgings(
     `[out:json][timeout:20];` +
     `nwr(around:${radius},${lat},${lon})["tourism"~"^(${NIGHT_TOURISM})$"]["name"];` +
     `out tags center 60;`;
-  const answer = await fetchOpenData("overpass", OVERPASS_URL, {
+  const answer = await fetchOpenData("overpass", overpassEndpoint(), {
     form: { data: query },
     timeoutMs: OVERPASS_NEARBY_TIMEOUT_MS,
   });

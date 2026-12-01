@@ -1,3 +1,4 @@
+import { fetchOverpass } from "./overpass";
 import logger from "../../utils/logger";
 import { getInstanceSettings } from "../instanceSettingsService";
 import { throughInternet } from "../internetGate";
@@ -83,21 +84,29 @@ export async function fetchOpenData(
   init: { form?: Record<string, string>; timeoutMs?: number } = {}
 ): Promise<OpenDataResult> {
   try {
-    const response = await fetch(url, {
-      method: init.form ? "POST" : "GET",
-      headers: {
-        "User-Agent": OPEN_DATA_USER_AGENT,
-        Accept: "application/json",
-        ...(init.form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
-      },
-      ...(init.form ? { body: new URLSearchParams(init.form).toString() } : {}),
-      signal: AbortSignal.timeout(init.timeoutMs ?? OPEN_DATA_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      logger.warn({ operation: "open_data_request", service, status: response.status });
-      return { ok: false, failure: failureOfStatus(response.status), status: response.status };
-    }
-    return { ok: true, body: (await response.json()) as unknown };
+    const request = (endpoint: string, signal: AbortSignal) =>
+      fetch(endpoint, {
+        method: init.form ? "POST" : "GET",
+        headers: {
+          "User-Agent": OPEN_DATA_USER_AGENT,
+          Accept: "application/json",
+          ...(init.form ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+        },
+        ...(init.form ? { body: new URLSearchParams(init.form).toString() } : {}),
+        signal,
+      });
+    const consume = async (response: Response): Promise<OpenDataResult> => {
+      if (!response.ok) {
+        await response.body?.cancel();
+        logger.warn({ operation: "open_data_request", service, status: response.status });
+        return { ok: false, failure: failureOfStatus(response.status), status: response.status };
+      }
+      return { ok: true, body: (await response.json()) as unknown };
+    };
+    const timeoutMs = init.timeoutMs ?? OPEN_DATA_TIMEOUT_MS;
+    return service === "overpass"
+      ? await fetchOverpass(url, request, timeoutMs, consume)
+      : await consume(await request(url, AbortSignal.timeout(timeoutMs)));
   } catch (error) {
     logger.warn({
       operation: "open_data_request",
