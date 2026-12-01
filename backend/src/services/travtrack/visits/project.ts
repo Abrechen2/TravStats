@@ -16,8 +16,7 @@
  * Bounded: at most `VISIT_LOOKUPS_PER_RUN` venue lookups (one per stop, through
  * the shared throttled clients) and `VISIT_FINDINGS_PER_RUN` new findings per
  * run; the rest waits. A provider that did not answer leaves the day open and
- * is reported by reason (`failed`) — an outage
- * is never remembered as "no venues". Nothing is accepted here (that is V3).
+ * is reported by reason (`failed`), never remembered as "no venues".
  *
  * Permission is the stay scan's own (consent, Places domain, stay switch,
  * TravTrack provider and instance on). Without it days are acknowledged
