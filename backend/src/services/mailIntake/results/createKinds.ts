@@ -15,12 +15,10 @@ import { createFerryHandler } from "../../../routes/ferry";
 import { createRailRideOnce } from "../../../routes/rail";
 import { placeImportCandidateSchema } from "../../../schemas/placeImport";
 import { rentalImportSchema } from "../../../schemas/rentalImport";
-import { applyConfirmation } from "../../rental/rentalImport";
+import { applyConfirmation, findBooking } from "../../rental/rentalImport";
 import { previewPlaceImport } from "../../places/placeImportPreview";
 import { commitPlaceImport } from "../../places/placeImportCommit";
 import { callHandler } from "./internalCall";
-import { extractFacts } from "./extract";
-import { findExisting } from "./match";
 import { deleteEntries, updatedAtOf } from "./entryWrites";
 import type { EntryRefView } from "./view";
 
@@ -193,17 +191,12 @@ async function createRental(
   if (!parsed.success || parsed.data.kind !== "confirmation") {
     throw notHere("The booking needs a look in the import dialog", "input");
   }
-  // The rental import updates a booking it finds by number; a create must never do that. The
-  // number is looked up again right before (the result's evaluation may be old).
-  const number = parsed.data.input.confirmationNumber;
-  if (number) {
-    const held = await findExisting(userId, {
-      ...extractFacts(payload),
-      kind: "rental",
-      bookingReference: number,
-    });
-    if (held) throw new AlreadyRecorded(held.entry);
-  }
+  // The rental import UPDATES a booking it finds by provider and number; a create must never
+  // do that. Looked up again right before, with the import's own identity.
+  const held = await findBooking(userId, parsed.data.input.provider, {
+    confirmation: parsed.data.input.confirmationNumber,
+  });
+  if (held) throw new AlreadyRecorded({ type: "rentalBooking", id: held.id });
   const { outcome, row } = await applyConfirmation(
     userId,
     parsed.data.input,
