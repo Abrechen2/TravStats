@@ -14,12 +14,13 @@ import {
   CommuteCard,
   CustomersCard,
   HabitsCard,
-  HomeCard,
+  HeatCard,
   HotelsCard,
-  OfficeCard,
+  OfficeHomeCard,
   RecoveryCard,
   TripPrivateCard,
 } from "./timeAtPlaces/Figures";
+import Kpis from "./timeAtPlaces/Kpis";
 
 const NS = "track:timeAtPlaces";
 
@@ -97,6 +98,9 @@ export default function TrackTimeAtPlaces(): JSX.Element {
   return (
     <section className="flex flex-col gap-3" data-testid="time-at-places">
       <div className="flex flex-wrap items-center gap-3">
+        <h1 className="t-card-title" style={{ margin: 0 }}>
+          {t(`${NS}.pageTitle`)}
+        </h1>
         <YearPicker
           years={yearList.map((y) => ({ year: y }))}
           value={year}
@@ -124,16 +128,16 @@ export default function TrackTimeAtPlaces(): JSX.Element {
               </span>
             ) : null}
           </div>
-          <div
-            className="grid gap-3"
-            style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 380px), 1fr))" }}
-          >
-            <OfficeCard s={state.data} />
-            <HomeCard s={state.data} />
-            <CommuteCard s={state.data} />
+          <Kpis s={state.data} />
+          <div className="grid gap-3 grid-cols-1 min-[1000px]:grid-cols-[2fr_1fr]">
+            <OfficeHomeCard s={state.data} />
             <BudgetCard s={state.data} />
-            <HotelsCard s={state.data} />
+          </div>
+          <div className="grid gap-3 grid-cols-1 min-[1000px]:grid-cols-2">
+            <HeatCard s={state.data} />
+            <CommuteCard s={state.data} />
             <CustomersCard s={state.data} />
+            <HotelsCard s={state.data} />
             <TripPrivateCard s={state.data} />
             <HabitsCard s={state.data} />
             <RecoveryCard s={state.data} />
