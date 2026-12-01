@@ -20,6 +20,7 @@ vi.mock("../../../lib/api/mailImportResults", async (importOriginal) => {
       act: vi.fn(),
       retry: vi.fn(),
       undo: vi.fn(),
+      mail: vi.fn(),
     },
   };
 });
@@ -136,5 +137,72 @@ describe("MailImportResultsSection", () => {
       await screen.findByRole("button", { name: "mailIntake:results.evaluateAllCount" })
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "mailIntake:results.evaluateAll" })).toBeNull();
+  });
+
+  it("groups already-recorded rows into a closed 'Erledigt' group", async () => {
+    api.open.mockResolvedValue({
+      items: [
+        result({ resultId: "n1" }),
+        result({ resultId: "rec", state: "recorded", allowedActions: [], label: "EGYPTAIR" }),
+      ],
+      unevaluatedCount: null,
+    });
+    render(<MailImportResultsSection />);
+    const group = await screen.findByTestId("mail-results-done");
+    expect(group.tagName).toBe("DETAILS");
+    expect((group as HTMLDetailsElement).open).toBe(false);
+    expect(group.textContent).toContain("EGYPTAIR");
+    expect(screen.getAllByTestId("mail-result")).toHaveLength(2);
+    // The open row is not inside the group.
+    expect(group.querySelectorAll('[data-testid="mail-result"]')).toHaveLength(1);
+  });
+
+  it("opens an overlay with the mail in a sandboxed frame, the read fields and the actions", async () => {
+    api.open.mockResolvedValue({
+      items: [result({ payload: { flights: [{ price: 99, currency: "EUR" }] } })],
+      unevaluatedCount: null,
+    });
+    api.mail.mockResolvedValue({
+      subject: "Ihre Buchung",
+      from: "a@air.example",
+      date: "2027-03-01T10:00:00.000Z",
+      text: "plain",
+      html: "<p>Hallo Flug</p>",
+    });
+    api.act.mockResolvedValue({ result: result({}), entry: null, undoToken: null });
+    render(<MailImportResultsSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "mailIntake:results.overlay.open" }));
+    const overlay = await screen.findByRole("dialog");
+    expect(api.mail).toHaveBeenCalledWith("r1");
+    const frame = await waitFor(() => {
+      const f = overlay.querySelector("iframe");
+      expect(f).not.toBeNull();
+      return f as HTMLIFrameElement;
+    });
+    expect(frame.getAttribute("sandbox")).toBe("");
+    expect(frame.getAttribute("srcdoc")).toBe("<p>Hallo Flug</p>");
+    expect(overlay.textContent).toContain("ABC123");
+    expect(overlay.textContent).toContain("99 EUR");
+    const create = overlay.querySelector("button.btn-primary") as HTMLButtonElement;
+    fireEvent.click(create);
+    await waitFor(() => expect(api.act).toHaveBeenCalledWith("r1", "create", {}));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows plain text when the mail has no html and keeps a load error visible", async () => {
+    api.open.mockResolvedValue({ items: [result({})], unevaluatedCount: null });
+    api.mail.mockResolvedValueOnce({ subject: null, from: null, date: null, text: "nur text" });
+    render(<MailImportResultsSection />);
+    fireEvent.click(await screen.findByRole("button", { name: "mailIntake:results.overlay.open" }));
+    expect((await screen.findByTestId("mail-text")).textContent).toBe("nur text");
+    fireEvent.click(screen.getAllByRole("button", { name: "common:buttons.close" })[0]);
+    api.mail.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 409, data: { code: "MAIL_DOCUMENT_GONE" } },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "mailIntake:results.overlay.open" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "mailIntake:results.overlay.mailGone"
+    );
   });
 });

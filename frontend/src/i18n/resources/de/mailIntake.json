@@ -354,6 +354,31 @@
       "MAIL_RESULT_NOTHING_TO_DO": "Keine offenen Mails zum Auswerten.",
       "runFailed": "Die Auswertung ist abgebrochen."
     },
-    "evaluateAllCount": "Alle auswerten ({{count}})"
+    "evaluateAllCount": "Alle auswerten ({{count}})",
+    "doneGroup": "Erledigt ({{count}})",
+    "overlay": {
+      "open": "Mail und Auswertung ansehen",
+      "mail": "Originalmail",
+      "read": "Das hat der Server gelesen",
+      "from": "Von",
+      "date": "Datum",
+      "subject": "Betreff",
+      "noSubject": "(ohne Betreff)",
+      "loading": "Mail wird geladen …",
+      "mailFailed": "Die Mail konnte nicht geladen werden.",
+      "mailGone": "Das Original dieser Mail ist nicht mehr da.",
+      "matched": "Passender Eintrag",
+      "candidates": "Mögliche Einträge",
+      "change": "Änderung",
+      "fields": {
+        "kind": "Art",
+        "provider": "Anbieter",
+        "start": "Beginn",
+        "end": "Ende",
+        "label": "Strecke / Ort",
+        "reference": "Buchungsnummer",
+        "price": "Preis"
+      }
+    }
   }
 }

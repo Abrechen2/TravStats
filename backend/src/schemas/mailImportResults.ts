@@ -136,6 +136,14 @@ export const resultListSchema = z.object({
   /** Mails "Alle auswerten" would read that have neither an open nor a resolved result. */
   unevaluatedCount: z.number().int(),
 });
+export const mailViewSchema = z.object({
+  subject: z.string().nullable(),
+  from: z.string().nullable(),
+  date: z.string().nullable(),
+  text: z.string(),
+  /** A sanitised, self-contained HTML document: show it only in a sandboxed iframe. */
+  html: z.string().optional(),
+});
 export const resultAnswerSchema = z.object({ result: resultViewSchema });
 export const actionAnswerSchema = z.object({
   result: resultViewSchema,
