@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.58.** One new migration, additive: mail import runs and results.
+
+### Changed
+
+- **Mail import without a "Prüfen" step.** "Importieren" or "Alle auswerten" shows progress ("7 von 12 Mails") and then one row per booking with one state and at most one action: already recorded, document missing (Anhängen), new (Anlegen, with a trip suggestion), unclear (Zuordnen), change or cancellation (Übernehmen), nothing found, or an error that says whether a retry helps. Every action can be undone, and creating re-checks for an existing entry so no duplicate is made. Create and apply work for flights and stays first.
+- **Exact matches attach themselves.** A mail with the same booking reference and date is attached to its entry, with undo and without changing the entry. Only for mail from your own mailbox, signed by a known provider, never from a blocked sender and never onto a linked trip. Switchable in the settings.
+
+### Fixed
+
+- **API description:** the mail import jobs, their error codes and the stay evidence fields are documented.
+
 **Upgrading to 2.8.0-rc.57.** No new migration. On first start the server sorts the mailbox scan results once more with the sharpened rules; nothing is deleted.
 
 ### Fixed
