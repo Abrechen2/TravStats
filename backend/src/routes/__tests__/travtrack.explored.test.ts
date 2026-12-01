@@ -12,8 +12,8 @@ import { makeUser, wipeTravTrack } from "../../services/travtrack/__tests__/fixt
 
 /**
  * `GET /travtrack/explored?bbox=w,s,e,n` (TravTrack plan L1, review focus 26):
- * the account's explored zoom-14 cells in the box — always that one
- * resolution, never a time — with privacy zones drawn as explored ground by
+ * the account's explored cells in the box, aggregated for large answers,
+ * never a time — with privacy zones drawn as explored ground by
  * the fixed neighbour rule. Tier `on`.
  */
 
@@ -135,15 +135,21 @@ describe("TravTrack — the explored map", () => {
     expect((await explored({ bbox: BERLIN })).body).toEqual({ cells: [] });
   });
 
-  it("more cells than one answer carries → 400 zoom in", async () => {
+  it("aggregates large world views without losing explored ground or exceeding the cap", async () => {
     const many = Array.from({ length: EXPLORED_MAX_CELLS + 1 }, (_, i) => ({
       x: 8000 + (i % 300),
       y: 5000 + Math.floor(i / 300),
     }));
     await seed(userId, many);
     const res = await explored({ bbox: "-180,-85,180,85" });
-    expect(res.status).toBe(400);
-    expect(res.body.code).toBe("TRAVTRACK_EXPLORED_ZOOM_IN");
+    expect(res.status).toBe(200);
+    expect(res.body.cellSize).toBe(2);
+    expect(res.body.cells.length).toBeLessThanOrEqual(EXPLORED_MAX_CELLS);
+    const parents = new Set(res.body.cells.map(([x, y]: number[]) => `${x}/${y}`));
+    for (const c of many) {
+      expect(parents.has(`${Math.floor(c.x / 2) * 2}/${Math.floor(c.y / 2) * 2}`)).toBe(true);
+    }
+    expect(parents.size).toBe(res.body.cells.length);
   });
 
   it("an account whose zones outgrew the raster gets a refusal and no cells at all", async () => {

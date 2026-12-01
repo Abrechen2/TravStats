@@ -22,8 +22,8 @@ router.get(
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { bbox } = travTrackExploredQuerySchema.parse(req.query);
-      const { cells } = await exploredAnswer(req.userId!, bbox);
-      res.json({ cells: cells.map((c) => [c.x, c.y]) });
+      const { cells, cellSize } = await exploredAnswer(req.userId!, bbox);
+      res.json({ cells: cells.map((c) => [c.x, c.y]), ...(cellSize ? { cellSize } : {}) });
     } catch (error) {
       next(error);
     }

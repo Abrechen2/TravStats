@@ -2,7 +2,8 @@
  * What the explored map shows (TravTrack plan L1, review focus 26) — one
  * output format and one privacy model:
  *
- *   - Always zoom-14 cells (`cells.ts`), never a time, never a point.
+ *   - Privacy is decided at zoom 14 (`cells.ts`), never a time or point.
+ *     Oversized answers aggregate only after this decision.
  *   - Privacy zones are shown as explored ground, never as a hole and never
  *     as a shape of their own. No point is stored inside a zone, so its cells
  *     would read as unexplored and its outline would show as a hole. Filling
@@ -38,7 +39,7 @@ import {
 import { zoneRasterState } from "./zoneCells";
 import { circleCells, fillComponent, zoneComponents } from "./zoneRaster";
 
-/** The most cells one answer carries; more → 400 `TRAVTRACK_EXPLORED_ZOOM_IN`. */
+/** The most cells one answer carries; larger views use aligned parent cells. */
 export const EXPLORED_MAX_CELLS = 50_000;
 
 export { circleCells } from "./zoneRaster";
@@ -80,9 +81,6 @@ const rangesSql = (ranges: readonly TileRange[]) =>
     ),
     " OR "
   );
-
-const zoomIn = () =>
-  new AppError("Too many explored cells in this area; zoom in", 400, "TRAVTRACK_EXPLORED_ZOOM_IN");
 
 type Reader = Pick<DbTransaction, "$queryRaw" | "travTrackDerivationState">;
 
@@ -139,7 +137,7 @@ export type ExploredAnswerOptions = {
 
 /**
  * `GET /travtrack/explored`: this account's cells in `bbox`, zone rule
- * applied. Reads only the account's own rows, in a fixed number of bounded
+ * applied. Reads only the account's own rows, in a bounded number of bounded
  * queries — the raster state, the box's cells, the zones touching the box —
  * all in ONE repeatable-read snapshot (Codex re-review): a zone write
  * committing between them can neither split a component's fill nor slip an
@@ -149,7 +147,7 @@ export async function exploredAnswer(
   userId: string,
   bbox: Bbox,
   opts: ExploredAnswerOptions = {}
-): Promise<{ cells: Cell[] }> {
+): Promise<{ cells: Cell[]; cellSize?: number }> {
   const ranges = bboxRanges(bbox);
   return prisma.$transaction(
     async (tx) => {
@@ -164,18 +162,32 @@ export async function exploredAnswer(
       // Fail closed for the whole view: a raster too large to hold is never
       // answered in part, since any part could outline a zone.
       if (state?.zoneCellsOverflow) throw unavailable();
-      const inBox = await tx.$queryRaw<Cell[]>`
-        SELECT DISTINCT x, y FROM travtrack_explored_cells
-         WHERE user_id = ${userId} AND (${rangesSql(ranges)})
-         LIMIT ${EXPLORED_MAX_CELLS + 1}`;
-      if (inBox.length > EXPLORED_MAX_CELLS) throw zoomIn();
-      const out = new Map<string, Cell>();
-      for (const c of inBox) out.set(cellKey(c), { x: c.x, y: c.y });
-      for (const c of await filledZonesIn(tx, userId, ranges)) {
-        if (inRanges(c, ranges)) out.set(cellKey(c), c);
+      // Decide privacy at the stored resolution before aggregating. Coarsening
+      // must never change which private cells are admitted to the answer.
+      const zones = (await filledZonesIn(tx, userId, ranges)).filter((c) => inRanges(c, ranges));
+      for (let cellSize = 1; cellSize <= 128; cellSize *= 2) {
+        const inBox = await tx.$queryRaw<Cell[]>`
+          SELECT DISTINCT (x / ${cellSize}::int) * ${cellSize}::int AS x,
+                          (y / ${cellSize}::int) * ${cellSize}::int AS y
+            FROM travtrack_explored_cells
+           WHERE user_id = ${userId} AND (${rangesSql(ranges)})
+           LIMIT ${EXPLORED_MAX_CELLS + 1}`;
+        if (inBox.length > EXPLORED_MAX_CELLS) continue;
+        const out = new Map<string, Cell>();
+        for (const c of inBox) out.set(cellKey(c), c);
+        for (const c of zones) {
+          const parent = {
+            x: Math.floor(c.x / cellSize) * cellSize,
+            y: Math.floor(c.y / cellSize) * cellSize,
+          };
+          out.set(cellKey(parent), parent);
+        }
+        if (out.size <= EXPLORED_MAX_CELLS) {
+          return { cells: sortCells(out.values()), ...(cellSize > 1 ? { cellSize } : {}) };
+        }
       }
-      if (out.size > EXPLORED_MAX_CELLS) throw zoomIn();
-      return { cells: sortCells(out.values()) };
+      // At size 128 the entire world has only 16,384 cells.
+      throw new Error("Explored aggregation exceeded the world grid");
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
   );

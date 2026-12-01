@@ -7,11 +7,18 @@ import { travTrackExploredQuerySchema } from "../../../schemas/travtrack";
 /** TravTrack's explored map (TravTrack plan L1). */
 
 const explored = z.object({
+  cellSize: z
+    .number()
+    .int()
+    .optional()
+    .describe(
+      "Side length in zoom-14 tiles; defaults to 1. Larger answers use aligned parent tiles."
+    ),
   cells: z
     .array(z.tuple([z.number().int(), z.number().int()]).describe("`[x, y]` tile at zoom 14"))
     .describe(
-      "Every explored Web-Mercator tile at zoom 14 in the box, whatever the map's zoom; " +
-        "privacy zones are drawn as explored ground when an explored tile borders them. " +
+      "Explored Web-Mercator cells with origins on the zoom-14 grid; " +
+        "privacy rules are applied before aggregation. " +
         "No time, no point."
     ),
 });
@@ -21,15 +28,14 @@ registry.registerPath({
   path: "/travtrack/explored",
   summary: "The explored map",
   description:
-    "The account's explored tiles in a box, one resolution only. At most 50 000 tiles per " +
+    "The account's explored tiles in a box, aggregated as needed. At most 50 000 tiles per " +
     "answer. Only while TravTrack is on.",
   tags: ["TravTrack"],
   request: { query: travTrackExploredQuerySchema },
   responses: {
     200: { description: "The tiles", content: { "application/json": { schema: explored } } },
     400: {
-      description:
-        "VALIDATION_FAILED: not a box; TRAVTRACK_EXPLORED_ZOOM_IN: more tiles than one answer carries",
+      description: "VALIDATION_FAILED: not a box",
       content: errorContent,
     },
     409: {
