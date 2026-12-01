@@ -327,12 +327,17 @@ async function fromEvidenceAlone(
   ctx: RunContext,
   stop: Stop,
   finding: Parameters<typeof createFromEnrichment>[4],
-  outcome: (what: string) => void
+  outcome: (what: string) => void,
+  /** `plugins`: only a plugin's place may name the stop (a silenced place). */
+  from: "any" | "plugins" = "any"
 ): Promise<{ open: boolean; go: boolean } | null> {
-  if (!ctx.plugins && !ctx.calendar) return null;
+  if (!ctx.plugins && (from === "plugins" || !ctx.calendar)) return null;
   const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor };
   const e = await enrichStop(ctx, { ...span, zone: finding.zone }, null, undefined);
-  const place = await placeOfEnrichment(ctx.userId, e);
+  const place = await placeOfEnrichment(
+    ctx.userId,
+    from === "plugins" ? { ...e, calendar: null } : e
+  );
   if (!place) return null;
   outcome(`created:${place.createdFrom}`);
   return createFromEnrichment(ctx, stop, place, e, finding);
@@ -436,8 +441,14 @@ async function handleStop(
   const endAt = new Date(stop.untilMs);
   // The stop's own local day (the profile zone, as the day view reads it), never the scanned UTC day.
   const startDay = localDay(startAt, ctx.profileZone);
+  const finding = { key, generation, startAt, endAt, startDay, zone, readCoverage };
   const why = suppressionReason(stop.anchor, startDay, ctx.suppression);
   if (why) {
+    // A plugin that knows the place breaks the two-rejection silence (owner, 01.12.2026): an
+    // appointment in its archive is a new answer about the place. Home stays silent.
+    const made =
+      why === "rejected" ? await fromEvidenceAlone(ctx, stop, finding, outcome, "plugins") : null;
+    if (made) return made;
     result.suppressed++;
     outcome(why);
     return { open: false, go: true };
@@ -468,7 +479,6 @@ async function handleStop(
         { allowLookup, wantBrand: ctx.brandRules.length > 0 },
         ctx.deps.resolve
       );
-  const finding = { key, generation, startAt, endAt, startDay, zone, readCoverage };
   if (resolution.kind === "deferred") {
     // Held back by this run's outage: the plugins and the calendar need no lookup, so they are
     // asked now instead of waiting for the building layer to come back.

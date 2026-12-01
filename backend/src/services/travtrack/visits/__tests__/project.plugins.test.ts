@@ -240,12 +240,36 @@ describe("projectVisitSuggestions with a plugin", () => {
       expect(r).toMatchObject({ created: 1, suppressed: 0, plugins: { ok: 1 } });
     });
 
-    it("stays silent after rejections on two different days", async () => {
+    it("stays silent after rejections on two different days when no plugin knows the place", async () => {
+      await rejectedAt("2026-11-03", 1);
+      await rejectedAt("2026-11-05", 1);
+      reply = () => new Response(JSON.stringify({ version: 1, suggestions: [] }), { status: 200 });
+      resolveStop.mockResolvedValue(venue);
+      const r = await projectVisitSuggestions(userId, deps);
+      expect(r).toMatchObject({ created: 0, suppressed: 1 });
+      expect(resolveStop).not.toHaveBeenCalled();
+    });
+
+    it("a plugin that knows the place breaks the two-day silence (owner, 01.12.2026)", async () => {
       await rejectedAt("2026-11-03", 1);
       await rejectedAt("2026-11-05", 1);
       resolveStop.mockResolvedValue(venue);
       const r = await projectVisitSuggestions(userId, deps);
-      expect(r).toMatchObject({ created: 0, suppressed: 1 });
+      expect(r).toMatchObject({ created: 1, plugins: { ok: 1 } });
+      const [row] = (await rows()).filter((x) => x.status === "pending");
+      expect(row).toMatchObject({ name: "Projekt 4711" });
+      expect(row.evidence).toMatchObject({ createdFrom: `plugin:${pluginId}` });
+    });
+
+    it("the plugin backfill suggests a silenced place it knows", async () => {
+      await rejectedAt("2026-11-03", 1);
+      await rejectedAt("2026-11-05", 1);
+      await prisma.suggestionPlugin.update({
+        where: { id: pluginId },
+        data: { backfillAllowed: true },
+      });
+      const r = await runBackfill(userId, pluginId, DAY, DAY, undefined, { fetch: fetchImpl });
+      expect(r).toMatchObject({ asked: 1, created: 1 });
     });
   });
 
