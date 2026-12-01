@@ -139,3 +139,22 @@ export const wroteRecords = (state: PlanState, stationId: string) =>
 /** Day trips of a station: items anchored to it. */
 export const dayTripsOf = (state: PlanState, stationId: string) =>
   state.items.filter((i) => i.stationId === stationId);
+
+/** The server's limit for one place's nights (`schema.ts`). */
+export const MAX_STATION_NIGHTS = 60;
+
+/**
+ * The way home: the last place, a night-less copy of the start. New nights go in before it, and
+ * it waits on the trip's last day (spec 2026-11-28 §7.5).
+ */
+export function isHome(state: PlanState, station: PlanStation): boolean {
+  const first = state.stations[0],
+    last = state.stations[state.stations.length - 1];
+  return (
+    state.stations.length > 1 &&
+    station.id === last.id &&
+    station.nights === 0 &&
+    station.place.lat === first.place.lat &&
+    station.place.lon === first.place.lon
+  );
+}

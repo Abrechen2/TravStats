@@ -20,7 +20,7 @@ import { BudgetSection } from "./sections/BudgetSection";
 import { PlanActualPanel } from "./sections/PlanActualPanel";
 import PlanAI from "./PlanAI";
 import { RouteSection } from "./route/RouteSection";
-import { DayPlanSection } from "./days/DayPlanSection";
+import { DaysAndMap } from "./days/DaysAndMap";
 import { PlanDeleteDialog } from "./PlanDeleteDialog";
 import { PlanMenu } from "./PlanMenu";
 import { useMutationUndoToast } from "./useMutationUndoToast";
@@ -30,6 +30,9 @@ import { MemberNoteCard, MemberNotices } from "./MemberPanels";
 import { PlanHandover } from "./PlanHandover";
 import { PlanDocumentsPanel } from "./PlanDocumentsPanel";
 import { planRange } from "./format";
+import { makeRunStep } from "./drop/runStep";
+import { BookingDropDialog } from "./drop/BookingDropDialog";
+import type { DropTarget } from "./drop/matchBooking";
 
 export const PLAN_SECTIONS = [
   "days",
@@ -45,10 +48,20 @@ export const PLAN_SECTIONS = [
 ];
 
 /**
- * The strip shows six places, the day plan first: a trip is lived day by day, so that is where a
- * plan opens. The rest are reached from the overview, the header or a finding.
+ * The days are the plan (spec 2026-11-28 §4.3); everything else is reached from "Mehr", so no
+ * strip of equal tabs competes with them.
  */
-const STRIP_SECTIONS = ["days", "overview", "workspace", "import", "packing", "budget"];
+const MENU_SECTIONS = [
+  "overview",
+  "workspace",
+  "import",
+  "packing",
+  "budget",
+  "transfer",
+  "ai",
+  "handover",
+  "actual",
+];
 /** Where a plan opens when the address names no section. */
 export const DEFAULT_SECTION = "days";
 /** What a member from another server is not offered: the parsers and the owner's logbook acts. */
@@ -65,7 +78,21 @@ export default function PlanContent({
   remote?: boolean;
 }) {
   const { t } = useTranslation("travplan"),
-    { plan, setPlan, loading, busy, error, setError, refresh, mutate, message } = usePlan(tripId),
+    {
+      plan,
+      setPlan,
+      loading,
+      busy,
+      error,
+      setError,
+      refresh,
+      mutate,
+      runSteps,
+      quiet,
+      revision,
+      message,
+    } = usePlan(tripId),
+    [dropping, setDropping] = useState<{ hint: DropTarget | null; file: File | null } | null>(null),
     [editor, setEditor] = useState<EditorState | null>(null),
     [day, setDay] = useState<string | null>(null),
     [query, setQuery] = useState(""),
@@ -75,15 +102,21 @@ export default function PlanContent({
     [deleting, setDeleting] = useState(false),
     [members, setMembers] = useState(false),
     navigate = useNavigate();
-  useMutationUndoToast(plan?.lastMutationId, plan !== null, (mutationId) => {
-    // A save in flight: keep the toast, the undo is still on offer.
-    if (busy) return false;
-    void mutate({ type: "undo", mutationId });
-  });
+  useMutationUndoToast(
+    plan?.lastMutationId,
+    plan !== null,
+    (mutationId) => {
+      // A save in flight: keep the toast, the undo is still on offer.
+      if (busy) return false;
+      void mutate({ type: "undo", mutationId });
+    },
+    quiet
+  );
   const onError = useCallback((e: unknown) => setError(message(e)), [message, setError]);
   const { collab, reload, markRead } = useCollab(tripId, plan?.revision ?? 0, onError);
   useEffect(() => {
     setEditor(null);
+    setDropping(null);
     setQuery("");
     setDay(null);
     setSuggestions([]);
@@ -191,6 +224,13 @@ export default function PlanContent({
     suggestions,
     setSuggestions,
     members: collab?.members ?? [],
+    runStep: makeRunStep({
+      runSteps,
+      revision,
+      busy: () => busy,
+      onStale: () => setError(t("drop.undoStale")),
+    }),
+    dropBooking: remote ? undefined : (hint, file) => setDropping({ hint, file: file ?? null }),
   };
   return (
     <>
@@ -202,9 +242,22 @@ export default function PlanContent({
           .join(" · ")}
         actions={
           <>
-            {!remote && <PlanLink to={prefix + "/ai"}>{t("sections.ai")}</PlanLink>}
+            {!remote && (
+              <Button variant="primary" onClick={() => setDropping({ hint: null, file: null })}>
+                {t("dropBooking")}
+              </Button>
+            )}
             <PlanMenu
               entries={[
+                ...MENU_SECTIONS.filter((s) => !remote || !REMOTE_HIDDEN.includes(s)).map((s) => ({
+                  key: "section-" + s,
+                  label: t(
+                    s === "workspace" && state.shape === "route"
+                      ? "sections.route"
+                      : "sections." + s
+                  ),
+                  href: prefix + "/" + s,
+                })),
                 {
                   key: "edit",
                   label: t("editTrip"),
@@ -244,19 +297,11 @@ export default function PlanContent({
           </>
         }
       />
-      <nav
-        aria-label={t("title")}
-        className="flex overflow-x-auto"
-        style={{ gap: "var(--ts-space-sm)", paddingBottom: "var(--ts-space-md)" }}
-      >
-        {(STRIP_SECTIONS.includes(section) ? STRIP_SECTIONS : [...STRIP_SECTIONS, section])
-          .filter((s) => !remote || !REMOTE_HIDDEN.includes(s))
-          .map((s) => (
-            <PlanLink key={s} variant="tab" to={prefix + "/" + s} current={s === section}>
-              {t(s === "workspace" && state.shape === "route" ? "sections.route" : "sections." + s)}
-            </PlanLink>
-          ))}
-      </nav>
+      {section !== "days" && (
+        <div style={{ paddingBottom: "var(--ts-space-md)" }}>
+          <PlanLink to={prefix + "/days"}>{t("backToDays")}</PlanLink>
+        </div>
+      )}
       {error && <PlanNotice tone="bad">{error}</PlanNotice>}
       {plan.memberShares?.some((m) => !m.ok) && (
         <PlanNotice tone="bad">
@@ -269,7 +314,7 @@ export default function PlanContent({
         </PlanNotice>
       )}
       <MemberNotices collab={collab} onRead={() => void markRead()} />
-      {section === "days" && <DayPlanSection ctx={ctx} />}
+      {section === "days" && <DaysAndMap ctx={ctx} />}
       {section === "overview" && <OverviewSection ctx={ctx} />}
       {section === "overview" && <PlanDocumentsPanel tripId={tripId} revision={plan.revision} />}
       {section === "overview" && (
@@ -309,6 +354,14 @@ export default function PlanContent({
         />
       )}
       {section === "actual" && !remote && <PlanActualPanel ctx={ctx} />}
+      {dropping && (
+        <BookingDropDialog
+          ctx={ctx}
+          hint={dropping.hint}
+          initialFile={dropping.file}
+          onClose={() => setDropping(null)}
+        />
+      )}
       {editor && (
         <PlanEditor
           key={editor.value.id ? String(editor.value.id) : "settings"}

@@ -1,7 +1,5 @@
 import { useId, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
-import { parserApi } from "../../lib/api/client";
-import { documentsApi } from "../../lib/api/documents";
 import {
   travplanApi,
   type PlaceholderMatch,
@@ -9,17 +7,13 @@ import {
   type PlanView,
 } from "../../lib/api/travplan";
 import { PlaceholderMatchDialog } from "./PlaceholderMatchDialog";
-import { bookingDrafts } from "./bookingDrafts";
-import { ferryCandidates } from "./ferryDrafts";
-import { ferryApi } from "../../lib/api/ferry";
+import { MAX_PASTE_CHARS, readBooking } from "./drop/readBooking";
 import { useEnabledDomains } from "../../hooks/useEnabledDomains";
 import { Button, Card, Field, Input, Select, TextArea } from "../../components/ui";
 import { PlanActions, PlanCardHead, PlanGrow, PlanRow } from "./planLayout";
 import { PlanCheck } from "./PlanParts";
 import { planDay } from "./format";
 
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const MAX_PASTE_CHARS = 200000;
 export default function ImportPanel({
   plan,
   onDraft,
@@ -80,74 +74,11 @@ export default function ImportPanel({
   async function parse() {
     setBusy(true);
     try {
-      const options = {
-        headers: { "X-TravPlan-Trip": plan.tripId, "X-TravPlan-AI": String(useAI) },
-      };
-      let result: unknown;
       setReadNote("");
-      const pastedText = file
-        ? file.name.toLowerCase().endsWith(".txt")
-          ? await file.text()
-          : ""
-        : text;
-      if (domain === "ferry" && pastedText.trim()) {
-        // Templates first, then labelled facts and the verified model: the ticket preview.
-        const preview = await ferryApi.ticketPreview({ text: pastedText }, options.headers);
-        if (!preview.crossings.length)
-          setReadNote(
-            t("ferryNone." + (preview.reason ?? "nothing"), {
-              defaultValue: t("ferryNone.nothing"),
-            })
-          );
-        result = ferryCandidates(preview);
-      } else if (file) {
-        if (file.size > MAX_FILE_BYTES) throw new Error("File too large");
-        if (file.name.toLowerCase().endsWith(".txt")) {
-          result = (
-            await parserApi.post(
-              "/parse-email",
-              { emailContent: await file.text(), domain },
-              options
-            )
-          ).data;
-        } else if (file.name.toLowerCase().endsWith(".pdf")) {
-          const base64 = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onerror = reject;
-            reader.onload = () => resolve(String(reader.result).split(",")[1]);
-            reader.readAsDataURL(file);
-          });
-          result = (await parserApi.post("/parse-pdf", { pdfBase64: base64, domain }, options))
-            .data;
-        } else {
-          const form = new FormData();
-          form.append("email", file);
-          form.append("domain", domain);
-          result = (await parserApi.post("/parse-email-file", form, options)).data;
-        }
-      } else
-        result = (await parserApi.post("/parse-email", { emailContent: text, domain }, options))
-          .data;
-      if (domain === "ferry" && !(result as { candidates?: unknown[] }).candidates) {
-        const body = result as { tickets?: unknown[]; fallbackCode?: string };
-        if (!body.tickets?.length)
-          setReadNote(
-            t("ferryNone." + (body.fallbackCode ?? "nothing"), {
-              defaultValue: t("ferryNone.nothing"),
-            })
-          );
-        result = ferryCandidates(body);
-      }
-      const candidates = bookingDrafts(result, plan);
-      if (retain && file && candidates.length) {
-        const doc = await documentsApi.upload({
-          file,
-          entry: { type: "trip", id: plan.tripId },
-          kind: "booking",
-        });
-        for (const candidate of candidates) candidate.documentIds = [doc.id];
-      }
-      setDrafts(candidates);
+      const read = await readBooking({ file, text, domain, useAI, retain, plan });
+      if (read.note)
+        setReadNote(t("ferryNone." + read.note, { defaultValue: t("ferryNone.nothing") }));
+      setDrafts(read.drafts);
     } catch (error) {
       onError(error);
     } finally {

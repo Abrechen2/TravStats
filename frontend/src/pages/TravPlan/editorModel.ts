@@ -169,7 +169,6 @@ export const settingFields: Field[] = [
   field("endDay", "date", true),
   field("timezone", "text", true),
   field("travelers", "number"),
-  { key: "pace", options: ["relaxed", "balanced", "busy"] },
   field("budget", "number", true),
   field("currency"),
 ];

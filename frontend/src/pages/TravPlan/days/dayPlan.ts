@@ -8,6 +8,8 @@ import type {
   PlanTask,
   RouteSchedule,
 } from "../../../lib/api/travplan";
+import { addDays } from "../../../shared/time";
+import { isHome } from "../route/routeModel";
 
 export interface DayLeg {
   stage: PlanStage;
@@ -22,6 +24,10 @@ export interface DayRow {
   /** Stations reached on this day. */
   arrivals: PlanStation[];
   legs: DayLeg[];
+  /** The overnight crossing the night after this day is spent on, when there is no station night. */
+  aboard: DayLeg | null;
+  /** On board from morning to night: the crossing left before this day and arrives after it. */
+  seaDay: boolean;
   items: PlanItem[];
   /** Bookings on this day that no stage carries (a stage's booking shows with its leg). */
   bookings: PlanBooking[];
@@ -33,6 +39,18 @@ export interface DayPlan {
   days: DayRow[];
   /** Stations the schedule cannot place yet, in route order. */
   undated: PlanStation[];
+}
+
+/**
+ * The day a journey is travelled. Normally the day it leaves; a journey to a place pinned to a
+ * later day (a gap before it, or the way home on the last day) is travelled when it arrives, not
+ * the day the last night before it ended.
+ */
+function travelDay(stage: PlanStage, to: PlanStation, departs: string | null): string | null {
+  // A journey with its own date or booking is travelled when it says.
+  if (!departs || !to.pinnedDay || stage.departDay || stage.bookingId) return departs;
+  const latest = stage.overnight ? addDays(to.pinnedDay, -1) : to.pinnedDay;
+  return latest > departs ? latest : departs;
 }
 
 const isActive = (i: PlanItem) => i.execution !== "cancelled" && i.execution !== "skipped";
@@ -69,56 +87,63 @@ export function buildDayPlan(
       const from = station.get(stage.fromStationId),
         to = station.get(stage.toStationId),
         departs = stageRows.find((r) => r.stageId === stage.id)?.departDay ?? null;
-      return from && to && departs === day ? [{ stage, from, to }] : [];
+      return from && to && travelDay(stage, to, departs) === day ? [{ stage, from, to }] : [];
     });
+  // A crossing holds every night from the day it is travelled (see travelDay) until the place it
+  // reaches takes over, not only the first.
+  const aboardOn = (day: string): { leg: DayLeg; sea: boolean } | null => {
+    for (const stage of state.stages) {
+      if (!stage.overnight) continue;
+      const r = stageRows.find((x) => x.stageId === stage.id),
+        from = station.get(stage.fromStationId),
+        to = station.get(stage.toStationId);
+      if (!r?.departDay || !from || !to) continue;
+      const leaves = travelDay(stage, to, r.departDay)!,
+        reached = rows.find((x) => x.stationId === to.id)?.arriveDay ?? r.arriveDay,
+        lands = reached && reached > leaves ? reached : addDays(leaves, 1);
+      if (leaves <= day && day < lands) return { leg: { stage, from, to }, sea: leaves < day };
+    }
+    return null;
+  };
   const placed = new Set(rows.filter((r) => r.arriveDay !== null).map((r) => r.stationId));
   return {
-    days: days.map((day) => ({
-      day,
-      night: nightAt(day),
-      arrivals: rows
-        .filter((r) => r.arriveDay === day)
-        .flatMap((r) => station.get(r.stationId) ?? [])
-        // The start is not "reached" on the first day; it is where the trip begins.
-        .filter((s) => s.id !== state.stations[0]?.id),
-      legs: legsOn(day),
-      items: state.items.filter((i) => i.day === day && isActive(i)).sort(byTime),
-      bookings: state.bookings.filter((b) => b.day === day && !carried.has(b.id)),
-      // Done tasks stay on their day, ticked, so a tick can be taken back where it was made.
-      tasks: state.tasks.filter((t) => t.due === day),
-      free: state.freeDays.includes(day),
-    })),
-    undated: state.shape === "route" ? state.stations.filter((s) => !placed.has(s.id)) : [],
+    days: days.map((day) => {
+      const night = nightAt(day),
+        crossing = night ? null : aboardOn(day);
+      return {
+        day,
+        night,
+        aboard: crossing?.leg ?? null,
+        seaDay: crossing?.sea ?? false,
+        arrivals: rows
+          .filter((r) => r.arriveDay === day)
+          .flatMap((r) => station.get(r.stationId) ?? [])
+          // The start is not "reached" on the first day; it is where the trip begins.
+          .filter((s) => s.id !== state.stations[0]?.id),
+        legs: legsOn(day),
+        items: state.items.filter((i) => i.day === day && isActive(i)).sort(byTime),
+        bookings: state.bookings.filter((b) => b.day === day && !carried.has(b.id)),
+        // Done tasks stay on their day, ticked, so a tick can be taken back where it was made.
+        tasks: state.tasks.filter((t) => t.due === day),
+        free: state.freeDays.includes(day),
+      };
+    }),
+    undated:
+      state.shape === "route"
+        ? state.stations.filter(
+            (s) =>
+              !placed.has(s.id) &&
+              !(isHome(state, s) && !state.stages.some((g) => g.toStationId === s.id))
+          )
+        : [],
   };
 }
 
-export interface DaySpan {
-  /** The first day's row; a span of quiet days shares its night. */
-  row: DayRow;
-  /** Zero-based index of the first and last day in the trip. */
-  first: number;
-  last: number;
-  lastDay: string;
-}
-
-const quiet = (r: DayRow) =>
-  !r.legs.length && !r.items.length && !r.bookings.length && !r.tasks.length && !r.free;
-
 /**
- * Consecutive days with nothing on them and the same night fold into one span, so three weeks
- * on one campsite read as one line, not twenty-one empty cards. A day with anything on it
- * always stands alone, and so does the last day, which has no night to share.
+ * The port a cruise day is spent in (spec 2026-11-28 §4.6): where the ship arrives, else where it
+ * lies overnight, else where it leaves from. A sea day has none.
  */
-export function foldQuietDays(days: DayRow[]): DaySpan[] {
-  return days.reduce<DaySpan[]>((spans, row, i) => {
-    const prev = spans[spans.length - 1];
-    const joins =
-      prev &&
-      i < days.length - 1 &&
-      quiet(prev.row) &&
-      quiet(row) &&
-      prev.row.night?.id === row.night?.id;
-    if (joins) return [...spans.slice(0, -1), { ...prev, last: i, lastDay: row.day }];
-    return [...spans, { row, first: i, last: i, lastDay: row.day }];
-  }, []);
+export function cruisePort(row: DayRow): PlanStation | null {
+  if (row.seaDay) return null;
+  return row.arrivals[0] ?? row.night ?? row.legs[0]?.from ?? null;
 }
