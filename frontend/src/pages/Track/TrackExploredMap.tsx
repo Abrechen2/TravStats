@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
 import MapGL, { Layer, Source } from "react-map-gl/maplibre";
-import type { MapLibreEvent, Map as MapLibreMap } from "maplibre-gl";
+import type { ExpressionSpecification, MapLibreEvent, Map as MapLibreMap } from "maplibre-gl";
 import { SharedMapOverlays } from "../../components/map/SharedMapOverlays";
 import { useBasemapStyle } from "../../components/map/useBasemapStyle";
 import { token } from "../../components/ui/tokens";
@@ -16,7 +16,7 @@ import {
 import { reuseMapsEnabled } from "../../lib/mapReuse";
 import InlineError from "../../components/ui/InlineError";
 
-/** The server's one resolution (plan L1): every cell is a zoom-14 tile. */
+/** Cell origins use the stored zoom-14 grid; large answers carry a larger side length. */
 const ZOOM = 14;
 const TILES = 2 ** ZOOM;
 const MAX_LAT = 85;
@@ -25,6 +25,19 @@ const CELL_COLOR = "rgb(219, 39, 119)";
 const FOG_COLOR = "rgb(15, 23, 42)";
 const SETTLE_MS = 250;
 
+/** Pixel widths preserve subpixel cells in world views without overwhelming close views. */
+export const exploredLineWidth: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  0,
+  2,
+  6,
+  1.5,
+  14,
+  0.5,
+];
+
 const lonOf = (x: number) => (x / TILES) * 360 - 180;
 const latOf = (y: number) => {
   const n = Math.PI - (2 * Math.PI * y) / TILES;
@@ -32,11 +45,21 @@ const latOf = (y: number) => {
 };
 
 /** One square polygon per tile — the map draws ground, never a point. */
-export function cellsGeoJson(cells: readonly ExploredCell[]): GeoJSON.FeatureCollection {
+export function cellsGeoJson(cells: readonly ExploredCell[], zoom = 14): GeoJSON.FeatureCollection {
+  // Keep polygons at least about two pixels wide, even in a world tile.
+  // Otherwise tile-coordinate rounding can collapse them before lines render.
+  const minimumSize = 2 ** Math.max(0, 14 - Math.ceil(Math.max(0, zoom) + 8));
+  const visible = new Map<string, ExploredCell>();
+  for (const [x, y, size = 1] of cells) {
+    const side = Math.max(size, minimumSize);
+    const left = Math.floor(x / side) * side;
+    const top = Math.floor(y / side) * side;
+    visible.set(`${left}/${top}/${side}`, [left, top, side]);
+  }
   return {
     type: "FeatureCollection",
-    features: cells.map(([x, y]) => {
-      const [w, e, n, s] = [lonOf(x), lonOf(x + 1), latOf(y), latOf(y + 1)];
+    features: [...visible.values()].map(([x, y, size = 1]) => {
+      const [w, e, n, s] = [lonOf(x), lonOf(x + size), latOf(y), latOf(y + size)];
       return {
         type: "Feature",
         properties: {},
@@ -101,8 +124,8 @@ function cellsExtent(cells: readonly ExploredCell[]): [[number, number], [number
   const xs = cells.map((c) => c[0]);
   const ys = cells.map((c) => c[1]);
   return [
-    [lonOf(Math.min(...xs)), latOf(Math.max(...ys) + 1)],
-    [lonOf(Math.max(...xs) + 1), latOf(Math.min(...ys))],
+    [lonOf(Math.min(...xs)), latOf(Math.max(...cells.map((c) => c[1] + (c[2] ?? 1))))],
+    [lonOf(Math.max(...cells.map((c) => c[0] + (c[2] ?? 1)))), latOf(Math.min(...ys))],
   ];
 }
 
@@ -118,21 +141,22 @@ const boundsOf = (map: MapLibreMap): ExploredBox => {
  * „Erkundet" (TravTrack plan L1): where the account has been, as zoom-14
  * tiles over a fog — no dots at any zoom, no time. The server draws privacy
  * zones as explored ground when explored tiles border them; the legend says
- * so. The tiles of the visible box are asked for after every move; a box with
- * more than one answer carries asks the reader to zoom in.
+ * so. The visible box is requested after every move; large answers use parent tiles.
  */
 export default function TrackExploredMap(): JSX.Element {
   const { t } = useTranslation(["track"]);
   const mapStyle = useBasemapStyle();
   const [cells, setCells] = useState<ExploredCell[]>([]);
+  const [zoom, setZoom] = useState(1);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const request = useRef(0);
   const framed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const data = useMemo(() => cellsGeoJson(cells), [cells]);
+  const data = useMemo(() => cellsGeoJson(cells, zoom), [cells, zoom]);
 
   const load = useCallback((map: MapLibreMap) => {
     const id = ++request.current;
+    setZoom(map.getZoom());
     travTrackApi
       .explored(viewBox(boundsOf(map)))
       .then((answer) => {
@@ -182,7 +206,7 @@ export default function TrackExploredMap(): JSX.Element {
   return (
     <div className="flex flex-col gap-2">
       <div
-        className="relative h-[28rem] w-full overflow-hidden rounded-md border border-[var(--color-border)]"
+        className="relative h-[calc(100dvh-14rem)] min-h-[28rem] w-full overflow-hidden rounded-md border border-[var(--color-border)]"
         data-testid="track-explored-map"
         role="img"
         aria-label={t("track:explored.map")}
@@ -203,11 +227,20 @@ export default function TrackExploredMap(): JSX.Element {
               paint={{ "fill-color": FOG_COLOR, "fill-opacity": 0.45 }}
             />
           </Source>
-          <Source id="track-explored-cells-source" type="geojson" data={data}>
+          <Source id="track-explored-cells-source" type="geojson" data={data} tolerance={0}>
             <Layer
               id="track-explored-cells"
               type="fill"
               paint={{ "fill-color": CELL_COLOR, "fill-opacity": 0.55 }}
+            />
+            <Layer
+              id="track-explored-outline"
+              type="line"
+              paint={{
+                "line-color": CELL_COLOR,
+                "line-width": exploredLineWidth,
+                "line-opacity": 0.8,
+              }}
             />
           </Source>
           <SharedMapOverlays />

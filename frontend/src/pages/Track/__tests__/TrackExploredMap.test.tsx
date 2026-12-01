@@ -14,8 +14,16 @@ vi.mock("../../../hooks/useTranslation", async () => {
 });
 /** Every layer the map was handed, with the data of its source. */
 const drawn = vi.hoisted(() => ({
-  layers: [] as Array<{ id: string; type: string; data: unknown }>,
+  layers: [] as Array<{
+    id: string;
+    type: string;
+    data: unknown;
+    paint: Record<string, unknown>;
+    minzoom?: number;
+  }>,
 }));
+const sources = vi.hoisted(() => ({ tolerances: {} as Record<string, number | undefined> }));
+const fogMap = vi.hoisted(() => ({ current: undefined as undefined | { getMap: () => unknown } }));
 const mapHandlers = vi.hoisted(() => ({ onLoad: null as null | ((e: unknown) => void) }));
 vi.mock("react-map-gl/maplibre", () => {
   let sourceData: unknown = null;
@@ -29,20 +37,42 @@ vi.mock("react-map-gl/maplibre", () => {
     mapHandlers.onLoad = onLoad ?? null;
     return <div data-testid="map-instance">{children}</div>;
   };
-  const Source = ({ data, children }: { data: unknown; children?: ReactNode }) => {
+  const Source = ({
+    id,
+    data,
+    children,
+    tolerance,
+  }: {
+    id: string;
+    data: unknown;
+    children?: ReactNode;
+    tolerance?: number;
+  }) => {
+    sources.tolerances[id] = tolerance;
     sourceData = data;
     return <>{children}</>;
   };
-  const Layer = ({ id, type }: { id: string; type: string }) => {
-    drawn.layers.push({ id, type, data: sourceData });
+  const Layer = ({
+    id,
+    type,
+    paint,
+    minzoom,
+  }: {
+    id: string;
+    type: string;
+    paint: Record<string, unknown>;
+    minzoom?: number;
+  }) => {
+    drawn.layers.push({ id, type, paint, minzoom, data: sourceData });
     return null;
   };
-  return { default: MapStub, Source, Layer, useMap: () => ({}) };
+  return { default: MapStub, Source, Layer, useMap: () => fogMap };
 });
 vi.mock("../../../components/map/SharedMapOverlays", () => ({ SharedMapOverlays: () => null }));
 vi.mock("../../../components/map/useBasemapStyle", () => ({ useBasemapStyle: () => "style.json" }));
 
 import TrackExploredMap, { cellsGeoJson, viewBox } from "../TrackExploredMap";
+import TrackFogLayer from "../map/TrackFogLayer";
 
 /**
  * The explored map (TravTrack plan L1): the account's zoom-14 tiles as a
@@ -59,6 +89,7 @@ const fakeMap = (bounds: { w: number; s: number; e: number; n: number }) => ({
       getNorth: () => bounds.n,
     }),
     fitBounds: vi.fn(),
+    getZoom: () => 1,
   },
 });
 
@@ -70,6 +101,7 @@ const lastCells = () => {
 describe("TrackExploredMap", () => {
   beforeEach(() => {
     drawn.layers = [];
+    fogMap.current = undefined;
     mapHandlers.onLoad = null;
     api.explored.mockReset();
   });
@@ -77,7 +109,7 @@ describe("TrackExploredMap", () => {
   it("draws the cells as filled tiles over a fog, never as points", async () => {
     api.explored.mockResolvedValue([
       [8802, 5373],
-      [8803, 5373],
+      [8866, 5373],
     ]);
     render(<TrackExploredMap />);
     await act(async () => mapHandlers.onLoad?.(fakeMap({ w: 13, s: 52, e: 14, n: 53 })));
@@ -88,12 +120,59 @@ describe("TrackExploredMap", () => {
       expect((cells?.data as GeoJSON.FeatureCollection).features).toHaveLength(2);
     });
     const types = new Set(drawn.layers.map((l) => l.type));
-    expect([...types].sort()).toEqual(["fill"]);
+    expect([...types].sort()).toEqual(["fill", "line"]);
     expect(drawn.layers.some((l) => l.id === "track-explored-fog")).toBe(true);
     const last = lastCells();
     for (const f of (last.data as GeoJSON.FeatureCollection).features) {
       expect(f.geometry.type).toBe("Polygon");
     }
+  });
+
+  it("keeps world-view cells unsimplified with a visible zoom-interpolated outline", async () => {
+    api.explored.mockResolvedValue([[8802, 5373]]);
+    render(<TrackExploredMap />);
+    await act(async () => mapHandlers.onLoad?.(fakeMap({ w: -180, s: -85, e: 180, n: 85 })));
+    expect((lastCells().data as GeoJSON.FeatureCollection).features).toHaveLength(1);
+    expect(sources.tolerances["track-explored-cells-source"]).toBe(0);
+    const outline = drawn.layers.find((l) => l.id === "track-explored-outline")!;
+    expect(outline.minzoom ?? 0).toBe(0);
+    expect(outline.paint["line-width"]).toEqual([
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      0,
+      2,
+      6,
+      1.5,
+      14,
+      0.5,
+    ]);
+    expect(screen.getByTestId("track-explored-map")).toHaveClass(
+      "w-full",
+      "h-[calc(100dvh-14rem)]",
+      "min-h-[28rem]"
+    );
+  });
+
+  it("keeps the Track fog overlay visible at world zoom too", async () => {
+    api.explored.mockResolvedValue([
+      [8192, 8192],
+      [8193, 8192],
+    ]);
+    const map = {
+      ...fakeMap({ w: -180, s: -85, e: 180, n: 85 }).target,
+      on: vi.fn(),
+      off: vi.fn(),
+    };
+    fogMap.current = { getMap: () => map };
+    const onStatus = vi.fn();
+    render(<TrackFogLayer onStatus={onStatus} />);
+    await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith({ kind: "ready" }));
+    const ground = drawn.layers.find((l) => l.id === "track-fog-ground-outline")!;
+    expect(ground.type).toBe("line");
+    expect(ground.minzoom ?? 0).toBe(0);
+    expect(sources.tolerances["track-fog-ground-source"]).toBe(0);
+    expect((ground.data as GeoJSON.FeatureCollection).features).toHaveLength(1);
   });
 
   it("says that privacy zones are shown as explored", () => {
@@ -147,6 +226,28 @@ describe("TrackExploredMap", () => {
 });
 
 describe("cellsGeoJson", () => {
+  it("merges subpixel cells into visible parent polygons at every low zoom", () => {
+    for (const zoom of [0, 1, 3, 5]) {
+      const fc = cellsGeoJson(
+        [
+          [8192, 8192],
+          [8193, 8192],
+        ],
+        zoom
+      );
+      expect(fc.features).toHaveLength(1);
+      const ring = (fc.features[0].geometry as GeoJSON.Polygon).coordinates[0];
+      const pixelWidth = ((ring[2][0] - ring[0][0]) / 360) * 512 * 2 ** zoom;
+      expect(pixelWidth).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it("draws the full area of aggregated parent cells", () => {
+    const fc = cellsGeoJson([[8192, 8192, 128]]);
+    const ring = (fc.features[0].geometry as GeoJSON.Polygon).coordinates[0];
+    expect(ring[0]).toEqual([0, 0]);
+    expect(ring[2][0]).toBeCloseTo(360 / 128, 6);
+    expect(ring[2][1]).toBeLessThan(-2);
+  });
   it("is one square tile polygon per cell", () => {
     const fc = cellsGeoJson([[8192, 8191]]);
     expect(fc.features).toHaveLength(1);
