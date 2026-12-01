@@ -58,7 +58,7 @@ describe("mail import results — the original mail of a result", () => {
       eml(
         `<p onclick="x()">Flight <b>LH 1</b></p><script>alert(1)</script>` +
           `<img src="https://track.example/p.gif" alt="">` +
-          `<iframe src="https://evil.example"></iframe><form action="/x"><input name="a"></form>` +
+          `<iframe src="https://evil.example"></iframe><form action="/x"><p>Seat 12A</p><input name="a"></form>` +
           `<a href="javascript:alert(1)">bad</a><a href="https://ok.example/x">ok</a>` +
           `<div style="background:url(https://track.example/b.png)">styled</div>`
       )
@@ -80,6 +80,7 @@ describe("mail import results — the original mail of a result", () => {
     expect(res.body.date).toBe("2025-07-01T10:00:00.000Z");
     const html: string = res.body.html;
     expect(html).toContain("Flight");
+    expect(html).toContain("Seat 12A");
     expect(html).toContain("Content-Security-Policy");
     expect(html).not.toMatch(
       /<script|<iframe|<form|<input|<img|onclick|track\.example|javascript:/i
@@ -91,6 +92,13 @@ describe("mail import results — the original mail of a result", () => {
     const res = await get(textResult);
     expect(res.status).toBe(200);
     expect(res.body.text).toBe("Plain body line");
+    expect(res.body.html).toBeUndefined();
+  });
+
+  it("drops the html when sanitising leaves nothing readable, so the text shows instead", async () => {
+    const id = await result(eml('<img src="https://track.example/p.gif">'));
+    const res = await get(id);
+    expect(res.status).toBe(200);
     expect(res.body.html).toBeUndefined();
   });
 

@@ -71,8 +71,11 @@ export const IMAGE_PLACEHOLDER = "[image removed]";
 /** `default-src 'none'`: nothing loads, whatever slipped through the allow-list. */
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
 
-export function sanitizeMailHtml(html: string): string {
+export function sanitizeMailHtml(html: string): string | null {
   const $ = cheerio.load(html);
+  // Nothing readable besides images (an image-only mail): the plain text is the better view.
+  $("script, style, head").remove();
+  if (!$("body").text().trim()) return null;
   $("img").each((_, el) => {
     const alt = ($(el).attr("alt") ?? "").trim();
     $(el).replaceWith($("<span></span>").text(alt ? `[${alt}]` : IMAGE_PLACEHOLDER));
@@ -83,7 +86,7 @@ export function sanitizeMailHtml(html: string): string {
     if (!ALLOWED_TAGS.has(tag)) {
       // Script-like content is dropped with its text; harmless wrappers keep their children.
       if (
-        /^(script|style|iframe|frame|frameset|object|embed|form|svg|math|template|noscript|head|title|textarea|select|button|audio|video|canvas|applet)$/.test(
+        /^(script|style|iframe|frame|frameset|object|embed|svg|math|template|noscript|head|title|textarea|select|button|audio|video|canvas|applet)$/.test(
           tag
         )
       ) {
@@ -132,11 +135,12 @@ export async function viewMail(userId: string, resultId: string): Promise<MailVi
     parsedDate && !Number.isNaN(parsedDate.getTime())
       ? parsedDate.toISOString()
       : (facts?.receivedAt?.toISOString() ?? null);
+  const html = message.html ? sanitizeMailHtml(message.html) : null;
   return {
     subject: headerText(message, "subject") ?? facts?.subject ?? null,
     from: headerText(message, "from") ?? facts?.fromAddress ?? null,
     date,
     text: message.text,
-    ...(message.html ? { html: sanitizeMailHtml(message.html) } : {}),
+    ...(html ? { html } : {}),
   };
 }
