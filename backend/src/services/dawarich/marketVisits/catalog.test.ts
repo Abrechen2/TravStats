@@ -1,3 +1,9 @@
+jest.mock("../../instanceTuning", () => ({ instanceTuning: () => ({ marketOverpassUrl: null }) }));
+jest.mock("../../externalServices/egress", () => ({
+  egressBlock: async (id: string) => (id === "overpassFallback" ? "service_off" : null),
+}));
+import { clearOverpassCooldowns } from "../../openData/overpass";
+beforeEach(() => clearOverpassCooldowns());
 import { planMarketTiles, marketTileQuery } from "./tiles";
 import { parseMarketCatalog } from "./osm";
 import {

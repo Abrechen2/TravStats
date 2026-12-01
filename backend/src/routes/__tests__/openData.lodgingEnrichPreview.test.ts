@@ -4,6 +4,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
 import { generateToken } from "../../utils/jwt";
+import { clearOverpassCooldowns } from "../../services/openData/overpass";
 import { mockFetch, type FetchMock } from "../../services/openData/__tests__/fetchMock";
 
 /**
@@ -74,6 +75,7 @@ describe("lodging enrichment preview and apply", () => {
   });
 
   beforeEach(async () => {
+    clearOverpassCooldowns();
     await setSwitch(true);
     await prisma.lodging.deleteMany({ where: { userId } });
   });
@@ -92,7 +94,7 @@ describe("lodging enrichment preview and apply", () => {
   describe("GET — the preview", () => {
     it("names the matched house, its distance and link, and each field's current and proposed value", async () => {
       const lodging = await adlon({ stars: 4 });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .get(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -123,7 +125,7 @@ describe("lodging enrichment preview and apply", () => {
 
     it("writes nothing", async () => {
       const lodging = await adlon();
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       await request(app).get(`/api/v1/lodging/${lodging.id}/enrich`).set("Cookie", cookie);
       const stored = await prisma.lodging.findUniqueOrThrow({ where: { id: lodging.id } });
       expect(stored).toMatchObject({
@@ -141,7 +143,7 @@ describe("lodging enrichment preview and apply", () => {
       [503, "unavailable"],
     ])("reports an Overpass %s as %s, not as notFound", async (status, reason) => {
       const lodging = await adlon();
-      fetches = mockFetch([[/overpass-api\.de/, { error: "busy" }, status]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, { error: "busy" }, status]]);
       const res = await request(app)
         .get(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -156,7 +158,7 @@ describe("lodging enrichment preview and apply", () => {
 
     it("says notFound when no house nearby carries the name, and noCoordinates without a pin", async () => {
       const lodging = await adlon({ name: "Pension Sonnenschein" });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .get(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -183,7 +185,7 @@ describe("lodging enrichment preview and apply", () => {
 
     it("does not offer to store the reference when the lodging already carries one", async () => {
       const lodging = await adlon({ externalRef: "google:ChIJabc" });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .get(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -194,7 +196,7 @@ describe("lodging enrichment preview and apply", () => {
   describe("POST — the apply", () => {
     it("fills only the empty fields and records the matched house as the external reference", async () => {
       const lodging = await adlon({ stars: 4 });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie)
@@ -220,7 +222,7 @@ describe("lodging enrichment preview and apply", () => {
 
     it("writes nothing when the confirmed house is no longer the match", async () => {
       const lodging = await adlon();
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie)
@@ -232,7 +234,7 @@ describe("lodging enrichment preview and apply", () => {
 
     it("never replaces a reference the lodging already has", async () => {
       const lodging = await adlon({ externalRef: "google:ChIJabc" });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -244,7 +246,7 @@ describe("lodging enrichment preview and apply", () => {
 
     it("still works without a body, as before the preview existed", async () => {
       const lodging = await adlon();
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);

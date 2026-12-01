@@ -341,6 +341,9 @@
     "mapMatching": {
       "url": "Router address",
       "engine": "Router type"
+    },
+    "overpassFallback": {
+      "overpassFallbackUrls": "Fallback URLs (comma separated)"
     }
   },
   "services": {
@@ -806,6 +809,15 @@
       "cost": "Free, self-hosted. No service is preconfigured.",
       "dataOut": "Only the points of the chosen stretch, privacy zones cut out first. Every account confirms the target before its first request.",
       "adminPurpose": "Address of your Valhalla or GraphHopper server (LAN allowed)"
+    },
+    "overpassFallback": {
+      "name": "Overpass fallback (overpass.kumi.systems)",
+      "purpose": "overpass.kumi.systems",
+      "why": "Public map infrastructure used when the primary Overpass server is unavailable.",
+      "cost": "Free.",
+      "quota": "fair use",
+      "dataOut": "OSM queries, coordinates and element IDs.",
+      "quotaLine": "fair use"
     }
   },
   "alwaysOn": {

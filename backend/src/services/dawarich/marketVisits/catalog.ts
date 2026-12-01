@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { instanceTuning } from "../../instanceTuning";
+import { fetchOverpass, overpassEndpoint } from "../../openData/overpass";
 import { planMarketTiles, marketTileQuery, type MarketTile } from "./tiles";
 import { parseMarketCatalog, type MarketCatalog } from "./osm";
 import type { StayPoint } from "../stays/detect";
@@ -59,57 +59,60 @@ export async function fetchMarketTile(
   fetcher: typeof fetch = fetch,
   includeVenues = false
 ): Promise<{ value: MarketCatalog; bytes: number }> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 16000);
   let bytes = 0;
   try {
-    const url = new URL(endpoint);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password)
-      throw new Error("endpoint");
-    url.searchParams.set("data", marketTileQuery(tile, includeVenues));
-    const response = await fetcher(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "TravStats/2.0 (+https://travstats.de)",
-        Accept: "application/json",
+    return await fetchOverpass(
+      endpoint,
+      async (target, signal) => {
+        const url = new URL(target);
+        url.searchParams.set("data", marketTileQuery(tile, includeVenues));
+        return fetcher(url, {
+          signal,
+          headers: {
+            "User-Agent": "TravStats/2.0 (+https://travstats.de)",
+            Accept: "application/json",
+          },
+          redirect: "error",
+        });
       },
-      redirect: "error",
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      const retry = Number(response.headers.get("retry-after"));
-      throw new CatalogFailure(
-        [406, 429].includes(response.status)
-          ? Math.max(30000, Number.isFinite(retry) ? Math.min(retry * 1000, 3600000) : 30000)
-          : 30000
-      );
-    }
-    if (Number(response.headers.get("content-length")) > MAX_CATALOG_BYTES || !response.body) {
-      await response.body?.cancel();
-      throw new CatalogFailure(30000);
-    }
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    while (true) {
-      const next = await reader.read();
-      if (next.done) break;
-      bytes += next.value.length;
-      if (bytes > MAX_CATALOG_BYTES) {
-        await reader.cancel();
-        throw new CatalogFailure(30000);
+      16000,
+      async (response) => {
+        bytes = 0;
+        if (!response.ok) {
+          await response.body?.cancel();
+          const retry = Number(response.headers.get("retry-after"));
+          throw new CatalogFailure(
+            [406, 429].includes(response.status)
+              ? Math.max(30000, Number.isFinite(retry) ? Math.min(retry * 1000, 3600000) : 30000)
+              : 30000
+          );
+        }
+        if (Number(response.headers.get("content-length")) > MAX_CATALOG_BYTES || !response.body) {
+          await response.body?.cancel();
+          throw new CatalogFailure(30000);
+        }
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        while (true) {
+          const next = await reader.read();
+          if (next.done) break;
+          bytes += next.value.length;
+          if (bytes > MAX_CATALOG_BYTES) {
+            await reader.cancel();
+            throw new CatalogFailure(30000);
+          }
+          chunks.push(next.value);
+        }
+        const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        return { value: parseMarketCatalog(raw, includeVenues), bytes };
       }
-      chunks.push(next.value);
-    }
-    const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    return { value: parseMarketCatalog(raw, includeVenues), bytes };
+    );
   } catch (e) {
     if (e instanceof CatalogFailure) {
       e.bytes = bytes;
       throw e;
     }
     throw new CatalogFailure(30000, bytes);
-  } finally {
-    clearTimeout(timer);
   }
 }
 /** Public cached tiles, bounded sequential requests; no raw track is sent upstream. */
@@ -125,10 +128,7 @@ export async function discoverMarketAreas(
   }
 ) {
   const clock = options.clock ?? (() => new Date());
-  const endpoint =
-    options.endpoint ??
-    instanceTuning().marketOverpassUrl ??
-    "https://overpass-api.de/api/interpreter";
+  const endpoint = options.endpoint ?? overpassEndpoint();
   const prefix = createHash("sha256").update(endpoint).digest("hex").slice(0, 16);
   const plan = planMarketTiles(points);
   const coverage = emptyCoverage();

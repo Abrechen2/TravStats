@@ -696,6 +696,10 @@
         "n": "OurAirports · airport-data.com",
         "p": "Flughafenkatalog und -fotos"
       },
+      "overpassFallback": {
+        "n": "Overpass · overpass.kumi.systems",
+        "p": "Fallback für öffentliche Kartendaten"
+      },
       "vesselData": {
         "n": "Wikidata",
         "p": "Schiffs-MMSI und -IMO"

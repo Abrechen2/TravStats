@@ -6,6 +6,7 @@ import { hashPassword } from "../../utils/password";
 import { generateToken } from "../../utils/jwt";
 import { clearWikipediaCache } from "../../services/openData/wikipedia";
 import { clearPlaceWikidataMisses } from "../../services/openData/placeWikidata";
+import { clearOverpassCooldowns } from "../../services/openData/overpass";
 import { mockFetch, type FetchMock } from "../../services/openData/__tests__/fetchMock";
 
 /**
@@ -55,6 +56,7 @@ describe("open data endpoints", () => {
   });
 
   beforeEach(async () => {
+    clearOverpassCooldowns();
     clearWikipediaCache();
     clearPlaceWikidataMisses();
     await setSwitch(true);
@@ -302,7 +304,7 @@ describe("open data endpoints", () => {
     };
 
     it("lists them nearest first, named ones only, with a website where OSM has one", async () => {
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .get("/api/v1/nearby/lodging?lat=62.0833&lon=6.8667&radiusKm=3")
         .set("Cookie", cookie);
@@ -321,7 +323,7 @@ describe("open data endpoints", () => {
         update: {},
         create: { name: "Nearby Test Chain", loyaltyProgram: "Nearby Rewards" },
       });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .get("/api/v1/nearby/lodging?lat=62.0833&lon=6.8667&radiusKm=3")
         .set("Cookie", cookie);
@@ -348,7 +350,7 @@ describe("open data endpoints", () => {
       fetches.restore();
       // Which failure it was travels as a code (2026-09-26): an overloaded
       // Overpass is a timeout, not "no answer", and neither is "none nearby".
-      fetches = mockFetch([[/overpass-api\.de/, { error: "busy" }, 504]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, { error: "busy" }, 504]]);
       const down = await request(app)
         .get("/api/v1/nearby/lodging?lat=62&lon=6")
         .set("Cookie", cookie);
@@ -360,7 +362,7 @@ describe("open data endpoints", () => {
       [429, 503, "UPSTREAM_RATE_LIMITED"],
       [500, 502, "UPSTREAM_UNAVAILABLE"],
     ])("an Overpass %s answers %s with %s, never an empty list", async (upstream, status, code) => {
-      fetches = mockFetch([[/overpass-api\.de/, { error: "busy" }, upstream]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, { error: "busy" }, upstream]]);
       const res = await request(app)
         .get("/api/v1/nearby/lodging?lat=62&lon=6")
         .set("Cookie", cookie);
@@ -413,7 +415,7 @@ describe("open data endpoints", () => {
           stars: 4,
         },
       });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -430,7 +432,7 @@ describe("open data endpoints", () => {
       const lodging = await prisma.lodging.create({
         data: { userId, type: "hotel", name: "Pension Sonnenschein", lat: 52.5162, lon: 13.38 },
       });
-      fetches = mockFetch([[/overpass-api\.de/, OVERPASS]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, OVERPASS]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);
@@ -447,7 +449,7 @@ describe("open data endpoints", () => {
       const lodging = await prisma.lodging.create({
         data: { userId, type: "hotel", name: "Adlon", lat: 52.5162, lon: 13.38 },
       });
-      fetches = mockFetch([[/overpass-api\.de/, { error: "busy" }, status]]);
+      fetches = mockFetch([[/overpass(-api\.de|\.kumi\.systems)/, { error: "busy" }, status]]);
       const res = await request(app)
         .post(`/api/v1/lodging/${lodging.id}/enrich`)
         .set("Cookie", cookie);

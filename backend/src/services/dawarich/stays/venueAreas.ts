@@ -1,4 +1,4 @@
-import { instanceTuning } from "../../instanceTuning";
+import { overpassEndpoint } from "../../openData/overpass";
 import { fetchOpenData, isOpenDataEnabled, type OpenDataFailure } from "../../openData/http";
 import { elementGeometry } from "../marketVisits/osm";
 import { contains, type MarketArea } from "../marketVisits/geometry";
@@ -24,7 +24,6 @@ import { venueName, type VenueElement, type VenueEvidence, type VenueState } fro
  * as "no venues"; the failure reaches the caller as a fixed `VenueState`.
  */
 
-const DEFAULT_ENDPOINT = "https://overpass-api.de/api/interpreter";
 const TIMEOUT_MS = 20_000;
 const MAX_ELEMENTS = 400;
 const CACHE_TTL_MS = 24 * 3_600_000;
@@ -192,14 +191,10 @@ async function askOverpass(
   let backoff = 0;
   let bytes = 0;
   try {
-    const result = await fetchOpenData(
-      "overpass",
-      instanceTuning().marketOverpassUrl ?? DEFAULT_ENDPOINT,
-      {
-        form: { data: venueQuery(points, refs) },
-        timeoutMs: TIMEOUT_MS,
-      }
-    );
+    const result = await fetchOpenData("overpass", overpassEndpoint(), {
+      form: { data: venueQuery(points, refs) },
+      timeoutMs: TIMEOUT_MS,
+    });
     if (!result.ok) {
       backoff = result.failure === "rateLimited" ? RATE_LIMIT_BACKOFF_MS : FAILURE_BACKOFF_MS;
       return { ok: false, state: STATE_OF_FAILURE[result.failure] };

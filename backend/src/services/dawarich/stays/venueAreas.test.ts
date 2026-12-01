@@ -1,3 +1,8 @@
+jest.mock("../../externalServices/egress", () => ({
+  egressBlock: async (id: string) => (id === "overpassFallback" ? "service_off" : null),
+}));
+import { clearOverpassCooldowns } from "../../openData/overpass";
+beforeEach(() => clearOverpassCooldowns());
 import type { CatalogStore } from "../marketVisits/catalog";
 
 jest.mock("../../openData/http", () => ({
@@ -71,6 +76,7 @@ describe("fetchVenueEvidence", () => {
     const down = await fetchVenueEvidence(point, [], store);
     expect(down).toEqual({ state: "timeout", elements: [] });
     expect(store.complete).toHaveBeenCalledWith(expect.any(Date), 0, expect.any(Number));
+    clearOverpassCooldowns(); // Simulate recovery after the endpoint cooldown.
     fetchMock.mockResolvedValueOnce(ok([building]));
     const back = await fetchVenueEvidence(point, [], store);
     expect(back.state).toBe("ok");
@@ -80,6 +86,7 @@ describe("fetchVenueEvidence", () => {
   it("maps 429 to rateLimited and an Overpass 'remark' answer to unavailable", async () => {
     fetchMock.mockResolvedValueOnce(new Response("slow down", { status: 429 }));
     expect((await fetchVenueEvidence(point, [], fakeStore())).state).toBe("rateLimited");
+    clearOverpassCooldowns();
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ elements: [], remark: "runtime error: Query timed out" }))
     );
