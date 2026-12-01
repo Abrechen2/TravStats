@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.60.** One new migration, additive: the fallback Overpass endpoints setting.
+
+### Changed
+
+- **Stops are named and suggested in the background.** When the venue lookup is down, the suggestion plugins and the calendar are still asked, and a place they name becomes the suggestion right away; a plugin's place also outweighs an older "rejected twice" silence. Rejections now count once per day. The day view shows the precomputed name and only searches on "Andere Vorschläge".
+- **A fallback for the venue lookup.** When overpass-api.de refuses or times out, overpass.kumi.systems answers instead; it has its own switch under external services.
+- **The day view names a stop by the visit you accepted** in the inbox, linked to that visit, and stops asking.
+- **The explored map fills the page** and shows explored areas at every zoom, coarser when zoomed out.
+- **Place lists** show the same columns on every row (town, country, the plugin's reference number), say where the distance is measured from, keep loading, colour, symbol and renaming behind "Mehr", and show the purpose filter only when a list mixes purposes.
+
 **Upgrading to 2.8.0-rc.59.** No new migration.
 
 ### Changed
