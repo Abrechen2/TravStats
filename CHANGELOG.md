@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.59.** No new migration.
+
+### Changed
+
+- **Your own mailbox can attach exact matches by itself.** The mailbox settings take the provider's signature server (the authserv-id) and suggest it once ten or more of your mails agree, for you to confirm with one click; until it is set, nothing is attached automatically. Changing the mailbox resets it.
+- **More booking kinds from mail.** Creating, undoing, and taking over a change or cancellation now also work for rail, rental cars, cruises, ferries and activities. What the server cannot fill in by itself — a station without a position, for example — is named, to complete on the web.
+- **"Alle auswerten (N)" counts only mails that have not been evaluated yet.**
+
+### Fixed
+
+- **Cruise mails** show their provider, dates and booking reference in the import results.
+
 **Upgrading to 2.8.0-rc.58.** One new migration, additive: mail import runs and results.
 
 ### Changed
