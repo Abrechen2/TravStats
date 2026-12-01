@@ -157,6 +157,97 @@ describe("projectVisitSuggestions with a plugin", () => {
     expect(row.evidence).toMatchObject({ createdFrom: `plugin:${pluginId}` });
   });
 
+  it("asks the plugin while the building layer is down, and its place makes the finding", async () => {
+    // Prod 30.11.2026: Overpass failed on every run; the stop held the day, no plugin was asked.
+    resolveStop.mockResolvedValue({ kind: "failed", reason: "venues" });
+    const r = await projectVisitSuggestions(userId, deps);
+    expect(r).toMatchObject({ created: 1, plugins: { ok: 1 } });
+    const [row] = await rows();
+    expect(row).toMatchObject({ status: "pending", name: "Projekt 4711" });
+    expect(row.evidence).toMatchObject({ createdFrom: `plugin:${pluginId}` });
+  });
+
+  it("a stop the plugin does not know stays owed to the lookup while the building layer is down", async () => {
+    resolveStop.mockResolvedValue({ kind: "failed", reason: "venues" });
+    reply = () => new Response(JSON.stringify({ version: 1, suggestions: [] }), { status: 200 });
+    const r = await projectVisitSuggestions(userId, deps);
+    expect(r).toMatchObject({ created: 0, failed: { venues: 1 } });
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it("asks the plugin for the stops the run's outage holds back, not only the first", async () => {
+    const SECOND = { lat: AT.lat + 0.02, lon: AT.lon };
+    for (let i = 1; i <= 20; i++)
+      await storePoint(userId, {
+        t: FROM + (40 + i) * MIN,
+        lat: AT.lat + (0.02 * i) / 21,
+        lon: AT.lon,
+      });
+    for (let i = 0; i <= 40; i++) await storePoint(userId, { t: FROM + (61 + i) * MIN, ...SECOND });
+    // The archive knows only the second place: the first stop sets the run's outage.
+    const fetchAt: FetchLike = async (_url, init) => {
+      const { stop } = JSON.parse(String(init.body)) as { stop: { lat: number; lon: number } };
+      const known = Math.abs(stop.lat - SECOND.lat) < 0.001;
+      const at = { lat: stop.lat + 0.0003, lon: stop.lon };
+      return new Response(
+        JSON.stringify({ version: 1, suggestions: known ? [{ ...suggestion, ...at }] : [] }),
+        { status: 200 }
+      );
+    };
+    resolveStop.mockImplementation(async (_stop, allowLookup) =>
+      allowLookup ? { kind: "failed", reason: "venues" } : { kind: "deferred" }
+    );
+    const r = await projectVisitSuggestions(userId, { ...deps, plugins: { fetch: fetchAt } });
+    expect(resolveStop).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ created: 1, plugins: { empty: 1, ok: 1 } });
+    const [row] = await rows();
+    expect(row).toMatchObject({ name: "Projekt 4711", sourceLat: SECOND.lat });
+  });
+
+  describe("a place rejected before", () => {
+    const rejectedAt = async (day: string, hour: number) => {
+      const start = new Date(`${day}T${String(hour).padStart(2, "0")}:00:00Z`);
+      const end = new Date(start.getTime() + 20 * MIN);
+      await prisma.dawarichStay.create({
+        data: {
+          userId,
+          fingerprint: `rejected-${day}-${hour}`,
+          sourceStartAt: start,
+          sourceEndAt: end,
+          sourceLat: AT.lat,
+          sourceLon: AT.lon + 0.0003,
+          startAt: start,
+          endAt: end,
+          lat: AT.lat,
+          lon: AT.lon,
+          zone: "Asia/Seoul",
+          pointCount: 10,
+          evidence: { source: "travtrack" },
+          status: "rejected",
+          provider: "travtrack",
+        },
+      });
+    };
+
+    it("is still asked when both rejections were one visit cut in two (same day)", async () => {
+      // Prod 30.11.2026: two nameless halves of one 13.11 visit, rejected in one sweep, silenced
+      // the customer's hotel; the appointment there got no lookup, plugin call or suggestion.
+      await rejectedAt("2026-11-03", 1);
+      await rejectedAt("2026-11-03", 3);
+      resolveStop.mockResolvedValue(venue);
+      const r = await projectVisitSuggestions(userId, deps);
+      expect(r).toMatchObject({ created: 1, suppressed: 0, plugins: { ok: 1 } });
+    });
+
+    it("stays silent after rejections on two different days", async () => {
+      await rejectedAt("2026-11-03", 1);
+      await rejectedAt("2026-11-05", 1);
+      resolveStop.mockResolvedValue(venue);
+      const r = await projectVisitSuggestions(userId, deps);
+      expect(r).toMatchObject({ created: 0, suppressed: 1 });
+    });
+  });
+
   it("a failed plugin leaves the finding waiting for it and the next run asks again", async () => {
     resolveStop.mockResolvedValue(venue);
     reply = () => new Response("", { status: 503 });

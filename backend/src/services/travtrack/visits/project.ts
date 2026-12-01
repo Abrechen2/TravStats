@@ -316,6 +316,28 @@ async function autoAccept(
 }
 
 /** One stop. Returns false when the run must stop (permission or history changed). */
+/**
+ * A stop the venue lookup could not answer (the building layer down, or held back by the run's
+ * outage): the plugins and the calendar are asked anyway, and a place they name makes the
+ * finding now. Overpass answered 502 or timed out on every run of 30.11.2026, and a customer
+ * appointment the plugin's archive knew waited for a page open instead. Null: nothing named
+ * the stop, which stays owed to the lookup.
+ */
+async function fromEvidenceAlone(
+  ctx: RunContext,
+  stop: Stop,
+  finding: Parameters<typeof createFromEnrichment>[4],
+  outcome: (what: string) => void
+): Promise<{ open: boolean; go: boolean } | null> {
+  if (!ctx.plugins && !ctx.calendar) return null;
+  const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor };
+  const e = await enrichStop(ctx, { ...span, zone: finding.zone }, null, undefined);
+  const place = await placeOfEnrichment(ctx.userId, e);
+  if (!place) return null;
+  outcome(`created:${place.createdFrom}`);
+  return createFromEnrichment(ctx, stop, place, e, finding);
+}
+
 async function handleStop(
   ctx: RunContext,
   stop: Stop,
@@ -446,7 +468,12 @@ async function handleStop(
         { allowLookup, wantBrand: ctx.brandRules.length > 0 },
         ctx.deps.resolve
       );
+  const finding = { key, generation, startAt, endAt, startDay, zone, readCoverage };
   if (resolution.kind === "deferred") {
+    // Held back by this run's outage: the plugins and the calendar need no lookup, so they are
+    // asked now instead of waiting for the building layer to come back.
+    const made = ctx.outage ? await fromEvidenceAlone(ctx, stop, finding, outcome) : null;
+    if (made) return made;
     if (ctx.outage) ctx.waiting++;
     result.deferred++;
     outcome("deferred");
@@ -463,6 +490,8 @@ async function handleStop(
       : null;
   if (chained) return chained;
   if (resolution.kind === "failed") {
+    const made = await fromEvidenceAlone(ctx, stop, finding, outcome);
+    if (made) return made;
     ctx.outage = true;
     ctx.waiting++;
     result.failed[resolution.reason]++;
@@ -480,15 +509,7 @@ async function handleStop(
     const place = e ? await placeOfEnrichment(userId, e) : null;
     if (e && place) {
       outcome(`created:${place.createdFrom}`);
-      return createFromEnrichment(ctx, stop, place, e, {
-        key,
-        generation,
-        startAt,
-        endAt,
-        startDay,
-        zone,
-        readCoverage,
-      });
+      return createFromEnrichment(ctx, stop, place, e, finding);
     }
     if (resolution.why === "lodging") result.lodging++;
     else result.noVenue++;
