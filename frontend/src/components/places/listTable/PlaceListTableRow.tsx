@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { FlagImg } from "../../../lib/countryFlag";
 import { formatLocalDate } from "../../../lib/format";
-import type { ListMemberRow, ListMembersPage } from "../../../types/placeList";
+import type { ListMemberRow } from "../../../types/placeList";
 import Chip from "../../ui/Chip";
 import { Icon } from "../../ui/Icon";
 
@@ -16,7 +16,7 @@ const day = (d: string | null): string => (d ? formatLocalDate(d) : "—");
 /** One member: the whole row opens the place; its name is the keyboard link. */
 export default function PlaceListTableRow({
   row,
-  columns,
+  showReference,
   showDistance,
   icon,
   expanded,
@@ -25,7 +25,7 @@ export default function PlaceListTableRow({
   move,
 }: {
   row: ListMemberRow;
-  columns: ListMembersPage["columns"];
+  showReference: boolean;
   showDistance: boolean;
   icon: ReactNode;
   expanded: boolean;
@@ -38,7 +38,7 @@ export default function PlaceListTableRow({
   const navigate = useNavigate();
   const lang = i18n?.language?.startsWith("en") ? "en" : "de";
   const to = `/places/${row.placeId}`;
-  const span = 8 + columns.length + (showDistance ? 1 : 0);
+  const span = 8 + (showReference ? 1 : 0) + (showDistance ? 1 : 0);
 
   return (
     <Fragment>
@@ -101,11 +101,18 @@ export default function PlaceListTableRow({
               : `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(row.distanceKm)} km`}
           </td>
         )}
-        {columns.map((c) => (
-          <td key={c.key} className={`${CELL} text-sm`}>
-            {row.external?.fields[c.key] ?? "—"}
+        {showReference && (
+          <td className={`${CELL} text-sm`}>
+            {row.external?.id || "—"}
+            {row.external?.label &&
+              row.external.label !== row.name &&
+              row.external.label !== row.external.id && (
+                <span className="block text-xs" style={{ color: "var(--text-muted)" }}>
+                  {row.external.label}
+                </span>
+              )}
           </td>
-        ))}
+        )}
         <td className={`${CELL} whitespace-nowrap text-right`}>
           {move && (
             <>

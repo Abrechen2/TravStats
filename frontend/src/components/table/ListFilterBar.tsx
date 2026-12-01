@@ -40,6 +40,7 @@ export interface SelectFilterConfig {
 }
 
 interface Props {
+  showPurpose?: boolean;
   search: { value: string; onChange: (value: string) => void; placeholder: string };
   status?: SelectFilterConfig;
   year?: SelectFilterConfig;
@@ -93,6 +94,7 @@ function YearFilter({ config }: { config: SelectFilterConfig }): JSX.Element {
 
 export default function ListFilterBar({
   search,
+  showPurpose = true,
   status,
   year,
   extra,
@@ -163,7 +165,7 @@ export default function ListFilterBar({
                 panel this button opens. */}
 
             {/* Outside the scrolling part too: its panel is a popover. */}
-            <PurposeFilterControl />
+            {(showPurpose || purpose.active) && <PurposeFilterControl />}
 
             {extra && (
               <div className="relative" ref={panelRef}>

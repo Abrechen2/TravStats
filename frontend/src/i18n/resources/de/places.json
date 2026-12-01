@@ -149,6 +149,8 @@
     "deletedViewStale": "Gelöscht. Die Ansicht konnte nicht aktualisiert werden – lade die Seite neu."
   },
   "lists": {
+    "exportFile": "Datei laden",
+    "appearance": "Farbe und Kartensymbol",
     "title": "Listen",
     "subtitle": "Eigene Gruppierungen und mitgelieferte Checklisten.",
     "newList": "Liste",
@@ -217,6 +219,7 @@
       "moreVisits_one": "+{{count}} weiterer",
       "moreVisits_other": "+{{count}} weitere",
       "col": {
+        "reference": "Referenz",
         "name": "Name",
         "country": "Land",
         "city": "Ort",
@@ -224,7 +227,7 @@
         "last": "Letzter Besuch",
         "first": "Erster Besuch",
         "source": "Herkunft",
-        "distance": "Entfernung",
+        "distance": "Entfernung von Zuhause",
         "actions": "Aktionen"
       },
       "sort": {

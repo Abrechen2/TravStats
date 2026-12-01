@@ -238,6 +238,8 @@ export interface ListMemberRow {
 }
 
 export interface ListMembersPage {
+  purposeCount?: number;
+  hasExternalReference?: boolean;
   rows: ListMemberRow[];
   total: number;
   page: number;

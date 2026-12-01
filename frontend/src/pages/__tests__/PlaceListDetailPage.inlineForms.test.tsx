@@ -96,7 +96,8 @@ describe("PlaceListDetailPage — inline forms", () => {
 
   it("refuses an empty name at the field instead of closing silently", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(await screen.findByTestId("place-list-more"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Bearbeiten" }));
     const input = screen.getByRole("textbox", { name: "Name" });
     fireEvent.change(input, { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
@@ -109,7 +110,8 @@ describe("PlaceListDetailPage — inline forms", () => {
   it("says a refused rename at the field and keeps the typed name", async () => {
     updatePlaceList.mockRejectedValue(network);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(await screen.findByTestId("place-list-more"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Bearbeiten" }));
     const input = screen.getByRole("textbox", { name: "Name" });
     fireEvent.change(input, { target: { value: "Rom 2027" } });
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
@@ -121,7 +123,8 @@ describe("PlaceListDetailPage — inline forms", () => {
 
   it("can cancel the rename by touch, not only with Escape", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Bearbeiten" }));
+    fireEvent.click(await screen.findByTestId("place-list-more"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Bearbeiten" }));
     fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
     expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
   });
@@ -144,10 +147,27 @@ describe("PlaceListDetailPage — inline forms", () => {
     expect(reorderPlaceList).toHaveBeenNthCalledWith(2, "l1", ["b", "a"]);
   });
 
+  it("keeps common actions visible and reveals appearance and export through More", async () => {
+    renderPage();
+    await screen.findByTestId("place-list-more");
+    expect(screen.getByLabelText("Ort hinzufügen")).toBeVisible();
+    expect(screen.queryByText("Datei laden")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bearbeiten" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "#f0a947" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("place-list-more"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Farbe und Kartensymbol" }));
+    expect(
+      screen.getAllByRole("button").some((button) => button.hasAttribute("aria-pressed"))
+    ).toBe(true);
+    fireEvent.click(screen.getByTestId("place-list-more"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Datei laden" }));
+    expect(screen.getByTestId("place-list-export")).toBeVisible();
+  });
+
   // UAT rc.45 retest D24: deleting a list sits last and red in the ⋯ menu, not as a red button.
   it("offers 'Liste löschen' only in the ⋯ menu, last, and asks before deleting", async () => {
     renderPage();
-    await screen.findByRole("button", { name: "Bearbeiten" });
+    await screen.findByTestId("place-list-more");
     expect(screen.queryByRole("button", { name: "Liste löschen" })).toBeNull();
     fireEvent.click(screen.getByTestId("place-list-more"));
     const items = await screen.findAllByRole("menuitem");

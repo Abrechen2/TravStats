@@ -149,6 +149,8 @@
     "deletedViewStale": "Deleted. The view could not be refreshed — reload the page."
   },
   "lists": {
+    "exportFile": "Download file",
+    "appearance": "Colour and map symbol",
     "title": "Lists",
     "subtitle": "Your own groupings, and the checklists that ship with the app.",
     "newList": "List",
@@ -217,6 +219,7 @@
       "moreVisits_one": "+{{count}} more",
       "moreVisits_other": "+{{count}} more",
       "col": {
+        "reference": "Reference",
         "name": "Name",
         "country": "Country",
         "city": "Town",
@@ -224,7 +227,7 @@
         "last": "Last visit",
         "first": "First visit",
         "source": "Source",
-        "distance": "Distance",
+        "distance": "Distance from home",
         "actions": "Actions"
       },
       "sort": {

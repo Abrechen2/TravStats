@@ -49,6 +49,8 @@ export interface ListMemberRow {
 }
 
 export interface ListMembersPage {
+  purposeCount: number;
+  hasExternalReference: boolean;
   rows: ListMemberRow[];
   total: number;
   page: number;
@@ -151,15 +153,6 @@ export async function listMembers(
           ...(query.auto ? { createdBy: { in: [...AUTO_CREATED_BY] } } : {}),
         },
       },
-      ...(q
-        ? {
-            OR: [
-              { name: { contains: q, mode: "insensitive" as const } },
-              { city: { contains: q, mode: "insensitive" as const } },
-              { country: { contains: q, mode: "insensitive" as const } },
-            ],
-          }
-        : {}),
     },
     select: {
       id: true,
@@ -184,7 +177,14 @@ export async function listMembers(
       ? []
       : await prisma.placeVisit.findMany({
           where: { userId, placeId: { in: placeIds } },
-          select: { id: true, placeId: true, visitedAt: true, visitedAtUtc: true },
+          select: {
+            id: true,
+            placeId: true,
+            visitedAt: true,
+            visitedAtUtc: true,
+            purpose: true,
+            purposeKey: true,
+          },
           orderBy: [{ visitedAt: "desc" }, { id: "asc" }],
         });
   const byPlace = new Map<string, typeof visits>();
@@ -233,11 +233,24 @@ export async function listMembers(
     ];
   });
 
-  rows.sort(compareRows(query.sort, query.order));
+  // Metadata belongs to the whole visible list, never only the current search or page.
+  const purposeCount = new Set(visits.map((v) => v.purposeKey ?? v.purpose ?? "unknown")).size;
+  const hasExternalReference = rows.some((row) => row.external !== null);
+  const search = q?.toLocaleLowerCase();
+  const matching = search
+    ? rows.filter((row) =>
+        [row.name, row.city, row.country, row.countryCode].some((value) =>
+          value?.toLocaleLowerCase().includes(search)
+        )
+      )
+    : rows;
+  matching.sort(compareRows(query.sort, query.order));
   const start = (query.page - 1) * query.pageSize;
   return {
-    rows: rows.slice(start, start + query.pageSize),
-    total: rows.length,
+    rows: matching.slice(start, start + query.pageSize),
+    total: matching.length,
+    purposeCount,
+    hasExternalReference,
     page: query.page,
     pageSize: query.pageSize,
     columns: pluginColumnsOf(list.pluginColumns),

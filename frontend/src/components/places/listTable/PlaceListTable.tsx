@@ -1,3 +1,5 @@
+import { useLocation } from "react-router-dom";
+import { purposeFilterOf } from "../../../lib/purposeFilter";
 import { useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { logger } from "../../../lib/logger";
@@ -8,7 +10,7 @@ import { useServerPagination } from "../../table/useServerPagination";
 import type { ListMembersPage, ListSortKey } from "../../../types/placeList";
 import PlaceListTableRow from "./PlaceListTableRow";
 import { firstOrderOf, useListSort } from "./useListSort";
-import { SearchInput } from "../../ui/SearchInput";
+import ListFilterBar from "../../table/ListFilterBar";
 
 const SERVER_MAX_PAGE_SIZE = 100;
 const SEARCH_DEBOUNCE_MS = 250;
@@ -46,8 +48,8 @@ export default function PlaceListTable({
   /** Moves an entry one step in the list's own order. */
   onMove: (placeId: string, delta: -1 | 1) => Promise<void>;
 }): JSX.Element {
-  const { t, i18n } = useTranslation(["places", "common"]);
-  const lang = i18n?.language?.startsWith("en") ? "en" : "de";
+  const { t } = useTranslation(["places", "common"]);
+  const purposeFilter = purposeFilterOf(useLocation());
   const { sort, order, setSort } = useListSort(listId);
   const [query, setQuery] = useState("");
   const [q, setQ] = useState("");
@@ -58,7 +60,7 @@ export default function PlaceListTable({
   const pager = useServerPagination(
     data?.total ?? 0,
     `place-list:${listId}`,
-    `${sort}:${order}:${q}:${autoOnly}`,
+    `${sort}:${order}:${q}:${autoOnly}:${purposeFilter}`,
     "page"
   );
   const pageSize = Math.min(pager.pageSize, SERVER_MAX_PAGE_SIZE);
@@ -97,7 +99,7 @@ export default function PlaceListTable({
 
   useEffect(() => {
     void load();
-  }, [load, refreshKey]);
+  }, [load, refreshKey, purposeFilter]);
 
   const moveAndReload = async (placeId: string, delta: -1 | 1): Promise<void> => {
     // The page stores the reordered list, which is a new `refreshKey`: the table reads again.
@@ -118,7 +120,7 @@ export default function PlaceListTable({
   );
 
   const rows = data?.rows ?? [];
-  const columns = data?.columns ?? [];
+  const showReference = data?.hasExternalReference ?? rows.some((row) => row.external !== null);
   const showDistance = data?.hasHome ?? false;
   const reorderable = sort === "custom" && order === "asc" && q === "" && !autoOnly;
   const th = "px-3 py-2 text-left text-xs font-medium";
@@ -128,12 +130,12 @@ export default function PlaceListTable({
   return (
     <section aria-label={t("places:lists.table.label")} data-testid="place-list-table">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder={t("places:lists.table.search")}
-          label={t("places:lists.table.search")}
-          className="min-w-0 flex-1"
+        <ListFilterBar
+          search={{ value: query, onChange: setQuery, placeholder: t("places:lists.table.search") }}
+          showPurpose={(data?.purposeCount ?? 0) > 1}
+          hasActiveFilter={query.length > 0}
+          onReset={() => setQuery("")}
+          resultLabel=""
         />
         <label className="flex items-center gap-2 text-sm" style={{ color: "var(--text-muted)" }}>
           {t("places:lists.table.sortLabel")}
@@ -190,11 +192,9 @@ export default function PlaceListTable({
                       {header("distance", t("places:lists.table.col.distance"))}
                     </th>
                   )}
-                  {columns.map((c) => (
-                    <th key={c.key} className={`${th} ${plain}`}>
-                      {c.label[lang]}
-                    </th>
-                  ))}
+                  {showReference && (
+                    <th className={`${th} ${plain}`}>{t("places:lists.table.col.reference")}</th>
+                  )}
                   <th className={th}>
                     <span className="sr-only">{t("places:lists.table.col.actions")}</span>
                   </th>
@@ -205,7 +205,7 @@ export default function PlaceListTable({
                   <PlaceListTableRow
                     key={row.entryId}
                     row={row}
-                    columns={columns}
+                    showReference={showReference}
                     showDistance={showDistance}
                     icon={iconOf(row.category)}
                     expanded={expanded.has(row.entryId)}

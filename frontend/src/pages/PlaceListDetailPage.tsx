@@ -28,7 +28,6 @@ import { PlaceCategoryGlyph } from "../components/places/PlaceCategoryGlyph";
 import { usePlaceCategories } from "../hooks/usePlaceCategories";
 import { PlaceFormModal } from "../components/places/PlaceFormModal";
 import SmartListPanel from "../components/places/smartList/SmartListPanel";
-import PurposeOnlyFilterBar from "../components/table/PurposeOnlyFilterBar";
 import PlaceListTable from "../components/places/listTable/PlaceListTable";
 import { isAutomatic } from "../lib/api/smartLists";
 import OverflowMenu from "../components/ui/OverflowMenu";
@@ -73,6 +72,8 @@ export default function PlaceListDetailPage(): JSX.Element {
   const [failure, setFailure] = useState<LoadFailure | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   /** The smart-list rule dialog (list ⋯ → "Kette verknüpfen"). */
   const [ruleOpen, setRuleOpen] = useState(false);
   const [hasRule, setHasRule] = useState(false);
@@ -481,18 +482,6 @@ export default function PlaceListDetailPage(): JSX.Element {
                 />
                 {list.icon && <span aria-hidden>{list.icon}</span>}
                 <span className="truncate">{list.name}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraftName(list.name);
-                    setRenameError(null);
-                    setRenaming(true);
-                  }}
-                  className={`text-sm font-normal underline ${COARSE_BOX}`}
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  {t("common:buttons.edit")}
-                </button>
               </h1>
             )}
             <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
@@ -502,12 +491,6 @@ export default function PlaceListDetailPage(): JSX.Element {
                 countries: list.countryCount,
               })}
             </p>
-            <GeoExportButtons
-              path={geoExportPaths.places}
-              params={{ listId: list.id }}
-              testId="place-list-export"
-              className="mt-2 flex flex-wrap items-center gap-2"
-            />
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -516,6 +499,25 @@ export default function PlaceListDetailPage(): JSX.Element {
               triggerLabel={t("common:buttons.more")}
               testId="place-list-more"
               entries={[
+                {
+                  key: "rename",
+                  label: t("common:buttons.edit"),
+                  onSelect: () => {
+                    setDraftName(list.name);
+                    setRenameError(null);
+                    setRenaming(true);
+                  },
+                },
+                {
+                  key: "appearance",
+                  label: t("places:lists.appearance"),
+                  onSelect: () => setAppearanceOpen((open) => !open),
+                },
+                {
+                  key: "export",
+                  label: t("places:lists.exportFile"),
+                  onSelect: () => setExportOpen(true),
+                },
                 {
                   key: "smart-rule",
                   label: hasRule ? t("places:smartList.editRule") : t("places:smartList.menuEntry"),
@@ -535,7 +537,14 @@ export default function PlaceListDetailPage(): JSX.Element {
           </div>
         </div>
 
-        <PurposeOnlyFilterBar />
+        {exportOpen && (
+          <GeoExportButtons
+            path={geoExportPaths.places}
+            params={{ listId: list.id }}
+            testId="place-list-export"
+            className="mb-4 flex flex-wrap items-center gap-2"
+          />
+        )}
 
         <SmartListPanel
           listId={list.id}
@@ -563,49 +572,53 @@ export default function PlaceListDetailPage(): JSX.Element {
           />
         </div>
 
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          <span className="text-sm" style={{ color: "var(--text-muted)" }}>
-            {t("places:lists.colorLabel")}
-          </span>
-          {LIST_COLOR_PRESETS.map((c) => (
-            // The swatch stays 22 px; on a coarse pointer the button around it
-            // grows to the touch minimum (forgejo#249). `aria-pressed` says
-            // which colour is the list's — the ring alone was visual only.
-            <button
-              key={c}
-              type="button"
-              aria-label={c}
-              aria-pressed={list.color.toLowerCase() === c.toLowerCase()}
-              onClick={() => void handleColor(c)}
-              className={`inline-flex items-center justify-center ${COARSE_BOX}`}
-            >
-              <span
-                aria-hidden
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: "50%",
-                  background: c,
-                  border:
-                    list.color.toLowerCase() === c.toLowerCase()
-                      ? "2px solid var(--text-primary)"
-                      : "1px solid var(--color-border)",
-                  cursor: "pointer",
-                }}
-              />
-            </button>
-          ))}
-        </div>
+        {appearanceOpen && (
+          <div>
+            <div className="mb-6 flex flex-wrap items-center gap-2">
+              <span className="text-sm" style={{ color: "var(--text-muted)" }}>
+                {t("places:lists.colorLabel")}
+              </span>
+              {LIST_COLOR_PRESETS.map((c) => (
+                // The swatch stays 22 px; on a coarse pointer the button around it
+                // grows to the touch minimum (forgejo#249). `aria-pressed` says
+                // which colour is the list's — the ring alone was visual only.
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={c}
+                  aria-pressed={list.color.toLowerCase() === c.toLowerCase()}
+                  onClick={() => void handleColor(c)}
+                  className={`inline-flex items-center justify-center ${COARSE_BOX}`}
+                >
+                  <span
+                    aria-hidden
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: "50%",
+                      background: c,
+                      border:
+                        list.color.toLowerCase() === c.toLowerCase()
+                          ? "2px solid var(--text-primary)"
+                          : "1px solid var(--color-border)",
+                      cursor: "pointer",
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
 
-        <div className="mb-6">
-          <PlaceListLabelFields
-            icon={draftIcon}
-            onIconChange={setDraftIcon}
-            onIconCommit={(icon) => void handleLabel(icon, list.labelMode)}
-            labelMode={list.labelMode}
-            onLabelModeChange={(mode) => void handleLabel(draftIcon, mode)}
-          />
-        </div>
+            <div className="mb-6">
+              <PlaceListLabelFields
+                icon={draftIcon}
+                onIconChange={setDraftIcon}
+                onIconCommit={(icon) => void handleLabel(icon, list.labelMode)}
+                labelMode={list.labelMode}
+                onLabelModeChange={(mode) => void handleLabel(draftIcon, mode)}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Add a place: search the logbook, or create the place right here
             when the search finds nothing (forgejo#230). */}
