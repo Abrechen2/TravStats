@@ -2,6 +2,8 @@
 // The account archive rows read their status on mount; a unit test must not reach the network.
 vi.mock("../../components/Settings/ChangeHistoryRetentionRow", () => ({ default: () => null }));
 vi.mock("../../components/Settings/PurposeVisibilitySection", () => ({ default: () => null }));
+// The trip-suggestion purpose rows read the server on mount; they have their own test.
+vi.mock("../../components/Settings/TripSuggestionPurposeRows", () => ({ default: () => null }));
 vi.mock("../../lib/api/accountArchive", () => ({
   accountArchiveApi: { status: async () => ({ empty: false, busy: false, maxBytes: 1_000_000 }) },
 }));
