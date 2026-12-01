@@ -490,11 +490,12 @@ async function handleStop(
       : null;
   if (chained) return chained;
   if (resolution.kind === "failed") {
+    // The outage holds for the rest of the run whether or not the evidence names this stop.
+    ctx.outage = true;
+    result.failed[resolution.reason]++;
     const made = await fromEvidenceAlone(ctx, stop, finding, outcome);
     if (made) return made;
-    ctx.outage = true;
     ctx.waiting++;
-    result.failed[resolution.reason]++;
     outcome(`failed:${resolution.reason}`);
     return { open: true, go: true };
   }

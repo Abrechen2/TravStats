@@ -161,7 +161,8 @@ describe("projectVisitSuggestions with a plugin", () => {
     // Prod 30.11.2026: Overpass failed on every run; the stop held the day, no plugin was asked.
     resolveStop.mockResolvedValue({ kind: "failed", reason: "venues" });
     const r = await projectVisitSuggestions(userId, deps);
-    expect(r).toMatchObject({ created: 1, plugins: { ok: 1 } });
+    // The outage is still counted: the plugin answered, the building layer did not.
+    expect(r).toMatchObject({ created: 1, plugins: { ok: 1 }, failed: { venues: 1 } });
     const [row] = await rows();
     expect(row).toMatchObject({ status: "pending", name: "Projekt 4711" });
     expect(row.evidence).toMatchObject({ createdFrom: `plugin:${pluginId}` });
