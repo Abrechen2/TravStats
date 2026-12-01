@@ -60,7 +60,8 @@ export default function TrackFogLayer({
     onStatus({ kind: "loading" });
     travTrackApi
       .explored(
-        viewBox({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() })
+        viewBox({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }),
+        map.getZoom()
       )
       .then((answer) => {
         if (id !== request.current) return;

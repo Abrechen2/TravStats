@@ -48,7 +48,7 @@ const latOf = (y: number) => {
 export function cellsGeoJson(cells: readonly ExploredCell[], zoom = 14): GeoJSON.FeatureCollection {
   // Keep polygons at least about two pixels wide, even in a world tile.
   // Otherwise tile-coordinate rounding can collapse them before lines render.
-  const minimumSize = 2 ** Math.max(0, 14 - Math.ceil(Math.max(0, zoom) + 8));
+  const minimumSize = 2 ** Math.max(-3, 14 - Math.ceil(Math.max(0, zoom) + 8));
   const visible = new Map<string, ExploredCell>();
   for (const [x, y, size = 1] of cells) {
     const side = Math.max(size, minimumSize);
@@ -158,7 +158,7 @@ export default function TrackExploredMap(): JSX.Element {
     const id = ++request.current;
     setZoom(map.getZoom());
     travTrackApi
-      .explored(viewBox(boundsOf(map)))
+      .explored(viewBox(boundsOf(map)), map.getZoom())
       .then((answer) => {
         if (id !== request.current) return;
         setStatus({ kind: "idle" });

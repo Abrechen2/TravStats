@@ -28,6 +28,7 @@ import type { ZoneCircle } from "../classify";
 import { Prisma } from "../../../prisma";
 import {
   bboxRanges,
+  EXPLORED_FINE_ZOOM,
   cellKey,
   inRanges,
   sortCells,
@@ -131,9 +132,19 @@ async function filledZonesIn(
 }
 
 export type ExploredAnswerOptions = {
+  zoom?: number;
   /** Test seam: runs between the snapshot's first read and the rest of them. */
   betweenReads?: () => Promise<void>;
 };
+
+/** Bound by viewport area, including synthetic privacy fill, before reading fine cells. */
+export function exploredLevel(bbox: Bbox, zoom?: number): 14 | 17 {
+  const area = bboxRanges(bbox, EXPLORED_FINE_ZOOM).reduce(
+    (sum, r) => sum + (r.xMax - r.xMin + 1) * (r.yMax - r.yMin + 1),
+    0
+  );
+  return zoom !== undefined && zoom >= 15 && area <= EXPLORED_MAX_CELLS ? 17 : 14;
+}
 
 /**
  * `GET /travtrack/explored`: this account's cells in `bbox`, zone rule
@@ -147,7 +158,7 @@ export async function exploredAnswer(
   userId: string,
   bbox: Bbox,
   opts: ExploredAnswerOptions = {}
-): Promise<{ cells: Cell[]; cellSize?: number }> {
+): Promise<{ cells: Cell[]; cellSize?: number; cellZoom: number }> {
   const ranges = bboxRanges(bbox);
   return prisma.$transaction(
     async (tx) => {
@@ -165,7 +176,30 @@ export async function exploredAnswer(
       // Decide privacy at the stored resolution before aggregating. Coarsening
       // must never change which private cells are admitted to the answer.
       const zones = (await filledZonesIn(tx, userId, ranges)).filter((c) => inRanges(c, ranges));
-      for (let cellSize = 1; cellSize <= 128; cellSize *= 2) {
+      if (exploredLevel(bbox, opts.zoom) === 17) {
+        const fineRanges = bboxRanges(bbox, 17);
+        // Hide all fine detail in current AND former zone parents. Reuse the
+        // established coarse privacy fill, so switching levels cannot expose
+        // private point detail or carve a new hole inside a zone parent.
+        const fine = await tx.$queryRaw<Cell[]>`
+          SELECT DISTINCT x, y FROM travtrack_explored_fine_cells e
+           WHERE user_id = ${userId} AND (${rangesSql(fineRanges)})
+             AND NOT EXISTS (SELECT 1 FROM travtrack_zone_cells z
+               WHERE z.user_id = e.user_id AND z.x = e.x / 8 AND z.y = e.y / 8)
+           LIMIT ${EXPLORED_MAX_CELLS + 1}`;
+        const out = new Map(fine.map((c) => [cellKey(c), c]));
+        for (const parent of zones) {
+          for (let dx = 0; dx < 8; dx++)
+            for (let dy = 0; dy < 8; dy++) {
+              const c = { x: parent.x * 8 + dx, y: parent.y * 8 + dy };
+              if (inRanges(c, fineRanges)) out.set(cellKey(c), c);
+            }
+        }
+        if (out.size <= EXPLORED_MAX_CELLS) return { cells: sortCells(out.values()), cellZoom: 17 };
+      }
+      const initialSize =
+        opts.zoom === undefined ? 1 : 2 ** Math.max(0, Math.min(7, 10 - Math.floor(opts.zoom)));
+      for (let cellSize = initialSize; cellSize <= 128; cellSize *= 2) {
         const inBox = await tx.$queryRaw<Cell[]>`
           SELECT DISTINCT (x / ${cellSize}::int) * ${cellSize}::int AS x,
                           (y / ${cellSize}::int) * ${cellSize}::int AS y
@@ -183,7 +217,11 @@ export async function exploredAnswer(
           out.set(cellKey(parent), parent);
         }
         if (out.size <= EXPLORED_MAX_CELLS) {
-          return { cells: sortCells(out.values()), ...(cellSize > 1 ? { cellSize } : {}) };
+          return {
+            cells: sortCells(out.values()),
+            cellZoom: 14,
+            ...(cellSize > 1 ? { cellSize } : {}),
+          };
         }
       }
       // At size 128 the entire world has only 16,384 cells.

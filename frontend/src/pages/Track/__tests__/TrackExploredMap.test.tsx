@@ -24,17 +24,23 @@ const drawn = vi.hoisted(() => ({
 }));
 const sources = vi.hoisted(() => ({ tolerances: {} as Record<string, number | undefined> }));
 const fogMap = vi.hoisted(() => ({ current: undefined as undefined | { getMap: () => unknown } }));
-const mapHandlers = vi.hoisted(() => ({ onLoad: null as null | ((e: unknown) => void) }));
+const mapHandlers = vi.hoisted(() => ({
+  onLoad: null as null | ((e: unknown) => void),
+  onMoveEnd: null as null | ((e: unknown) => void),
+}));
 vi.mock("react-map-gl/maplibre", () => {
   let sourceData: unknown = null;
   const MapStub = ({
     children,
     onLoad,
+    onMoveEnd,
   }: {
     children?: ReactNode;
     onLoad?: (e: unknown) => void;
+    onMoveEnd?: (e: unknown) => void;
   }): JSX.Element => {
     mapHandlers.onLoad = onLoad ?? null;
+    mapHandlers.onMoveEnd = onMoveEnd ?? null;
     return <div data-testid="map-instance">{children}</div>;
   };
   const Source = ({
@@ -99,11 +105,55 @@ const lastCells = () => {
 };
 
 describe("TrackExploredMap", () => {
+  it("draws normalized fine cells at their returned size", () => {
+    const feature = cellsGeoJson([[8800.125, 5373.125, 0.125]], 17).features[0];
+    const ring = (feature.geometry as GeoJSON.Polygon).coordinates[0];
+    expect(ring[2][0] - ring[0][0]).toBeCloseTo(360 / 2 ** 17, 10);
+  });
   beforeEach(() => {
     drawn.layers = [];
     fogMap.current = undefined;
     mapHandlers.onLoad = null;
     api.explored.mockReset();
+  });
+
+  it.each(["explored", "fog"])("debounces %s moveend and sends the current zoom", async (kind) => {
+    vi.useFakeTimers();
+    const map = {
+      ...fakeMap({ w: 13, s: 52, e: 14, n: 53 }).target,
+      getZoom: vi.fn().mockReturnValue(14),
+      on: vi.fn(),
+      off: vi.fn(),
+    };
+    api.explored.mockResolvedValue([]);
+    fogMap.current = { getMap: () => map };
+    const view = render(
+      kind === "fog" ? <TrackFogLayer onStatus={vi.fn()} /> : <TrackExploredMap />
+    );
+    try {
+      await act(async () => {
+        if (kind === "explored") mapHandlers.onLoad?.({ target: map });
+      });
+      api.explored.mockClear();
+      map.getZoom.mockReturnValue(16.5);
+      const move =
+        kind === "fog"
+          ? map.on.mock.calls.find(([event]) => event === "moveend")![1]
+          : mapHandlers.onMoveEnd!;
+      act(() => {
+        move({ target: map });
+        move({ target: map });
+      });
+      expect(api.explored).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
+      expect(api.explored).toHaveBeenCalledTimes(1);
+      expect(api.explored).toHaveBeenCalledWith({ west: 13, south: 52, east: 14, north: 53 }, 16.5);
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it("draws the cells as filled tiles over a fog, never as points", async () => {
@@ -114,7 +164,9 @@ describe("TrackExploredMap", () => {
     render(<TrackExploredMap />);
     await act(async () => mapHandlers.onLoad?.(fakeMap({ w: 13, s: 52, e: 14, n: 53 })));
 
-    await waitFor(() => expect(api.explored).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(api.explored).toHaveBeenCalledWith({ west: 13, south: 52, east: 14, north: 53 }, 1)
+    );
     await waitFor(() => {
       const cells = lastCells();
       expect((cells?.data as GeoJSON.FeatureCollection).features).toHaveLength(2);
@@ -168,6 +220,7 @@ describe("TrackExploredMap", () => {
     const onStatus = vi.fn();
     render(<TrackFogLayer onStatus={onStatus} />);
     await waitFor(() => expect(onStatus).toHaveBeenLastCalledWith({ kind: "ready" }));
+    expect(api.explored.mock.lastCall?.[1]).toBe(map.getZoom());
     const ground = drawn.layers.find((l) => l.id === "track-fog-ground-outline")!;
     expect(ground.type).toBe("line");
     expect(ground.minzoom ?? 0).toBe(0);

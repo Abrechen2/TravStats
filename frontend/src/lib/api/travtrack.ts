@@ -217,7 +217,7 @@ function filenameFrom(disposition: unknown, fallback: string): string {
   return match?.[1] ?? fallback;
 }
 
-/** A Web-Mercator tile at zoom 14, `[x, y]` — the explored map's one resolution. */
+/** Server levels normalize to zoom-14 coordinates (fine cells have fractional origins). */
 /** Zoom-14 origin and optional side length in zoom-14 tiles. */
 export type ExploredCell = [number, number, number?];
 /** A map box in degrees; west > east crosses the antimeridian. */
@@ -280,12 +280,19 @@ export const travTrackApi = {
       ).data
     ),
   /** The explored zoom-14 tiles in a box (plan L1); zones drawn as explored ground. */
-  explored: async (box: ExploredBox): Promise<ExploredCell[]> => {
-    const { data } = await api.get<{ cells: [number, number][]; cellSize?: number }>(
-      "/travtrack/explored",
-      { params: { bbox: [box.west, box.south, box.east, box.north].join(",") } }
-    );
-    return data.cells.map(([x, y]) => [x, y, data.cellSize ?? 1]);
+  explored: async (box: ExploredBox, zoom?: number): Promise<ExploredCell[]> => {
+    const { data } = await api.get<{
+      cells: [number, number][];
+      cellSize?: number;
+      cellZoom?: number;
+    }>("/travtrack/explored", {
+      params: {
+        bbox: [box.west, box.south, box.east, box.north].join(","),
+        ...(zoom === undefined ? {} : { zoom }),
+      },
+    });
+    const scale = 2 ** (14 - (data.cellZoom ?? 14));
+    return data.cells.map(([x, y]) => [x * scale, y * scale, (data.cellSize ?? 1) * scale]);
   },
   /** What of a trip's route is shared, or null while nothing is. */
   routeSnapshot: async (tripId: string): Promise<TripRouteSnapshot | null> =>

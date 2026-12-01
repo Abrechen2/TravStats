@@ -256,6 +256,7 @@ model User {
   travTrackDirtyDays       TravTrackDirtyDay[]
   travTrackDaySources      TravTrackDaySource[]
   travTrackExploredCells   TravTrackExploredCell[]
+  travTrackExploredFineCells TravTrackExploredFineCell[]
   travTrackMonthValues     TravTrackMonthValue[]
   travTrackYearSummaries   TravTrackYearSummary[]
   travTrackZoneCells       TravTrackZoneCell[]
@@ -7807,6 +7808,20 @@ model TravTrackExploredCell {
   @@id([userId, day, x, y])
   @@index([userId, x, y])
   @@map("travtrack_explored_cells")
+}
+
+/// Zoom-17 cells, derived and removed alongside the zoom-14 projection.
+model TravTrackExploredFineCell {
+  userId String   @map("user_id")
+  day    DateTime @db.Date
+  x      Int
+  y      Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day, x, y])
+  @@index([userId, x, y])
+  @@map("travtrack_explored_fine_cells")
 }
 
 /// The year in review's TravTrack figures of one account and profile-zone year

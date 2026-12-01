@@ -359,6 +359,8 @@ export const EXPORT_EXCLUDED_USER_RELATIONS: Record<string, string> = {
   travTrackDirtyDays: "derivation bookkeeping: days waiting to be re-derived",
   // TravTrack phase 4 (plan L1, L3): projections of the history, rebuilt from
   // the restored points by the projection scheduler.
+  travTrackExploredFineCells:
+    "projection of the TravTrack history: fine explored cells, re-derived",
   travTrackExploredCells:
     "projection of the TravTrack history: the explored map's cells, re-derived",
   travTrackZoneCells: "projection of the privacy zones: the explored map's zone raster, rebuilt",

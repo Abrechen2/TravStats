@@ -331,6 +331,7 @@ export const NON_TRAVEL_RELATIONS = [
   // of the private history and import bookkeeping. Never part of a comparison
   // or a federation publication (review focus 26–30).
   "travTrackExploredCells",
+  "travTrackExploredFineCells",
   "travTrackZoneCells",
   "travTrackMonthValues",
   "travTrackYearSummaries",

@@ -45,6 +45,9 @@ describe("TravTrack — the explored map", () => {
     await switches.set({ beta: true, config: true });
     await wipeTravTrack([userId, otherId]);
     await prisma.travTrackExploredCell.deleteMany({ where: { userId: { in: [userId, otherId] } } });
+    await prisma.travTrackExploredFineCell.deleteMany({
+      where: { userId: { in: [userId, otherId] } },
+    });
     await prisma.travTrackZoneCell.deleteMany({ where: { userId: { in: [userId, otherId] } } });
     await prisma.travTrackDerivationState.deleteMany({
       where: { userId: { in: [userId, otherId] } },
@@ -66,37 +69,31 @@ describe("TravTrack — the explored map", () => {
     const res = await explored({ bbox: BERLIN });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ cells: [[mitte.x, mitte.y]] });
+    expect(res.body).toEqual({ cellZoom: 14, cells: [[mitte.x, mitte.y]] });
   });
 
   it("the answer carries no time", async () => {
     await seed(userId, [tileOf(52.52, 13.405)]);
     const res = await explored({ bbox: BERLIN });
-    expect(Object.keys(res.body)).toEqual(["cells"]);
+    expect(Object.keys(res.body)).toEqual(["cellZoom", "cells"]);
     expect(JSON.stringify(res.body)).not.toMatch(/2026|day|date|time|at/i);
   });
 
-  it("the answer is the same cell set for any requested zoom", async () => {
+  it("selects fine cells in small close-up views, excluding privacy-zone parents", async () => {
+    const fine = tileOf(52.52, 13.405, 17);
+    await prisma.travTrackExploredFineCell.create({
+      data: { userId, day: utcMidnight("2026-10-12"), ...fine },
+    });
+    const bbox = "13.40,52.51,13.41,52.53";
+    expect((await explored({ bbox, zoom: "15" })).body).toEqual({
+      cellZoom: 17,
+      cells: [[fine.x, fine.y]],
+    });
+    expect((await explored({ bbox, zoom: "14" })).body.cellZoom).toBe(14);
+    expect((await explored({ bbox: "-180,-85,180,85", zoom: "17" })).body.cellZoom).toBe(14);
     await createZone(userId, { name: "Zuhause", ...ZONE }, true);
-    // Explored ground all round the zone, so the zone is drawn too.
-    const zoneCells = circleCells(ZONE);
-    const inZone = new Set(zoneCells.map((c) => `${c.x}/${c.y}`));
-    const xs = zoneCells.map((c) => c.x);
-    const ys = zoneCells.map((c) => c.y);
-    const beside: Array<{ x: number; y: number }> = [];
-    for (let x = Math.min(...xs) - 1; x <= Math.max(...xs) + 1; x++) {
-      for (let y = Math.min(...ys) - 1; y <= Math.max(...ys) + 1; y++) {
-        if (!inZone.has(`${x}/${y}`)) beside.push({ x, y });
-      }
-    }
-    await seed(userId, beside);
-    const plain = await explored({ bbox: BERLIN });
-    expect(plain.body.cells.length).toBeGreaterThan(beside.length);
-    for (const zoom of ["3", "10", "18"]) {
-      const res = await explored({ bbox: BERLIN, zoom });
-      expect(res.status).toBe(200);
-      expect(res.body).toEqual(plain.body);
-    }
+    // Deliberately retain a stale fine row: the raster must suppress it even before re-projection.
+    expect((await explored({ bbox, zoom: "17" })).body).toEqual({ cellZoom: 17, cells: [] });
   });
 
   it("a zone surrounded by explored cells is drawn as explored, never as a hole", async () => {
@@ -122,7 +119,7 @@ describe("TravTrack — the explored map", () => {
   it("an isolated zone with no explored neighbour emits nothing", async () => {
     await createZone(userId, { name: "Zuhause", ...ZONE }, true);
     const res = await explored({ bbox: BERLIN });
-    expect(res.body).toEqual({ cells: [] });
+    expect(res.body).toEqual({ cellZoom: 14, cells: [] });
   });
 
   it("another account's cells and zones are never read", async () => {
@@ -132,7 +129,7 @@ describe("TravTrack — the explored map", () => {
       otherId,
       circleCells(ZONE).map((c) => ({ x: c.x + 30, y: c.y }))
     );
-    expect((await explored({ bbox: BERLIN })).body).toEqual({ cells: [] });
+    expect((await explored({ bbox: BERLIN })).body).toEqual({ cellZoom: 14, cells: [] });
   });
 
   it("aggregates large world views without losing explored ground or exceeding the cap", async () => {
