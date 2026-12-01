@@ -213,6 +213,14 @@ function renderDetailPage(id = "lodging-1", search = ""): ReturnType<typeof rend
   );
 }
 
+const kpiLabels = (): (string | null)[] =>
+  Array.from(document.querySelectorAll("dt")).map((el) => el.textContent);
+
+/** A stay row opens on a tap; its details are not mounted before. */
+async function openStay(id = "stay-1"): Promise<void> {
+  await userEvent.click(await screen.findByTestId(`stay-toggle-${id}`));
+}
+
 describe("LodgingDetailPage", () => {
   it("marks the stay named by ?stay= (a package's member link) and no other", async () => {
     const lodging = makeLodging();
@@ -274,6 +282,7 @@ describe("LodgingDetailPage", () => {
     // precisely by `lib/__tests__/lodgingFormat.test.ts`, which calls the
     // pure formatter directly with language="de"). What's load-bearing here
     // is the wiring: arrow + rate + date all present, nothing broken.
+    await openStay();
     const readout = await screen.findByTestId("stay-fx-readout-stay-1");
     expect(readout.textContent).toContain("→");
     expect(readout.textContent).toContain("0.9895");
@@ -298,6 +307,7 @@ describe("LodgingDetailPage", () => {
       expect(screen.getByText("Engimatt City & Garden")).toBeInTheDocument();
     });
 
+    await openStay("stay-2");
     const priceEl = await screen.findByTestId("stay-price-stay-2");
     expect(priceEl.textContent).not.toMatch(/null|NaN|undefined/);
     expect(priceEl.textContent).not.toContain("→");
@@ -386,8 +396,7 @@ describe("LodgingDetailPage", () => {
 
     // The global react-i18next mock (src/__tests__/setup.ts) returns the raw
     // key as `t`'s output, so the label renders as this literal string.
-    const spendLabel = screen.getByText("lodging:detail.spendBase");
-    const spendRow = spendLabel.closest("div");
+    const spendRow = screen.getByText("lodging:detail.spend").closest("div");
     expect(spendRow?.textContent).toMatch(/CHF/);
     expect(spendRow?.textContent).not.toMatch(/\$883/);
   });
@@ -407,9 +416,8 @@ describe("LodgingDetailPage", () => {
       expect(screen.getByText("Engimatt City & Garden")).toBeInTheDocument();
     });
 
-    const row = screen.getByText("lodging:detail.spendBase").closest("div");
-    expect(row?.textContent).toContain("—");
-    expect(row?.textContent).not.toMatch(/0[,.]?\d*\s?€/);
+    // No figure at all rather than "0 €": the Ausgaben KPI leaves the strip.
+    expect(kpiLabels()).not.toContain("lodging:detail.spend");
   });
 
   it("shows a not-found state when the lodging can't be loaded", async () => {
@@ -431,6 +439,7 @@ describe("LodgingDetailPage", () => {
 
     renderDetailPage();
 
+    await openStay();
     const tripPill = await screen.findByTestId("stay-trip-pill-stay-1");
     expect(tripPill.textContent).toContain("Zürich City");
     const membershipChip = screen.getByTestId("stay-membership-chip-stay-1");
@@ -475,6 +484,7 @@ describe("LodgingDetailPage", () => {
 
     renderDetailPage();
 
+    await openStay();
     const membershipChip = await screen.findByTestId("stay-membership-chip-stay-1");
     expect(membershipChip.textContent).toContain("NH Rewards");
   });
@@ -487,8 +497,18 @@ describe("LodgingDetailPage", () => {
     await waitFor(() => {
       expect(screen.getByText("Engimatt City & Garden")).toBeInTheDocument();
     });
+    await openStay();
     expect(screen.queryByTestId("stay-trip-pill-stay-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("stay-membership-chip-stay-1")).not.toBeInTheDocument();
+  });
+
+  it("has no separate Ausgaben card below the stays — the totals live in the header KPIs only", async () => {
+    getLodgingMock.mockResolvedValue(makeLodging({ totalSpendBase: 883 }));
+    renderDetailPage();
+    await screen.findByTestId("stay-card-stay-1");
+    expect(screen.queryByText("lodging:detail.spendBase")).toBeNull();
+    expect(screen.queryByText("lodging:detail.spendOriginal")).toBeNull();
+    expect(kpiLabels()).toContain("lodging:detail.spend");
   });
 
   it("shows the Original amount and per-category rating averages in the sidebar cards", async () => {
@@ -502,10 +522,9 @@ describe("LodgingDetailPage", () => {
       expect(screen.getByText("Engimatt City & Garden")).toBeInTheDocument();
     });
 
-    // "Original" spend line — the stay's own CHF amount, alongside (not
+    // The stay's own CHF amount, as a small line under the Ausgaben KPI — alongside (not
     // instead of) the converted base-currency figure.
-    const originalLabel = screen.getByText("lodging:detail.spendOriginal");
-    expect(originalLabel.closest("div")?.textContent).toMatch(/840/);
+    expect(screen.getByTestId("lodging-spend-original").textContent).toMatch(/840/);
 
     // Per-category rating averages, not one collapsed aggregate.
     const roomLabel = screen.getByText("lodging:ratingCategory.room");
@@ -536,11 +555,8 @@ describe("LodgingDetailPage", () => {
       expect(screen.getByText("Engimatt City & Garden")).toBeInTheDocument();
     });
 
-    const spendBaseLabel = screen.getByText("lodging:detail.spendBase");
-    expect(spendBaseLabel.closest("div")?.textContent).toMatch(/—/);
-    expect(spendBaseLabel.closest("div")?.textContent).not.toMatch(/0\s*€/);
-    const perNightLabel = screen.getByText("lodging:detail.spendPerNight");
-    expect(perNightLabel.closest("div")?.textContent).toMatch(/—/);
+    expect(kpiLabels()).not.toContain("lodging:detail.spend");
+    expect(kpiLabels()).not.toContain("lodging:detail.spendPerNight");
   });
 
   it("renders — (never 0 €) for the spend card when the only priced stay is still planned", async () => {
@@ -575,9 +591,7 @@ describe("LodgingDetailPage", () => {
       expect(screen.getByText("Engimatt City & Garden")).toBeInTheDocument();
     });
 
-    const spendBaseLabel = screen.getByText("lodging:detail.spendBase");
-    expect(spendBaseLabel.closest("div")?.textContent).toMatch(/—/);
-    expect(spendBaseLabel.closest("div")?.textContent).not.toMatch(/0\s*€/);
+    expect(kpiLabels()).not.toContain("lodging:detail.spend");
     expect(screen.getByTestId("lodging-spend-planned")).toHaveTextContent(
       "lodging:list.spendPlanned"
     );
@@ -797,11 +811,8 @@ describe("LodgingDetailPage", () => {
     // says "not known" for a rating and a spend it cannot state. Asked of the
     // KPI <dt> specifically — the sidebar carries the same label as a heading,
     // and that section averages `lodging.stays`, which the splice keeps right.
-    const kpiLabels = Array.from(document.querySelectorAll("dt")).map((el) => el.textContent);
-    expect(kpiLabels).not.toContain("lodging:detail.avgRating");
-    expect(kpiLabels).not.toContain("lodging:detail.spend");
-    const spendRow = screen.getByText("lodging:detail.spendBase").closest("div");
-    expect(spendRow?.textContent).toContain("—");
+    expect(kpiLabels()).not.toContain("lodging:detail.avgRating");
+    expect(kpiLabels()).not.toContain("lodging:detail.spend");
 
     const toasts = useToastStore.getState().toasts;
     expect(toasts.some((toast) => toast.type === "success")).toBe(true);

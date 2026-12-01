@@ -491,7 +491,9 @@
     "linked_other": "{{count}} Fotos verknüpft.",
     "linkFailed": "Die Fotos konnten nicht verknüpft werden.",
     "undo": "Entfernte wieder anbieten",
-    "undoFailed": "Die entfernten Fotos konnten nicht zurückgeholt werden."
+    "undoFailed": "Die entfernten Fotos konnten nicht zurückgeholt werden.",
+    "manage": "Fotos verwalten",
+    "manageDone": "Fertig"
   },
   "photoChoose": {
     "open": "Fotos auswählen",

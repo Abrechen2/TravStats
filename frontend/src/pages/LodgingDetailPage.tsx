@@ -15,6 +15,7 @@ import { lodgingLifecycleStatus } from "../components/lodging/lodgingLifecycle";
 import { LodgingFormModal } from "../components/lodging/LodgingFormModal";
 import { LodgingMiniMap } from "../components/lodging/LodgingMiniMap";
 import { LodgingStayCard } from "../components/lodging/LodgingStayCard";
+import { LodgingStaysList } from "../components/lodging/LodgingStaysList";
 import { StarRating } from "../components/lodging/StarRating";
 import { LodgingPhotoSection } from "../components/lodging/LodgingPhotoSection";
 import { StayEditor } from "../components/lodging/StayEditor";
@@ -35,8 +36,8 @@ import {
   formatRatingText,
   hasAnyPrice,
   lodgingTypeIcon,
-  singleOriginalCurrencySpend,
 } from "../lib/lodgingFormat";
+import { sumByCurrency } from "../lib/bookingCost";
 import { logger } from "../lib/logger";
 import { EDIT_PARAM, useEditDeepLink } from "../lib/editDeepLink";
 import { classifyLoadFailure, type LoadFailure } from "../lib/api/loadFailure";
@@ -333,7 +334,15 @@ export default function LodgingDetailPage(): JSX.Element {
     priced &&
     unconvertedCount < counted.filter((s) => s.totalPrice !== null).length;
   const avgPerNight = lodging.nights > 0 ? lodging.totalSpendBase / lodging.nights : null;
-  const originalSpend = singleOriginalCurrencySpend(counted, baseCurrency);
+  // The original currencies under the Ausgaben figure — the only place totals live. Only
+  // currencies other than the base one; a mixed set reads "A + B", never summed together.
+  const foreignTotals = sumByCurrency(
+    counted.map((s) => ({ price: s.totalPrice, currency: s.currency }))
+  ).filter((c) => c.currency !== baseCurrency);
+  const originalLine =
+    foreignTotals.length > 0
+      ? foreignTotals.map((c) => formatCurrency(c.total, c.currency)).join(" + ")
+      : null;
   const categoryRatings = averageRatingsByKey(lodging.stays);
 
   const metaParts: ReactNode[] = [
@@ -373,7 +382,19 @@ export default function LodgingDetailPage(): JSX.Element {
       ? [
           {
             key: "spend",
-            value: formatCurrency(lodging.totalSpendBase, baseCurrency),
+            value: (
+              <>
+                {formatCurrency(lodging.totalSpendBase, baseCurrency)}
+                {originalLine !== null && (
+                  <small
+                    data-testid="lodging-spend-original"
+                    className="block text-[11px] font-normal text-[var(--text-muted)]"
+                  >
+                    {t("lodging:staysList.spendOriginal")}: {originalLine}
+                  </small>
+                )}
+              </>
+            ),
             label: t("lodging:detail.spend"),
           },
         ]
@@ -403,7 +424,27 @@ export default function LodgingDetailPage(): JSX.Element {
             {part}
           </span>
         ))}
-        hero={<DetailKpis items={kpis} />}
+        hero={
+          <>
+            <DetailKpis items={kpis} />
+            {/* What the Ausgaben figure leaves out, said where the figure is. */}
+            {baseKnown && avgPerNight !== null && (
+              <p data-testid="lodging-per-night-calc" className="t-caption mt-2">
+                {t("lodging:detail.spendPerNightCalc", {
+                  total: formatCurrency(lodging.totalSpendBase, baseCurrency),
+                  count: lodging.nights,
+                  result: formatCurrency(avgPerNight, baseCurrency),
+                })}
+              </p>
+            )}
+            <PlannedSpendNote stays={lodging.stays} />
+            {unconvertedCount > 0 && (
+              <p data-testid="lodging-omitted-from-total" className="t-caption">
+                {t("lodging:fx.omittedFromTotal", { count: unconvertedCount })}
+              </p>
+            )}
+          </>
+        }
         status={
           <>
             {lifecycle ? (
@@ -443,8 +484,8 @@ export default function LodgingDetailPage(): JSX.Element {
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-5">
-        <div className="flex flex-col gap-6 md:col-span-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="flex flex-col gap-6 lg:col-span-3">
           <WikipediaCard kind="lodging" id={lodging.id} />
           {lodging.lat !== null && lodging.lon !== null && (
             <TripPhotoWindowStrip entry="lodging" id={lodging.id} />
@@ -459,20 +500,13 @@ export default function LodgingDetailPage(): JSX.Element {
               </Button>
             </div>
             {lodging.stays.length > 0 ? (
-              // A scroll box of its own rather than the page: a house with
-              // dozens of stays pushed the map and the spend card off screen
-              // (owner, 2026-09-05). Bounded only from md up, where the
-              // sidebar sits beside it — a nested scroll area inside a
-              // single-column page is a scroll trap on a phone.
-              <div
-                data-testid="lodging-stays-scroll"
-                className="flex flex-col gap-2 md:max-h-[70vh] md:overflow-y-auto md:pr-1"
-              >
-                {lodging.stays.map((stay) => {
-                  // The SAME function the server resolves with
-                  // (shared/membershipDerivation.ts) and the stay editor
-                  // already uses — so the list gives the same answer as the
-                  // editor for the same stay, instead of two different ones.
+              <LodgingStaysList
+                stays={lodging.stays}
+                tripNameById={tripNameById}
+                pinnedStayId={highlightStayId}
+                renderRow={(stay) => {
+                  // The SAME function the server resolves with (shared/membershipDerivation.ts)
+                  // and the stay editor uses, so list and editor give the same answer.
                   const resolvedMembership = deriveStayMembership({
                     overrideId: stay.membershipId,
                     optOut: stay.membershipOptOut,
@@ -490,14 +524,14 @@ export default function LodgingDetailPage(): JSX.Element {
                       ? memberships.find((m) => m.id === resolvedMembership.membershipId)
                           ?.programName
                       : undefined;
+                  const highlighted = highlightStayId === stay.id;
                   return (
                     <div
                       key={stay.id}
                       id={`stay-${stay.id}`}
-                      className="flex flex-col gap-2"
-                      data-highlighted={highlightStayId === stay.id ? "true" : undefined}
+                      data-highlighted={highlighted ? "true" : undefined}
                       style={
-                        highlightStayId === stay.id
+                        highlighted
                           ? {
                               outline: "2px solid var(--accent)",
                               outlineOffset: 4,
@@ -508,6 +542,7 @@ export default function LodgingDetailPage(): JSX.Element {
                     >
                       <LodgingStayCard
                         stay={stay}
+                        defaultExpanded={highlighted}
                         onEdit={setEditingStay}
                         onDelete={setConfirmingStayDelete}
                         tripName={stay.tripId ? tripNameById[stay.tripId] : undefined}
@@ -518,63 +553,15 @@ export default function LodgingDetailPage(): JSX.Element {
                       />
                     </div>
                   );
-                })}
-              </div>
+                }}
+              />
             ) : (
               <p className="t-caption">{t("lodging:detail.staysEmpty")}</p>
             )}
           </section>
-
-          <DetailSection
-            title={t("lodging:detail.spend")}
-            facts={[
-              {
-                label: t("lodging:detail.spendOriginal"),
-                value: originalSpend
-                  ? formatCurrency(originalSpend.amount, originalSpend.currency)
-                  : null,
-                mono: true,
-              },
-              {
-                label: t("lodging:detail.spendBase"),
-                value: baseKnown ? formatCurrency(lodging.totalSpendBase, baseCurrency) : "—",
-                mono: true,
-              },
-              {
-                label: t("lodging:detail.spendPerNight"),
-                value:
-                  baseKnown && avgPerNight !== null
-                    ? formatCurrency(avgPerNight, baseCurrency)
-                    : "—",
-                mono: true,
-              },
-            ]}
-          >
-            {/* The average says how it was made (forgejo#178): total over the
-                counted nights, everything paid — not the room rate a stay
-                card shows as "Zimmer pro Nacht". */}
-            {baseKnown && avgPerNight !== null && (
-              <p data-testid="lodging-per-night-calc" className="t-caption">
-                {t("lodging:detail.spendPerNightCalc", {
-                  total: formatCurrency(lodging.totalSpendBase, baseCurrency),
-                  count: lodging.nights,
-                  result: formatCurrency(avgPerNight, baseCurrency),
-                })}
-              </p>
-            )}
-            <PlannedSpendNote stays={lodging.stays} />
-            {/* A total that left rows out must say so. Silence here reads as
-                "this is everything", which is exactly the lie the marker on
-                each stay exists to prevent. */}
-            {unconvertedCount > 0 && (
-              <p data-testid="lodging-omitted-from-total" className="t-caption">
-                {t("lodging:fx.omittedFromTotal", { count: unconvertedCount })}
-              </p>
-            )}
-          </DetailSection>
         </div>
 
-        <aside className="flex flex-col gap-6 md:col-span-2">
+        <aside className="flex flex-col gap-6 lg:col-span-2">
           <DetailSection title={t("lodging:detail.location")}>
             <LodgingLocationCheckNotice
               lodging={lodging}

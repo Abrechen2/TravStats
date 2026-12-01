@@ -42,8 +42,8 @@ describe("LodgingStayCard: photos and origin belong to the stay", () => {
   it("renders each stay's photo strip INSIDE its own card", () => {
     render(
       <>
-        <LodgingStayCard stay={stay("s1")} />
-        <LodgingStayCard stay={stay("s2")} />
+        <LodgingStayCard defaultExpanded stay={stay("s1")} />
+        <LodgingStayCard defaultExpanded stay={stay("s2")} />
       </>
     );
     expect(
@@ -59,13 +59,14 @@ describe("LodgingStayCard: photos and origin belong to the stay", () => {
     render(
       <>
         <LodgingStayCard
+          defaultExpanded
           stay={stay("s1", {
             provenance: "remembered",
             rememberedNote: "summer trip",
             rememberedOn: "2024-05-01T00:00:00.000Z",
           } as Partial<LodgingStay>)}
         />
-        <LodgingStayCard stay={stay("s2")} />
+        <LodgingStayCard defaultExpanded stay={stay("s2")} />
       </>
     );
     const line = within(screen.getByTestId("stay-card-s1")).getByTestId("provenance-line");
@@ -77,7 +78,7 @@ describe("LodgingStayCard: photos and origin belong to the stay", () => {
   it("edits the origin from the card's ⋯, saves it and asks the page to re-read the stay", async () => {
     setProvenance.mockResolvedValue({ provenance: "recorded" });
     const reread = vi.fn();
-    render(<LodgingStayCard stay={stay("s1")} onProvenanceSaved={reread} />);
+    render(<LodgingStayCard defaultExpanded stay={stay("s1")} onProvenanceSaved={reread} />);
     await userEvent.click(screen.getByTestId("stay-menu-s1"));
     await userEvent.click(screen.getByTestId("stay-provenance-s1"));
     const dialog = await screen.findByTestId("provenance-dialog-s1");

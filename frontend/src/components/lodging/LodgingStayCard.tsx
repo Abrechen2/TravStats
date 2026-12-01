@@ -1,29 +1,18 @@
-import Chip from "../ui/Chip";
-import { Icon } from "../ui/Icon";
 import { useState } from "react";
+import type { JSX } from "react";
 import OverflowMenu from "../ui/OverflowMenu";
 import { useChangeHistoryMenu } from "../changeHistory/useChangeHistoryMenu";
-import DocumentsSection from "../documents/DocumentsSection";
-import EntryPhotos from "../common/EntryPhotos";
 import ProvenanceDialog from "../provenance/ProvenanceDialog";
-import ProvenanceLine from "../provenance/ProvenanceLine";
-import PurposeChip from "../../components/purpose/PurposeChip";
-import { PackageBookingCard } from "../bookings/PackageBookingCard";
 import { usePackageSplit } from "../bookings/usePackageSplit";
-import type { JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
-import { useRatingCategories } from "../../hooks/useRatingCategories";
-import { storedRatingsOf } from "../../shared/ratingDerivation";
 import { useSettingsStore } from "../../store/settingsStore";
-import { formatRatingText, formatStayPriceDisplay } from "../../lib/lodgingFormat";
+import { formatRatingText } from "../../lib/lodgingFormat";
 import { formatStayPeriod, hasUnknownLength, stayNights } from "../../lib/lodgingDateDisplay";
+import { stayBasePrice } from "../../lib/lodging/staysListModel";
+import { formatCurrency } from "../../lib/units";
 import type { StayMembershipSource } from "../../shared/membershipDerivation";
 import type { LodgingStay } from "../../types/lodging";
-import { StayStatusPill } from "./StayStatusPill";
-import { StayNightPriceLine } from "./StayNightPriceLine";
-import Toggletip from "../ui/Toggletip";
-import { deadlineFacts } from "../../lib/deadlines";
-import { dateLocaleForLanguage } from "../../lib/units";
+import { LodgingStayDetails } from "./LodgingStayDetails";
 
 interface LodgingStayCardProps {
   stay: LodgingStay;
@@ -55,17 +44,15 @@ interface LodgingStayCardProps {
    * this card's ⋯; leave it out where the card is read-only.
    */
   onProvenanceSaved?: () => void;
+  /** Starts open (the stay a package link points at). */
+  defaultExpanded?: boolean;
 }
 
 /**
- * One stay card on the lodging detail page: dates/nights/room, per-category
- * ratings, and the price + FX readout. The FX readout is the distinctive
- * part — a stay is billed in the hotel's own currency, and the backend
- * snapshots the ECB-rate conversion into the user's base currency at
- * check-in time. That snapshot's four fields are null TOGETHER whenever the
- * rate lookup failed at save time (the stay itself always still saves), so
- * this card must render the plain original price alone in that case —
- * never a partial/`null`/`NaN` conversion line (see `formatStayPriceDisplay`).
+ * One stay as a row of the compact list (owner-approved design "A · Kompakte Liste"): date range,
+ * nights, room and trip in short, the price in the base currency and the stay's rating, then ONE
+ * ⋯ in a fixed right column. Tapping the row opens {@link LodgingStayDetails}. Nothing wraps under
+ * chips: the middle column truncates.
  */
 export function LodgingStayCard({
   stay,
@@ -76,8 +63,11 @@ export function LodgingStayCard({
   membershipName,
   membershipSource,
   onProvenanceSaved,
+  defaultExpanded = false,
 }: LodgingStayCardProps): JSX.Element {
   const { t, i18n } = useTranslation(["lodging", "common", "provenance"]);
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [managingPhotos, setManagingPhotos] = useState(false);
   const [editingOrigin, setEditingOrigin] = useState(false);
   const packageSplit = usePackageSplit();
   const changeHistory = useChangeHistoryMenu({
@@ -85,97 +75,66 @@ export function LodgingStayCard({
     entityId: stay.id,
     onRestored: onHistoryRestored,
   });
-  const { labelOf } = useRatingCategories();
   const baseCurrency = useSettingsStore((st) => st.baseCurrency);
-  const nights = stayNights(stay);
-  const deadlineLocale = dateLocaleForLanguage(i18n.language);
   const period = formatStayPeriod(stay, i18n.language, t);
-  const { original, fxReadout, marker } = formatStayPriceDisplay(
-    {
-      totalPrice: stay.totalPrice,
-      currency: stay.currency,
-      totalPriceBase: stay.totalPriceBase,
-      fxRate: stay.fxRate,
-      fxRateDate: stay.fxRateDate,
-      fxBaseCurrency: stay.fxBaseCurrency,
-      // Without this the formatter cannot tell an ECB rate from a CDN or a
-      // hand-typed one, and silently labelled all three "EZB" (found in
-      // browser acceptance — every unit test stayed green, because they call
-      // the formatter directly and DO pass it).
-      fxSource: stay.fxSource,
-    },
-    i18n.language,
-    {
-      ecb: t("lodging:fx.source"),
-
-      market: t("lodging:fx.sourceMarket"),
-
-      manual: t("lodging:fx.markerManual"),
-
-      none: t("lodging:fx.markerNone"),
-    },
-    baseCurrency
-  );
-
-  // The hover text names the same source the readout does — one derivation, so
-  // the two can never disagree about where the rate came from.
-  const readoutTitle =
-    stay.fxSource === "manual"
-      ? t("lodging:fx.tooltipManual", { rate: stay.fxRate ?? "" })
-      : stay.fxSource === "cdn"
-        ? t("lodging:fx.tooltipMarket")
-        : t("lodging:fx.tooltip");
+  const basePrice = stayBasePrice(stay, baseCurrency);
+  // A stay paid in another currency shows what was paid AND the base amount at the payment day's
+  // stored snapshot (never today's rate); without a snapshot only the original is stated.
+  const foreign = stay.totalPrice !== null && stay.currency !== baseCurrency;
+  const priceText = foreign
+    ? [
+        formatCurrency(stay.totalPrice as number, stay.currency),
+        basePrice !== null ? formatCurrency(basePrice, baseCurrency) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : basePrice !== null
+      ? formatCurrency(basePrice, baseCurrency)
+      : "";
+  const roomAndTrip = [stay.roomCategory, stay.tripId ? tripName : undefined]
+    .filter(Boolean)
+    .join(" · ");
+  const cell = "whitespace-nowrap";
 
   return (
     <div
-      className="rounded-md border border-[var(--color-border)] bg-[var(--bg-surface)] p-3"
+      className="rounded-md border border-[var(--color-border)] bg-[var(--bg-surface)]"
       data-testid={`stay-card-${stay.id}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold text-[var(--text-primary)]">{period.label}</span>
-        <span className="text-xs text-[var(--text-muted)]">
-          {/* A stay nobody knows the length of shows that, rather than "0 nights" —
-              which reads as a same-day stay somebody actually recorded. */}
-          {hasUnknownLength(stay)
-            ? t("lodging:period.unknownLength")
-            : t("lodging:field.nightsCount", { count: nights })}
-          {stay.roomCategory ? ` · ${stay.roomCategory}` : ""}
-          {stay.roomNumber ? ` · ${t("lodging:field.room")} ${stay.roomNumber}` : ""}
-        </span>
-        {/* Owner ask (2026-08-20): the status must be visible in lists, like
-            the flights table — a cancelled stay used to look identical to a
-            booked one here. */}
-        <StayStatusPill status={stay.status} testId={`stay-status-${stay.id}`} />
-        <PurposeChip entry={stay} />
-        {stay.isAwardStay && (
-          <Chip size="sm" tone="accent">
-            {t("lodging:field.awardStay")}
-          </Chip>
-        )}
-        {stay.tripId && tripName && (
-          <Chip size="sm" tone="accent" testId={`stay-trip-pill-${stay.id}`} icon="luggage">
-            {t("lodging:field.trip")}: {tripName}
-          </Chip>
-        )}
-        {membershipName !== undefined && (
-          <span
-            data-testid={`stay-membership-chip-${stay.id}`}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] bg-[var(--bg-surface-2,transparent)] px-2 py-0.5 text-xs text-[var(--text-muted)]"
-          >
-            <Icon name="award" size={14} /> {membershipName}
-            {membershipSource && membershipSource !== "none" && (
-              <span className="text-[var(--text-faint,#5c6878)]">
-                ({t(`lodging:field.membershipSource.${membershipSource}`)})
-              </span>
-            )}
+      <div className="flex items-stretch">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          data-testid={`stay-toggle-${stay.id}`}
+          onClick={() => setExpanded((v) => !v)}
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left text-sm"
+        >
+          <span className={`${cell} font-semibold text-[var(--text-primary)]`}>{period.label}</span>
+          <span className={`${cell} text-xs text-[var(--text-muted)]`}>
+            {/* A stay nobody knows the length of shows that, not "0 nights". */}
+            {hasUnknownLength(stay)
+              ? t("lodging:period.unknownLength")
+              : t("lodging:field.nightsCount", { count: stayNights(stay) })}
           </span>
-        )}
-        <span className="ml-auto text-sm font-semibold" style={{ color: "var(--star)" }}>
-          {formatRatingText(stay.ratingOverall)}
-        </span>
-        {/* Edit and delete are one card ⋯ (owner, 2026-11-22). The red belongs to
-            the confirmation, which is where the consequence is actually stated. */}
-        {(onEdit || onDelete || onProvenanceSaved || onHistoryRestored || packageSplit.entry) && (
+          <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-muted)]">
+            {roomAndTrip}
+          </span>
+          <span
+            data-testid={`stay-row-price-${stay.id}`}
+            className={`${cell} text-xs text-[var(--text-primary)]`}
+          >
+            {priceText}
+          </span>
+          <span
+            data-testid={`stay-row-rating-${stay.id}`}
+            className={`${cell} w-12 text-right text-sm font-semibold`}
+            style={{ color: "var(--star)" }}
+          >
+            {formatRatingText(stay.ratingOverall)}
+          </span>
+        </button>
+        {/* The one menu of the row, in a fixed column. Every former card action, plus the photos'. */}
+        <div className="flex w-11 shrink-0 items-center justify-center">
           <OverflowMenu
             label={t("lodging:stay.menuLabel")}
             testId={`stay-menu-${stay.id}`}
@@ -190,6 +149,15 @@ export function LodgingStayCard({
                     },
                   ]
                 : []),
+              {
+                key: "photos",
+                testId: `stay-photos-manage-${stay.id}`,
+                label: t("common:entryPhotos.manage"),
+                onSelect: () => {
+                  setExpanded(true);
+                  setManagingPhotos(true);
+                },
+              },
               ...(onProvenanceSaved
                 ? [
                     {
@@ -225,89 +193,19 @@ export function LodgingStayCard({
               />
             )}
           </OverflowMenu>
-        )}
-      </div>
-
-      <div className="mt-2 flex flex-wrap gap-4 text-xs text-[var(--text-muted)]">
-        {stay.board && (
-          <span>
-            {t("lodging:field.board")}:{" "}
-            <b className="text-[var(--text-primary)]">{t(`lodging:board.${stay.board}`)}</b>
-          </span>
-        )}
-        {Object.entries(storedRatingsOf(stay)).map(([key, value]) => (
-          <span key={key} data-testid={`stay-rating-${stay.id}-${key}`}>
-            {labelOf(key)}: <b className="text-[var(--text-primary)]">{formatRatingText(value)}</b>
-          </span>
-        ))}
-      </div>
-
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        <span
-          data-testid={`stay-price-${stay.id}`}
-          className="font-semibold text-[var(--text-primary)]"
-        >
-          {original}
-        </span>
-        {fxReadout !== null && (
-          <Toggletip
-            data-testid={`stay-fx-readout-${stay.id}`}
-            triggerClassName="text-[var(--fx,#6ab7d8)]"
-            content={readoutTitle}
-          >
-            {fxReadout}
-          </Toggletip>
-        )}
-        {marker !== null && (
-          <Toggletip
-            data-testid={`stay-fx-marker-${stay.id}`}
-            triggerClassName="rounded border border-[var(--border)] px-1 py-px text-[10px] text-[var(--text-muted)]"
-            content={
-              stay.fxSource === "manual"
-                ? t("lodging:fx.tooltipManual", { rate: stay.fxRate ?? "" })
-                : t("lodging:fx.tooltipNone")
-            }
-          >
-            {marker}
-          </Toggletip>
-        )}
-      </div>
-
-      <StayNightPriceLine stay={stay} nights={hasUnknownLength(stay) ? null : nights} />
-
-      {stay.bookingReference && (
-        <p className="mt-2 text-xs text-[var(--text-muted)]">
-          {t("lodging:field.bookingReference")}: {stay.bookingReference}
-        </p>
-      )}
-      {deadlineFacts(stay.times, t, deadlineLocale)
-        .filter((fact) => fact.value !== null)
-        .map((fact) => (
-          <p key={fact.label} className="mt-2 text-xs text-[var(--text-muted)]">
-            {fact.label}: {fact.value}
-          </p>
-        ))}
-      {stay.bookingId && (
-        <div className="mt-2">
-          <PackageBookingCard
-            bookingId={stay.bookingId}
-            highlight={{ kind: "stay", id: stay.id }}
-            controller={packageSplit.controller}
-          />
         </div>
-      )}
-      {stay.notes && (
-        <p className="mt-2 whitespace-pre-wrap text-xs text-[var(--text-muted)]">{stay.notes}</p>
-      )}
-      <ProvenanceLine entry={stay} className="t-caption mt-2" />
-      {/* Photos and documents hang off the STAY, never the house (owner, 2026-11-22): each stay
-          shows its own. */}
-      <div className="mt-3">
-        <EntryPhotos kind="stay" entryId={stay.id} />
       </div>
-      {/* Documents hang off the STAY, never the house (owner, 2026-11-22): the list and the
-          upload both live on the card of the stay they belong to. */}
-      <DocumentsSection layout="inline" entry={{ type: "lodgingStay", id: stay.id }} />
+      {expanded && (
+        <LodgingStayDetails
+          stay={stay}
+          tripName={tripName}
+          membershipName={membershipName}
+          membershipSource={membershipSource}
+          packageController={packageSplit.controller}
+          managingPhotos={managingPhotos}
+          onManagingPhotosChange={setManagingPhotos}
+        />
+      )}
     </div>
   );
 }
