@@ -828,6 +828,7 @@
       "address": "Address",
       "fixed": "Fixed place",
       "lodging": "Lodging",
+      "visit": "Place visit",
       "folded_one": "{{count}} position folded",
       "folded_other": "{{count}} positions folded",
       "search": "Search yourself",

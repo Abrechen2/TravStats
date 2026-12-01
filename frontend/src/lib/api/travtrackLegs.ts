@@ -47,15 +47,19 @@ export interface TravTrackStop {
   evidence?: StopEvidenceView;
   /**
    * The stop's name: the one the owner accepted, else a fixed place or a booked
-   * lodging (`fixed`/`lodging`, spec 2026-11-05-travtrack-fixed-places); null until then.
+   * lodging (`fixed`/`lodging`, spec 2026-11-05-travtrack-fixed-places), else a place visit the
+   * owner holds for the stop (`visit`, e.g. an accepted suggestion); null until then.
    */
   place: {
     name: string;
     lat: number | null;
     lon: number | null;
-    source: "accepted" | "fixed" | "lodging";
+    source: "accepted" | "fixed" | "lodging" | "visit";
+    /** `FixedPlace.id` of a `fixed` place; the catalogue place of a `visit`. */
     placeId?: string;
     lodgingStayId?: string;
+    /** The place visit of a `visit` place. */
+    placeVisitId?: string;
   } | null;
   /** A run of fixes folded into one stop; null (or absent on an older server) when not folded. */
   folded?: { fixCount: number } | null;

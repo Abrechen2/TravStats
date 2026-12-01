@@ -289,7 +289,7 @@ const ZONE_NEAR_M = 500;
 const REMOVED_WINDOW_MS = 1000;
 
 /** Whether a point lies in a zone or within `ZONE_NEAR_M` of one. */
-function near(
+export function nearPrivacyZone(
   p: { lat: number | null; lon: number | null },
   circles: SafeSpan["circles"]
 ): boolean {
@@ -326,8 +326,8 @@ function stopOf(
   // A name whose position lies in or beside a zone would point into it; a name without a
   // position is judged by where the stop is. A fold target that close gives way to the
   // fixes actually observed.
-  const anchorNear = near(shown.anchor, read.circles);
-  const hide = shown.place !== null && (anchorNear || near(shown.place, read.circles));
+  const anchorNear = nearPrivacyZone(shown.anchor, read.circles);
+  const hide = shown.place !== null && (anchorNear || nearPrivacyZone(shown.place, read.circles));
   if (hide && shown.folded) {
     const observed = { lat: segment[d.from][1], lon: segment[d.from][2] };
     if (inPrivacyZone(observed, read.circles)) return null;
@@ -405,7 +405,7 @@ function bridgedStops(
       const last = joined[d.to][0];
       if (!bounds.some((b) => first < b && b <= last)) continue;
       const stop = stopOf(joined, d, read, inputs);
-      if (stop && !nearZone(joined[d.from]) && !near(stop.anchor, read.circles))
+      if (stop && !nearZone(joined[d.from]) && !nearPrivacyZone(stop.anchor, read.circles))
         out.push({ stop, chain });
     }
   }

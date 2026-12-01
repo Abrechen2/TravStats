@@ -245,7 +245,9 @@ describe("projectVisitSuggestions", () => {
     await stand(25);
     await dirty();
     const r = await projectVisitSuggestions(userId, deps());
-    expect(r).toMatchObject({ created: 0, covered: 1 });
+    // The visit names the stop (`legs/visitPlaces.ts`), so the stop is no longer asked about at all.
+    expect(r).toMatchObject({ created: 0 });
+    expect(await rows()).toHaveLength(0);
   });
 
   it("suggests nothing inside a privacy zone: neither a stop in it nor a venue beside it", async () => {

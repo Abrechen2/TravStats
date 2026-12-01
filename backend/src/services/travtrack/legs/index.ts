@@ -11,7 +11,16 @@ import { foldContextFor } from "../places/places";
 import { staySuggestionsEnabled } from "../../settings/suggestionSwitches";
 import type { SafeSpan, Span } from "../readSafe";
 import { deriveLegs } from "./derive";
-import type { Leg, LegMode, LegOverride, StayCandidate, Stop, StopPlaceRow } from "./types";
+import type {
+  Leg,
+  LegMode,
+  LegOverride,
+  StayCandidate,
+  Stop,
+  StopPlaceRow,
+  StopVisitRow,
+} from "./types";
+import { nameStopsFromVisits, VISIT_TIME_SLACK_MS } from "./visitPlaces";
 
 /**
  * A day's legs and stops (spec 2026-11-03-travtrack-legs, S1), derived on
@@ -66,6 +75,47 @@ async function stopPlacesIn(userId: string, window: Span): Promise<StopPlaceRow[
   }));
 }
 
+/**
+ * The account's place visits dated inside the window to the minute or finer, plus the visits the
+ * window's accepted stays wrote, whatever their date (`visitPlaces.ts`).
+ */
+async function visitsIn(
+  userId: string,
+  window: Span,
+  linkedIds: readonly string[]
+): Promise<StopVisitRow[]> {
+  const rows = await prisma.placeVisit.findMany({
+    where: {
+      userId,
+      OR: [
+        {
+          visitedAtUtc: {
+            gte: new Date(window.fromMs - VISIT_TIME_SLACK_MS),
+            lt: new Date(window.untilMs),
+          },
+          // A visit known only to the day says nothing about which stop it was.
+          OR: [{ visitedPrecision: null }, { visitedPrecision: { not: "day" } }],
+        },
+        ...(linkedIds.length > 0 ? [{ id: { in: [...linkedIds] } }] : []),
+      ],
+    },
+    select: {
+      id: true,
+      visitedAtUtc: true,
+      visitedPrecision: true,
+      place: { select: { id: true, name: true, lat: true, lon: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    placeId: r.place.id,
+    name: r.place.name,
+    lat: r.place.lat,
+    lon: r.place.lon,
+    atMs: r.visitedAtUtc === null || r.visitedPrecision === "day" ? null : r.visitedAtUtc.getTime(),
+  }));
+}
+
 /** The spans the owner dismissed as "only a wait" (`stops/dismissed`). */
 async function dismissalsIn(userId: string, window: Span): Promise<Span[]> {
   const rows = await prisma.travTrackStopDismissal.findMany({
@@ -89,7 +139,14 @@ async function staysIn(userId: string, window: Span): Promise<StayCandidate[]> {
       startAt: { lt: new Date(window.untilMs) },
       endAt: { gt: new Date(window.fromMs) },
     },
-    select: { id: true, status: true, startAt: true, endAt: true, evidence: true },
+    select: {
+      id: true,
+      status: true,
+      startAt: true,
+      endAt: true,
+      evidence: true,
+      visitId: true,
+    },
   });
   return rows.map((r) => ({
     id: r.id,
@@ -97,6 +154,7 @@ async function staysIn(userId: string, window: Span): Promise<StayCandidate[]> {
     fromMs: r.startAt.getTime(),
     untilMs: r.endAt.getTime(),
     evidence: r.evidence,
+    visitId: r.visitId,
   }));
 }
 
@@ -145,14 +203,20 @@ export async function travTrackLegs(
     foldContextFor(userId, wide, day),
     dismissalsIn(userId, wide),
   ]);
+  const linked = stays.flatMap((s) => (s.status === "accepted" && s.visitId ? [s.visitId] : []));
+  const visits = await visitsIn(userId, wide, linked);
   const current = nowMs !== undefined && nowMs >= window.fromMs && nowMs < window.untilMs;
   const inputs = { windows, overrides, stays, places, fold, current };
   const derived = deriveLegs(read, inputs);
   // `whole` are the stays as the points make them, unclipped, with the dismissal read against
   // the whole stay: a row written from either part of a night shows on both days. The writes
   // (`stopPlaces/`) resolve a span to a stay through them.
-  const whole = (context ? deriveLegs(context, inputs).stops : derived.stops).map((s) =>
-    isDismissed(s, dismissals) ? { ...s, dismissed: true as const } : s
-  );
+  // A stop the owner holds a place visit for shows that place, on the view and for the writes alike.
+  const whole = nameStopsFromVisits(
+    context ? deriveLegs(context, inputs).stops : derived.stops,
+    visits,
+    stays,
+    (context ?? read).circles
+  ).map((s) => (isDismissed(s, dismissals) ? { ...s, dismissed: true as const } : s));
   return { legs: derived.legs, stops: context ? clipStops(whole, window) : whole, whole };
 }
