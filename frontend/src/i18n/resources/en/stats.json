@@ -1,4 +1,11 @@
 {
+  "purpose": {
+    "label": "Travel purpose",
+    "all": "All",
+    "business": "Business",
+    "private": "Private",
+    "hint": "Mixed and unknown purposes appear only under All."
+  },
   "loading": "Loading statistics...",
   "back": "← Back",
   "filter": {

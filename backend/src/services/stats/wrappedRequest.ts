@@ -1,3 +1,4 @@
+import { currentStatsPurpose, retainEntryScope } from "../provenance/recordedOnly";
 import { AppError } from "../../middleware/errorHandler";
 import { startJob } from "../jobs/jobRegistry";
 import type { Wrapped } from "./wrapped";
@@ -25,10 +26,13 @@ export const NOTHING_TO_LOOK_BACK_ON = "nothing_to_look_back_on";
 const running = new Map<string, Promise<Wrapped | null>>();
 
 function storyOf(userId: string, year: number | null): Promise<Wrapped | null> {
-  const key = `${userId}\u0000${year ?? "latest"}`;
+  const purpose = currentStatsPurpose();
+  const key = `${userId}\u0000${year ?? "latest"}\u0000${purpose ?? "all"}`;
   const existing = running.get(key);
   if (existing) return existing;
-  const promise = loadWrapped(userId, year, { withTravTrack: true }).finally(() => {
+  // A background story must retain its purpose after the HTTP response finishes.
+  const load = () => loadWrapped(userId, year, { withTravTrack: !purpose });
+  const promise = retainEntryScope(load).finally(() => {
     running.delete(key);
   });
   running.set(key, promise);

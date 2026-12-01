@@ -1,3 +1,5 @@
+import { statsPurposeWhere, TRIP_PURPOSE_CATEGORIES } from "../../shared/statsPurpose";
+import { isPurpose, type Purpose } from "../../shared/purpose";
 import { AsyncLocalStorage } from "async_hooks";
 import type { NextFunction, Request, Response } from "express";
 
@@ -36,6 +38,7 @@ import {
  */
 interface Store {
   done: boolean;
+  statsPurpose?: Purpose;
   /** `?onlyRecorded=true` was asked for. */
   recorded: boolean;
   /** Purposes hidden per Prisma model, set after authentication; null until then. */
@@ -67,6 +70,7 @@ export const RECORDED_ONLY_PREFIXES = [
  */
 export const ENTRY_SCOPE_PREFIXES = [
   ...RECORDED_ONLY_PREFIXES,
+  "/api/v1/evidence",
   "/api/v1/activity",
   "/api/v1/upcoming",
   "/api/v1/map-details",
@@ -168,6 +172,21 @@ type Active = Map<string, Json>;
 /** The entry's own condition: not remembered (when asked), and not a hidden purpose. */
 function entryCondition(store: Store, model: string): Json | null {
   const parts: Json[] = [];
+  if (store.statsPurpose) {
+    if (model === "Trip")
+      parts.push({ category: { in: TRIP_PURPOSE_CATEGORIES[store.statsPurpose] } });
+    else if (model === "CountryDay" || model === "CountryOverride") parts.push({ id: { in: [] } });
+    else if (model === "TripStop")
+      parts.push({
+        OR: [
+          { route: { is: statsPurposeWhere(store.statsPurpose) } },
+          { routeId: null, ...statsPurposeWhere(store.statsPurpose, false) },
+        ],
+      });
+    else if (model === "TripExpense" || model === "TripPhoto")
+      parts.push(statsPurposeWhere(store.statsPurpose, false));
+    else if (PURPOSE_FILTERED_MODELS.has(model)) parts.push(statsPurposeWhere(store.statsPurpose));
+  }
   if (store.recorded && MODELS.has(model)) parts.push(RECORDED);
   if (model === "TripRoute") {
     for (const kind of Object.keys(PURPOSE_ROUTE_KIND_DOMAIN)) {
@@ -231,7 +250,15 @@ const visibleOf = (own: Map<string, Json>, model: string): Json => own.get(model
 function activeConditions(store: Store): Active {
   const active: Active = new Map();
   const own = new Map<string, Json>();
-  for (const model of [...MODELS, ...PURPOSE_FILTERED_MODELS]) {
+  for (const model of [
+    ...MODELS,
+    ...PURPOSE_FILTERED_MODELS,
+    "TripExpense",
+    "TripStop",
+    "TripPhoto",
+    "CountryDay",
+    "CountryOverride",
+  ]) {
     const c = entryCondition(store, model);
     if (c) own.set(model, c);
   }
@@ -240,7 +267,11 @@ function activeConditions(store: Store): Active {
   // trip count, a trip country and the days away agree with the entries left on screen.
   // Filtered to one purpose, a trip (and a lodging or place) stays only through an entry of it:
   // a trip with no such entry is not "a Messe trip", whether it has other entries or none.
-  const tripCond = store.filter ? tripWithSomeEntry(own) : tripThroughEntries(own);
+  const tripCond = store.statsPurpose
+    ? null
+    : store.filter
+      ? tripWithSomeEntry(own)
+      : tripThroughEntries(own);
   if (tripCond) {
     const ownTrip = own.get("Trip");
     active.set("Trip", ownTrip ? { AND: [ownTrip, tripCond] } : tripCond);
@@ -252,7 +283,7 @@ function activeConditions(store: Store): Active {
     if (c) {
       active.set(
         parent,
-        store.filter
+        store.filter || store.statsPurpose
           ? { [relation]: { some: c } }
           : { NOT: { AND: [{ [relation]: { some: {} } }, { [relation]: { none: c } }] } }
       );
@@ -342,6 +373,12 @@ export function recordedOnlyScope(req: Request, res: Response, next: NextFunctio
   }
   const asked = "onlyRecorded" in req.query && req.query.onlyRecorded === "true";
   const rawFilter = req.query.purposeFilter;
+  const purpose = req.query.purpose;
+  delete req.query.purpose;
+  if (purpose !== undefined && purpose !== "all" && !isPurpose(purpose)) {
+    res.status(400).json({ error: "Invalid purpose; expected business or private" });
+    return;
+  }
   // Strict query schemas downstream must never see a parameter they do not know.
   delete req.query.onlyRecorded;
   delete req.query.purposeFilter;
@@ -350,7 +387,13 @@ export function recordedOnlyScope(req: Request, res: Response, next: NextFunctio
     res.status(400).json({ error: "Unknown purpose filter", code: "PURPOSE_UNKNOWN" });
     return;
   }
-  const store: Store = { done: false, recorded: asked, hidden: null, filter };
+  const store: Store = {
+    done: false,
+    recorded: asked,
+    hidden: null,
+    filter,
+    statsPurpose: isPurpose(purpose) ? purpose : undefined,
+  };
   const end = (): void => {
     store.done = true;
   };
@@ -522,4 +565,20 @@ export function runWithHiddenPurposes<T>(
 /** Runs `fn` with no filter at all — for the counts of what a filter hides. */
 export function runUnfiltered<T>(fn: () => T): T {
   return scope.run({ done: false, recorded: false, hidden: null }, fn);
+}
+
+/** Test seam for the statistics query scope. */
+export function runWithStatsPurpose<T>(purpose: Purpose, fn: () => T): T {
+  return scope.run({ done: false, recorded: false, hidden: null, statsPurpose: purpose }, fn);
+}
+
+export const currentStatsPurpose = (): Purpose | undefined => {
+  const store = scope.getStore();
+  return store && !store.done ? store.statsPurpose : undefined;
+};
+
+/** Retain the request's population for a job that can outlive its HTTP response. */
+export function retainEntryScope<T>(fn: () => T): T {
+  const store = scope.getStore();
+  return store ? scope.run({ ...store, done: false }, fn) : fn();
 }

@@ -1,3 +1,5 @@
+import { statsPurposeFor } from "../lib/stats/statsPurpose";
+import StatsPurposeControl from "../components/Stats/StatsPurposeControl";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { flightsApi, statsApi } from "../lib/api";
@@ -258,13 +260,14 @@ export default function AdvancedStatsPage(): JSX.Element {
       // back to a great-circle estimate for DATE_ONLY rows so duration aggregates stay sane.
       setFlights(allFlights.filter(isCountableFlight));
 
-      // The five flight-stats requests that used to sit here are one section
-      // each of `useStatsPageSections` above. What is left is the achievement
-      // summary, which reads a different table entirely.
-      const achievements = await achievementsApi.getAll().catch((err) => {
-        logger.error("Failed to load achievement summary:", err);
-        return null;
-      });
+      // The flight-stats requests are sections of `useStatsPageSections`; what is left is the
+      // achievement summary (a different table; it has no purpose split, so it is skipped).
+      const achievements = statsPurposeFor("get", "/stats")
+        ? null
+        : await achievementsApi.getAll().catch((err) => {
+            logger.error("Failed to load achievement summary:", err);
+            return null;
+          });
       if (achievements) setAchievementSummary(achievements.summary);
     } catch (error) {
       logger.error("Failed to load flights:", error);
@@ -546,6 +549,7 @@ export default function AdvancedStatsPage(): JSX.Element {
             it by writing `?evidence=<kind>:<key>`, never by rendering a
             second instance. */}
         <EvidencePanel />
+        <StatsPurposeControl />
         <StatsTabStrip
           tabs={visibleStatsTabs(enabled, placesAccess)}
           active={filter}
