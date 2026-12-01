@@ -12,13 +12,13 @@ export default function TripBadgeCell({ trip }: { trip: Trip | undefined }): JSX
     return <span style={{ color: "var(--text-muted)", opacity: 0.3 }}>—</span>;
   }
   return (
-    <Link to={`/trips/${trip.id}`} className="inline-flex">
-      <Chip size="sm" color={trip.color}>
+    <Link to={`/trips/${trip.id}`} className="inline-flex min-w-0 max-w-full" title={trip.name}>
+      <Chip size="sm" color={trip.color} className="min-w-0 max-w-full">
         <span
           className="w-1.5 h-1.5 shrink-0"
           style={{ background: trip.color, borderRadius: "50%" }}
         />
-        {trip.name}
+        <span className="min-w-0 truncate">{trip.name}</span>
       </Chip>
     </Link>
   );
