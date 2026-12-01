@@ -1,3 +1,4 @@
+import { currentStatsPurpose } from "../../provenance/recordedOnly";
 import { prisma } from "../../../db";
 import { now as clockNow } from "../../../shared/time/clock";
 import { buildYearStats, type RecordedMonth, type YearStats } from "../../../utils/stats/yearStats";
@@ -14,6 +15,7 @@ import { MONTHS_BIT } from "../../travtrack/dirtyDays";
 async function loadRecorded(
   userId: string
 ): Promise<{ months: RecordedMonth[]; points: number; pending: string[] } | null> {
+  if (currentStatsPurpose()) return null;
   if (!(await providerIs(userId, "travtrack"))) return null;
   const [rows, points, owed] = await Promise.all([
     prisma.travTrackMonthValue.findMany({

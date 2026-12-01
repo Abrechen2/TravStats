@@ -1,3 +1,4 @@
+import StatsPurposeBoundary from "./components/Stats/StatsPurposeBoundary";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence, MotionConfig } from "framer-motion";
 import NavigationMemory from "./components/navigation/NavigationMemory";
@@ -675,7 +676,9 @@ function AppContent() {
                 element={
                   isAuthenticated ? (
                     <RecordedOnlyBoundary>
-                      <AdvancedStatsPage />
+                      <StatsPurposeBoundary>
+                        <AdvancedStatsPage />
+                      </StatsPurposeBoundary>
                     </RecordedOnlyBoundary>
                   ) : (
                     <Navigate to="/login" />

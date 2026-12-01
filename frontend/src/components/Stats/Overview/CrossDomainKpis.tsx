@@ -1,3 +1,4 @@
+import { useStatsPurpose } from "../StatsPurposeBoundary";
 // Top KPI strip on the Gesamt tab. Cross-domain totals scoped to the
 // selected year (or lifetime) with optional year-over-year delta.
 import type { JSX } from "react";
@@ -65,6 +66,7 @@ export default function CrossDomainKpis({
   achievements,
   foldedDomains,
 }: Props): JSX.Element {
+  const purpose = useStatsPurpose();
   const { t, i18n } = useTranslation(["stats", "common"]);
   // The reader's language decides the thousands separator (#319).
   const locale = dateLocaleForLanguage(i18n.language);
@@ -165,12 +167,14 @@ export default function CrossDomainKpis({
     },
   ];
 
+  const visibleCards = cards.filter((card) => card.evidenceKey || !purpose);
+
   return (
     // Round 4: the figure first and large, then what it counts — the label
     // used to stand above in the same weight as the hint below.
     <div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => {
+        {visibleCards.map((c) => {
           const body = (
             <>
               <p

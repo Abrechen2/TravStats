@@ -1,3 +1,4 @@
+import { statsPurposeFor } from "../stats/statsPurpose";
 import axios, { type AxiosError } from "axios";
 
 import { API_TIMEOUTS } from "../../config/constants";
@@ -38,6 +39,8 @@ api.interceptors.request.use((config) => {
   if (purposeFilter) {
     config.params = { ...(config.params as object | undefined), purposeFilter };
   }
+  const purpose = statsPurposeFor(config.method, config.url);
+  if (purpose) config.params = { ...(config.params as object | undefined), purpose };
   return config;
 });
 

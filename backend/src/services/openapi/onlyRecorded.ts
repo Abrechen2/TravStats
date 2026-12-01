@@ -1,6 +1,6 @@
 import type { OpenApiGeneratorV3 } from "@asteasolutions/zod-to-openapi";
 
-import { RECORDED_ONLY_PREFIXES } from "../provenance/recordedOnly";
+import { ENTRY_SCOPE_PREFIXES, RECORDED_ONLY_PREFIXES } from "../provenance/recordedOnly";
 
 /**
  * The `?onlyRecorded=true` query ("nur belegte", forgejo#437), declared once as the shared
@@ -39,9 +39,25 @@ export function withOnlyRecordedParameter(document: OpenApiDocument): OpenApiDoc
   const paths: Record<string, Record<string, unknown>> = {};
   for (const [path, item] of Object.entries(document.paths ?? {})) {
     const operations = { ...(item as Record<string, unknown>) };
-    if (isRecordedOnlyPath(path) && operations.get) {
+    if (operations.get) {
       const op = operations.get as Operation;
-      operations.get = { ...op, parameters: [...(op.parameters ?? []), REF] };
+      const parameters = [...(op.parameters ?? [])];
+      if (isRecordedOnlyPath(path)) parameters.push(REF);
+      if (
+        ENTRY_SCOPE_PREFIXES.some(
+          (prefix) => SERVER_ROOT + path === prefix || (SERVER_ROOT + path).startsWith(prefix + "/")
+        )
+      ) {
+        parameters.push({
+          name: "purpose",
+          in: "query",
+          required: false,
+          description:
+            "Statistics purpose group. Own purpose takes precedence; absent values inherit trip category. Mixed and unknown appear only under all.",
+          schema: { type: "string", enum: ["all", "business", "private"], default: "all" },
+        });
+      }
+      operations.get = { ...op, parameters };
     }
     paths[path] = operations;
   }

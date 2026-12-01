@@ -1,4 +1,11 @@
 {
+  "purpose": {
+    "label": "Reisezweck",
+    "all": "Alle",
+    "business": "Geschäftlich",
+    "private": "Privat",
+    "hint": "Gemischte und unbekannte Zwecke erscheinen nur unter „Alle“."
+  },
   "loading": "Lade Statistiken...",
   "back": "← Zurück",
   "filter": {
