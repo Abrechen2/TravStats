@@ -331,6 +331,22 @@ describe("mail import results — create for rail, rental, cruise, ferry and pla
     });
   }
 
+  it("place: undo deletes nothing once another visit was added to the created place", async () => {
+    const [a] = await evaluate([(await mail("place")).id]);
+    const made = await act(a.resultId, "create");
+    const placeId = made.body.entry.parentId as string;
+    await prisma.placeVisit.create({
+      data: { userId, placeId, visitedAt: new Date("2026-06-01T10:00:00Z"), orderIdx: 1 },
+    });
+    const undo = await request(app)
+      .post(`${API}/results/undo`)
+      .set("Cookie", cookie)
+      .send({ undoToken: made.body.undoToken });
+    expect(undo.status).toBe(409);
+    expect(undo.body.code).toBe("MAIL_UNDO_STALE");
+    expect(await prisma.placeVisit.count({ where: { placeId } })).toBe(2);
+  });
+
   it("rail: a ticket station without a position is left to the import dialog, nothing is written", async () => {
     const payload = PAYLOADS.rail();
     const booking = (payload.bookings as Array<{ legs: Array<Record<string, unknown>> }>)[0];

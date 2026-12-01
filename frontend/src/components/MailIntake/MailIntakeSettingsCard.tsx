@@ -29,6 +29,8 @@ interface Draft {
   folder: string;
   enabled: boolean;
   authservId: string;
+  /** Sent only when the user edited it: re-sending the stored id would pin it to a moved mailbox. */
+  authservEdited: boolean;
 }
 
 const EMPTY: Draft = {
@@ -40,6 +42,7 @@ const EMPTY: Draft = {
   folder: "TravStats",
   enabled: false,
   authservId: "",
+  authservEdited: false,
 };
 
 /**
@@ -75,6 +78,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
           folder: next.source.folder,
           enabled: next.source.enabled,
           authservId: next.source.authservId ?? "",
+          authservEdited: false,
         });
         setPrefs({
           prefilter: next.source.prefilter ?? true,
@@ -109,7 +113,8 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
     }
   };
 
-  const save = (authservId: string = draft.authservId): Promise<void> =>
+  /** `adopted`: a confirmed suggestion, saved at once. */
+  const save = (adopted?: string): Promise<void> =>
     run(async () => {
       const input: MailSourceInput = {
         host: draft.host.trim(),
@@ -118,7 +123,11 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
         username: draft.username.trim(),
         folder: draft.folder.trim(),
         enabled: draft.enabled,
-        authservId: authservId.trim() || null,
+        ...(adopted !== undefined
+          ? { authservId: adopted }
+          : draft.authservEdited
+            ? { authservId: draft.authservId.trim() || null }
+            : {}),
         ...(draft.password ? { password: draft.password } : {}),
         prefilter: prefs.prefilter,
         neverNewsletters: prefs.neverNewsletters,
@@ -165,6 +174,9 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void =>
     setDraft((d) => ({ ...d, [key]: value }));
+  // Another host or account is another provider: its authserv-id is not the old one.
+  const moveTo = (key: "host" | "username", value: string): void =>
+    setDraft((d) => ({ ...d, [key]: value, authservId: "", authservEdited: false }));
   const source = status.source;
   const off = status.off;
 
@@ -190,7 +202,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
                   className="input"
                   value={draft.host}
                   disabled={isDemo || busy}
-                  onChange={(e) => set("host", e.target.value)}
+                  onChange={(e) => moveTo("host", e.target.value)}
                 />
               </label>
               <label>
@@ -234,7 +246,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
                   autoComplete="off"
                   value={draft.username}
                   disabled={isDemo || busy}
-                  onChange={(e) => set("username", e.target.value)}
+                  onChange={(e) => moveTo("username", e.target.value)}
                 />
               </label>
               <label>
@@ -264,9 +276,11 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
               stored={source?.authservId ?? null}
               hasSource={!!source}
               disabled={isDemo || busy}
-              onChange={(value) => set("authservId", value)}
+              onChange={(value) =>
+                setDraft((d) => ({ ...d, authservId: value, authservEdited: true }))
+              }
               onAdopt={(value) => {
-                set("authservId", value);
+                setDraft((d) => ({ ...d, authservId: value, authservEdited: false }));
                 void save(value);
               }}
             />

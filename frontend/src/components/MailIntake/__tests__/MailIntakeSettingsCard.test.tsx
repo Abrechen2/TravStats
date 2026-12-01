@@ -15,6 +15,7 @@ vi.mock("../../../lib/api/mailIntake", async (importOriginal) => {
       rules: vi.fn(() => Promise.resolve([])),
       excluded: vi.fn(() => Promise.resolve([])),
       saveSource: vi.fn(),
+      authservSuggestion: vi.fn(() => Promise.resolve(null)),
       testSource: vi.fn(),
       runNow: vi.fn(),
       removeSource: vi.fn(),
@@ -92,6 +93,23 @@ describe("MailIntakeSettingsCard (forgejo#313)", () => {
     fireEvent.click(screen.getByRole("button", { name: "mailIntake:folder.save" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("mailIntake:errors.MAIL_HOST_BLOCKED");
+  });
+
+  it("does not re-send the stored authserv-id when the mailbox moves to another host", async () => {
+    const stored = { ...status().source!, authservId: "mx.old.example" };
+    vi.mocked(mailIntakeApi.status).mockResolvedValue(status({ source: stored }));
+    vi.mocked(mailIntakeApi.saveSource).mockResolvedValue(stored);
+    render(<MailIntakeSettingsCard />);
+    const host = await screen.findByDisplayValue("imap.gmail.example");
+    expect((screen.getByDisplayValue("mx.old.example") as HTMLInputElement).value).toBe(
+      "mx.old.example"
+    );
+    fireEvent.change(host, { target: { value: "imap.other.example" } });
+    // The old provider's id is cleared from the form and left out of the save.
+    expect(screen.queryByDisplayValue("mx.old.example")).toBeNull();
+    fireEvent.click(screen.getByText("mailIntake:folder.save"));
+    await waitFor(() => expect(mailIntakeApi.saveSource).toHaveBeenCalled());
+    expect(vi.mocked(mailIntakeApi.saveSource).mock.calls[0][0]).not.toHaveProperty("authservId");
   });
 
   it("a failed connection test is worded", async () => {

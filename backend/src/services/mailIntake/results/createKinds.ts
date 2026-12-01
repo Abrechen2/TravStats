@@ -19,6 +19,8 @@ import { applyConfirmation } from "../../rental/rentalImport";
 import { previewPlaceImport } from "../../places/placeImportPreview";
 import { commitPlaceImport } from "../../places/placeImportCommit";
 import { callHandler } from "./internalCall";
+import { extractFacts } from "./extract";
+import { findExisting } from "./match";
 import { deleteEntries, updatedAtOf } from "./entryWrites";
 import type { EntryRefView } from "./view";
 
@@ -190,6 +192,17 @@ async function createRental(
   });
   if (!parsed.success || parsed.data.kind !== "confirmation") {
     throw notHere("The booking needs a look in the import dialog", "input");
+  }
+  // The rental import updates a booking it finds by number; a create must never do that. The
+  // number is looked up again right before (the result's evaluation may be old).
+  const number = parsed.data.input.confirmationNumber;
+  if (number) {
+    const held = await findExisting(userId, {
+      ...extractFacts(payload),
+      kind: "rental",
+      bookingReference: number,
+    });
+    if (held) throw new AlreadyRecorded(held.entry);
   }
   const { outcome, row } = await applyConfirmation(
     userId,

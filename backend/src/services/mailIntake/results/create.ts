@@ -284,7 +284,15 @@ export async function undoCreate(
             ...(await updatedAtOf(userId, "place", [undo.placeId])),
             ...(await updatedAtOf(userId, "placeVisit", [undo.visitId])),
           };
-    if (Object.entries(now).some(([id, at]) => edited(id, new Date(at)))) {
+    // A visit added to the created place since is not the action's: reverting the batch would
+    // delete it with the place.
+    const laterVisits =
+      undo.kind === "revertPlaces"
+        ? await prisma.placeVisit.count({
+            where: { placeId: undo.placeId, id: { not: undo.visitId } },
+          })
+        : 0;
+    if (laterVisits > 0 || Object.entries(now).some(([id, at]) => edited(id, new Date(at)))) {
       throw new AppError("The entry was edited since", 409, "MAIL_UNDO_STALE");
     }
     if (undo.kind === "deleteEntries") await deleteEntries(userId, undo.type, undo.ids);

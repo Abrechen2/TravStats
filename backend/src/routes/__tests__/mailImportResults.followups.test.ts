@@ -191,6 +191,16 @@ describe("mail import results — authserv-id of the own mailbox and the unevalu
     await putSource({});
   });
 
+  it("a move to another host drops the stored authserv-id even when the client re-sends it", async () => {
+    await putSource({ authservId: "mx.mine.example" });
+    const moved = await putSource({ host: "93.184.216.35", authservId: "mx.mine.example" });
+    expect(moved.body.authservId).toBeNull();
+    // A deliberately different value for the new mailbox is taken.
+    const other = await putSource({ host: "93.184.216.34", authservId: "mx.other.example" });
+    expect(other.body.authservId).toBe("mx.other.example");
+    await putSource({ authservId: null });
+  });
+
   it("auto-attach fires for the own mailbox once its authserv-id is saved", async () => {
     const created = await callHandler(createFlightHandler, {
       userId,
