@@ -220,11 +220,50 @@ describe("PlaceListTable", () => {
     );
     renderTable();
     await screen.findByText("Berlin Mitte");
-    expect(screen.getByRole("columnheader", { name: "Nr." })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Referenz" })).toBeTruthy();
     expect(screen.getByText("4711")).toBeTruthy();
     expect(screen.getByText("Plugin")).toBeTruthy();
     expect(screen.getByText("12,5 km")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: /Entfernung von Zuhause/ })).toBeVisible();
+    expect(screen.queryByRole("columnheader", { name: "Nr." })).toBeNull();
   });
+
+  it("uses one reference cell for old and new rows and drops duplicate project fields", async () => {
+    getListMembers.mockResolvedValue(
+      page({
+        hasExternalReference: true,
+        columns: [{ key: "project", label: { de: "Projekt", en: "Project" } }],
+        rows: [
+          row({
+            external: { id: "4711", label: "Berlin Mitte", fields: { project: "Berlin Mitte" } },
+          }),
+          row({ entryId: "e2", placeId: "p2", name: "Alt", external: { id: "1234", fields: {} } }),
+          row({ entryId: "e3", placeId: "p3", name: "Manuell" }),
+        ],
+      })
+    );
+    renderTable();
+    await screen.findByText("4711");
+    expect(screen.getByText("1234")).toBeVisible();
+    expect(screen.getAllByText("Berlin Mitte")).toHaveLength(1);
+    expect(screen.queryByRole("columnheader", { name: "Projekt" })).toBeNull();
+    const counts = screen
+      .getAllByTestId("place-list-row")
+      .map((r) => within(r).getAllByRole("cell").length);
+    expect(new Set(counts).size).toBe(1);
+  });
+
+  it.each([0, 1, 2])(
+    "shows the purpose filter only for multiple purposes (%s)",
+    async (purposeCount) => {
+      getListMembers.mockResolvedValue(page({ purposeCount }));
+      renderTable();
+      await screen.findByText("Berlin Mitte");
+      const control = screen.queryByTestId("purpose-filter");
+      if (purposeCount > 1) expect(control).toBeInTheDocument();
+      else expect(control).not.toBeInTheDocument();
+    }
+  );
 
   it("pages on the server", async () => {
     getListMembers.mockResolvedValue(page({ total: 120 }));
