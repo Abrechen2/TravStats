@@ -244,39 +244,37 @@ router.get("/:id", async (req: AuthRequest, res: Response, next: NextFunction) =
   }
 });
 
-router.post(
-  "/",
-  ferryCreationLimiter,
-  async (req: AuthRequest, res: Response, next: NextFunction) => {
-    try {
-      const userId = requireUser(req);
-      const { clientRef, rest: body } = takeClientRef(req.body);
-      const { created, result } = await createOnce({
-        userId,
-        clientRef,
-        kind: "ferry",
-        payload: body,
-        create: (claim) => createFerryRide(userId, body, claim),
-        replay: async (id) => {
-          const ride = await prisma.ferryJourney.findFirst({
-            where: { id, userId },
-            include: FERRY_INCLUDE,
-          });
-          // A replay routes nothing: the first request already did.
-          return ride
-            ? { ride: withFerryCo2(withFerryTimes(ride)), seaRoute: "unchanged" as const }
-            : null;
-        },
-      });
-      await restatusTrips([result.ride.tripId]);
-      res
-        .status(created ? 201 : 200)
-        .json({ success: true, data: result.ride, meta: { seaRoute: result.seaRoute } });
-    } catch (err) {
-      next(err);
-    }
+export async function createFerryHandler(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const userId = requireUser(req);
+    const { clientRef, rest: body } = takeClientRef(req.body);
+    const { created, result } = await createOnce({
+      userId,
+      clientRef,
+      kind: "ferry",
+      payload: body,
+      create: (claim) => createFerryRide(userId, body, claim),
+      replay: async (id) => {
+        const ride = await prisma.ferryJourney.findFirst({
+          where: { id, userId },
+          include: FERRY_INCLUDE,
+        });
+        // A replay routes nothing: the first request already did.
+        return ride
+          ? { ride: withFerryCo2(withFerryTimes(ride)), seaRoute: "unchanged" as const }
+          : null;
+      },
+    });
+    await restatusTrips([result.ride.tripId]);
+    res
+      .status(created ? 201 : 200)
+      .json({ success: true, data: result.ride, meta: { seaRoute: result.seaRoute } });
+  } catch (err) {
+    next(err);
   }
-);
+}
+
+router.post("/", ferryCreationLimiter, createFerryHandler);
 
 const readRide = (id: string) =>
   prisma.ferryJourney.findUniqueOrThrow({ where: { id }, include: FERRY_INCLUDE });
@@ -332,7 +330,7 @@ async function createFerryRide(userId: string, body: unknown, claim: ClaimClient
   };
 }
 
-router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+export async function updateFerryHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     const existing = await prisma.ferryJourney.findFirst({ where: { id: req.params.id, userId } });
@@ -436,9 +434,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction)
   } catch (err) {
     next(err);
   }
-});
+}
 
-router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+router.patch("/:id", updateFerryHandler);
+
+export async function deleteFerryHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     let baseVersion: string | null = null;
@@ -480,6 +480,8 @@ router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction
   } catch (err) {
     next(err);
   }
-});
+}
+
+router.delete("/:id", deleteFerryHandler);
 
 export default router;

@@ -42,26 +42,75 @@ export function clearRunLocks(): void {
   running.clear();
 }
 
+/**
+ * Mails "Alle auswerten" would read that have no result yet — open or resolved alike: the inbox
+ * mails it takes and the scan candidates it downloads, each without a stored result. The button
+ * counts this, so a mail already evaluated (or resolved) is never counted again.
+ */
+export async function countUnevaluated(userId: string): Promise<number> {
+  const [mails, candidates] = await Promise.all([
+    prisma.mailIntakeMessage.count({
+      where: {
+        userId,
+        dismissedAt: null,
+        status: { in: OPEN_MAIL_STATUSES },
+        importResult: { is: null },
+      },
+    }),
+    prisma.mailIntakeCandidate.count({
+      where: { userId, status: { in: ["open", "failed"] }, importResult: { is: null } },
+    }),
+  ]);
+  return mails + candidates;
+}
+
+/**
+ * "Alle auswerten" reads the mails without a result first, then evaluated ones up to the cap:
+ * otherwise 500 old results would fill every run and a new mail would never be read.
+ */
+async function unevaluatedFirst<T>(
+  find: (extra: object, take: number) => Promise<T[]>
+): Promise<T[]> {
+  const fresh = await find({ importResult: { is: null } }, TARGET_CAP);
+  if (fresh.length >= TARGET_CAP) return fresh;
+  return [...fresh, ...(await find({ importResult: { isNot: null } }, TARGET_CAP - fresh.length))];
+}
+
+const TARGET_CAP = 500;
+
 async function resolveTargets(userId: string, request: RunRequest) {
-  const mails = await prisma.mailIntakeMessage.findMany({
-    where: request.all
-      ? { userId, dismissedAt: null, status: { in: OPEN_MAIL_STATUSES } }
-      : { userId, id: { in: request.mailIds ?? [] }, status: { not: "rejected" } },
-    select: { id: true },
-    orderBy: { createdAt: "asc" },
-    take: 500,
-  });
-  const candidates = await prisma.mailIntakeCandidate.findMany({
-    where: request.all
-      ? { userId, status: { in: ["open", "failed"] } }
-      : {
+  const mails = request.all
+    ? await unevaluatedFirst((extra, take) =>
+        prisma.mailIntakeMessage.findMany({
+          where: { userId, dismissedAt: null, status: { in: OPEN_MAIL_STATUSES }, ...extra },
+          select: { id: true },
+          orderBy: { createdAt: "asc" },
+          take,
+        })
+      )
+    : await prisma.mailIntakeMessage.findMany({
+        where: { userId, id: { in: request.mailIds ?? [] }, status: { not: "rejected" } },
+        select: { id: true },
+        orderBy: { createdAt: "asc" },
+        take: TARGET_CAP,
+      });
+  const candidates = request.all
+    ? await unevaluatedFirst((extra, take) =>
+        prisma.mailIntakeCandidate.findMany({
+          where: { userId, status: { in: ["open", "failed"] }, ...extra },
+          orderBy: { uid: "asc" },
+          take,
+        })
+      )
+    : await prisma.mailIntakeCandidate.findMany({
+        where: {
           userId,
           id: { in: request.candidateIds ?? [] },
           status: { in: ["open", "failed", "excluded", "imported"] },
         },
-    orderBy: { uid: "asc" },
-    take: 500,
-  });
+        orderBy: { uid: "asc" },
+        take: TARGET_CAP,
+      });
   return { mailIds: mails.map((m) => m.id), candidates };
 }
 

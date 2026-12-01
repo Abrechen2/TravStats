@@ -74,7 +74,8 @@ export class RentalUnknownBookingError extends AppError {
   }
 }
 
-async function findBooking(
+/** The booking a confirmation would update: same provider and number (also the mail-result create's re-check). */
+export async function findBooking(
   userId: string,
   provider: string,
   numbers: { confirmation?: string | null; agreement?: string | null; invoice?: string | null }

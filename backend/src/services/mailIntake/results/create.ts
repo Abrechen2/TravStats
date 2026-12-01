@@ -1,6 +1,7 @@
 /**
- * `create` and its undo for the kinds the server can create from a parsed mail: flight and
- * lodging (spec 2026-11-30-mail-import-results, footnote 1). Both go through the paths the
+ * `create` and its undo for the kinds the server can create from a parsed mail (spec
+ * 2026-11-30-mail-import-results, footnote 1): flight and lodging here, rail, rental, cruise,
+ * ferry and place in `createKinds.ts`. Flight and lodging go through the paths the
  * clients use — the flight create handler (duplicate and re-import checks, share propagation,
  * document filing in the create's transaction) and the lodging import preview + commit (house
  * matching, stay dedupe) — so nothing here is a second implementation of either.
@@ -18,21 +19,20 @@ import { revertLodgingImportBatch } from "../../lodging/lodgingImportBatches";
 import { updateStayRecord } from "../../lodging/stayWrites";
 import { fillTripDatesFromSegments } from "../../tripStatusService";
 import { callHandler } from "./internalCall";
+import { revertImportBatch } from "../../importBatchService";
+import { AlreadyRecorded, createKind, type KindUndo } from "./createKinds";
+import { deleteEntries, updatedAtOf } from "./entryWrites";
 import type { EntryRefView } from "./view";
+
+export { AlreadyRecorded };
 
 export interface Created {
   entry: EntryRefView;
   /** What undo needs: the flights created, or the lodging import batch. */
   undo:
     | { kind: "deleteFlights"; ids: string[]; stamps?: Record<string, string> }
-    | { kind: "revertLodging"; batchId: string; stayId: string; stamps?: Record<string, string> };
-}
-
-/** Raised when the re-check finds the booking already recorded; nothing was written. */
-export class AlreadyRecorded extends Error {
-  constructor(readonly entry: EntryRefView) {
-    super("already recorded");
-  }
+    | { kind: "revertLodging"; batchId: string; stayId: string; stamps?: Record<string, string> }
+    | KindUndo;
 }
 
 type Obj = Record<string, unknown>;
@@ -250,7 +250,7 @@ export async function createFromPayload(
   const body = (payload ?? {}) as Obj;
   if (kind === "flight") return createFlights(userId, body, documentId, tripId);
   if (kind === "lodging") return createStay(userId, body, documentId, tripId);
-  throw new AppError("This kind cannot be created here", 409, "MAIL_RESULT_ACTION_NOT_ALLOWED");
+  return createKind(userId, kind, body, documentId, tripId);
 }
 
 /** Undoes a create, unless the user edited what it made since: then nothing is deleted. */
@@ -274,6 +274,29 @@ export async function undoCreate(
       userId,
       flights.map((f) => f.id)
     );
+    return;
+  }
+  if (undo.kind === "deleteEntries" || undo.kind === "revertPlaces") {
+    const now =
+      undo.kind === "deleteEntries"
+        ? await updatedAtOf(userId, undo.type, undo.ids)
+        : {
+            ...(await updatedAtOf(userId, "place", [undo.placeId])),
+            ...(await updatedAtOf(userId, "placeVisit", [undo.visitId])),
+          };
+    // A visit added to the created place since is not the action's: reverting the batch would
+    // delete it with the place.
+    const laterVisits =
+      undo.kind === "revertPlaces"
+        ? await prisma.placeVisit.count({
+            where: { placeId: undo.placeId, id: { not: undo.visitId } },
+          })
+        : 0;
+    if (laterVisits > 0 || Object.entries(now).some(([id, at]) => edited(id, new Date(at)))) {
+      throw new AppError("The entry was edited since", 409, "MAIL_UNDO_STALE");
+    }
+    if (undo.kind === "deleteEntries") await deleteEntries(userId, undo.type, undo.ids);
+    else await revertImportBatch(userId, undo.batchId);
     return;
   }
   const stay = await prisma.lodgingStay.findFirst({

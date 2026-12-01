@@ -133,6 +133,8 @@ export const runResultsSchema = z.object({
 export const resultListSchema = z.object({
   items: z.array(resultViewSchema),
   nextCursor: z.string().nullable(),
+  /** Mails "Alle auswerten" would read that have neither an open nor a resolved result. */
+  unevaluatedCount: z.number().int(),
 });
 export const resultAnswerSchema = z.object({ result: resultViewSchema });
 export const actionAnswerSchema = z.object({

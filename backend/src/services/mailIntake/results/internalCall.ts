@@ -47,6 +47,10 @@ export async function callHandler(
     params: input.params ?? {},
     query: {},
     headers: {},
+    // A handler reading a request header (a sync precondition) finds none: an in-process call
+    // carries no client state.
+    get: () => undefined,
+    header: () => undefined,
   } as unknown as AuthRequest;
   await handler(req, res, (error?: unknown) => {
     failure = error ?? null;

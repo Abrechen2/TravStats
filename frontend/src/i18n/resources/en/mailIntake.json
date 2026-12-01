@@ -31,7 +31,11 @@
     "removeConfirm": {
       "title": "Remove the folder?",
       "message": "The connection to the folder “{{folder}}” is deleted, together with the stored password. Your mail is left untouched."
-    }
+    },
+    "authservId": "Your provider's authserv-id (optional)",
+    "authservHelp": "Needed for automatic attaching: only the topmost Authentication-Results header with this id counts.",
+    "authservSuggest": "Suggestion: use {{id}}",
+    "authservSuggestHint": "Found on top of {{count}} of your mails."
   },
   "status": {
     "never": "Never checked.",
@@ -349,6 +353,7 @@
       "MAIL_IMPORT_RUNNING": "An evaluation is already running.",
       "MAIL_RESULT_NOTHING_TO_DO": "No open mails to evaluate.",
       "runFailed": "The evaluation stopped."
-    }
+    },
+    "evaluateAllCount": "Evaluate all ({{count}})"
   }
 }

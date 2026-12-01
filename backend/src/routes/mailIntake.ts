@@ -35,6 +35,7 @@ import {
 } from "../services/mailIntake/exclusions";
 import { addRule, deleteRule, listRules } from "../services/mailIntake/classify/rules";
 import { cancelScan, startScan } from "../services/mailIntake/mailboxScan";
+import { suggestAuthservId } from "../services/mailIntake/authservSuggestion";
 import { ignoreCandidates, listCandidates, startImport } from "../services/mailIntake/candidates";
 import { prisma } from "../db";
 import {
@@ -102,6 +103,14 @@ router.put(
     await assertAllowed(req.userId!);
     const body = personalSourceBodySchema.parse(req.body);
     res.json(await saveSource(req.userId!, body));
+  })
+);
+
+router.get(
+  "/source/authserv-suggestion",
+  wrap(async (req, res) => {
+    await assertAllowed(req.userId!);
+    res.json({ suggestion: await suggestAuthservId(req.userId!) });
   })
 );
 

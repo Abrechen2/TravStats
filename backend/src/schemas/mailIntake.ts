@@ -40,6 +40,11 @@ export const personalSourceBodySchema = z.strictObject({
   password: z.string().min(1).max(500).optional(),
   folder,
   enabled: z.boolean().optional(),
+  /**
+   * The receiving provider's authserv-id. Needed for auto-attach: only the topmost
+   * Authentication-Results header carrying it is believed. Absent keeps the stored one.
+   */
+  authservId: z.string().trim().max(253).nullable().optional(),
   ...prefilterFields,
 });
 
@@ -109,6 +114,11 @@ export const mailIntakeStatusSchema = z.object({
     ),
     keywords: z.object({ de: z.array(z.string()), en: z.array(z.string()) }),
   }),
+});
+
+/** `GET /source/authserv-suggestion`: a value the user may confirm, never one that is set. */
+export const authservSuggestionSchema = z.object({
+  suggestion: z.object({ authservId: z.string(), mailCount: z.number().int() }).nullable(),
 });
 
 export const instanceStatusSchema = z.object({ source: sourceViewSchema.nullable() });

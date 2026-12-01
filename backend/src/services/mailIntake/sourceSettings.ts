@@ -222,12 +222,18 @@ export async function saveSource(userId: string | null, input: SourceInput): Pro
     tlsMode: input.tlsMode,
     username: input.username,
     address: userId ? null : (input.address ?? null),
-    // undefined keeps the stored id, an explicit null clears it.
-    authservId: userId
-      ? null
-      : input.authservId === undefined
-        ? (existing?.authservId ?? null)
-        : input.authservId || null,
+    // undefined keeps the stored id, an explicit null clears it. A personal mailbox moved to
+    // another host or account starts without one: the old provider's id names nobody there.
+    // A client re-sending the stored id with the move does not keep it; only a deliberately
+    // different value counts.
+    authservId:
+      userId &&
+      moved &&
+      (input.authservId === undefined || input.authservId === existing?.authservId)
+        ? null
+        : input.authservId === undefined
+          ? (existing?.authservId ?? null)
+          : input.authservId || null,
     folder: input.folder,
     passwordEncrypted,
     enabled,

@@ -14,6 +14,7 @@ import {
   mailIntakeStatusSchema,
   okSchema,
   personalSourceBodySchema,
+  authservSuggestionSchema,
   runResultSchema,
   senderBodySchema,
   sourceViewSchema,
@@ -89,6 +90,16 @@ op(
     "`fetchFrom` positions a fresh cursor (`now` = only new mail, or the last 30/90/365 days).",
   sourceViewSchema,
   personalSourceBodySchema
+);
+op(
+  "get",
+  "/source/authserv-suggestion",
+  "Suggest the folder's authserv-id",
+  "Reads the newest kept mails of the account's own folder: the authserv-id of each one's " +
+    "TOPMOST Authentication-Results header. A suggestion is answered only when at least ten " +
+    "mails name the same id and no mail names another; it is never stored — the user confirms " +
+    "it through `PUT /source` with `authservId`. `suggestion: null` otherwise.",
+  authservSuggestionSchema
 );
 op(
   "delete",

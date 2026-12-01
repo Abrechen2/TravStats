@@ -227,7 +227,7 @@ router.post(
   }
 );
 
-router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+export async function updateRentalHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     const existing = await prisma.rentalBooking.findFirst({ where: { id: req.params.id, userId } });
@@ -247,9 +247,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction)
   } catch (err) {
     next(err);
   }
-});
+}
 
-router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+router.patch("/:id", updateRentalHandler);
+
+export async function deleteRentalHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     await deleteTransportEntry(
@@ -274,6 +276,8 @@ router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction
   } catch (err) {
     next(err);
   }
-});
+}
+
+router.delete("/:id", deleteRentalHandler);
 
 export default router;

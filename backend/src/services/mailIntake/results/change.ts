@@ -112,6 +112,146 @@ async function stayFields(userId: string, id: string, payload: Obj): Promise<Fie
   ]);
 }
 
+const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
+const key = (v: unknown) => (str(v) ?? "").toLowerCase();
+
+/**
+ * The stored values of a transport entry beyond flight and stay, named as `applyUpdate` writes
+ * them: rail and ferry `departureLocal`/`arrivalLocal`, rental `pickupLocal`/`returnLocal`,
+ * cruise `startDate`/`endDate` — plus `status`.
+ */
+async function transportValues(
+  userId: string,
+  target: EntryRefView
+): Promise<Record<string, string | null> | null> {
+  const where = { id: target.id, userId };
+  const ride = {
+    status: true,
+    depStationName: true,
+    departureTime: true,
+    arrivalTime: true,
+    depTimezone: true,
+    arrTimezone: true,
+  } as const;
+  const timed = (r: {
+    status: string;
+    depStationName: string;
+    departureTime: Date;
+    arrivalTime: Date | null;
+    depTimezone: string | null;
+    arrTimezone: string | null;
+  }) => ({
+    status: r.status,
+    depStationName: r.depStationName,
+    departureLocal: localOf(r.departureTime, r.depTimezone),
+    arrivalLocal: localOf(r.arrivalTime, r.arrTimezone),
+  });
+  switch (target.type) {
+    case "railJourney": {
+      const r = await prisma.railJourney.findFirst({ where, select: ride });
+      return r ? timed(r) : null;
+    }
+    case "ferryJourney": {
+      const r = await prisma.ferryJourney.findFirst({ where, select: ride });
+      return r ? timed(r) : null;
+    }
+    case "rentalBooking": {
+      const r = await prisma.rentalBooking.findFirst({
+        where,
+        select: {
+          status: true,
+          pickupTime: true,
+          returnTime: true,
+          pickupTimezone: true,
+          returnTimezone: true,
+        },
+      });
+      return r
+        ? {
+            status: r.status,
+            pickupLocal: localOf(r.pickupTime, r.pickupTimezone),
+            returnLocal: localOf(r.returnTime, r.returnTimezone),
+          }
+        : null;
+    }
+    case "cruise": {
+      const r = await prisma.cruise.findFirst({
+        where,
+        select: { status: true, startDate: true, endDate: true },
+      });
+      return r
+        ? { status: r.status, startDate: dbDayOf(r.startDate), endDate: dbDayOf(r.endDate) }
+        : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The mailed leg or crossing that is this entry: the one leaving from the entry's station, or
+ * the only one. Several and none from that station → nothing is compared (no false change).
+ */
+function mailedRide(rides: Obj[], depField: string, depStationName: string | null): Obj | null {
+  if (rides.length === 1) return rides[0];
+  const same = rides.filter((r) => key(r[depField]) === key(depStationName));
+  return same.length === 1 ? same[0] : null;
+}
+
+async function transportFields(
+  userId: string,
+  target: EntryRefView,
+  payload: Obj
+): Promise<Field[]> {
+  const stored = await transportValues(userId, target);
+  if (!stored) return [];
+  const pair = (a: string, b: string, mailedA: string | null, mailedB: string | null) =>
+    differing([
+      { field: a, before: stored[a] ?? null, after: mailedA },
+      { field: b, before: stored[b] ?? null, after: mailedB },
+    ]);
+  switch (target.type) {
+    case "railJourney": {
+      const legs = list(first(payload["bookings"])["legs"]);
+      const leg = mailedRide(legs, "depStationName", stored["depStationName"] ?? null);
+      if (!leg) return [];
+      return pair(
+        "departureLocal",
+        "arrivalLocal",
+        minute(str(leg["departureLocal"])),
+        minute(str(leg["arrivalLocal"]))
+      );
+    }
+    case "ferryJourney": {
+      const rides = list(first(payload["tickets"])["rides"]);
+      const ride = mailedRide(rides, "depName", stored["depStationName"] ?? null);
+      if (!ride) return [];
+      return pair(
+        "departureLocal",
+        "arrivalLocal",
+        minute(str(ride["departureLocal"])),
+        minute(str(ride["arrivalLocal"]))
+      );
+    }
+    case "rentalBooking": {
+      const input = obj(first(payload["candidates"])["input"]);
+      return pair(
+        "pickupLocal",
+        "returnLocal",
+        minute(str(input["pickupLocal"])),
+        minute(str(input["returnLocal"]))
+      );
+    }
+    case "cruise": {
+      const entry = first(payload["cruises"]);
+      const input = entry["input"] ? obj(entry["input"]) : entry;
+      return pair("startDate", "endDate", day(str(input["startDate"])), day(str(input["endDate"])));
+    }
+    default:
+      return [];
+  }
+}
+
 export function summaryOf(fields: Field[]): string {
   return fields.map((f) => `${f.before ?? "–"} → ${f.after ?? "–"}`).join("; ");
 }
@@ -130,6 +270,8 @@ export async function buildChange(
     fields = await flightFields(userId, target.id, obj(payload));
   } else if (target.type === "lodgingStay") {
     fields = await stayFields(userId, target.id, obj(payload));
+  } else {
+    fields = await transportFields(userId, target, obj(payload));
   }
   return { intent, target, fields, summary: summaryOf(fields) };
 }
@@ -171,5 +313,8 @@ export async function currentValues(
       checkOut: dbDayOf(st.checkOutDate),
     };
   }
-  return {};
+  const stored = await transportValues(userId, target);
+  if (!stored) return {};
+  const { depStationName: _station, ...values } = stored;
+  return values;
 }

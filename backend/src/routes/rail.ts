@@ -602,7 +602,7 @@ router.post(
   }
 );
 
-router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+export async function updateRailHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     const existing = await prisma.railJourney.findFirst({ where: { id: req.params.id, userId } });
@@ -707,9 +707,11 @@ router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction)
   } catch (err) {
     next(err);
   }
-});
+}
 
-router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction) => {
+router.patch("/:id", updateRailHandler);
+
+export async function deleteRailHandler(req: AuthRequest, res: Response, next: NextFunction) {
   try {
     const userId = requireUser(req);
     await deleteTransportEntry(
@@ -734,6 +736,8 @@ router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction
   } catch (err) {
     next(err);
   }
-});
+}
+
+router.delete("/:id", deleteRailHandler);
 
 export default router;

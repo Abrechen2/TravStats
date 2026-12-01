@@ -34,6 +34,7 @@ export default function MailImportResultsSection(): JSX.Element | null {
   const [run, setRun] = useState<MailImportRun | null>(null);
   const [notice, setNotice] = useState<{ text: string; undoToken?: string | null } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [unevaluated, setUnevaluated] = useState<number | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -41,8 +42,9 @@ export default function MailImportResultsSection(): JSX.Element | null {
         mailImportResultsApi.open(),
         mailIntakeApi.status(),
       ]);
-      setItems(open);
-      setVisible(open.length > 0 || !!status.source);
+      setItems(open.items);
+      setUnevaluated(open.unevaluatedCount);
+      setVisible(open.items.length > 0 || !!status.source);
     } catch (error) {
       // An older server has no such route: the section stays away instead of complaining.
       logger.warn("Failed to load the mail import results:", error);
@@ -159,7 +161,9 @@ export default function MailImportResultsSection(): JSX.Element | null {
           disabled={running}
           onClick={() => void evaluate(() => mailImportResultsApi.start({ all: true }))}
         >
-          {t("mailIntake:results.evaluateAll")}
+          {unevaluated === null
+            ? t("mailIntake:results.evaluateAll")
+            : t("mailIntake:results.evaluateAllCount", { count: unevaluated })}
         </button>
       </div>
       {run && (
