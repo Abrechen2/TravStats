@@ -1,5 +1,6 @@
 {
   "titleOnly": {
+    "components/flightsTable/FlightRow.tsx": { "count": 1, "why": "truncation" },
     "components/Globe/GlobeTimeHistogram.tsx": { "count": 1, "why": "control-name" },
     "components/Stats/AirlineRankingCard.tsx": { "count": 1, "why": "truncation" },
     "components/Stats/CountryDistributionCard.tsx": { "count": 1, "why": "truncation" },

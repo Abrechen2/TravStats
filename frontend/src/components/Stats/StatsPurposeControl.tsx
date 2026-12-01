@@ -33,7 +33,7 @@ export default function StatsPurposeControl(): JSX.Element {
           </button>
         ))}
       </div>
-      <p className="mt-1 text-xs text-gray-500">{t("stats:purpose.hint")}</p>
+      <p className="mt-1 text-xs text-[var(--text-muted)]">{t("stats:purpose.hint")}</p>
     </div>
   );
 }

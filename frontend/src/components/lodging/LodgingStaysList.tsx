@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { JSX, ReactNode } from "react";
 
+import { SearchInput } from "../ui/SearchInput";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useSettingsStore } from "../../store/settingsStore";
 import {
@@ -60,14 +61,13 @@ export function LodgingStaysList({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2" data-testid="lodging-stays-toolbar">
-        <input
-          type="search"
+        <SearchInput
           value={query.search}
-          onChange={(e) => change({ search: e.target.value })}
+          onChange={(search) => change({ search })}
           placeholder={t("lodging:staysList.search")}
-          aria-label={t("lodging:staysList.search")}
-          data-testid="lodging-stays-search"
-          className={`${CONTROL} min-w-0 flex-1 basis-48`}
+          label={t("lodging:staysList.search")}
+          testId="lodging-stays-search"
+          className="min-w-0 flex-1 basis-48"
         />
         <select
           aria-label={t("lodging:staysList.sort")}

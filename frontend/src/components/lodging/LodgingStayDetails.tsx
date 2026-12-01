@@ -109,7 +109,7 @@ export function LodgingStayDetails({
           >
             <Icon name="award" size={14} /> {membershipName}
             {membershipSource && membershipSource !== "none" && (
-              <span className="text-[var(--text-faint,#5c6878)]">
+              <span className="text-[var(--text-faint)]">
                 ({t(`lodging:field.membershipSource.${membershipSource}`)})
               </span>
             )}
@@ -146,7 +146,7 @@ export function LodgingStayDetails({
         {fxReadout !== null && (
           <Toggletip
             data-testid={`stay-fx-readout-${stay.id}`}
-            triggerClassName="text-[var(--fx,#6ab7d8)]"
+            triggerClassName="text-[var(--fx)]"
             content={readoutTitle}
           >
             {fxReadout}

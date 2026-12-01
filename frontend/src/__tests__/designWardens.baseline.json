@@ -35,7 +35,6 @@
     "components/location/LocationInput.tsx",
     "components/location/LocationMiniMap.tsx",
     "components/lodging/LodgingSpendCell.tsx",
-    "components/lodging/LodgingStayCard.tsx",
     "components/lodging/StarRating.tsx",
     "components/lodging/StayEditorPriceSection.tsx",
     "components/map/controlPanelKit.tsx",

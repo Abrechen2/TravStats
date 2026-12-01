@@ -36,6 +36,8 @@ const ILLUSTRATION_SVG = new Set([
   "pages/Track/roadtrip/RoadtripSketch.tsx",
   "pages/Track/flight/TrackAltitudeProfile.tsx",
   "pages/TravPlan/sections/PlanActualSketch.tsx",
+  "pages/Track/timeAtPlaces/CalendarHeat.tsx",
+  "pages/Track/timeAtPlaces/HotelBand.tsx",
   "pages/DesignPage.tsx",
   "components/FlightCertificateParts.tsx",
   // Legend samples: a drawn stroke style, not a glyph.

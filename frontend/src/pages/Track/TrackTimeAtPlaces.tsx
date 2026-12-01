@@ -98,9 +98,7 @@ export default function TrackTimeAtPlaces(): JSX.Element {
   return (
     <section className="flex flex-col gap-3" data-testid="time-at-places">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="t-card-title" style={{ margin: 0 }}>
-          {t(`${NS}.pageTitle`)}
-        </h1>
+        <h1 className="t-screen-title">{t(`${NS}.pageTitle`)}</h1>
         <YearPicker
           years={yearList.map((y) => ({ year: y }))}
           value={year}
