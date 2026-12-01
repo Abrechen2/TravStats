@@ -120,6 +120,11 @@ describe("applyRules", () => {
       name: "Musterfirma",
     });
   });
+  it("a keyword rule carries its token as the visit type, never the customer after it", () => {
+    const out = applyRules(rules, ev({ title: "WAR: Musterfirma" }), "home");
+    expect(out.visitType).toBe("WAR");
+    expect(applyRules(rules, ev({ title: "Meeting" }), "work").visitType).toBeUndefined();
+  });
   it("matches a token at word boundaries only, case-insensitively", () => {
     expect(applyRules(rules, ev({ title: "war Musterfirma" }), "home").ruleId).toBe("r1");
     expect(applyRules(rules, ev({ title: "WARTUNG Musterfirma" }), "home").ruleId).toBeNull();

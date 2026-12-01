@@ -63,6 +63,10 @@ describe("trip suggestions switch (forgejo#306)", () => {
       data: {
         userId,
         enabledDomains: ["flight", "lodging"],
+        tripSuggestionPurposes: {
+          business: { enabled: true, requireEvidence: false },
+          private: { enabled: true },
+        },
         data: { homeAirportHistory: [{ iata: "MUC", fromDate: "2000-01-01", toDate: null }] },
       },
     });
@@ -103,6 +107,7 @@ describe("trip suggestions switch (forgejo#306)", () => {
       home: null,
       truncated: false,
       disabled: true,
+      workSetup: { calendarBusinessRule: false, plugin: false },
     });
     const count = await get("/count");
     expect(count.body.data.count).toBe(0);

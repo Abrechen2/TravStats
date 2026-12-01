@@ -38,6 +38,10 @@ describe("/api/v1/trip-suggestions", () => {
       data: {
         userId: user.id,
         enabledDomains: ["flight", "cruise", "lodging", "poi", "roadtrip", "rail"],
+        tripSuggestionPurposes: {
+          business: { enabled: true, requireEvidence: false },
+          private: { enabled: true },
+        },
         data: { homeAirportHistory: [{ iata: "MUC", fromDate: "2000-01-01", toDate: null }] },
       },
     });

@@ -48,4 +48,22 @@ describe("TripProposalCard — v2 marks", () => {
     expect(screen.queryByText(/tripSuggestions\.expanded/)).toBeNull();
     expect(screen.queryByText(/tripSuggestions\.business/)).toBeNull();
   });
+
+  it("a mixed business card says so, with its backing and customers, and offers the server's name", () => {
+    renderCard({
+      ...base,
+      name: "Dienstreise Sonthofen: WAR",
+      evidence: { calendar: 2, plugin: 0 },
+      customers: ["Musterfirma"],
+      mixed: true,
+    });
+    expect(
+      screen.getByText(
+        "dataQuality:inbox.tripSuggestions.backing.mixed · " +
+          "dataQuality:inbox.tripSuggestions.backing.calendar · " +
+          "dataQuality:inbox.tripSuggestions.backing.customers"
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Dienstreise Sonthofen: WAR")).toBeInTheDocument();
+  });
 });

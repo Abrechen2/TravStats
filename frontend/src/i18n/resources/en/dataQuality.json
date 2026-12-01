@@ -252,6 +252,15 @@
         "selection": "The selection does not match the suggestion. Nothing was changed.",
         "endBeforeStart": "The end is before the start.",
         "noMembers": "Choose at least one entry."
+      },
+      "backing": {
+        "business": "Business trip",
+        "mixed": "Mixed – choose the category yourself",
+        "calendar_one": "{{count}} calendar event",
+        "calendar_other": "{{count}} calendar events",
+        "plugin_one": "{{count}} customer visit",
+        "plugin_other": "{{count}} customer visits",
+        "customers": "Customers: {{list}}"
       }
     },
     "workspace": {

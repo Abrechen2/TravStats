@@ -5,6 +5,7 @@ import { useDisplayFormat } from "../../../lib/format";
 import { tripSuggestionsApi } from "../../../lib/api/tripSuggestions";
 import type { TripSuggestion, TripSuggestionEdits } from "../../../types/tripSuggestion";
 import TripMemberMark, { memberAccent } from "../TripMemberMark";
+import BusinessBackingLine from "./BusinessBackingLine";
 import TripSuggestionEditor, { domainKey } from "../TripSuggestionEditor";
 import { suggestedTripName } from "../tripSuggestionCopy";
 import Button from "../../ui/Button";
@@ -65,6 +66,7 @@ export default function TripProposalCard({
             .join(" · ")}
         </p>
       )}
+      <BusinessBackingLine backing={s} />
       {s.signals.length > 0 && (
         <p className="t-caption">
           {s.signals.map((signal) => t(`${NS}.signals.${signal}`)).join(" · ")}

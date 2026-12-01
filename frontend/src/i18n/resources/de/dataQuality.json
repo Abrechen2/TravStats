@@ -252,6 +252,15 @@
         "selection": "Die Auswahl passt nicht zum Vorschlag. Es wurde nichts geändert.",
         "endBeforeStart": "Das Ende liegt vor dem Beginn.",
         "noMembers": "Wähle mindestens einen Eintrag."
+      },
+      "backing": {
+        "business": "Dienstreise",
+        "mixed": "Gemischt – Kategorie selbst wählen",
+        "calendar_one": "{{count}} Kalendertermin",
+        "calendar_other": "{{count}} Kalendertermine",
+        "plugin_one": "{{count}} Kundenbesuch",
+        "plugin_other": "{{count}} Kundenbesuche",
+        "customers": "Kunden: {{list}}"
       }
     },
     "workspace": {

@@ -116,6 +116,8 @@ export interface CalendarEvidence {
   geocoded?: { lat: number; lon: number; distanceM: number };
   rule?: { id: string; kind: "calendar" | "keyword"; purpose: "private" | "business" | null };
   proposedName: string;
+  /** A keyword rule's token — the visit type of a business trip's name (spec 2026-12-01). */
+  visitType?: string;
 }
 
 export interface CalendarMatch {
@@ -245,6 +247,7 @@ function evidenceOf(
       ? { rule: { id: rule.ruleId, kind: rule.kind, purpose: rule.purpose } }
       : {}),
     proposedName: rule.name,
+    ...(rule.visitType ? { visitType: rule.visitType } : {}),
   };
 }
 

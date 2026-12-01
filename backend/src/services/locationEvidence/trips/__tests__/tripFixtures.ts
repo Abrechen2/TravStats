@@ -75,6 +75,11 @@ export async function makeTripUser(
         ...(homes ? { homePeriods: homes } : {}),
       } as object,
       locationProvider: opts.locationProvider ?? "travtrack",
+      // What the migration wrote for every existing account (spec 2026-12-01).
+      tripSuggestionPurposes: {
+        business: { enabled: true, requireEvidence: false },
+        private: { enabled: true },
+      },
     },
   });
   return userId;

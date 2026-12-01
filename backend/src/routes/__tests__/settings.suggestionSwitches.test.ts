@@ -7,6 +7,12 @@ import { prisma } from "../../db";
  * nested in the API as `tripSuggestions` and `staySuggestions`. GET reports
  * them with their defaults, PUT writes only the keys it names.
  */
+/** The owner's prod settings (spec 2026-12-01): business with evidence, private off. */
+const OWNER_PURPOSES = {
+  business: { enabled: true, requireEvidence: true },
+  private: { enabled: false },
+};
+
 describe("settings — inbox suggestion switches", () => {
   let cookie: string[];
   let userId: string;
@@ -31,12 +37,28 @@ describe("settings — inbox suggestion switches", () => {
 
   it("GET reports the defaults: both on, Immich evidence on, LLM classification off", async () => {
     const res = await request(app).get("/api/v1/settings").set("Cookie", cookie).expect(200);
-    expect(res.body.tripSuggestions).toEqual({ enabled: true, quietDays: 14 });
+    expect(res.body.tripSuggestions).toEqual({
+      enabled: true,
+      quietDays: 14,
+      // A new account: both purposes off until the user turns one on (spec 2026-12-01).
+      purposes: {
+        business: { enabled: false, requireEvidence: false },
+        private: { enabled: false },
+      },
+    });
     expect(res.body.staySuggestions).toEqual({
       enabled: true,
       immichEvidence: true,
       llmPlaceClassification: false,
     });
+  });
+
+  it("refuses a purposes object that is not whole", async () => {
+    await request(app)
+      .put("/api/v1/settings")
+      .set("Cookie", cookie)
+      .send({ tripSuggestions: { purposes: { business: { enabled: true } } } })
+      .expect(400);
   });
 
   it("refuses a quiet period outside 0–90 days", async () => {
@@ -52,11 +74,15 @@ describe("settings — inbox suggestion switches", () => {
       .put("/api/v1/settings")
       .set("Cookie", cookie)
       .send({
-        tripSuggestions: { enabled: false, quietDays: 30 },
+        tripSuggestions: { enabled: false, quietDays: 30, purposes: OWNER_PURPOSES },
         staySuggestions: { enabled: false, immichEvidence: false, llmPlaceClassification: true },
       })
       .expect(200);
-    expect(put.body.tripSuggestions).toEqual({ enabled: false, quietDays: 30 });
+    expect(put.body.tripSuggestions).toEqual({
+      enabled: false,
+      quietDays: 30,
+      purposes: OWNER_PURPOSES,
+    });
     expect(put.body.staySuggestions).toEqual({
       enabled: false,
       immichEvidence: false,
@@ -69,6 +95,7 @@ describe("settings — inbox suggestion switches", () => {
       staySuggestionsEnabled: false,
       staySuggestionsImmichEvidence: false,
       staySuggestionsLlmPlaceClassification: true,
+      tripSuggestionPurposes: OWNER_PURPOSES,
     });
     // Columns, not the JSON blob: a stale blob key must never shadow them.
     expect(row.data).not.toHaveProperty("tripSuggestions");

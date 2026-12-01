@@ -69,8 +69,61 @@ const suggestion = z.object({
     .literal(true)
     .optional()
     .describe("Re-asked once: a dismissed proposal over these days grew past double its length"),
-  purpose: z.literal("business").optional().describe("Every member is a business entry"),
+  purpose: z
+    .literal("business")
+    .optional()
+    .describe(
+      "Proposed as a business trip: every anchor member is business (an incidental stop — " +
+        "restaurant, shop, fuel, cafe, parking — does not count), or business evidence backs it " +
+        "and no anchor member is anything else. Accepting sets `category = business`"
+    ),
+  name: z
+    .string()
+    .optional()
+    .describe(
+      "Business class only: the suggested trip name, towns of the visits plus the visit type " +
+        '("Dienstreise Sonthofen – Landeck: Wartung"). Never a customer name. Accepting without ' +
+        "`name` uses it"
+    ),
+  evidence: z
+    .object({ calendar: z.number().int(), plugin: z.number().int() })
+    .optional()
+    .describe("Business class only: calendar events (business rule) and plugin visits behind it"),
+  visitTypes: z.array(z.string()).optional().describe("Visit types, most frequent first, max 2"),
+  customers: z
+    .array(z.string())
+    .optional()
+    .describe("Customers of the backing visits, for the card only (max 3)"),
+  mixed: z
+    .literal(true)
+    .optional()
+    .describe("Backed customer days beside an anchor member that is not business: no category"),
 });
+
+/** Cards the account's purpose switches hide (spec 2026-12-01): counted, never silently gone. */
+const hidden = z
+  .object({
+    business: z.number().int().describe("Business-class cards hidden by the business switch"),
+    private: z.number().int().describe("Private-class cards hidden by the private switch"),
+    noEvidence: z
+      .number()
+      .int()
+      .describe(
+        "Business-class cards hidden because `requireEvidence` found no calendar/plugin visit"
+      ),
+  })
+  .describe("Absent while the master switch is off");
+
+const workSetup = z
+  .object({
+    calendarBusinessRule: z
+      .boolean()
+      .describe("An enabled calendar source under a rule with purpose business exists"),
+    plugin: z.boolean().describe("An enabled suggestion plugin exists"),
+  })
+  .describe(
+    "Whether the account can back a business trip at all — the settings row names what is missing"
+  );
 
 registry.registerPath({
   method: "get",
@@ -86,7 +139,12 @@ registry.registerPath({
     "`missing` (only flight-detected journeys can then be proposed). With the account's " +
     "`tripSuggestions.enabled` setting off, nothing is computed: the list is empty with " +
     "`disabled: true`, `/count` answers 0, and accept/dismiss are refused with " +
-    "`TRIP_SUGGESTIONS_DISABLED` (409). Stored answers are kept for when it is switched back on.",
+    "`TRIP_SUGGESTIONS_DISABLED` (409). Stored answers are kept for when it is switched back on. " +
+    "Inside the master, `tripSuggestions.purposes` narrows by class (spec 2026-12-01): business " +
+    "when a calendar event under a business rule or a plugin visit lies on a day of the run (±1), " +
+    "or every anchor member is business; everything else is private. A business new trip needs a " +
+    "backed night away (a stay of its own or a night TravTrack saw away), else it is a day visit " +
+    "and no trip. A hidden card is counted in `hidden`; it can be neither accepted nor dismissed.",
   tags,
   responses: {
     200: {
@@ -109,6 +167,8 @@ registry.registerPath({
                   "The account switched trip suggestions off (forgejo#306): the engine did not " +
                     "run and the list is empty, not measured empty"
                 ),
+              hidden: hidden.optional(),
+              workSetup,
             }),
           }),
         },
@@ -129,7 +189,7 @@ registry.registerPath({
         "application/json": {
           schema: z.object({
             success: z.literal(true),
-            data: z.object({ count: z.number().int() }),
+            data: z.object({ count: z.number().int(), hidden: hidden.optional() }),
           }),
         },
       },

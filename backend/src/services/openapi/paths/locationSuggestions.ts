@@ -44,6 +44,20 @@ const trip = z.object({
   aggregated: z
     .boolean()
     .describe('Beyond the per-run cap: shown inside one "Weitere N Zeiträume unterwegs" entry'),
+  purpose: z
+    .object({
+      name: z.string().describe('Suggested name, "Dienstreise Sonthofen: Wartung"'),
+      evidence: z.object({ calendar: z.number().int(), plugin: z.number().int() }),
+      visitTypes: z.array(z.string()).optional(),
+      customers: z.array(z.string()).optional().describe("For the card only, never the name"),
+      mixed: z.literal(true).optional(),
+      purpose: z.literal("business").optional(),
+    })
+    .optional()
+    .describe(
+      "Business class only (spec 2026-12-01): a calendar event under a business rule or a " +
+        "plugin visit backs the run"
+    ),
 });
 
 const suggestion = z

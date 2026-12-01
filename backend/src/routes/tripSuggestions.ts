@@ -9,10 +9,9 @@ import {
   dismissSuggestion,
   staleError,
 } from "../services/tripSuggestions/accept";
-import { computeTripSuggestions } from "../services/tripSuggestions/engine";
-import { openTripCards } from "../services/tripSuggestions/stream";
+import { workSetupOf } from "../services/tripSuggestions/purposeEvidence";
+import { gatedEngineSuggestions, openTripCards } from "../services/tripSuggestions/stream";
 import { resetTripSuggestionRejections } from "../services/tripSuggestions/travTrackDecision";
-import { tripSuggestionsEnabled } from "../services/settings/suggestionSwitches";
 
 /**
  * `/api/v1/trip-suggestions` — the "Reise-Vorschläge" tab of the Posteingang.
@@ -59,9 +58,11 @@ const idSchema = z.string().min(1).max(200);
 async function findProposal(userId: string, rawId: unknown) {
   const id = idSchema.safeParse(rawId);
   if (!id.success) throw new AppError("Invalid suggestion id", 400, "VALIDATION_FAILED");
-  if (!(await tripSuggestionsEnabled(userId)))
+  // The gated list: a card the purpose switches hide cannot be answered either, and an
+  // accepted business card carries the name and purpose the user saw.
+  const suggestions = await gatedEngineSuggestions(userId);
+  if (!suggestions)
     throw new AppError("Trip suggestions are switched off", 409, "TRIP_SUGGESTIONS_DISABLED");
-  const { suggestions } = await computeTripSuggestions(userId);
   const proposal = suggestions.find((s) => s.id === id.data);
   if (!proposal) throw staleError();
   return proposal;
@@ -72,11 +73,21 @@ router.get(
   statsLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await openTripCards(req.userId!);
+      const [result, workSetup] = await Promise.all([
+        openTripCards(req.userId!),
+        workSetupOf(req.userId!),
+      ]);
       if (!result) {
         res.json({
           success: true,
-          data: { suggestions: [], total: 0, home: null, truncated: false, disabled: true },
+          data: {
+            suggestions: [],
+            total: 0,
+            home: null,
+            truncated: false,
+            disabled: true,
+            workSetup,
+          },
         });
         return;
       }
@@ -88,6 +99,8 @@ router.get(
           home: result.home,
           truncated: result.truncated,
           disabled: false,
+          hidden: result.hidden,
+          workSetup,
         },
       });
     } catch (err) {
@@ -105,7 +118,7 @@ router.get("/count", async (req: AuthRequest, res: Response, next: NextFunction)
   try {
     const result = await openTripCards(req.userId!);
     const count = result ? result.engine.length + result.travTrackIds.size : 0;
-    res.json({ success: true, data: { count } });
+    res.json({ success: true, data: result ? { count, hidden: result.hidden } : { count } });
   } catch (err) {
     next(err);
   }

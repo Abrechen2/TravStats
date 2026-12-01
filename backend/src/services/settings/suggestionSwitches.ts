@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "../../db";
+import type { Prisma } from "../../prisma";
 
 /**
  * The inbox suggestion switches (forgejo#306): whether this account is offered
@@ -27,11 +28,37 @@ import { prisma } from "../../db";
  * and keeps every plan. Default off, like every domain but flights.
  */
 
+/**
+ * Per-purpose switches inside the master (spec 2026-12-01-trip-suggestions-by-purpose).
+ * Sent whole: a PUT replaces the stored object. `requireEvidence`: a business card
+ * needs a calendar event or a plugin visit behind it.
+ */
+export const tripSuggestionPurposesSchema = z
+  .object({
+    business: z.object({ enabled: z.boolean(), requireEvidence: z.boolean() }).strict(),
+    private: z.object({ enabled: z.boolean() }).strict(),
+  })
+  .strict();
+export type TripSuggestionPurposes = z.infer<typeof tripSuggestionPurposesSchema>;
+
+/** What a NULL column (a new account) reads as: both purposes off, nothing turns on by itself. */
+export const PURPOSES_OFF: TripSuggestionPurposes = {
+  business: { enabled: false, requireEvidence: false },
+  private: { enabled: false },
+};
+
+/** The stored column, read; anything unreadable is NULL, which is both off. */
+export function readPurposes(value: unknown): TripSuggestionPurposes {
+  const parsed = tripSuggestionPurposesSchema.safeParse(value);
+  return parsed.success ? parsed.data : PURPOSES_OFF;
+}
+
 export const tripSuggestionsSettingsSchema = z
   .object({
     enabled: z.boolean(),
     /** Days after a dismissal during which nothing over the same days is asked (v2). */
     quietDays: z.number().int().min(0).max(90),
+    purposes: tripSuggestionPurposesSchema,
   })
   .partial()
   .strict();
@@ -74,6 +101,7 @@ type StaySuggestionsPatch = z.infer<typeof staySuggestionsSettingsSchema>;
 export const SUGGESTION_SWITCH_SELECT = {
   tripSuggestionsEnabled: true,
   tripSuggestionQuietDays: true,
+  tripSuggestionPurposes: true,
   staySuggestionsEnabled: true,
   staySuggestionsImmichEvidence: true,
   staySuggestionsLlmPlaceClassification: true,
@@ -86,6 +114,8 @@ export const SUGGESTION_SWITCH_SELECT = {
 export interface SuggestionSwitchColumns {
   tripSuggestionsEnabled: boolean;
   tripSuggestionQuietDays: number;
+  /** JSON column; read through `readPurposes`. */
+  tripSuggestionPurposes: unknown;
   staySuggestionsEnabled: boolean;
   staySuggestionsImmichEvidence: boolean;
   staySuggestionsLlmPlaceClassification: boolean;
@@ -99,6 +129,7 @@ export interface SuggestionSwitchColumns {
 export const SUGGESTION_SWITCH_DEFAULTS: SuggestionSwitchColumns = {
   tripSuggestionsEnabled: true,
   tripSuggestionQuietDays: 14,
+  tripSuggestionPurposes: null,
   staySuggestionsEnabled: true,
   staySuggestionsImmichEvidence: true,
   staySuggestionsLlmPlaceClassification: false,
@@ -109,7 +140,7 @@ export const SUGGESTION_SWITCH_DEFAULTS: SuggestionSwitchColumns = {
 };
 
 export interface SuggestionSwitchesView {
-  tripSuggestions: { enabled: boolean; quietDays: number };
+  tripSuggestions: { enabled: boolean; quietDays: number; purposes: TripSuggestionPurposes };
   staySuggestions: { enabled: boolean; immichEvidence: boolean; llmPlaceClassification: boolean };
   /** Whether the server stores the Companion's trip positions (forgejo#316). */
   tripRecording: { enabled: boolean };
@@ -122,6 +153,7 @@ export function suggestionSwitchesView(record: SuggestionSwitchColumns): Suggest
     tripSuggestions: {
       enabled: record.tripSuggestionsEnabled,
       quietDays: record.tripSuggestionQuietDays,
+      purposes: readPurposes(record.tripSuggestionPurposes),
     },
     staySuggestions: {
       enabled: record.staySuggestionsEnabled,
@@ -137,13 +169,18 @@ export function suggestionSwitchesView(record: SuggestionSwitchColumns): Suggest
   };
 }
 
+export type SuggestionSwitchUpdate = Omit<
+  Partial<SuggestionSwitchColumns>,
+  "tripSuggestionPurposes"
+> & { tripSuggestionPurposes?: Prisma.InputJsonValue };
+
 /** Only the keys a PUT named; an absent key leaves its column alone. */
 export function suggestionSwitchesUpdate(
   trip: TripSuggestionsPatch | undefined,
   stay: StaySuggestionsPatch | undefined,
   recording?: TripRecordingPatch,
   travPlan?: TravPlanPatch
-): Partial<SuggestionSwitchColumns> {
+): SuggestionSwitchUpdate {
   return {
     ...(travPlan?.enabled !== undefined ? { travPlanEnabled: travPlan.enabled } : {}),
     ...(travPlan?.ai !== undefined ? { travPlanAiEnabled: travPlan.ai } : {}),
@@ -151,6 +188,9 @@ export function suggestionSwitchesUpdate(
     ...(recording?.enabled !== undefined ? { tripRecordingEnabled: recording.enabled } : {}),
     ...(trip?.enabled !== undefined ? { tripSuggestionsEnabled: trip.enabled } : {}),
     ...(trip?.quietDays !== undefined ? { tripSuggestionQuietDays: trip.quietDays } : {}),
+    ...(trip?.purposes !== undefined
+      ? { tripSuggestionPurposes: trip.purposes as unknown as Prisma.InputJsonValue }
+      : {}),
     ...(stay?.enabled !== undefined ? { staySuggestionsEnabled: stay.enabled } : {}),
     ...(stay?.immichEvidence !== undefined
       ? { staySuggestionsImmichEvidence: stay.immichEvidence }

@@ -15,6 +15,7 @@ import { Field, Input } from "../../ui/Field";
 import { W } from "./model";
 import { CountryLabel } from "../../../lib/countryFlag";
 import InlineError from "../../ui/InlineError";
+import BusinessBackingLine from "./BusinessBackingLine";
 
 const T = `${W}.tripAway`;
 
@@ -80,7 +81,8 @@ export default function TripSuggestionCard({
   const trip = suggestion.trip;
   const language = i18n.language;
   const countries = (trip?.countries ?? []).map((c) => countryName(c, language) || c);
-  const [name, setName] = useState(() => countries.join(", "));
+  // A business question carries the name the server built (spec 2026-12-01).
+  const [name, setName] = useState(() => trip?.purpose?.name ?? countries.join(", "));
   if (!trip) return null;
 
   const first = formatDay(trip.fromDay, language);
@@ -129,6 +131,7 @@ export default function TripSuggestionCard({
       </h3>
       <p className="t-caption">{t(`${T}.source`)}</p>
       {trip.expanded && <p className="t-caption">{t(`${T}.expanded`)}</p>}
+      {trip.purpose && <BusinessBackingLine backing={trip.purpose} withLabel />}
       <p className="text-sm">
         {trip.km === null
           ? t(`${T}.evidenceDays`, { count: trip.days })

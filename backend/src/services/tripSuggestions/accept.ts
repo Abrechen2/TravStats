@@ -167,7 +167,7 @@ async function acceptTrip(
   let tripId: string;
   if (proposal.kind === "new_trip") {
     const color = await newTripColor(userId, 0, tx);
-    const name = edits.name?.trim() || proposal.destination || startDay;
+    const name = edits.name?.trim() || proposal.name || proposal.destination || startDay;
     const trip = await tx.trip.create({
       data: {
         userId,

@@ -8,6 +8,7 @@ import { saveSwitch } from "../../store/confirmedSettings";
 import { useRowCopy } from "./rowCopy";
 import OpenSuggestionsRow from "./OpenSuggestionsRow";
 import TripSuggestionMemoryRows from "./TripSuggestionMemoryRows";
+import TripSuggestionPurposeRows from "./TripSuggestionPurposeRows";
 
 /**
  * "Vorschläge im Eingang" (forgejo#306, design §4 A5): whether the Posteingang
@@ -38,6 +39,7 @@ export default function InboxSuggestionsSection(): JSX.Element {
           save={trips}
           control={<SwitchControl checked={trips.value} onChange={trips.choose} />}
         />
+        <TripSuggestionPurposeRows />
         <OpenSuggestionsRow />
         <TripSuggestionMemoryRows />
       </SettingRows>
