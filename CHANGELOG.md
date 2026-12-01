@@ -6,6 +6,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.61.** One new migration, additive: fine explored cells. After the start the server re-derives the explored map for past days in the background, paced.
+
+### Changed
+
+- **The lodging page lists stays as compact rows.** One row per stay with dates, nights, room, price (in a foreign currency both amounts, converted at the rate of the payment day) and the stay rating; a tap opens the details, photos and documents. One menu per row. Search, sort and filters keep a hotel with a hundred stays usable. Spending lives in the header only.
+- **"Zeit an Orten" is redesigned:** big figures, office and home by month, your measured time, commute, customers, hotel stays, private time on trips, favourite places and a calendar of hours per day. A value that cannot be measured stays empty, never zero.
+- **Statistics split by purpose:** "Alle | Geschäftlich | Privat" filters every figure; mixed or unknown purposes count under Alle only.
+- **The explored map gets finer when you zoom in**, down to about 200 m.
+- **A mail import result opens the mail** next to what was read from it, with the same actions; the mail shows without scripts or remote images. Already recorded results sit in a closed "Erledigt" group.
+- **Choosing a place for a stop in the day view records the visit**, so it appears under Orte, and asks your suggestion plugins again.
+- **TravPlan:** days and map for a plan.
+
+### Fixed
+
+- **A photo found in both PhotoPrism and Immich shows once**, from PhotoPrism, and is no longer linked twice.
+- **The flight table's duration and aircraft columns no longer overlap**, and long trip names no longer cover the menu.
+
 **Upgrading to 2.8.0-rc.60.** One new migration, additive: the fallback Overpass endpoints setting.
 
 ### Changed
