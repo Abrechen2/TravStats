@@ -4,6 +4,7 @@ import type { LegSpan } from "../legs/setMode";
 import type { Stop } from "../legs/types";
 import { resolveStays, stopNotFound } from "./resolve";
 import { applyOwnerName } from "./ownerName";
+import { recordAcceptedVisit, reaskPlugins, removeAcceptedVisit } from "./acceptVisit";
 
 /**
  * `PUT /travtrack/stops/place` (spec "As built — stop places"): store the name
@@ -19,6 +20,29 @@ import { applyOwnerName } from "./ownerName";
 
 export type AcceptedPlace = { name: string; lat?: number | null; lon?: number | null };
 
+/** Every stored name that covers a stop under the span. */
+async function dropStoredNames(userId: string, span: LegSpan, stay: Stop | null): Promise<void> {
+  const stored = await prisma.travTrackStopPlace.findMany({
+    where: {
+      userId,
+      fromMs: { lt: BigInt(Math.max(span.untilMs, stay?.untilMs ?? 0)) },
+      untilMs: { gt: BigInt(Math.min(span.fromMs, stay?.fromMs ?? span.fromMs)) },
+    },
+    select: { id: true, fromMs: true, untilMs: true },
+  });
+  const drop = stored
+    .filter(
+      (r) =>
+        (Number(r.fromMs) === span.fromMs && Number(r.untilMs) === span.untilMs) ||
+        (stay !== null &&
+          // Either way round: the day view also names a stop that outgrew its stored span.
+          (overlapShare(stay, { fromMs: Number(r.fromMs), untilMs: Number(r.untilMs) }) > 0.5 ||
+            overlapShare({ fromMs: Number(r.fromMs), untilMs: Number(r.untilMs) }, stay) > 0.5))
+    )
+    .map((r) => r.id);
+  await prisma.travTrackStopPlace.deleteMany({ where: { userId, id: { in: drop } } });
+}
+
 export async function setStopPlace(
   userId: string,
   span: LegSpan,
@@ -26,36 +50,18 @@ export async function setStopPlace(
 ): Promise<Stop> {
   const { stay } = await resolveStays(userId, span);
   if (place === null) {
-    const stored = await prisma.travTrackStopPlace.findMany({
-      where: {
-        userId,
-        fromMs: { lt: BigInt(Math.max(span.untilMs, stay?.untilMs ?? 0)) },
-        untilMs: { gt: BigInt(Math.min(span.fromMs, stay?.fromMs ?? span.fromMs)) },
-      },
-      select: { id: true, fromMs: true, untilMs: true },
-    });
-    const drop = stored
-      .filter(
-        (r) =>
-          (Number(r.fromMs) === span.fromMs && Number(r.untilMs) === span.untilMs) ||
-          (stay !== null &&
-            // Either way round: the day view also names a stop that outgrew its stored span.
-            (overlapShare(stay, { fromMs: Number(r.fromMs), untilMs: Number(r.untilMs) }) > 0.5 ||
-              overlapShare({ fromMs: Number(r.fromMs), untilMs: Number(r.untilMs) }, stay) > 0.5))
-      )
-      .map((r) => r.id);
-    await prisma.travTrackStopPlace.deleteMany({ where: { userId, id: { in: drop } } });
+    await dropStoredNames(userId, span, stay);
+    if (stay !== null) await removeAcceptedVisit(userId, stay);
   } else {
     if (stay === null) throw stopNotFound();
-    const data = { name: place.name, lat: place.lat ?? null, lon: place.lon ?? null };
-    const [fromMs, untilMs] = [BigInt(stay.fromMs), BigInt(stay.untilMs)];
-    await prisma.travTrackStopPlace.upsert({
-      where: { userId_fromMs_untilMs: { userId, fromMs, untilMs } },
-      create: { userId, fromMs, untilMs, ...data },
-      update: data,
-    });
+    // The place visit is the record (`acceptVisit.ts`); a name stored for the stop earlier
+    // (accepted before the visit was written) is dropped, so there is one source of truth.
+    const named = { name: place.name, lat: place.lat ?? null, lon: place.lon ?? null };
+    const made = await recordAcceptedVisit(userId, stay, named);
+    await dropStoredNames(userId, span, stay);
     // The owner's name wins over every guess an open finding of the stop still offers.
     await applyOwnerName(userId, stay, place.name);
+    await reaskPlugins(userId, stay, named, made.visitId);
   }
   const { part } = await resolveStays(userId, span);
   if (part === null) throw stopNotFound();

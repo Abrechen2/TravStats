@@ -108,7 +108,7 @@ describe("TravTrack: naming and dismissing a stay across midnight", () => {
     const morning = (await stops("2026-10-12"))[0];
     expect(morning.place?.name).toBe("Pension");
     expect(morning.openStart).toBe(true);
-    expect(await prisma.travTrackStopPlace.count({ where: { userId } })).toBe(1);
+    expect(await prisma.placeVisit.count({ where: { userId } })).toBe(1);
   });
 
   it("names the stay through the morning part and answers that part", async () => {

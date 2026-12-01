@@ -400,10 +400,10 @@ describe("TravTrack — stop places", () => {
       const span = { fromMs: T0, untilMs: T0 + 30 * MIN };
       const put = await putPlace({ ...span, place: { name: "Lidl", lat: LAT0, lon: LON0 } });
       expect(put.status).toBe(200);
-      expect(put.body.place).toEqual({ name: "Lidl", lat: LAT0, lon: LON0, source: "accepted" });
+      // The place visit is the record since rc.61: the stop is named from it.
+      expect(put.body.place).toMatchObject({ name: "Lidl", source: "visit" });
       expect((await getDay()).body.stops[0].place).toMatchObject({ name: "Lidl" });
-      const exported = await buildTravTrackDataExport(userId);
-      expect(exported.stopPlaces).toHaveLength(1);
+      expect(await prisma.placeVisit.count({ where: { userId } })).toBe(1);
       const cleared = await putPlace({ ...span, place: null });
       expect(cleared.status).toBe(200);
       expect(cleared.body.place).toBeNull();
@@ -421,7 +421,7 @@ describe("TravTrack — stop places", () => {
       const stops = (await getDay()).body.stops;
       expect(stops).toHaveLength(1);
       expect(stops[0].untilMs - stops[0].fromMs).toBeGreaterThan(60 * MIN);
-      expect(stops[0].place).toMatchObject({ name: "MSA", source: "accepted" });
+      expect(stops[0].place).toMatchObject({ name: "MSA", source: "visit" });
       // And the owner can still take it back on the grown stop.
       const grown = { fromMs: stops[0].fromMs, untilMs: stops[0].untilMs };
       expect((await putPlace({ ...grown, place: null })).body.place).toBeNull();
