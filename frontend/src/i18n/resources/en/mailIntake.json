@@ -354,6 +354,31 @@
       "MAIL_RESULT_NOTHING_TO_DO": "No open mails to evaluate.",
       "runFailed": "The evaluation stopped."
     },
-    "evaluateAllCount": "Evaluate all ({{count}})"
+    "evaluateAllCount": "Evaluate all ({{count}})",
+    "doneGroup": "Done ({{count}})",
+    "overlay": {
+      "open": "View mail and evaluation",
+      "mail": "Original mail",
+      "read": "What the server read",
+      "from": "From",
+      "date": "Date",
+      "subject": "Subject",
+      "noSubject": "(no subject)",
+      "loading": "Loading mail …",
+      "mailFailed": "The mail could not be loaded.",
+      "mailGone": "The original of this mail is gone.",
+      "matched": "Matching entry",
+      "candidates": "Possible entries",
+      "change": "Change",
+      "fields": {
+        "kind": "Kind",
+        "provider": "Provider",
+        "start": "Start",
+        "end": "End",
+        "label": "Route / place",
+        "reference": "Booking reference",
+        "price": "Price"
+      }
+    }
   }
 }

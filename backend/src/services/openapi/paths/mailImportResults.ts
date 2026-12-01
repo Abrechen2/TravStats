@@ -13,6 +13,7 @@ import {
   importJobBodySchema,
   jobParamsSchema,
   pageQuerySchema,
+  mailViewSchema,
   resultAnswerSchema,
   resultListSchema,
   resultParamsSchema,
@@ -101,6 +102,16 @@ path(
   "One import result",
   "The result with its state, matches and allowed actions.",
   resultAnswerSchema,
+  { params: resultParamsSchema }
+);
+path(
+  "get",
+  "/results/{resultId}/mail",
+  "The original mail of an import result",
+  "Subject, sender, date and text of the kept original; `html` is sanitised (no scripts, " +
+    "forms, frames or remote content) and must still be shown in a sandboxed iframe only. " +
+    "404 MAIL_RESULT_NOT_FOUND for another account's result, MAIL_DOCUMENT_GONE (404 without a kept mail, 409 when its file is gone).",
+  mailViewSchema,
   { params: resultParamsSchema }
 );
 path(

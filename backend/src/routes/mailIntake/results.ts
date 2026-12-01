@@ -21,6 +21,7 @@ import {
   resultParamsSchema,
   undoBodySchema,
 } from "../../schemas/mailImportResults";
+import { viewMail } from "../../services/mailIntake/results/mailView";
 import { getRun, startResultsRun } from "../../services/mailIntake/results/run";
 import {
   AlreadyRecordedAnswer,
@@ -96,6 +97,14 @@ router.get(
   wrap(async (req, res) => {
     const { resultId } = resultParamsSchema.parse(req.params);
     res.json({ result: await viewResult(req.userId!, resultId) });
+  })
+);
+
+router.get(
+  "/results/:resultId/mail",
+  wrap(async (req, res) => {
+    const { resultId } = resultParamsSchema.parse(req.params);
+    res.json(await viewMail(req.userId!, resultId));
   })
 );
 

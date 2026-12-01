@@ -42,6 +42,8 @@ export interface MailImportResult {
   endDate: string | null;
   label: string | null;
   bookingReference: string | null;
+  /** What the server read from the mail (domain-shaped), or null. */
+  payload?: unknown;
   existingEntry: MailResultEntry | null;
   candidates: Array<MailResultEntry & { reason: string }>;
   suggestedTrips: Array<{ id: string; name: string; reason: string }>;
@@ -59,6 +61,15 @@ export interface MailImportResult {
     entry: MailResultEntry | null;
     undoToken: string | null;
   } | null;
+}
+
+export interface MailResultMail {
+  subject: string | null;
+  from: string | null;
+  date: string | null;
+  text: string;
+  /** Sanitised by the server; show ONLY in a sandboxed iframe. */
+  html?: string;
 }
 
 export interface MailImportRun {
@@ -108,6 +119,9 @@ export const mailImportResultsApi = {
     );
     return { items: data.items, unevaluatedCount: data.unevaluatedCount ?? null };
   },
+  /** The original mail of a result (server 2.8.0-rc.61 and later). */
+  mail: async (resultId: string): Promise<MailResultMail> =>
+    (await api.get<MailResultMail>(`${base}/results/${resultId}/mail`)).data,
   act: async (
     resultId: string,
     action: Exclude<MailResultAction, "retry">,
