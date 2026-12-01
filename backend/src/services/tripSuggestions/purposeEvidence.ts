@@ -1,5 +1,6 @@
 import { prisma } from "../../db";
 import { localDay } from "../../shared/time/instant";
+import logger from "../../utils/logger";
 import { cityCellOf } from "../travtrack/months/cities";
 import type { PurposeEvidence } from "./purposeGate";
 
@@ -45,6 +46,16 @@ export function visitTypeOf(evidence: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
+/** The visit's local day; a zone the runtime does not know falls back to the UTC day. */
+function dayOf(at: Date, zone: string): string {
+  try {
+    return localDay(at, zone);
+  } catch (error) {
+    logger.warn({ zone, error }, "purpose evidence: unknown zone on a visit finding, UTC day used");
+    return at.toISOString().slice(0, 10);
+  }
+}
+
 export async function loadPurposeEvidence(userId: string): Promise<PurposeEvidence[]> {
   const rows = await prisma.dawarichStay.findMany({
     where: {
@@ -80,7 +91,7 @@ export async function loadPurposeEvidence(userId: string): Promise<PurposeEviden
     : [];
   const cityByCell = new Map(cached.map((c) => [c.cell, c.name]));
   return backed.map((r) => ({
-    day: localDay(r.startAt, r.zone),
+    day: dayOf(r.startAt, r.zone),
     startMs: r.startAt.getTime(),
     source: r.source,
     town: r.place?.city?.trim() || cityByCell.get(cityCellOf(r.lat, r.lon).cell) || null,
