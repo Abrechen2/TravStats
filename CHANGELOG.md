@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.62.** One new migration, additive: trip suggestions per purpose. Existing accounts keep their behaviour. About five minutes after the start, open mail import results are evaluated again.
+
+### Changed
+
+- **Trip suggestions by purpose.** Business and private trip suggestions switch on and off separately. A business trip can require evidence, a work-calendar event or a customer visit from a suggestion plugin; without it nothing is suggested. A trip needs a night away from home, a customer visit with return the same evening stays a place visit. Names come from the towns and the visit type ("Dienstreise Bad Hindelang – Sonthofen – Landeck: Wartung"); a trip with customer days and a private night is suggested as "gemischt".
+- **The mail view gives the mail most of the width.**
+
+### Fixed
+
+- **Mail import no longer proposes impossible changes.** A change that would move a stay before the mail was sent, or half a year or more away, is shown as unclear instead of "Übernehmen".
+- **Direct Ferries and Jadrolinija mails are read as ferries** and matched to crossings you already have.
+
 **Upgrading to 2.8.0-rc.61.** One new migration, additive: fine explored cells. After the start the server re-derives the explored map for past days in the background, paced.
 
 ### Changed
