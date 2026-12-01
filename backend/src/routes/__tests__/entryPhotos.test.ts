@@ -476,6 +476,61 @@ describe("automatic photo links for every entry type", () => {
     expect(await prisma.entryPhotoLink.count({ where: { cruiseStopId: sea.id } })).toBe(0);
   });
 
+  it("stay: an Immich picture PhotoPrism also has is not auto-linked a second time", async () => {
+    const f = FIXTURES.stay;
+    const PRISM = id(9);
+    connected.photoprism = true;
+    search.immich.mockResolvedValue({
+      assets: [asset(NEAR, f.at, f.lat, f.lon)],
+      truncated: false,
+    });
+    search.photoprism.mockResolvedValue({
+      assets: [asset(PRISM, "2024-05-02T10:00:01.000Z", f.lat, f.lon)],
+      truncated: false,
+    });
+    await runAll();
+    await runAll();
+    expect((await links("stay")).map((r) => [r.provider, r.assetId])).toEqual([
+      ["photoprism", PRISM],
+    ]);
+  });
+
+  it("stay: an Immich-only picture is still linked when PhotoPrism has no match", async () => {
+    const f = FIXTURES.stay;
+    connected.photoprism = true;
+    search.immich.mockResolvedValue({
+      assets: [asset(NEAR, f.at, f.lat, f.lon)],
+      truncated: false,
+    });
+    await runAll();
+    expect((await links("stay")).map((r) => r.provider)).toEqual(["immich"]);
+  });
+
+  it("stay: the list hides an Immich link that duplicates a PhotoPrism link, and keeps the row", async () => {
+    const stayId = entryIds.stay;
+    const at = new Date("2024-05-02T10:00:00Z");
+    const mk = (provider: string, assetId: string, takenAt: Date) =>
+      prisma.entryPhotoLink.create({
+        data: { userId, lodgingStayId: stayId, provider, assetId, provenance: "auto", takenAt },
+      });
+    await mk("immich", NEAR, at);
+    await mk("photoprism", id(9), new Date(at.getTime() + 1500));
+    await mk("immich", SECOND, new Date(at.getTime() + 60_000));
+    const res = await request(app)
+      .get(`/api/v1/entry-photos/stay/${stayId}/photos`)
+      .set("Cookie", cookie);
+    expect(
+      res.body.data.photos.map((p: { provider: string; assetId: string }) => [
+        p.provider,
+        p.assetId,
+      ])
+    ).toEqual([
+      ["photoprism", id(9)],
+      ["immich", SECOND],
+    ]);
+    expect(await links("stay")).toHaveLength(3);
+  });
+
   it("a failing source is reported in the run, not a silent 'no photos'; the other source still links", async () => {
     answerWith("flight");
     connected.photoprism = true;
