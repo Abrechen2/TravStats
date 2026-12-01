@@ -21,9 +21,13 @@ router.get(
   travTrackTier("on"),
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { bbox } = travTrackExploredQuerySchema.parse(req.query);
-      const { cells, cellSize } = await exploredAnswer(req.userId!, bbox);
-      res.json({ cells: cells.map((c) => [c.x, c.y]), ...(cellSize ? { cellSize } : {}) });
+      const { bbox, zoom } = travTrackExploredQuerySchema.parse(req.query);
+      const { cells, cellSize, cellZoom } = await exploredAnswer(req.userId!, bbox, { zoom });
+      res.json({
+        cellZoom,
+        cells: cells.map((c) => [c.x, c.y]),
+        ...(cellSize ? { cellSize } : {}),
+      });
     } catch (error) {
       next(error);
     }

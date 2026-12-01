@@ -157,9 +157,10 @@ export const travTrackZoneUpdateSchema = z
 /**
  * `GET /travtrack/explored` (plan L1): the map's box as `west,south,east,north`
  * in degrees. West may exceed east — a box across the antimeridian. Any other
- * query field (a client's `zoom`) is ignored: the answer has one resolution.
+ * optional map zoom selects fine cells only for bounded close-up views.
  */
 export const travTrackExploredQuerySchema = z.object({
+  zoom: z.coerce.number().finite().min(0).max(24).optional(),
   bbox: z
     .string()
     .describe("`west,south,east,north` in degrees; west > east crosses the antimeridian")

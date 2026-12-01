@@ -7,17 +7,20 @@ import { travTrackExploredQuerySchema } from "../../../schemas/travtrack";
 /** TravTrack's explored map (TravTrack plan L1). */
 
 const explored = z.object({
+  cellZoom: z
+    .union([z.literal(14), z.literal(17)])
+    .describe("Web-Mercator zoom of cell coordinates"),
   cellSize: z
     .number()
     .int()
     .optional()
     .describe(
-      "Side length in zoom-14 tiles; defaults to 1. Larger answers use aligned parent tiles."
+      "Side length in cellZoom tiles; defaults to 1. Larger answers use aligned parent tiles."
     ),
   cells: z
-    .array(z.tuple([z.number().int(), z.number().int()]).describe("`[x, y]` tile at zoom 14"))
+    .array(z.tuple([z.number().int(), z.number().int()]).describe("`[x, y]` tile at cellZoom"))
     .describe(
-      "Explored Web-Mercator cells with origins on the zoom-14 grid; " +
+      "Explored Web-Mercator cells with origins on the returned cellZoom grid; " +
         "privacy rules are applied before aggregation. " +
         "No time, no point."
     ),

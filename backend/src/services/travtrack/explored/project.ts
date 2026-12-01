@@ -36,7 +36,7 @@ import {
 } from "../dirtyDays";
 import { noPace, type Pace } from "../imports/importPacing";
 import { takeTravTrackLock } from "../lock";
-import { cellKey, cellsOfPoints, type Cell } from "./cells";
+import { cellKey, cellsOfPoints, EXPLORED_FINE_ZOOM, type Cell } from "./cells";
 
 const DAY_MS = 86_400_000;
 /** Pages one day is read in at most; a day beyond them fails rather than writing part of it. */
@@ -76,9 +76,10 @@ async function dayCells(
   startAt: Date,
   endAt: Date,
   deps: ExploredProjectionDeps
-): Promise<Cell[]> {
+): Promise<{ coarse: Cell[]; fine: Cell[] }> {
   const window = await contextWindow(userId, startAt, endAt, tx);
   const found = new Map<string, Cell>();
+  const fine = new Map<string, Cell>();
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES_PER_DAY; page++) {
     const read = await readTravTrackDerivation(userId, window, {
@@ -92,7 +93,9 @@ async function dayCells(
       (p) => !p.inFlight && p.atMs >= startAt.getTime() && p.atMs < endAt.getTime()
     );
     for (const c of cellsOfPoints(ground)) found.set(cellKey(c), c);
-    if (read.coverage !== "truncated" || !read.next) return [...found.values()];
+    for (const c of cellsOfPoints(ground, EXPLORED_FINE_ZOOM)) fine.set(cellKey(c), c);
+    if (read.coverage !== "truncated" || !read.next)
+      return { coarse: [...found.values()], fine: [...fine.values()] };
     cursor = read.next;
   }
   throw new DayTooLarge();
@@ -118,13 +121,18 @@ async function projectDay(
         select: { version: true, done: true },
       });
       if (!row || (row.done & EXPLORED_BIT) !== 0) return true;
-      const cells = await dayCells(userId, tx, startAt, endAt, deps);
+      const { coarse: cells, fine } = await dayCells(userId, tx, startAt, endAt, deps);
       await tx.travTrackExploredCell.deleteMany({ where: { userId, day: startAt } });
       if (cells.length > 0) {
         await tx.travTrackExploredCell.createMany({
           data: cells.map((c) => ({ userId, day: startAt, x: c.x, y: c.y })),
         });
       }
+      await tx.travTrackExploredFineCell.deleteMany({ where: { userId, day: startAt } });
+      if (fine.length)
+        await tx.travTrackExploredFineCell.createMany({
+          data: fine.map((c) => ({ userId, day: startAt, ...c })),
+        });
       await deps.beforeAck?.(dirty.day);
       // And once more before the publication commits: switched off meanwhile,
       // the day rolls back whole.
@@ -192,7 +200,7 @@ export async function exploredOnHistoryDeleted(
 ): Promise<void> {
   const affected = removalDays(days);
   if (affected.length === 0) return;
-  await tx.travTrackExploredCell.deleteMany({
-    where: { userId, day: { in: affected.map((d) => utcMidnight(d)) } },
-  });
+  const where = { userId, day: { in: affected.map((d) => utcMidnight(d)) } };
+  await tx.travTrackExploredCell.deleteMany({ where });
+  await tx.travTrackExploredFineCell.deleteMany({ where });
 }

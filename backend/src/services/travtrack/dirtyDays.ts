@@ -13,8 +13,9 @@ import { MAX_JUMP_STEP_MS, MAX_MASKED_RUN } from "../locationEvidence/anomaly";
 
 /** `done` bit of the country-day projection (E6). */
 export const COUNTRY_DAYS_BIT = 1;
-/** `done` bit of the explored map's cells (L1). */
-export const EXPLORED_BIT = 2;
+/** Both explored levels. Replaces legacy bit 2 so existing days backfill through
+ * the scheduler's account/day budgets, pacing, locks and retry protocol. */
+export const EXPLORED_BIT = 64;
 /** `done` bit of the monthly values (L3): the day's month was recomputed for this version. */
 export const MONTHS_BIT = 4;
 /** `done` bit of the place-visit suggestions read from the day's stops (`visits/project.ts`). */
