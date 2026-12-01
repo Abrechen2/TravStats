@@ -138,7 +138,8 @@
       "Moby": ["moby.it"],
       "Corsica Ferries": ["corsica-ferries.com", "corsica-ferries.de"],
       "Viking Line": ["vikingline.com"],
-      "Tallink Silja": ["tallink.com", "tallinksilja.com"]
+      "Tallink Silja": ["tallink.com", "tallinksilja.com"],
+      "Jadrolinija": ["jadrolinija.hr"]
     },
     "cruise": {
       "AIDA": ["aida.de"],

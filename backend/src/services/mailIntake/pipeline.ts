@@ -19,6 +19,7 @@ import { MAIL_INTAKE_SERVICE_ID, PARSE_TIMEOUT_MS } from "./constants";
 import type { MessageReason } from "./errors";
 import { tokensIn, userIdForToken } from "./addressToken";
 import { readHeaders, type MailHeaders } from "./mailHeaders";
+import { explicitTargetOf } from "./prefilter";
 import { judgeMail, type Judgement } from "./classify/judge";
 import { CLASSIFIER_VERSION } from "./classify/classifier";
 import { recordExcludedCandidate } from "./excludedCandidate";
@@ -401,7 +402,7 @@ export async function classifyKept(
         ...(extracted.attachments ? { attachments: extracted.attachments } : {}),
         ...(extracted.from ? { from: extracted.from } : {}),
         ...(extracted.sentAt ? { sentAt: extracted.sentAt } : {}),
-        domain: "auto",
+        domain: explicitTargetOf(extracted.from ?? null) ?? "auto",
         source: "email",
         userId,
         ...(referenceDate ? { referenceDate } : {}),

@@ -25,7 +25,8 @@ interface DialogProps {
   dismissLabel?: string;
   /** Accessible name for the close button. */
   closeLabel?: string;
-  maxWidth?: number;
+  /** Pixels, or any CSS length such as `min(1400px, 96vw)`. */
+  maxWidth?: number | string;
   /**
    * Blocks Escape, the scrim, the × and the dismiss button while an action is
    * in flight — `Modal` has always had this, and without it a roadtrip dialog
@@ -91,6 +92,7 @@ export default function Dialog({
   const coarse = useCoarsePointer();
   const frameLayout = footer !== undefined || (!action && !dismissLabel);
   const width = maxWidth ?? (frameLayout ? 560 : 440);
+  const widthCss = typeof width === "number" ? `${width}px` : width;
   const titleIdRef = useRef<string>("");
   if (titleIdRef.current === "") {
     idCounter += 1;
@@ -129,7 +131,7 @@ export default function Dialog({
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         className="ts-dialog-panel"
-        style={{ "--ts-dialog-max": `${width}px` } as CSSProperties}
+        style={{ "--ts-dialog-max": widthCss } as CSSProperties}
       >
         <div className="flex items-start justify-between" style={{ gap: "var(--ts-space-lg)" }}>
           <div className="t-screen-title" style={{ lineHeight: 1.15 }}>
@@ -214,7 +216,7 @@ export default function Dialog({
         // panel and swallow every click (2.6.0-rc.9 UAT).
         className="ts-dialog-panel relative z-10 flex w-full flex-col"
         data-layout="frame"
-        style={{ "--ts-dialog-max": `${width}px` } as CSSProperties}
+        style={{ "--ts-dialog-max": widthCss } as CSSProperties}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-5">
           <h2

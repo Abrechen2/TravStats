@@ -13,6 +13,7 @@ import { ensureWatchers, stopWatchers } from "../services/mailIntake/idleWatcher
 import { runSource } from "../services/mailIntake/runSource";
 import { recoverScans, SCAN_LEASE_MS } from "../services/mailIntake/mailboxScan";
 import { reclassifyPending } from "../services/mailIntake/reclassify";
+import { reevaluateOpenResults } from "../services/mailIntake/results/reevaluate";
 import logger from "../utils/logger";
 import { schedulerZone } from "../shared/time/schedulerZone";
 
@@ -44,7 +45,8 @@ async function recoverInterruptedScans(): Promise<void> {
 }
 
 /**
- * After boot: re-judge stored proposals with the current classifier (once per version), then
+ * After boot: re-judge stored proposals with the current classifier (once per version), re-evaluate the
+ * open import results, then
  * resume interrupted scans. Waits out the scan lease first, so a scan whose heartbeat the
  * previous process wrote seconds before it died counts as orphaned.
  */
@@ -53,6 +55,11 @@ async function afterBoot(): Promise<void> {
     await reclassifyPending();
   } catch (error) {
     logger.warn({ operation: "mail_intake_reclassify_failed", err: error });
+  }
+  try {
+    await reevaluateOpenResults();
+  } catch (error) {
+    logger.warn({ operation: "mail_intake_reevaluate_failed", err: error });
   }
   await recoverInterruptedScans();
 }

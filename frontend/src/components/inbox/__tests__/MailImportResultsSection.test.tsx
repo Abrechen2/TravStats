@@ -179,6 +179,11 @@ describe("MailImportResultsSection", () => {
       expect(f).not.toBeNull();
       return f as HTMLIFrameElement;
     });
+    // The mail gets about two thirds of a nearly full-width dialog (the 1100 px / equal-columns
+    // layout cut wide booking mails).
+    const grid = frame.closest("section")!.parentElement as HTMLElement;
+    expect(grid.style.gridTemplateColumns).toBe("minmax(0, 2.1fr) minmax(min(100%, 280px), 1fr)");
+    expect(overlay.style.getPropertyValue("--ts-dialog-max")).toBe("min(1400px, 96vw)");
     expect(frame.getAttribute("sandbox")).toBe("");
     expect(frame.getAttribute("srcdoc")).toBe("<p>Hallo Flug</p>");
     expect(overlay.textContent).toContain("ABC123");
