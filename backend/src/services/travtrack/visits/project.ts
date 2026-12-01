@@ -316,6 +316,33 @@ async function autoAccept(
 }
 
 /** One stop. Returns false when the run must stop (permission or history changed). */
+/**
+ * A stop the venue lookup could not answer (the building layer down, or held back by the run's
+ * outage): the plugins and the calendar are asked anyway, and a place they name makes the
+ * finding now. Overpass answered 502 or timed out on every run of 30.11.2026, and a customer
+ * appointment the plugin's archive knew waited for a page open instead. Null: nothing named
+ * the stop, which stays owed to the lookup.
+ */
+async function fromEvidenceAlone(
+  ctx: RunContext,
+  stop: Stop,
+  finding: Parameters<typeof createFromEnrichment>[4],
+  outcome: (what: string) => void,
+  /** `plugins`: only a plugin's place may name the stop (a silenced place). */
+  from: "any" | "plugins" = "any"
+): Promise<{ open: boolean; go: boolean } | null> {
+  if (!ctx.plugins && (from === "plugins" || !ctx.calendar)) return null;
+  const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor };
+  const e = await enrichStop(ctx, { ...span, zone: finding.zone }, null, undefined);
+  const place = await placeOfEnrichment(
+    ctx.userId,
+    from === "plugins" ? { ...e, calendar: null } : e
+  );
+  if (!place) return null;
+  outcome(`created:${place.createdFrom}`);
+  return createFromEnrichment(ctx, stop, place, e, finding);
+}
+
 async function handleStop(
   ctx: RunContext,
   stop: Stop,
@@ -414,8 +441,14 @@ async function handleStop(
   const endAt = new Date(stop.untilMs);
   // The stop's own local day (the profile zone, as the day view reads it), never the scanned UTC day.
   const startDay = localDay(startAt, ctx.profileZone);
+  const finding = { key, generation, startAt, endAt, startDay, zone, readCoverage };
   const why = suppressionReason(stop.anchor, startDay, ctx.suppression);
   if (why) {
+    // A plugin that knows the place breaks the two-rejection silence (owner, 01.12.2026): an
+    // appointment in its archive is a new answer about the place. Home stays silent.
+    const made =
+      why === "rejected" ? await fromEvidenceAlone(ctx, stop, finding, outcome, "plugins") : null;
+    if (made) return made;
     result.suppressed++;
     outcome(why);
     return { open: false, go: true };
@@ -447,6 +480,10 @@ async function handleStop(
         ctx.deps.resolve
       );
   if (resolution.kind === "deferred") {
+    // Held back by this run's outage: the plugins and the calendar need no lookup, so they are
+    // asked now instead of waiting for the building layer to come back.
+    const made = ctx.outage ? await fromEvidenceAlone(ctx, stop, finding, outcome) : null;
+    if (made) return made;
     if (ctx.outage) ctx.waiting++;
     result.deferred++;
     outcome("deferred");
@@ -463,9 +500,12 @@ async function handleStop(
       : null;
   if (chained) return chained;
   if (resolution.kind === "failed") {
+    // The outage holds for the rest of the run whether or not the evidence names this stop.
     ctx.outage = true;
-    ctx.waiting++;
     result.failed[resolution.reason]++;
+    const made = await fromEvidenceAlone(ctx, stop, finding, outcome);
+    if (made) return made;
+    ctx.waiting++;
     outcome(`failed:${resolution.reason}`);
     return { open: true, go: true };
   }
@@ -480,15 +520,7 @@ async function handleStop(
     const place = e ? await placeOfEnrichment(userId, e) : null;
     if (e && place) {
       outcome(`created:${place.createdFrom}`);
-      return createFromEnrichment(ctx, stop, place, e, {
-        key,
-        generation,
-        startAt,
-        endAt,
-        startDay,
-        zone,
-        readCoverage,
-      });
+      return createFromEnrichment(ctx, stop, place, e, finding);
     }
     if (resolution.why === "lodging") result.lodging++;
     else result.noVenue++;

@@ -231,7 +231,8 @@ export async function runBackfill(
           lon: stop.anchor.lon,
         });
         const startDay = localDay(startAt, profileZone);
-        if (suppressionReason(stop.anchor, startDay, suppression)) {
+        // The plugin answered: that breaks a two-rejection silence (owner, 01.12.2026); home never.
+        if (suppressionReason(stop.anchor, startDay, suppression) === "home") {
           result.skipped.suppressed++;
           continue;
         }

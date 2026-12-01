@@ -45,7 +45,14 @@ export const stopSchema = z.object({
   untilMs: z.number().int(),
   anchor: z.object({ lat: z.number(), lon: z.number() }),
   stayRef: z
-    .object({ id: z.string(), status: z.string() })
+    .object({
+      id: z.string(),
+      status: z.string(),
+      name: z
+        .string()
+        .optional()
+        .describe("What the background run named the stop; only on an open (pending) question"),
+    })
     .nullable()
     .describe("A TravTrack stay question this dwell belongs to, if any"),
   evidence: z

@@ -146,6 +146,7 @@ async function staysIn(userId: string, window: Span): Promise<StayCandidate[]> {
       endAt: true,
       evidence: true,
       visitId: true,
+      name: true,
     },
   });
   return rows.map((r) => ({
@@ -155,6 +156,7 @@ async function staysIn(userId: string, window: Span): Promise<StayCandidate[]> {
     untilMs: r.endAt.getTime(),
     evidence: r.evidence,
     visitId: r.visitId,
+    name: r.name,
   }));
 }
 

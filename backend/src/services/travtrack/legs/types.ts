@@ -47,7 +47,11 @@ export type Stop = {
   fromMs: number;
   untilMs: number;
   anchor: { lat: number; lon: number };
-  stayRef: { id: string; status: string } | null;
+  /**
+   * `name`: what the background run already named the stop (a pending finding's name), so the
+   * day view reads it instead of looking the stop up on open.
+   */
+  stayRef: { id: string; status: string; name?: string } | null;
   /** Where the suggestion came from and how sure it is; absent when the stay holds no evidence (additive). */
   evidence?: StopEvidenceView;
   /** The name the owner accepted for this stop (spec "As built — stop places"); null until then. */
@@ -138,4 +142,6 @@ export type StayCandidate = {
   evidence?: unknown;
   /** The place visit accepting the stay wrote; names the stop (`visitPlaces.ts`). */
   visitId?: string | null;
+  /** The finding's name; null when it names none. */
+  name?: string | null;
 };
