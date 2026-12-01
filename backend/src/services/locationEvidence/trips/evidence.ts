@@ -33,6 +33,8 @@ const tripEvidence = z.object({
    * (trip suggestions v2, "erweitert"). Absent on every other question.
    */
   expanded: z.boolean().optional(),
+  /** Nights TravTrack saw away (the day each began); absent on a question of an older build. */
+  nights: z.array(DAY).optional(),
 });
 
 export type TripEvidence = z.infer<typeof tripEvidence>;

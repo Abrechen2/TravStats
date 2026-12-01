@@ -163,7 +163,7 @@ export interface UserSettings {
   /** Silent trip auto-creation during flight import (default true). */
   autoCreateTrips?: boolean;
   /** Inbox trip suggestions on/off (forgejo#306, default on). Off, nothing is computed. */
-  tripSuggestions?: { enabled?: boolean; quietDays?: number };
+  tripSuggestions?: { enabled?: boolean; quietDays?: number; purposes?: TripPurposes };
   /**
    * Inbox Dawarich stay suggestions (forgejo#306). `enabled` (default on) gates
    * the scan itself; `immichEvidence` and `llmPlaceClassification` are read by
@@ -614,4 +614,13 @@ export interface UserTemplateItem {
   createdAt: string;
   updatedAt: string;
   stats?: { matchCount: number; successRate: number; lastUsedAt?: string };
+}
+
+/**
+ * Per-purpose trip suggestion switches inside the master (spec 2026-12-01). Sent whole.
+ * `requireEvidence`: a business card needs a calendar event or a plugin visit behind it.
+ */
+export interface TripPurposes {
+  business: { enabled: boolean; requireEvidence: boolean };
+  private: { enabled: boolean };
 }

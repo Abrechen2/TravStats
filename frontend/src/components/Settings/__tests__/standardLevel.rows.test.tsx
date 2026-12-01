@@ -36,6 +36,7 @@ vi.mock("../../../lib/api/pendingUpdates", () => ({
   pendingUpdatesApi: { getAll: vi.fn().mockResolvedValue({ updates: [], count: 0 }) },
 }));
 vi.mock("../OpenSuggestionsRow", () => ({ default: () => null })); // its own tests
+vi.mock("../TripSuggestionPurposeRows", () => ({ default: () => null })); // its own tests
 import AutoUpdateSection from "../AutoUpdateSection";
 import InboxSuggestionsSection from "../InboxSuggestionsSection";
 import BackupSection from "../BackupSection";

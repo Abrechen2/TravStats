@@ -139,6 +139,7 @@ function evidenceOf(
     tripId,
     aggregated,
     readCoverage: coverage,
+    nights: run.nights,
   };
 }
 

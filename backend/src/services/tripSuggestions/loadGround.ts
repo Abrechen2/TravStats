@@ -85,7 +85,9 @@ export async function loadPlaceVisits(
         tripId: true,
         visitedAt: true,
         purpose: true,
-        place: { select: { name: true, city: true, country: true, lat: true, lon: true } },
+        place: {
+          select: { name: true, city: true, country: true, lat: true, lon: true, category: true },
+        },
       },
     }),
     prisma.place.findMany({
@@ -122,6 +124,7 @@ export async function loadPlaceVisits(
       city: row.place.city,
       country: row.place.country,
       purpose: row.purpose,
+      placeCategory: row.place.category,
     });
   }
   return {

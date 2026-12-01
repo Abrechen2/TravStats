@@ -55,6 +55,26 @@
       "off": "Off",
       "count_one": "{{count}} in the inbox",
       "count_other": "{{count}} in the inbox"
+    },
+    "dienst": {
+      "t": "Suggest business trips",
+      "s": "With a calendar event or customer visit",
+      "missing": "No work calendar rule – add one under Calendar",
+      "hidden_one": "{{count}} business trip hidden",
+      "hidden_other": "{{count}} business trips hidden",
+      "statusFailed": "Could not load the suggestion status. Please try again later."
+    },
+    "beleg": {
+      "t": "Only with evidence",
+      "s": "No suggestion without an event or customer visit",
+      "hidden_one": "{{count}} suggestion without evidence not shown",
+      "hidden_other": "{{count}} suggestions without evidence not shown"
+    },
+    "privat": {
+      "t": "Suggest private trips",
+      "s": "Everything without business evidence",
+      "hidden_one": "{{count}} private trip hidden",
+      "hidden_other": "{{count}} private trips hidden"
     }
   },
   "sharing": {

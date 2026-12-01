@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { serializedSetting } from "./serializedSetting";
 import { useCapabilitiesEpochStore } from "./capabilitiesEpochStore";
 import { SWITCH_PAYLOADS } from "./suggestionSwitchPayloads";
+import type { TripPurposes } from "../lib/api/types";
 
 /**
  * The account's inbox suggestion switches (forgejo#306): whether the
@@ -31,6 +32,8 @@ interface SuggestionSwitchesState {
   trips: boolean;
   /** Days after a dismissed trip suggestion during which nothing over the same days is asked (v2). */
   tripQuietDays: number;
+  /** Per-purpose switches inside `trips` (spec 2026-12-01); a new account: both off. */
+  tripPurposes: TripPurposes;
   stays: boolean;
   /** Immich photos as evidence for a stay's place (forgejo#305); server default on. */
   stayImmichEvidence: boolean;
@@ -102,6 +105,23 @@ const booleanIn = (group: unknown, key: string): boolean | undefined => {
   return typeof value === "boolean" ? value : undefined;
 };
 const enabledIn = (group: unknown): boolean | undefined => booleanIn(group, "enabled");
+/** `tripSuggestions.purposes`, whole and well-formed, or no answer. */
+const purposesIn = (group: unknown): TripPurposes | undefined => {
+  const p = (group as Record<string, unknown> | null | undefined)?.purposes as
+    { business?: Record<string, unknown>; private?: Record<string, unknown> } | undefined;
+  const business = p?.business;
+  const priv = p?.private;
+  if (
+    typeof business?.enabled !== "boolean" ||
+    typeof business.requireEvidence !== "boolean" ||
+    typeof priv?.enabled !== "boolean"
+  )
+    return undefined;
+  return {
+    business: { enabled: business.enabled, requireEvidence: business.requireEvidence },
+    private: { enabled: priv.enabled },
+  };
+};
 const quietDaysIn = (group: unknown): number | undefined => {
   const value = (group as Record<string, unknown> | null | undefined)?.quietDays;
   return typeof value === "number" && Number.isInteger(value) ? value : undefined;
@@ -116,6 +136,10 @@ const colorIn = (group: unknown): string | null | undefined => {
 export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, get) => ({
   trips: true,
   tripQuietDays: 14,
+  tripPurposes: {
+    business: { enabled: false, requireEvidence: false },
+    private: { enabled: false },
+  },
   stays: true,
   stayImmichEvidence: true,
   stayLlmPlaceClassification: false,
@@ -149,6 +173,7 @@ export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, 
     set({
       trips: enabledIn(body?.tripSuggestions) ?? get().trips,
       tripQuietDays: quietDaysIn(body?.tripSuggestions) ?? get().tripQuietDays,
+      tripPurposes: purposesIn(body?.tripSuggestions) ?? get().tripPurposes,
       stays: enabledIn(stay) ?? get().stays,
       stayImmichEvidence: booleanIn(stay, "immichEvidence") ?? get().stayImmichEvidence,
       stayLlmPlaceClassification:

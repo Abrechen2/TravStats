@@ -55,6 +55,26 @@
       "off": "Aus",
       "count_one": "{{count}} im Posteingang",
       "count_other": "{{count}} im Posteingang"
+    },
+    "dienst": {
+      "t": "Dienstreisen vorschlagen",
+      "s": "Mit Kalendertermin oder Kundenbesuch",
+      "missing": "Kalenderregel für Arbeit fehlt – unter Kalender anlegen",
+      "hidden_one": "{{count}} Dienstreise ausgeblendet",
+      "hidden_other": "{{count}} Dienstreisen ausgeblendet",
+      "statusFailed": "Stand der Vorschläge nicht ladbar. Bitte später erneut versuchen."
+    },
+    "beleg": {
+      "t": "Nur mit Beleg",
+      "s": "Ohne Termin oder Kundenbesuch kein Vorschlag",
+      "hidden_one": "{{count}} Vorschlag ohne Beleg nicht angezeigt",
+      "hidden_other": "{{count}} Vorschläge ohne Beleg nicht angezeigt"
+    },
+    "privat": {
+      "t": "Private Reisen vorschlagen",
+      "s": "Alles ohne geschäftlichen Beleg",
+      "hidden_one": "{{count}} private Reise ausgeblendet",
+      "hidden_other": "{{count}} private Reisen ausgeblendet"
     }
   },
   "sharing": {

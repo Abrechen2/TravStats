@@ -1,6 +1,6 @@
 # Trip suggestions by purpose, calendar-backed (owner, 2026-12-01)
 
-Status: **plan for the owner's decision; no code before his OK.** Relayed by the
+Status: **approved by the owner 2026-12-01; built on `feat/trip-suggestions-by-purpose` (P1–P4, server and web; P5 is the Companion's).** Relayed by the
 Worktravel session. Builds on `2026-11-23-trip-suggestions-v2.md` (one gate, one
 memory, one stream), `2026-11-23-plugins-and-calendar.md` (calendar source, rules,
 plugin findings) and `2026-11-22-private-business-purpose.md` (`purpose`, purpose
@@ -168,3 +168,37 @@ and the all-members test narrowed to anchor members.
    plugin visit.
 3. **A mixed trip (customer days plus a private leisure night): suggest it with a
    "mixed" flag, or not at all?** Recommended: suggest, no category preset.
+
+## Decisions (owner, 2026-12-01)
+
+1. **Towns in the title, customer names on the card only.** The name carries the
+   visit towns and the visit type; `customers` travels beside it for the card.
+2. **Imported business entries are NOT evidence.** They can still make a candidate
+   business through its anchor members, but never satisfy `requireEvidence`.
+3. **A mixed trip is suggested as "gemischt"**, under the business switch, with
+   `mixed: true` and no `purpose`, so accepting presets no category.
+
+## As built (2026-12-01) — where the build had to choose
+
+- **Visit type = the keyword rule's token** ("WAR" of "WAR: Musterfirma"), not
+  `{titleAfterToken}`: in the rule examples the text after the token is the
+  customer, and a customer must never reach the title (decision 1). Stored as
+  `evidence.calendar.visitType` on new findings; older findings carry none.
+- **Plugins have no visit-type field** in contract v1, so a plugin-backed visit
+  contributes no type. Adding one is a contract change for later.
+- **Unknown purpose is "not business" for the category test**: an evidenced run whose
+  hotel has no purpose is `mixed` (section 1: unknown counts as private). Only when
+  every anchor member is business is it `purpose: business`.
+- **Town of a visit**: its place's city, else the TravTrack city cache for its
+  0.01° cell; no geocoder is asked. No town known: the name is "Dienstreise: WAR".
+- **TravTrack questions** carry the decoration as `trip.purpose` on
+  `GET /location-suggestions`; the web prefills the name from it. Accepting a
+  TravTrack question does not yet set `category = business`.
+- **Backed nights from TravTrack** are stored on new and grown questions
+  (`evidence.nights`); a question of an older build has none and so cannot be a
+  business trip until the nightly sweep rewrites it.
+- **Migration** also gives every user without a `user_settings` row one (`data = {}`),
+  so no existing account reads the new NULL as "both off".
+- **Calendar rule UI** already existed (Settings → Calendar → rules: kind
+  "calendar", purpose "geschäftlich"); nothing new was needed there.
+

@@ -124,6 +124,35 @@ describe("classifyDays and awayRuns", () => {
     ]);
   });
 
+  it("names the nights spent away, and none for day visits from home (spec 2026-12-01)", () => {
+    // The 10th evening and the night to the 12th away: both nights are backed.
+    const tenth = day("2026-10-10", HOME);
+    tenth.push({ atMs: Date.parse("2026-10-10T21:30:00Z"), ...AWAY, inFlight: false });
+    const twelfth = day("2026-10-12", HOME);
+    twelfth.unshift({ atMs: Date.parse("2026-10-11T22:30:00Z"), ...AWAY, inFlight: false });
+    const short = dayRange("2026-10-10", "2026-10-12");
+    const [overnight] = awayRuns(
+      classifyDays([...tenth, ...day("2026-10-11", AWAY), ...twelfth], short, homeAt, {
+        fallbackZone: ZONE,
+      })
+    );
+    expect(overnight.nights).toEqual(["2026-10-10", "2026-10-11"]);
+
+    // A customer on three days in a row, home every night: a run, but no night.
+    const commute = (d: string) => {
+      const pts = day(d, AWAY);
+      pts[0] = { ...pts[0], ...HOME };
+      pts[pts.length - 1] = { ...pts[pts.length - 1], ...HOME };
+      return pts;
+    };
+    const three = dayRange("2026-10-11", "2026-10-13");
+    const runs = awayRuns(
+      classifyDays(three.flatMap(commute), three, homeAt, { fallbackZone: ZONE })
+    );
+    expect(runs).toHaveLength(1);
+    expect(runs[0].nights).toEqual([]);
+  });
+
   it("points in the air count for nothing", () => {
     const points = [
       ...day("2026-10-10", HOME),

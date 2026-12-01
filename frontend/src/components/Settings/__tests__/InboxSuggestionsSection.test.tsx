@@ -14,6 +14,7 @@ import { resetWriteQueue } from "../../ui/settings/writeQueue";
  * refuses. The stay switches have their own tests (`StaySuggestionRows`).
  */
 vi.mock("../OpenSuggestionsRow", () => ({ default: () => null })); // its own tests
+vi.mock("../TripSuggestionPurposeRows", () => ({ default: () => null })); // its own tests
 
 /** Rendered inside act, so the readiness reads settle before the first assertion. */
 const renderIt = async (): Promise<void> => {

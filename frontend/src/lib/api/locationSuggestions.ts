@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { TripSuggestion } from "../../types/tripSuggestion";
 
 /**
  * What location history asks the user (TravTrack plan E6/E7/L4),
@@ -47,6 +48,11 @@ export interface TripQuestion {
   aggregated: boolean;
   /** Re-asked once: the rejected period grew past double its days ("erweitert"). */
   expanded?: true;
+  /** Business class only (spec 2026-12-01): what backs it, and the suggested name. */
+  purpose?: Pick<
+    TripSuggestion,
+    "name" | "evidence" | "visitTypes" | "customers" | "mixed" | "purpose"
+  > & { name: string };
 }
 
 export interface LocationSuggestion {

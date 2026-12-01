@@ -13,10 +13,12 @@ const NS = "dataQuality:inbox.tripSuggestions";
  * word — never an invented place.
  */
 export function suggestedTripName(
-  suggestion: Pick<TripSuggestion, "destination" | "startDay">,
+  suggestion: Pick<TripSuggestion, "destination" | "startDay" | "name">,
   language: string,
   t: Translate
 ): string {
+  // A business card's name the server built in the account's language (spec 2026-12-01).
+  if (suggestion.name) return suggestion.name;
   const month = new Intl.DateTimeFormat(language === "de" ? "de-DE" : "en-GB", {
     month: "long",
     year: "numeric",

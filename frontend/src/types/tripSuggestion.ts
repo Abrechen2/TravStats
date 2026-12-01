@@ -53,8 +53,24 @@ export interface TripSuggestion {
   distanceM?: number;
   /** A dismissed proposal over these days came back because it grew past double ("erweitert"). */
   expanded?: true;
-  /** Every member is a business entry: proposed as a business trip. */
+  /** Proposed as a business trip (every anchor member business, or backed and nothing else). */
   purpose?: "business";
+  /** Business class only (spec 2026-12-01): the suggested name, built in the account's language. */
+  name?: string;
+  /** Business class only: the calendar events and plugin visits that back it. */
+  evidence?: { calendar: number; plugin: number };
+  visitTypes?: string[];
+  /** The customers of the backing visits — on the card only, never in the name. */
+  customers?: string[];
+  /** Backed customer days beside an entry that is not business: no category preset. */
+  mixed?: true;
+}
+
+/** Cards the account's purpose switches hide, counted (spec 2026-12-01). */
+export interface TripSuggestionHidden {
+  business: number;
+  private: number;
+  noEvidence: number;
 }
 
 /** How the server knew where home was — `missing` limits what it can propose. */
@@ -68,6 +84,10 @@ export interface TripSuggestionList {
   truncated: boolean;
   /** The account switched trip suggestions off: nothing was computed (forgejo#306). */
   disabled?: boolean;
+  /** Absent while switched off. */
+  hidden?: TripSuggestionHidden;
+  /** Whether the account can back a business trip: a calendar business rule, a plugin. */
+  workSetup?: { calendarBusinessRule: boolean; plugin: boolean };
 }
 
 export interface TripSuggestionEdits {

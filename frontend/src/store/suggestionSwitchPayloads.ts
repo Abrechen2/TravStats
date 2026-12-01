@@ -1,4 +1,5 @@
 import type { settingsApi } from "../lib/api";
+import type { TripPurposes } from "../lib/api/types";
 import type { RailImportBus, RailImportLocalTransit } from "./suggestionSwitchesStore";
 
 type Payload = Parameters<typeof settingsApi.update>[0];
@@ -12,6 +13,7 @@ type Payload = Parameters<typeof settingsApi.update>[0];
 export const SWITCH_PAYLOADS = {
   trips: (enabled: boolean): Payload => ({ tripSuggestions: { enabled } }),
   tripQuietDays: (quietDays: number): Payload => ({ tripSuggestions: { quietDays } }),
+  tripPurposes: (purposes: TripPurposes): Payload => ({ tripSuggestions: { purposes } }),
   stays: (enabled: boolean): Payload => ({ staySuggestions: { enabled } }),
   stayImmichEvidence: (immichEvidence: boolean): Payload => ({
     staySuggestions: { immichEvidence },

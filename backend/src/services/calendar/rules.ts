@@ -121,6 +121,13 @@ export interface RuleOutcome {
   purpose: "private" | "business" | null;
   name: string;
   placeId: string | null;
+  /**
+   * A keyword rule's token ("WAR" of "WAR: Musterfirma"): the visit type a business trip's
+   * name carries (spec 2026-12-01). The token, not the title after it: that part names the
+   * customer here, and a customer never goes into a trip name (owner, 2026-12-01). Absent
+   * for a calendar rule.
+   */
+  visitType?: string;
 }
 
 function fill(template: string, event: CalendarEvent, after: string): string {
@@ -158,6 +165,9 @@ export function applyRules(
       purpose: rule.purpose,
       name: name.slice(0, NAME_CAP),
       placeId: rule.placeId,
+      ...(rule.kind === "keyword" && rule.token?.trim()
+        ? { visitType: rule.token.trim().slice(0, NAME_CAP) }
+        : {}),
     };
   }
   return {

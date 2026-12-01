@@ -76,6 +76,12 @@ export type AwayRun = {
   toDay: string;
   zone: string;
   awayDays: string[];
+  /**
+   * Nights spent away (the day each began): the day's last ground fix and the next
+   * day's first were both away. A business trip needs one (spec 2026-12-01); a run of
+   * away days with a return home each evening has none.
+   */
+  nights: string[];
   /** The farthest any away day took the user from the residence, km, rounded. */
   km: number;
   countries: string[];
@@ -221,6 +227,10 @@ export function awayRuns(days: readonly AwayDay[]): AwayRun[] {
         toDay: nightAfter ? days[j + 1].day : days[j].day,
         zone: days[i].zone,
         awayDays: block.map((d) => d.day),
+        nights: days
+          .slice(Math.max(i - 1, 0), j + 1)
+          .filter((d, k, arr) => awayNight(d, arr[k + 1] ?? days[j + 1]))
+          .map((d) => d.day),
         km: Math.round(Math.max(...block.map((d) => d.maxKm))),
         countries: [...new Set(block.flatMap((d) => d.countries))].sort(),
         openStart: i === 0,

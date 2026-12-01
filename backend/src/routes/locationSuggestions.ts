@@ -24,6 +24,7 @@ import { acceptTripSuggestion, tripAcceptSchema } from "../services/locationEvid
 import { publicTrip, tripIdOf, type PublicTrip } from "../services/locationEvidence/trips/evidence";
 import type { EvidenceSuggested } from "../services/locationEvidence/types";
 import { tripSuggestionsEnabled } from "../services/settings/suggestionSwitches";
+import type { PurposeMeta } from "../services/tripSuggestions/purposeGate";
 import { openTripCards } from "../services/tripSuggestions/stream";
 import { recordTravTrackTripDecision } from "../services/tripSuggestions/travTrackDecision";
 
@@ -76,14 +77,22 @@ export const journeyCloseSchema = z
   .object({ runIndex: z.number().int().min(0).max(1_000).optional() })
   .strict();
 
-type Answer = EvidenceSuggested & { journey?: PublicJourney; trip?: PublicTrip };
+type Answer = EvidenceSuggested & {
+  journey?: PublicJourney;
+  trip?: PublicTrip & { purpose?: PurposeMeta };
+};
 
-function answerWith(row: StoredSuggestion, names: ReadonlyMap<string, string>): Answer | null {
+function answerWith(
+  row: StoredSuggestion,
+  names: ReadonlyMap<string, string>,
+  meta?: ReadonlyMap<string, PurposeMeta>
+): Answer | null {
   const envelope = toEnvelope(row);
   if (!envelope) return null;
   if (row.kind === "trip") {
     const trip = publicTrip(row.evidence, names);
-    return trip ? { ...envelope, trip } : envelope;
+    const purpose = meta?.get(row.id);
+    return trip ? { ...envelope, trip: { ...trip, ...(purpose ? { purpose } : {}) } } : envelope;
   }
   const journey = row.kind === "journey" ? parseJourneyEvidence(row.evidence) : null;
   return journey ? { ...envelope, journey: publicJourney(journey) } : envelope;
@@ -101,9 +110,13 @@ async function tripNames(userId: string, rows: StoredSuggestion[]) {
   return new Map(trips.map((t) => [t.id, t.name]));
 }
 
-async function answers(userId: string, rows: StoredSuggestion[]): Promise<Answer[]> {
+async function answers(
+  userId: string,
+  rows: StoredSuggestion[],
+  meta?: ReadonlyMap<string, PurposeMeta>
+): Promise<Answer[]> {
   const names = await tripNames(userId, rows);
-  return rows.map((r) => answerWith(r, names)).filter((a): a is Answer => a !== null);
+  return rows.map((r) => answerWith(r, names, meta)).filter((a): a is Answer => a !== null);
 }
 
 const answer = async (userId: string, row: StoredSuggestion) =>
@@ -138,7 +151,7 @@ router.get("/", async (req: AuthRequest, res, next) => {
       take: 200,
       select: SUGGESTION_SELECT,
     });
-    res.json({ success: true, data: await answers(userId, rows) });
+    res.json({ success: true, data: await answers(userId, rows, stream?.travTrackMeta) });
   } catch (e) {
     next(e);
   }

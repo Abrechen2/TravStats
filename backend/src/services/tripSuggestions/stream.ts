@@ -1,12 +1,22 @@
 import { prisma } from "../../db";
 import { parseTripEvidence } from "../locationEvidence/trips/evidence";
-import { readSuggestionSwitches } from "../settings/suggestionSwitches";
+import { readPurposes, readSuggestionSwitches } from "../settings/suggestionSwitches";
+import { tripNameLanguageOf } from "../trip/tripGrouping";
 import { loadTrips, readUserScope, resolveHome } from "./context";
 import { computeTripSuggestions, loadAnswered, type EngineResult } from "./engine";
 import { COVERED_SHARE, coveredShare, spanDecisions, tripSpans } from "./proposals";
 import { clampQuietDays, homeSignature, judgeSpan, overlapDays } from "./rejectionMemory";
+import { loadPurposeEvidence } from "./purposeEvidence";
+import {
+  decorate,
+  emptyHidden,
+  judgeCandidate,
+  type GateContext,
+  type HiddenCounts,
+  type PurposeMeta,
+} from "./purposeGate";
 import { todayIn } from "./time";
-import type { TripSuggestion } from "./types";
+import type { PresenceEntry, TripSuggestion } from "./types";
 
 /**
  * One candidate stream (trip suggestions v2): the engine's proposals and the
@@ -36,6 +46,13 @@ export interface TripCardStream {
   total: number;
   home: EngineResult["home"];
   truncated: boolean;
+  /**
+   * Candidates the purpose switches hid (spec 2026-12-01) among those the merge would
+   * otherwise keep — counted, so a card never silently goes missing.
+   */
+  hidden: HiddenCounts;
+  /** The business decoration of the open TravTrack questions, by id. */
+  travTrackMeta: Map<string, PurposeMeta>;
 }
 
 interface TravTrackRow {
@@ -44,6 +61,10 @@ interface TravTrackRow {
   toDay: string;
   /** The sweep re-asked a rejected period that grew past double ("erweitert"). */
   expanded?: boolean;
+  /** Nights TravTrack saw away; absent on a question of an older build. */
+  nights?: string[];
+  /** The trip a `trip.extend` question widens; null for a new trip. */
+  tripId?: string | null;
 }
 
 async function pendingTravTrackTrips(userId: string): Promise<TravTrackRow[]> {
@@ -53,7 +74,18 @@ async function pendingTravTrackTrips(userId: string): Promise<TravTrackRow[]> {
   });
   return rows.flatMap((r) => {
     const e = parseTripEvidence(r.evidence);
-    return e ? [{ id: r.id, fromDay: e.fromDay, toDay: e.toDay, expanded: e.expanded }] : [];
+    return e
+      ? [
+          {
+            id: r.id,
+            fromDay: e.fromDay,
+            toDay: e.toDay,
+            expanded: e.expanded,
+            nights: e.nights,
+            tripId: e.tripId,
+          },
+        ]
+      : [];
   });
 }
 
@@ -85,6 +117,71 @@ export function mergeStream(input: {
   };
 }
 
+/** The account's purpose switches, its business evidence and its name language. */
+export async function loadGateContext(
+  userId: string,
+  purposesValue: unknown,
+  travTrackNights: ReadonlySet<string>
+): Promise<GateContext> {
+  const [evidence, settings] = await Promise.all([
+    loadPurposeEvidence(userId),
+    prisma.userSettings.findUnique({ where: { userId }, select: { data: true } }),
+  ]);
+  return {
+    purposes: readPurposes(purposesValue),
+    evidence,
+    travTrackNights,
+    language: tripNameLanguageOf(settings?.data),
+  };
+}
+
+type EngineVerdict = { proposal: TripSuggestion; hidden: keyof HiddenCounts | null };
+
+/**
+ * The engine's proposals under the purpose switches: shown ones decorated, hidden ones
+ * with their reason (null: no reason to count — a business day visit is no trip).
+ * A place-visit proposal is not a trip and passes untouched.
+ */
+export function gateEngine(
+  suggestions: readonly TripSuggestion[],
+  entries: readonly PresenceEntry[],
+  ctx: GateContext
+): { shown: TripSuggestion[]; dropped: EngineVerdict[] } {
+  const byKey = new Map(entries.map((e) => [e.key, e]));
+  const shown: TripSuggestion[] = [];
+  const dropped: EngineVerdict[] = [];
+  for (const p of suggestions) {
+    if (p.kind === "place_visit") {
+      shown.push(p);
+      continue;
+    }
+    const members = p.members.flatMap((m) => byKey.get(m.key) ?? []);
+    const verdict = judgeCandidate(
+      { startDay: p.startDay, endDay: p.endDay, members, newTrip: p.kind === "new_trip" },
+      ctx
+    );
+    if (verdict.show) shown.push(decorate(p, verdict.meta));
+    else dropped.push({ proposal: p, hidden: verdict.hidden });
+  }
+  return { shown, dropped };
+}
+
+/** The engine's proposals an answer may name: the gated, decorated ones (null: master off). */
+export async function gatedEngineSuggestions(userId: string): Promise<TripSuggestion[] | null> {
+  const switches = await readSuggestionSwitches(userId);
+  if (!switches.tripSuggestionsEnabled) return null;
+  const [result, rows] = await Promise.all([
+    computeTripSuggestions(userId),
+    pendingTravTrackTrips(userId),
+  ]);
+  const ctx = await loadGateContext(
+    userId,
+    switches.tripSuggestionPurposes,
+    new Set(rows.flatMap((r) => r.nights ?? []))
+  );
+  return gateEngine(result.suggestions, result.entries, ctx).shown;
+}
+
 export async function openTripCards(userId: string): Promise<TripCardStream | null> {
   const switches = await readSuggestionSwitches(userId);
   if (!switches.tripSuggestionsEnabled) return null;
@@ -96,18 +193,38 @@ export async function openTripCards(userId: string): Promise<TripCardStream | nu
     readUserScope(userId),
     resolveHome(userId),
   ]);
+  const ctx = await loadGateContext(
+    userId,
+    switches.tripSuggestionPurposes,
+    new Set(rows.flatMap((r) => r.nights ?? []))
+  );
+  const engine = gateEngine(result.suggestions, result.entries, ctx);
+  const travTrackMeta = new Map<string, PurposeMeta>();
+  const travTrackHidden = new Map<string, keyof HiddenCounts | null>();
+  for (const row of rows) {
+    const verdict = judgeCandidate(
+      {
+        startDay: row.fromDay,
+        endDay: row.toDay,
+        members: [],
+        newTrip: !row.tripId,
+        // A question of an older build carries no nights: none are backed.
+      },
+      { ...ctx, travTrackNights: new Set(row.nights ?? []) }
+    );
+    if (!verdict.show) travTrackHidden.set(row.id, verdict.hidden);
+    else if (verdict.meta) travTrackMeta.set(row.id, verdict.meta);
+  }
   const today = todayIn(scope.profileZone);
   const quietDays = clampQuietDays(switches.tripSuggestionQuietDays);
   const decisions = [...spanDecisions(answered, result.entries).values()];
-  const merged = mergeStream({
-    engine: result.suggestions,
-    travTrack: rows,
+  const mergeInput = {
     // Own dates widened by linked entries; a dateless trip whose entries reach
     // across years is no window and covers nothing.
     tripSpans: [...tripSpans(trips, result.entries).values()].filter((s) => s.window),
     // The sweep marks a question it re-asked as expanded; only such a question
     // may pass an "expanded" verdict, every other needs a clean one.
-    isRejected: (span, expanded) => {
+    isRejected: (span: { startDay: string; endDay: string }, expanded: boolean) => {
       const verdict = judgeSpan(
         {
           family: "trip",
@@ -121,6 +238,35 @@ export async function openTripCards(userId: string): Promise<TripCardStream | nu
       );
       return verdict === "suppressed" || (verdict === "expanded" && !expanded);
     },
+  };
+  // What the merge would keep without the purpose switches: the hidden ones among them
+  // are counted, the rest of the merge runs on what the switches let through.
+  const ungated = mergeStream({
+    ...mergeInput,
+    engine: result.suggestions,
+    travTrack: rows,
+    cap: Number.POSITIVE_INFINITY,
   });
-  return { ...merged, home: result.home, truncated: result.truncated };
+  const hidden = emptyHidden();
+  const engineHidden = new Map(engine.dropped.map((d) => [d.proposal.id, d.hidden]));
+  for (const p of ungated.engine) {
+    const reason = engineHidden.get(p.id);
+    if (reason) hidden[reason]++;
+  }
+  for (const id of ungated.travTrackIds) {
+    const reason = travTrackHidden.get(id);
+    if (reason) hidden[reason]++;
+  }
+  const merged = mergeStream({
+    ...mergeInput,
+    engine: engine.shown,
+    travTrack: rows.filter((r) => !travTrackHidden.has(r.id)),
+  });
+  return {
+    ...merged,
+    home: result.home,
+    truncated: result.truncated,
+    hidden,
+    travTrackMeta: new Map([...travTrackMeta].filter(([id]) => merged.travTrackIds.has(id))),
+  };
 }

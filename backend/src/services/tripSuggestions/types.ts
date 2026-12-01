@@ -89,6 +89,8 @@ export interface PresenceEntry {
   bookingId?: string | null;
   /** `private` | `business` | null — the entry's own purpose field. */
   purpose?: string | null;
+  /** A place visit's place category — an incidental stop (restaurant, fuel) is no anchor. */
+  placeCategory?: string | null;
 }
 
 /** A trip the account already has, as the engine needs it. */
@@ -157,8 +159,22 @@ export interface TripSuggestion {
    * dismissal then covers the larger span.
    */
   expanded?: true;
-  /** Every member is a business entry: proposed as a business trip. */
+  /**
+   * Proposed as a business trip: every anchor member is business (an incidental stop —
+   * a restaurant, fuel — does not count against it), or a business-backed visit made it
+   * one and no anchor member is anything else (spec 2026-12-01).
+   */
   purpose?: "business";
+  /** Business class only: the suggested name, "Dienstreise Sonthofen – Landeck: Wartung". */
+  name?: string;
+  /** Business class only: the calendar events and plugin visits that back it. */
+  evidence?: { calendar: number; plugin: number };
+  /** The visit types of the backing visits, most frequent first. */
+  visitTypes?: string[];
+  /** The customers of the backing visits — on the card only, never in the name. */
+  customers?: string[];
+  /** Backed customer days beside an anchor member that is not business: no category preset. */
+  mixed?: true;
 }
 
 /** How the engine knew where home was. */
