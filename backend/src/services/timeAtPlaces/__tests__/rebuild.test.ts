@@ -253,6 +253,32 @@ describe("time at places — rebuild and statistics", () => {
     expect(s.freshness.pendingDays).toBe(0);
   });
 
+  it("daily[] gives one entry per day of the year so far, null (never 0) with a reason where unmeasured", async () => {
+    await rebuildTimeAtPlaces(userId);
+    const s = await timeAtPlacesStats(userId, 2026);
+    expect(s.daily).toHaveLength(s.coverage.totalDays);
+    expect(s.daily.every((d) => d.day >= "2026-01-01" && d.day <= "2026-12-31")).toBe(true);
+    const measured = s.daily.filter((d) => d.measuredMs !== null);
+    expect(measured).toHaveLength(s.coverage.measuredDays);
+    const office = s.daily.find((d) => d.day === "2026-06-10")!;
+    expect(office.officeMs).toBe(8 * 60 * MIN);
+    expect(office.reason).toBeNull();
+    const unmeasured = s.daily.filter((d) => d.measuredMs === null);
+    expect(unmeasured.length).toBeGreaterThan(0);
+    for (const d of unmeasured) {
+      expect(d).toMatchObject({ homeMs: null, officeMs: null, reason: "noData" });
+    }
+  });
+
+  it("daily[] leaves home and office null with noPlace when the account has no such place", async () => {
+    await rebuildTimeAtPlaces(userId);
+    await prisma.travTrackFixedPlace.deleteMany({ where: { userId, category: "office" } });
+    const s = await timeAtPlacesStats(userId, 2026);
+    const day = s.daily.find((d) => d.measuredMs !== null)!;
+    expect(day.officeMs).toBeNull();
+    expect(day.homeMs).not.toBeNull();
+  });
+
   it("abstains with null, never 0, when the year was barely measured", async () => {
     await rebuildTimeAtPlaces(userId);
     setClockForTests("2026-11-29T10:00:00Z");

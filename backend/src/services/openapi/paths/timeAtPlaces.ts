@@ -118,6 +118,14 @@ const recovery = z.object({
   medianGapDays: z.number().nullable(),
 });
 
+const daily = z.object({
+  day: z.string(),
+  homeMs: ms.nullable(),
+  officeMs: ms.nullable(),
+  measuredMs: ms.nullable().describe("Measured time of the day; null when it was not measured"),
+  reason,
+});
+
 registry.registerPath({
   method: "get",
   path: "/time-at-places/stats",
@@ -157,6 +165,9 @@ registry.registerPath({
             habits: z.array(habit),
             commute: figure(commute),
             recovery,
+            daily: z
+              .array(daily)
+              .describe("One entry per day of the period; null values carry a reason"),
           }),
         },
       },

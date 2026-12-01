@@ -1112,19 +1112,23 @@
       "perDay": "je gemessenem Tag"
     },
     "hotels": {
-      "title": "Hotel: Anwesenheit und Nächte",
+      "title": "Deine Hotelaufenthalte",
       "info": "Gemessene Zeit im Hotel neben den gebuchten Nächten – nie Nächte × 24.",
       "nights": "Nächte",
       "presence": "gemessen anwesend",
-      "stayLine": "{{nights}} N. · {{presence}}"
+      "stayLine": "{{nights}} N. · {{presence}}",
+      "stayLineUnknown": "{{presence}} anwesend",
+      "legend": "Lang: gebuchte Dauer. Voll: gemessen anwesend."
     },
     "customers": {
-      "title": "Bei Kunden",
+      "title": "Zeit bei Kunden",
       "info": "Zeit an festen Orten der Art „Kunde“.",
-      "total": "bei Kunden"
+      "total": "bei Kunden",
+      "visits_one": "{{count}} Besuch",
+      "visits_other": "{{count}} Besuche"
     },
     "budget": {
-      "title": "Zeitbudget geschäftlich/privat",
+      "title": "Deine gemessene Zeit",
       "info": "Aufenthalte nach Zweck. Büro oder Zuhause allein machen nichts geschäftlich oder privat.",
       "business": "Geschäftlich",
       "private": "Privat",
@@ -1133,27 +1137,32 @@
       "builtin": "Zweck: {{key}}"
     },
     "tripPrivate": {
-      "title": "Privat auf Geschäftsreisen",
+      "title": "Privat auf Reisen",
       "info": "Ausdrücklich private Zeit auf Reisen der Kategorie „Geschäftlich“.",
-      "line": "{{private}} privat von {{total}}"
+      "line": "{{private}} privat von {{total}}",
+      "share": "{{percent}} % privat · {{private}} von {{total}}"
     },
     "habits": {
-      "title": "Gewohnheiten",
+      "title": "Deine Lieblingsorte",
       "info": "Smarte Listen: Besuche, gemessene Stunden, Lieblingsfilialen und Abstand zwischen Besuchen.",
       "visits": "Besuche",
       "hours": "gemessen",
       "revisit": "Abstand typisch",
       "daysValue": "{{value}} T.",
       "favourites": "Am häufigsten: {{list}}",
-      "empty": "Noch keine smarte Liste (z. B. eine Kette wie McDonald’s)."
+      "empty": "Noch keine smarte Liste (z. B. eine Kette wie McDonald’s).",
+      "point": "{{visits}} Besuche, {{hours}} h",
+      "visitsOnly": "Ohne gemessene Dauer: {{list}}"
     },
     "commute": {
-      "title": "Pendeln je Bürostunde",
+      "title": "Dein Arbeitsweg",
       "info": "Wegzeit Zuhause↔Büro geteilt durch die Bürozeit.",
       "unit": "min/h",
       "perHour": "Pendeln je Bürostunde",
       "total_one": "Wegzeit, {{count}} Weg",
-      "total_other": "Wegzeit, {{count}} Wege"
+      "total_other": "Wegzeit, {{count}} Wege",
+      "travel": "Wegzeit",
+      "office": "Bürozeit"
     },
     "recovery": {
       "title": "Erholung zwischen Reisen",
@@ -1167,6 +1176,26 @@
     "dashboardOffice_one": "Büro: {{count}} Tag, {{hours}}",
     "dashboardOffice_other": "Büro: {{count}} Tage, {{hours}}",
     "dashboardHome": "Zuhause: {{hours}} je Tag",
-    "dashboardFailed": "Zeit an Orten ließ sich nicht laden."
+    "dashboardFailed": "Zeit an Orten ließ sich nicht laden.",
+    "pageTitle": "Zeit an Orten",
+    "short": {
+      "noData": "keine Daten",
+      "thinCoverage": "zu wenig gemessen",
+      "noPlace": "kein fester Ort",
+      "privacyZone": "Schutzzone"
+    },
+    "officeHome": {
+      "title": "Büro & Zuhause",
+      "info": "Gemessene Stunden je Monat, nebeneinander. Fehlt ein Monat, fehlt der Balken.",
+      "office": "Büro",
+      "home": "Zuhause"
+    },
+    "heat": {
+      "title": "Wo deine Zeit bleibt",
+      "info": "Jeder Tag eine Zelle: Büro oder Zuhause, je stärker, desto größer der Anteil.",
+      "legendNone": "nicht gemessen",
+      "day": "{{day}}: {{measured}} gemessen, {{home}} zu Hause, {{office}} im Büro",
+      "notMeasured": "{{day}}: nicht gemessen"
+    }
   }
 }

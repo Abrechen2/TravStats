@@ -1112,19 +1112,23 @@
       "perDay": "per measured day"
     },
     "hotels": {
-      "title": "Hotel: presence and nights",
+      "title": "Your hotel stays",
       "info": "Measured time at the hotel beside the booked nights – never nights × 24.",
       "nights": "nights",
       "presence": "measured present",
-      "stayLine": "{{nights}} n. · {{presence}}"
+      "stayLine": "{{nights}} n. · {{presence}}",
+      "stayLineUnknown": "{{presence}} present",
+      "legend": "Long: booked span. Solid: measured presence."
     },
     "customers": {
-      "title": "At customers",
+      "title": "Time at customers",
       "info": "Time at fixed places of the kind “Customer”.",
-      "total": "at customers"
+      "total": "at customers",
+      "visits_one": "{{count}} visit",
+      "visits_other": "{{count}} visits"
     },
     "budget": {
-      "title": "Business/private time budget",
+      "title": "Your measured time",
       "info": "Stays by purpose. Office or home alone make nothing business or private.",
       "business": "Business",
       "private": "Private",
@@ -1133,27 +1137,32 @@
       "builtin": "Purpose: {{key}}"
     },
     "tripPrivate": {
-      "title": "Private time on business trips",
+      "title": "Private time on trips",
       "info": "Explicitly private time on trips of the category “Business”.",
-      "line": "{{private}} private of {{total}}"
+      "line": "{{private}} private of {{total}}",
+      "share": "{{percent}} % private · {{private}} of {{total}}"
     },
     "habits": {
-      "title": "Habits",
+      "title": "Your favourite places",
       "info": "Smart lists: visits, measured hours, favourite branches and the gap between visits.",
       "visits": "visits",
       "hours": "measured",
       "revisit": "typical gap",
       "daysValue": "{{value}} d",
       "favourites": "Most often: {{list}}",
-      "empty": "No smart list yet (e.g. a chain like McDonald’s)."
+      "empty": "No smart list yet (e.g. a chain like McDonald’s).",
+      "point": "{{visits}} visits, {{hours}} h",
+      "visitsOnly": "No measured duration: {{list}}"
     },
     "commute": {
-      "title": "Commute per office hour",
+      "title": "Your commute",
       "info": "Travel time home↔office divided by the office time.",
       "unit": "min/h",
       "perHour": "commute per office hour",
       "total_one": "travel time, {{count}} leg",
-      "total_other": "travel time, {{count}} legs"
+      "total_other": "travel time, {{count}} legs",
+      "travel": "Travel time",
+      "office": "Office time"
     },
     "recovery": {
       "title": "Recovery between trips",
@@ -1167,6 +1176,26 @@
     "dashboardOffice_one": "Office: {{count}} day, {{hours}}",
     "dashboardOffice_other": "Office: {{count}} days, {{hours}}",
     "dashboardHome": "Home: {{hours}} per day",
-    "dashboardFailed": "Time at places could not be loaded."
+    "dashboardFailed": "Time at places could not be loaded.",
+    "pageTitle": "Time at places",
+    "short": {
+      "noData": "no data",
+      "thinCoverage": "too little measured",
+      "noPlace": "no fixed place",
+      "privacyZone": "privacy zone"
+    },
+    "officeHome": {
+      "title": "Office & home",
+      "info": "Measured hours per month, side by side. A month without a value has no bar.",
+      "office": "Office",
+      "home": "Home"
+    },
+    "heat": {
+      "title": "Where your time goes",
+      "info": "One cell per day: office or home, stronger the larger its share.",
+      "legendNone": "not measured",
+      "day": "{{day}}: {{measured}} measured, {{home}} at home, {{office}} at the office",
+      "notMeasured": "{{day}}: not measured"
+    }
   }
 }

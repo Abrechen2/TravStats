@@ -18,6 +18,7 @@ import {
   commuteFigure,
   coverageOf,
   customersFigure,
+  dailyFigure,
   daysOf,
   habitsFigure,
   homeFigure,
@@ -234,5 +235,10 @@ export async function timeAtPlacesStats(userId: string, year: YearParam) {
     habits: habitsFigure(p, lists),
     commute: commuteFigure(p, has("home"), has("office")),
     recovery: recoveryFigure(p, periodTrips, today),
+    daily: dailyFigure(
+      p,
+      { has: has("home"), inZone: inZone("home") },
+      { has: has("office"), inZone: inZone("office") }
+    ),
   };
 }

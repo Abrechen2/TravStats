@@ -371,3 +371,40 @@ export function recoveryFigure(p: Period, trips: readonly TripInput[], today: st
     medianGapDays: medianOf(gaps.map((g) => g.gapDays)),
   };
 }
+
+export type DailyEntry = {
+  day: string;
+  homeMs: number | null;
+  officeMs: number | null;
+  measuredMs: number | null;
+  reason: AbstainReason | null;
+};
+
+/**
+ * One entry per day of the period, for the calendar heatmap. A day that was not
+ * measured well enough, or whose place is missing or hidden by a privacy zone,
+ * carries null instead of 0 and says why.
+ */
+export function dailyFigure(
+  p: Period,
+  home: { has: boolean; inZone: boolean },
+  office: { has: boolean; inZone: boolean }
+): DailyEntry[] {
+  const missing = (o: { has: boolean; inZone: boolean }): AbstainReason | null =>
+    !o.has ? "noPlace" : o.inZone ? "privacyZone" : null;
+  const homeWhy = missing(home);
+  const officeWhy = missing(office);
+  return p.days.map((day) => {
+    const row = p.rows.get(day);
+    if (!row || !dayIsMeasured(row.coveredMs)) {
+      return { day, homeMs: null, officeMs: null, measuredMs: null, reason: "noData" };
+    }
+    return {
+      day,
+      homeMs: homeWhy ? null : (row.totals["cat:home"] ?? 0),
+      officeMs: officeWhy ? null : (row.totals["cat:office"] ?? 0),
+      measuredMs: row.coveredMs,
+      reason: homeWhy && officeWhy ? homeWhy : null,
+    };
+  });
+}

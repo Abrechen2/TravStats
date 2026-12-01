@@ -97,6 +97,14 @@ export interface RecoveryGap extends Figure<{ homeMs: number }> {
   gapDays: number;
 }
 
+export interface DailyEntry {
+  day: string;
+  homeMs: number | null;
+  officeMs: number | null;
+  measuredMs: number | null;
+  reason: AbstainReason | null;
+}
+
 export interface TimeAtPlacesStats {
   year: number | "all";
   from: string | null;
@@ -120,6 +128,8 @@ export interface TimeAtPlacesStats {
   habits: Habit[];
   commute: Figure<CommuteValue>;
   recovery: { gaps: RecoveryGap[]; medianGapDays: number | null };
+  /** One entry per day of the period; null values carry a reason. */
+  daily: DailyEntry[];
 }
 
 export const timeAtPlacesApi = {
