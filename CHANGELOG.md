@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.64.** One new migration, additive: the switch for journey questions. After the update the server stops asking what each day segment was; questions that are still open are hidden, not deleted.
+
+### Changed
+
+- **Day segments are no longer asked about by default.** A new switch "Fahrten abfragen" (Settings, Inbox suggestions) is off for every account. Without an answer the mode is inferred: steady speed above cycling pace is a car, a peak of about 160 km/h or more is a train, thin or mixed segments stay unknown. Flights, ferries and your own entries are unchanged, and a correction you make still wins. Turn the switch on to be asked again.
+- **A business trip's calendar evidence comes from your calendar itself.** The evidence for a trip suggestion is read from the events of your business calendars, from a cache the server refreshes in the background, so the inbox does not wait for the calendar. Every day of a multi-day event counts. When the calendar cannot be read, the settings say so and the trip is shown with its evidence unknown instead of vanishing.
+
+### Fixed
+
+- **A kept original mail is no longer listed as an unfiled document.** The original of a mail import result showed up under "Zu prüfen" and inflated the badge, and the hourly clean-up could remove it. It now belongs to its result.
+
 **Upgrading to 2.8.0-rc.63.** One new migration, additive: the calendar a rule applies to.
 
 ### Changed
