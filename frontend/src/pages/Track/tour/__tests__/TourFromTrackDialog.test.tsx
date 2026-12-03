@@ -101,6 +101,24 @@ describe("TourFromTrackDialog", () => {
     expect(await screen.findByText("tour page")).toBeTruthy();
   });
 
+  it("saves an untouched suggestion in a DST fold as the instant it was", async () => {
+    // 02:30 happens twice in Berlin on 25 Oct 2026; this is the first one (CEST).
+    const fold = Date.parse("2026-10-25T00:30:00Z");
+    const end = Date.parse("2026-10-25T05:00:00Z");
+    suggest.mockResolvedValue({ ...home, span: { fromMs: fold, untilMs: end } });
+    create.mockResolvedValue({ route: { id: "r3", kind: "tour" }, kind: "tour", legMode: null });
+    show(
+      <TourFromTrackDialog
+        request={{ kind: "day", day: "2026-10-25" }}
+        zone={ZONE}
+        onClose={() => {}}
+      />
+    );
+    await waitFor(() => expect(input(`${K}.start`).value).toBe("2026-10-25T02:30"));
+    await userEvent.click(screen.getByTestId("tour-from-track-save"));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ fromMs: fold, untilMs: end }));
+  });
+
   it("the vehicle is a free choice", async () => {
     suggest.mockResolvedValue({
       ...home,

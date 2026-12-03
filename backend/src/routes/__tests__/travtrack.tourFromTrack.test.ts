@@ -205,6 +205,27 @@ describe("TravTrack — tour from the recorded track", () => {
     expect(again.body.code).toBe("TOUR_FROM_TRACK_OVERLAP");
   });
 
+  it("refuses a day takeover over a ride a tour already holds; two day takeovers stay allowed", async () => {
+    const span = { fromMs: T0 + 1 * MIN, untilMs: T0 + 140 * MIN };
+    const tour = await create({ ...span, name: "Runde", vehicle: "motorcycle" });
+    expect(tour.status).toBe(201);
+    const takeover = () =>
+      request(app)
+        .post("/api/v1/roadtrips")
+        .set("Cookie", cookie)
+        .send({ name: "Doppelt", trackSpan: { fromDay: "2026-10-12", toDay: "2026-10-12" } });
+    const res = await takeover();
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      code: "TOUR_FROM_TRACK_OVERLAP",
+      routeId: tour.body.route.id,
+    });
+
+    await prisma.tripRoute.deleteMany({ where: { userId } });
+    expect((await takeover()).status).toBe(201);
+    expect((await takeover()).status).toBe(201);
+  });
+
   it("a span across a night becomes a roadtrip", async () => {
     const next = DAY_START + 24 * 60 * MIN + 9 * 60 * MIN; // 13 Oct 09:00 Berlin
     for (let m = 0; m <= 30; m++) {

@@ -25,6 +25,10 @@ export type TourDialogRequest =
 
 const SUGGEST_REASONS = new Set(["noHome", "noReturnHome", "noPoints", "truncated"]);
 const PREVIEW_REASONS = new Set(["tooLong", "noPoints", "truncated", "tooFewStations"]);
+type Clock = { local: string; ms: number | null };
+const EMPTY: Clock = { local: "", ms: null };
+const edited = (local: string, zone: string): Clock => ({ local, ms: instantOfLocal(local, zone) });
+
 /** A tapped span within this of the suggested ride is that ride: the hint applies. */
 const SAME_RIDE_MS = 15 * 60_000;
 
@@ -75,8 +79,12 @@ export default function TourFromTrackDialog({
   const [loading, setLoading] = useState(true);
   const [hint, setHint] = useState<TourSuggestion | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [from, setFrom] = useState("");
-  const [until, setUntil] = useState("");
+  // The instant is kept beside its wall clock: an untouched suggestion in a DST fold (02:30
+  // twice) must save the instant it was, not the first reading of its clock.
+  const [from, setFromClock] = useState<Clock>(EMPTY);
+  const [until, setUntilClock] = useState<Clock>(EMPTY);
+  const setFrom = (ms: number) => setFromClock({ local: localClockOf(ms, zone), ms });
+  const setUntil = (ms: number) => setUntilClock({ local: localClockOf(ms, zone), ms });
   const [vehicle, setVehicle] = useState<RoadtripVehicle>("car");
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -89,9 +97,9 @@ export default function TourFromTrackDialog({
     const given = req.kind === "span" ? req.span : null;
     const start = req.kind === "toHome" ? req.fromMs : (given?.fromMs ?? null);
     if (given) {
-      setFrom(localClockOf(given.fromMs, zone));
-      setUntil(localClockOf(given.untilMs, zone));
-    } else if (start !== null) setFrom(localClockOf(start, zone));
+      setFrom(given.fromMs);
+      setUntil(given.untilMs);
+    } else if (start !== null) setFrom(start);
     const day =
       req.kind === "day"
         ? req.day
@@ -109,8 +117,8 @@ export default function TourFromTrackDialog({
         if (!live) return;
         setHint(s);
         if (!given && s.span) {
-          setFrom(localClockOf(s.span.fromMs, zone));
-          setUntil(localClockOf(s.span.untilMs, zone));
+          setFrom(s.span.fromMs);
+          setUntil(s.span.untilMs);
         }
         const ride = given ?? s.span;
         if (s.vehicleHint && ride && (!given || sameRide(given, s.span))) setVehicle(s.vehicleHint);
@@ -130,8 +138,8 @@ export default function TourFromTrackDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey, zone]);
 
-  const fromMs = instantOfLocal(from, zone);
-  const untilMs = instantOfLocal(until, zone);
+  const fromMs = from.ms;
+  const untilMs = until.ms;
   const valid = fromMs !== null && untilMs !== null && untilMs > fromMs;
   const overnight = valid && localDay(fromMs, zone) !== localDay(untilMs - 1, zone);
 
@@ -189,8 +197,8 @@ export default function TourFromTrackDialog({
             <input
               className="input"
               type="datetime-local"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              value={from.local}
+              onChange={(e) => setFromClock(edited(e.target.value, zone))}
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -198,8 +206,8 @@ export default function TourFromTrackDialog({
             <input
               className="input"
               type="datetime-local"
-              value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              value={until.local}
+              onChange={(e) => setUntilClock(edited(e.target.value, zone))}
             />
           </label>
         </div>

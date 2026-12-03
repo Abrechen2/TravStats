@@ -1,4 +1,4 @@
-import { prisma, type DbTransaction } from "../../../db";
+import { prisma } from "../../../db";
 import type { Prisma } from "../../../prisma";
 import { AppError } from "../../../middleware/errorHandler";
 import { localDay, toLocal } from "../../../shared/time/instant";
@@ -12,6 +12,7 @@ import { storeModeCorrection } from "../legs/setMode";
 import type { LegMode } from "../legs/types";
 import { roadtripPreviewFor } from "../roadtrip/load";
 import type { PreviewStation, RoadtripPreview } from "../roadtrip/preview";
+import { refuseTrackOverlap } from "./overlap";
 import { kindOfSpan } from "./suggest";
 
 /**
@@ -89,32 +90,6 @@ function stationsOf(
   }));
 }
 
-/** A route already holding this ride: minute-exact, or by days for a takeover that has no minutes. */
-async function overlapping(
-  tx: DbTransaction,
-  userId: string,
-  span: { fromMs: number; untilMs: number },
-  days: { first: string; last: string }
-) {
-  return tx.tripRoute.findFirst({
-    where: {
-      userId,
-      OR: [
-        {
-          trackFromAt: { lt: new Date(span.untilMs) },
-          trackUntilAt: { gt: new Date(span.fromMs) },
-        },
-        {
-          trackFromAt: null,
-          trackFromDay: { lte: toDbDate(days.last) },
-          trackToDay: { gte: toDbDate(days.first) },
-        },
-      ],
-    },
-    select: { id: true, kind: true },
-  });
-}
-
 export async function createTourFromTrack(userId: string, input: TourFromTrackInput) {
   const span = { fromMs: input.fromMs, untilMs: input.untilMs };
   if (span.untilMs <= span.fromMs) throw new AppError("untilMs must be after fromMs", 400);
@@ -130,18 +105,7 @@ export async function createTourFromTrack(userId: string, input: TourFromTrackIn
 
   const routeId = await prisma.$transaction(
     async (tx) => {
-      // One writer per account at a time: two taps on "Anlegen" must not both pass the overlap check.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`tour-from-track:${userId}`}))`;
-      const clash = await overlapping(tx, userId, span, days);
-      if (clash) {
-        throw new AppError(
-          "A tour or roadtrip already holds this recorded span",
-          409,
-          "TOUR_FROM_TRACK_OVERLAP",
-          undefined,
-          { routeId: clash.id, kind: clash.kind }
-        );
-      }
+      await refuseTrackOverlap(tx, userId, span, days);
       const last = await tx.tripRoute.findFirst({
         where: { userId, tripId: null },
         orderBy: { orderIdx: "desc" },
@@ -197,7 +161,8 @@ export async function createTourFromTrack(userId: string, input: TourFromTrackIn
           data: {
             source: "recorded",
             mode: routeMode,
-            confidence: "high",
+            // A chord across a recording gap is a guess: the leg says so.
+            confidence: line.estimatedKm > 0 ? "medium" : "high",
             waypoints: line.coordinates as unknown as Prisma.InputJsonValue,
             distanceKm: recordedLegKm(lineKm, line.distanceKm),
           },
