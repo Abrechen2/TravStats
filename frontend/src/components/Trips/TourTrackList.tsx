@@ -37,7 +37,15 @@ function formatDistanceKm(value: number): string {
   return value.toLocaleString("de-DE", { maximumFractionDigits: 1 });
 }
 
-function formatWindow(startedAt: string, endedAt: string): string {
+function formatWindow(startedAt: string, endedAt: string, timesKnown = true): string {
+  // A recording with no times of its own has a day, not a span.
+  if (!timesKnown) {
+    return formatInProfileZone(startedAt, "de-DE", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+  }
   const opts: Intl.DateTimeFormatOptions = {
     day: "2-digit",
     month: "2-digit",
@@ -166,7 +174,7 @@ export default function TourTrackList({
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-(--color-border) p-3 text-sm"
             >
               <span className="min-w-0 flex-1 truncate">
-                {formatWindow(track.startedAt, track.endedAt)}
+                {formatWindow(track.startedAt, track.endedAt, track.timesKnown)}
               </span>
               <span className="rounded-sm bg-(--bg-surface) px-1.5 py-0.5 text-xs">
                 {t(`trips:tours.tracks.source.${track.source}`)}
@@ -228,7 +236,11 @@ export default function TourTrackList({
           // The window and the point count, because a list of tracks is a list
           // of time spans — "Track löschen?" over four of them names nothing.
           message={t("trips:tours.tracks.deleteConfirm.message", {
-            window: formatWindow(pendingDelete.startedAt, pendingDelete.endedAt),
+            window: formatWindow(
+              pendingDelete.startedAt,
+              pendingDelete.endedAt,
+              pendingDelete.timesKnown
+            ),
             count: pendingDelete.pointCount,
           })}
           confirmText={t("trips:tours.tracks.deleteConfirm.confirm")}

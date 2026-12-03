@@ -176,13 +176,13 @@ describe("track archive", () => {
     expect(settings?.enabledDomains).toContain("tour");
   });
 
-  it("says why a recording without times cannot be placed", async () => {
+  it("asks for the ride date of a GPX without times instead of refusing it", async () => {
     const gpx = Buffer.from(
       `<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>` +
         `<trkpt lat="53.55" lon="10.0"/><trkpt lat="53.56" lon="10.01"/></trkseg></trk></gpx>`
     );
     const res = await importFiles(target.cookie, [["ohnezeit.gpx", gpx]], true);
-    expect(res.body.files[0]).toMatchObject({ action: "error", message: "noTimestamps" });
+    expect(res.body.files[0]).toMatchObject({ action: "error", message: "dateRequired" });
   });
 
   it("does not invent a roadtrip from a recording — its stations come from the spreadsheet", async () => {

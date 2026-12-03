@@ -2825,6 +2825,13 @@ model TripRouteTrack {
   name          String?
   startedAt     DateTime @map("started_at")
   endedAt       DateTime @map("ended_at")
+  /// False for a recording that carried NO timestamps (a Kurviger / Calimoto
+  /// export, a planned `<rte>`): `startedAt` is then only the day (and start)
+  /// the user gave at import, `endedAt` equals it, and neither is a measured
+  /// time. Duration, speed and moving time are not derivable — every reader
+  /// that would subtract the two must check this first. Default true: every
+  /// row written before it was timed.
+  timesKnown    Boolean  @default(true) @map("times_known")
   /// GeoJSON LineString coordinates, already simplified on import.
   geometry      Json
   /// Index into `geometry` where each RECORDING segment starts, always

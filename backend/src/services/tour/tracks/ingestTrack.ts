@@ -64,6 +64,11 @@ export interface IngestedTrack {
   distanceKm: number;
   startedAt: Date;
   endedAt: Date;
+  /**
+   * False when the file had no timestamps and `startedAt` is only the day the
+   * user gave (`endedAt` equals it): nothing may derive a duration from them.
+   */
+  timesKnown: boolean;
   /** `[km, metres]` from the raw points, or `null` when the source had none. */
   elevationProfile: Array<[number, number]> | null;
   ascentM: number | null;
@@ -111,9 +116,19 @@ function resolveToleranceDeg(toleranceDeg: number | undefined): number {
 
 export function ingestTrack(
   parsed: ParsedTrack,
-  opts?: { toleranceDeg?: number; maxPoints?: number }
+  opts?: {
+    toleranceDeg?: number;
+    maxPoints?: number;
+    /**
+     * Accept a recording with no timestamps, placed at this instant (the day
+     * and start the user gave). Ignored when the file has its own times —
+     * a measured time always wins over a typed one.
+     */
+    untimedAt?: Date;
+  }
 ): IngestedTrack | null {
-  if (parsed.startedAt === null || parsed.endedAt === null) return null;
+  const timed = parsed.startedAt !== null && parsed.endedAt !== null;
+  if (!timed && !opts?.untimedAt) return null;
   // The shared minimum: a "track" with fewer than two points cannot be a
   // line — `polylineDistanceKm` measures 0 for it, `adoptSegment` refuses it
   // below two points, and it can never cover a leg. `parseGpx` already
@@ -170,8 +185,9 @@ export function ingestTrack(
     pointCount,
     jitterDropped: parsed.jitterDropped ?? null,
     distanceKm,
-    startedAt: parsed.startedAt,
-    endedAt: parsed.endedAt,
+    startedAt: timed ? (parsed.startedAt as Date) : (opts?.untimedAt as Date),
+    endedAt: timed ? (parsed.endedAt as Date) : (opts?.untimedAt as Date),
+    timesKnown: timed,
     elevationProfile: rawElevations ? elevationProfile(rawCumulative, rawElevations) : null,
     ascentM: climb?.ascentM ?? null,
     descentM: climb?.descentM ?? null,

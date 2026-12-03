@@ -63,6 +63,20 @@ function renderList(overrides: RenderOverrides = {}) {
 }
 
 describe("TourTrackList", () => {
+  it("shows only the day of a recording that has no times of its own", () => {
+    renderList({
+      tracks: [
+        makeTrack({
+          startedAt: "2026-05-17T10:00:00.000Z",
+          endedAt: "2026-05-17T10:00:00.000Z",
+          timesKnown: false,
+        }),
+      ],
+    });
+    // A day, not "17.05.2026, 12:00 – 17.05.2026, 12:00": the clock was never recorded.
+    expect(screen.getByText("17.05.2026")).toBeInTheDocument();
+  });
+
   it("shows the loading state and nothing else", () => {
     renderList({ loading: true });
     expect(screen.getByText("trips:tours.tracks.loading")).toBeInTheDocument();

@@ -10,6 +10,7 @@ import type { IngestedTrack } from "./ingestTrack";
 export function ingestedTrackColumns(ingested: IngestedTrack): {
   startedAt: Date;
   endedAt: Date;
+  timesKnown: boolean;
   geometry: Prisma.InputJsonValue;
   segmentStarts: Prisma.InputJsonValue;
   cumulativeKm: Prisma.InputJsonValue;
@@ -24,6 +25,7 @@ export function ingestedTrackColumns(ingested: IngestedTrack): {
   return {
     startedAt: ingested.startedAt,
     endedAt: ingested.endedAt,
+    timesKnown: ingested.timesKnown,
     geometry: ingested.geometry as unknown as Prisma.InputJsonValue,
     // The two things the geometry alone cannot say: where the recording
     // stopped, and how far the RAW track had run at each kept vertex

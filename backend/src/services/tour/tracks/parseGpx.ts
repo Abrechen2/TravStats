@@ -58,6 +58,10 @@ export interface ParsedTrack {
   jitterDropped?: number | null;
   /** Set by the jitter filter: how many fixes the recording had before it. */
   rawPointCount?: number;
+  /** The GPX root's `creator` attribute (the writing app or device), when present. */
+  creator?: string | null;
+  /** `<metadata><time>` — when the file was made, never a point's time. */
+  metadataTime?: Date | null;
 }
 
 const parser = new XMLParser({
@@ -246,6 +250,8 @@ export function parseGpx(xml: string): ParsedTrack | null {
       name: collected.name,
       elevations: collected.points.map((p) => p.ele),
       times: collected.points.map((p) => (p.time ? p.time.getTime() : null)),
+      creator: toNonEmptyString(gpx["@_creator"]),
+      metadataTime: isXmlNode(gpx["metadata"]) ? toValidDate(gpx["metadata"]["time"]) : null,
     };
   } catch {
     return null;

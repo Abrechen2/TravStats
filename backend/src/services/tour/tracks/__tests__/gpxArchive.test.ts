@@ -15,6 +15,7 @@ const TRACK = {
   externalRef: "strava:123",
   startedAt: new Date("2026-09-20T07:00:00Z"),
   endedAt: new Date("2026-09-20T10:42:00Z"),
+  timesKnown: true,
   pointCount: 4210,
   jitterDropped: 37,
   distanceKm: 8.1,

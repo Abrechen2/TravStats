@@ -214,6 +214,8 @@ export interface TourTrackMeta {
   name: string | null;
   startedAt: string;
   endedAt: string;
+  /** False when the file had no timestamps: `startedAt` is only the day the user gave. */
+  timesKnown?: boolean;
   pointCount: number;
   /**
    * Fixes left out as GPS jitter before the line was drawn and measured
