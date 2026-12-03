@@ -120,7 +120,7 @@
     "excluded": ""
   },
   "TripRouteTrack": {
-    "details": "id routeId source name startedAt endedAt geometry segmentStarts cumulativeKm pointCount jitterDropped distanceKm truncated elevations ascentM descentM movingSeconds externalRef createdAt",
+    "details": "id routeId source name startedAt endedAt geometry segmentStarts cumulativeKm pointCount jitterDropped distanceKm truncated elevations ascentM descentM movingSeconds timesKnown externalRef createdAt",
     "costs": "",
     "personal": "",
     "photos": "",

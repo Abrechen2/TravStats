@@ -111,7 +111,7 @@ describe("mail import results — authserv-id of the own mailbox and the unevalu
     request(app)
       .put(`${API}/source`)
       .set("Cookie", cookie)
-      .send({ ...sourceBody, ...body });
+      .send({ ...sourceBody, password: "pw", ...body });
   const storedId = async () =>
     (await prisma.mailIntakeSource.findUniqueOrThrow({ where: { id: sourceId } })).authservId;
   const suggestion = async () =>
@@ -187,16 +187,26 @@ describe("mail import results — authserv-id of the own mailbox and the unevalu
     expect((await putSource({ authservId: null })).body.authservId).toBeNull();
     await putSource({ authservId: "mx.mine.example" });
     // The old provider's id names nobody on another host.
-    expect((await putSource({ host: "93.184.216.35" })).body.authservId).toBeNull();
+    expect(
+      (await putSource({ host: "93.184.216.35", password: "pw-new" })).body.authservId
+    ).toBeNull();
     await putSource({});
   });
 
   it("a move to another host drops the stored authserv-id even when the client re-sends it", async () => {
     await putSource({ authservId: "mx.mine.example" });
-    const moved = await putSource({ host: "93.184.216.35", authservId: "mx.mine.example" });
+    const moved = await putSource({
+      host: "93.184.216.35",
+      password: "pw-new",
+      authservId: "mx.mine.example",
+    });
     expect(moved.body.authservId).toBeNull();
     // A deliberately different value for the new mailbox is taken.
-    const other = await putSource({ host: "93.184.216.34", authservId: "mx.other.example" });
+    const other = await putSource({
+      host: "93.184.216.34",
+      password: "pw-new",
+      authservId: "mx.other.example",
+    });
     expect(other.body.authservId).toBe("mx.other.example");
     await putSource({ authservId: null });
   });

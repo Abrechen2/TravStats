@@ -5,6 +5,7 @@
  * theirs; nothing here guesses a duration.
  */
 
+import DateField from "../ui/DateField";
 import { useTranslation } from "../../hooks/useTranslation";
 import { profileWallClock } from "../../lib/profileInstant";
 import { ROADTRIP_VEHICLES } from "../../shared/tour/roadtrip";
@@ -90,17 +91,16 @@ export function UntimedFileControls({
       )}
       {untimed && (
         <>
-          <input
-            type="date"
+          <DateField
+            inline
             aria-label={t("roadtrips:trackArchive.dateLabel", { name: outcome.file })}
-            className={selectClass}
             value={date}
             onChange={(e) => onChange({ ...choice, date: e.target.value || null })}
           />
-          <input
-            type="time"
+          <DateField
+            kind="time"
+            inline
             aria-label={t("roadtrips:trackArchive.startLabel", { name: outcome.file })}
-            className={selectClass}
             value={choice.startTime ?? untimed?.startTime ?? ""}
             onChange={(e) => onChange({ ...choice, startTime: e.target.value || null })}
           />

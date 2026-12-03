@@ -126,7 +126,7 @@ describe("TrackArchiveSection", () => {
       vehicle: null,
       choices: { "tour.gpx": { vehicle: "motorcycle", date: "2026-05-17" } },
     });
-    expect((screen.getByLabelText(/dateLabel/) as HTMLInputElement).value).toBe("2026-05-17");
+    expect((screen.getByLabelText(/dateLabel/) as HTMLInputElement).value).toBe("17.05.2026");
     expect((screen.getByLabelText(/vehicleFileLabel/) as HTMLSelectElement).value).toBe(
       "motorcycle"
     );
