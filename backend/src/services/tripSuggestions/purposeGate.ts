@@ -25,8 +25,10 @@ import type { PresenceEntry, TripSuggestion } from "./types";
 
 /** One business-backed visit: a calendar event under a business rule, or a plugin answer. */
 export interface PurposeEvidence {
-  /** Local day of the visit. */
+  /** Local day of the visit (an event over several days yields one entry per day). */
   day: string;
+  /** Calendar only: the event this day belongs to, so a multi-day event counts once. */
+  eventId?: string;
   /** For the chronological order of names. */
   startMs: number;
   source: "calendar" | "plugin";
@@ -79,6 +81,11 @@ export interface GateContext {
   /** Nights (the day each began) TravTrack saw away from home. */
   travTrackNights: ReadonlySet<string>;
   language: TripNameLanguage;
+  /**
+   * The calendar could not be read (yet): business evidence is UNKNOWN, not none. A candidate
+   * nothing else backs is then shown undecorated instead of hidden as private / no-evidence.
+   */
+  calendarUnknown?: boolean;
 }
 
 export interface Candidate {
@@ -178,7 +185,11 @@ function businessMeta(
   return {
     name: businessTripName(towns, types, language),
     evidence: {
-      calendar: backing.filter((e) => e.source === "calendar").length,
+      calendar: new Set(
+        backing
+          .filter((e) => e.source === "calendar")
+          .map((e) => e.eventId ?? `${e.day}|${e.startMs}`)
+      ).size,
       plugin: backing.filter((e) => e.source === "plugin").length,
     },
     ...(types.length ? { visitTypes: types } : {}),
@@ -197,10 +208,11 @@ export function judgeCandidate(c: Candidate, ctx: GateContext): GateVerdict {
   const business = backing.length > 0 || allBusiness;
   const { business: biz, private: priv } = ctx.purposes;
 
+  if (!business && ctx.calendarUnknown) return { show: true, meta: null };
   if (!business) return priv.enabled ? { show: true, meta: null } : hide("private");
   if (!biz.enabled) return hide("business");
   if (biz.requireEvidence && backing.length === 0)
-    return priv.enabled ? { show: true, meta: null } : hide("noEvidence");
+    return priv.enabled || ctx.calendarUnknown ? { show: true, meta: null } : hide("noEvidence");
   // A day visit is no trip: a place visit, which the visit suggestion already asks about.
   if (c.newTrip && backedNights(c, ctx.travTrackNights) === 0) return { show: false, hidden: null };
   return { show: true, meta: businessMeta(c, backing, anchors, ctx.language) };

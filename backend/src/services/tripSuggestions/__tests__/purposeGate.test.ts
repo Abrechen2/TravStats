@@ -132,6 +132,17 @@ describe("purpose gate — switches", () => {
     expect(v.show).toBe(true);
   });
 
+  it("an unreadable calendar makes the evidence unknown: the run is shown undecorated, not hidden", () => {
+    const run1 = run("2026-11-10", "2026-11-12", [hotel("2026-11-10", "Sonthofen")]);
+    // known and none: hidden (private is off)
+    expect(judgeCandidate(run1, ctx())).toEqual({ show: false, hidden: "private" });
+    // unknown: shown, no business decoration
+    expect(judgeCandidate(run1, ctx({ calendarUnknown: true }))).toEqual({
+      show: true,
+      meta: null,
+    });
+  });
+
   it("evidence two days away does not", () => {
     const v = judgeCandidate(
       run("2026-11-10", "2026-11-12", [hotel("2026-11-10", "Sonthofen")]),

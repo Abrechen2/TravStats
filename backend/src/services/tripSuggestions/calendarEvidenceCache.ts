@@ -1,0 +1,179 @@
+import { profileZoneOf } from "../../shared/time/profileZone";
+import { localDay } from "../../shared/time/instant";
+import logger from "../../utils/logger";
+import { prisma } from "../../db";
+import { applyRules, listRules, ruleView } from "../calendar/rules";
+import { readCalendarDay, uidHash } from "../travtrack/visits/calendarMatch";
+import { addDays, daysBetween } from "./time";
+import type { PurposeEvidence } from "./purposeGate";
+
+/**
+ * The business calendar evidence, kept in a small bounded in-memory cache so that opening the
+ * inbox never waits for a CalDAV read (owner: nothing waits for a page open). The request path
+ * only READS the cache; a miss or a stale entry starts a single-flight background refresh and
+ * the answer is "unknown" until it lands. Nothing but the derived business days is kept (no
+ * title, no location): the same data the old finding copy held, minus the personal text.
+ */
+
+export type CalendarEvidenceEvent = PurposeEvidence & { uidHash: string };
+export type CalendarUnavailableReason = "pending" | "readFailed";
+export interface CalendarEvidenceRange {
+  fromDay: string;
+  toDay: string;
+}
+export interface CalendarEvidenceRead {
+  events: CalendarEvidenceEvent[];
+  /** Null: the calendar answered (or nothing applies). Else the evidence is UNKNOWN, not none. */
+  unavailable: CalendarUnavailableReason | null;
+}
+
+export const CACHE_TTL_MS = 10 * 60_000;
+export const MAX_CACHED_USERS = 50;
+/** An event stretching further than this counts for its first days only. */
+export const MAX_EVENT_DAYS = 31;
+const READ_SLACK_DAYS = 3;
+const DAY_MS = 86_400_000;
+
+interface Entry {
+  range: CalendarEvidenceRange;
+  events: CalendarEvidenceEvent[];
+  failed: boolean;
+  at: number;
+}
+const entries = new Map<string, Entry>();
+const inFlight = new Map<string, Promise<void>>();
+
+export const clearCalendarEvidenceCache = (): void => {
+  entries.clear();
+  inFlight.clear();
+};
+
+function dayOf(at: Date, zone: string): string {
+  try {
+    return localDay(at, zone);
+  } catch (error) {
+    logger.warn({ zone, error }, "calendar evidence: unknown zone, UTC day used");
+    return at.toISOString().slice(0, 10);
+  }
+}
+
+/** Every local day an event touches (all-day: end exclusive), capped. */
+export function eventDays(
+  e: {
+    allDay: boolean;
+    startDay: string | null;
+    endDay: string | null;
+    startMs: number;
+    endMs: number;
+  },
+  zone: string
+): string[] {
+  const first = e.allDay && e.startDay ? e.startDay : dayOf(new Date(e.startMs), zone);
+  const lastExclusive =
+    e.allDay && e.endDay
+      ? e.endDay
+      : addDays(dayOf(new Date(Math.max(e.startMs, e.endMs - 1)), zone), 1);
+  const days = daysBetween(first, lastExclusive);
+  return (days.length ? days : [first]).slice(0, MAX_EVENT_DAYS);
+}
+
+async function refresh(userId: string, range: CalendarEvidenceRange): Promise<void> {
+  const fromMs = Date.parse(`${range.fromDay}T00:00:00Z`) - READ_SLACK_DAYS * DAY_MS;
+  const untilMs = Date.parse(`${range.toDay}T00:00:00Z`) + (READ_SLACK_DAYS + 1) * DAY_MS;
+  let entry: Entry;
+  try {
+    const rules = (await listRules(userId)).map(ruleView);
+    const { zone } = await profileZoneOf(userId);
+    const day = await readCalendarDay(userId, { fromMs, untilMs }, zone);
+    const events = day.events.flatMap(({ sourceId, event }) => {
+      const outcome = applyRules(rules, event, sourceId);
+      if (outcome.purpose !== "business") return [];
+      const hash = uidHash(userId, event.uid);
+      return eventDays(event, zone).map((d) => ({
+        day: d,
+        startMs: event.startMs,
+        source: "calendar" as const,
+        town: null,
+        visitType: outcome.visitType ?? null,
+        customer: outcome.name || null,
+        eventId: hash,
+        uidHash: hash,
+      }));
+    });
+    if (day.failed > 0)
+      logger.warn({ userId, failed: day.failed }, "calendar evidence: source unreadable");
+    entry = { range, events, failed: day.failed > 0, at: Date.now() };
+  } catch (error) {
+    logger.warn({ userId, error }, "calendar evidence: refresh failed");
+    entry = { range, events: [], failed: true, at: Date.now() };
+  }
+  if (entries.size >= MAX_CACHED_USERS && !entries.has(userId)) {
+    const oldest = entries.keys().next().value;
+    if (oldest !== undefined) entries.delete(oldest);
+  }
+  entries.delete(userId);
+  entries.set(userId, entry);
+}
+
+function covers(have: CalendarEvidenceRange, want: CalendarEvidenceRange): boolean {
+  return have.fromDay <= want.fromDay && have.toDay >= want.toDay;
+}
+
+/** Starts the refresh unless one runs; never awaited by a request. */
+export function startRefresh(userId: string, range: CalendarEvidenceRange): Promise<void> {
+  const running = inFlight.get(userId);
+  if (running) return running;
+  const prior = entries.get(userId)?.range;
+  const union = prior
+    ? {
+        fromDay: prior.fromDay < range.fromDay ? prior.fromDay : range.fromDay,
+        toDay: prior.toDay > range.toDay ? prior.toDay : range.toDay,
+      }
+    : range;
+  const p = refresh(userId, union).finally(() => inFlight.delete(userId));
+  inFlight.set(userId, p);
+  return p;
+}
+
+/** Whether the account has a business rule over an enabled source at all. */
+async function applies(userId: string): Promise<boolean> {
+  const [sources, rules] = await Promise.all([
+    prisma.calendarSource.count({ where: { userId, enabled: true } }),
+    prisma.calendarRule.count({ where: { userId, purpose: "business" } }),
+  ]);
+  return sources > 0 && rules > 0;
+}
+
+/**
+ * The cached business calendar evidence for the range. NEVER reads the calendar itself:
+ * a missing or stale entry triggers a background refresh. `unavailable` names why the
+ * evidence is unknown; stale events are still served while a refresh runs.
+ */
+export async function readCalendarEvidence(
+  userId: string,
+  range: CalendarEvidenceRange | null
+): Promise<CalendarEvidenceRead> {
+  if (!range || !(await applies(userId))) return { events: [], unavailable: null };
+  const entry = entries.get(userId);
+  const fresh = entry && Date.now() - entry.at < CACHE_TTL_MS && covers(entry.range, range);
+  if (!fresh) void startRefresh(userId, range);
+  if (!entry || !covers(entry.range, range)) {
+    return { events: [], unavailable: entry?.failed ? "readFailed" : "pending" };
+  }
+  return { events: entry.events, unavailable: entry.failed ? "readFailed" : null };
+}
+
+/** The cache's verdict without reading anything: why the evidence is unknown, or null. */
+export async function calendarUnavailableOf(
+  userId: string
+): Promise<CalendarUnavailableReason | null> {
+  if (!(await applies(userId))) return null;
+  const entry = entries.get(userId);
+  if (!entry) return "pending";
+  return entry.failed ? "readFailed" : null;
+}
+
+/** Resolves when the account's running background refresh (if any) has landed. */
+export async function settleCalendarRefresh(userId: string): Promise<void> {
+  await inFlight.get(userId);
+}

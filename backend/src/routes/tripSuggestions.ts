@@ -73,10 +73,9 @@ router.get(
   statsLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const [result, workSetup] = await Promise.all([
-        openTripCards(req.userId!),
-        workSetupOf(req.userId!),
-      ]);
+      // After the cards: they start the calendar refresh whose state the setup reports.
+      const result = await openTripCards(req.userId!);
+      const workSetup = await workSetupOf(req.userId!);
       if (!result) {
         res.json({
           success: true,

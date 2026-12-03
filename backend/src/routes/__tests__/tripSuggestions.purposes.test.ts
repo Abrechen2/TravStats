@@ -5,6 +5,18 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { generateToken } from "../../utils/jwt";
 import type { TripSuggestion } from "../../services/tripSuggestions/types";
+import { uidHash } from "../../services/travtrack/visits/calendarMatch";
+import {
+  clearCalendarEvidenceCache,
+  settleCalendarRefresh,
+} from "../../services/tripSuggestions/calendarEvidenceCache";
+import type { CalendarEvent } from "../../services/calendar/icsParse";
+
+let mockEvents: CalendarEvent[] = [];
+jest.mock("../../services/calendar/sources", () => ({
+  ...jest.requireActual("../../services/calendar/sources"),
+  readSourceWindow: jest.fn(async () => ({ events: mockEvents })),
+}));
 
 /**
  * Trip suggestions by purpose (spec 2026-12-01) against a real database: the
@@ -72,31 +84,52 @@ describe("trip suggestions by purpose", () => {
         provider: "travtrack",
         evidence: {
           kind: "stay",
-          calendar: {
-            title: "WAR: Musterfirma",
-            match: "place",
-            ...(rulePurpose
-              ? {
-                  rule: { id: "r1", kind: "keyword", purpose: rulePurpose },
-                  visitType: "WAR",
-                }
-              : {}),
-          },
-          ...(rulePurpose
-            ? { suggestedPurpose: rulePurpose, suggestedPurposeFrom: "calendar" }
-            : {}),
+          // As the shrink trigger leaves an answered finding: source, keyed UID and span only.
+          calendar: { sourceId: "s", uidHash: uidHash(userId, "evt-1") },
         },
       },
     });
   };
 
+  /** The calendar itself holds the event; a rule decides whether it is business. */
+  const seedCalendarRule = async (purpose: "business" | null) => {
+    const source = await prisma.calendarSource.create({
+      data: { userId, label: "Arbeit", kind: "ics" },
+    });
+    if (purpose)
+      await prisma.calendarRule.create({
+        data: { userId, position: 0, kind: "keyword", token: "WAR", purpose, sourceId: source.id },
+      });
+    mockEvents = [
+      {
+        uid: "evt-1",
+        title: "WAR: Musterfirma",
+        location: null,
+        startMs: Date.parse("2025-05-04T08:00:00Z"),
+        endMs: Date.parse("2025-05-04T10:00:00Z"),
+        allDay: false,
+        startDay: null,
+        endDay: null,
+      },
+    ];
+  };
+
   const list = async () => {
+    if (mockEvents.length) {
+      // The first read starts the background refresh and answers unknown; the next sees it.
+      await request(app).get("/api/v1/trip-suggestions").set("Cookie", cookie);
+      await settleCalendarRefresh(userId);
+    }
     const res = await request(app).get("/api/v1/trip-suggestions").set("Cookie", cookie);
     expect(res.status).toBe(200);
     return res.body.data as {
       suggestions: TripSuggestion[];
       hidden?: { business: number; private: number; noEvidence: number };
-      workSetup: { calendarBusinessRule: boolean; plugin: boolean };
+      workSetup: {
+        calendarBusinessRule: boolean;
+        plugin: boolean;
+        calendarUnavailable: string | null;
+      };
     };
   };
   const count = async () => {
@@ -122,6 +155,9 @@ describe("trip suggestions by purpose", () => {
   });
 
   beforeEach(async () => {
+    clearCalendarEvidenceCache();
+    mockEvents = [];
+    await prisma.calendarSource.deleteMany({ where: { userId } });
     await prisma.dawarichStay.deleteMany({ where: { userId } });
     await prisma.tripSuggestionDecision.deleteMany({ where: { userId } });
     await prisma.placeVisit.deleteMany({ where: { userId } });
@@ -155,6 +191,7 @@ describe("trip suggestions by purpose", () => {
   it("an event without a rule backs nothing: the owner's settings show no card", async () => {
     await setPurposes(OWNER);
     await seedCalendarVisit(null);
+    await seedCalendarRule(null);
     const data = await list();
     expect(newTrips(data.suggestions)).toEqual([]);
     expect(data.hidden?.private).toBe(1);
@@ -163,6 +200,7 @@ describe("trip suggestions by purpose", () => {
   it("a calendar event under a business rule makes a named business card, accepted as business", async () => {
     await setPurposes(OWNER);
     await seedCalendarVisit("business");
+    await seedCalendarRule("business");
     const [card] = newTrips((await list()).suggestions);
     expect(card).toMatchObject({
       name: "Dienstreise Sonthofen: WAR",
@@ -186,6 +224,7 @@ describe("trip suggestions by purpose", () => {
   it("an all-business week with evidence is accepted with category business", async () => {
     await setPurposes(OWNER);
     await seedCalendarVisit("business");
+    await seedCalendarRule("business");
     await prisma.lodgingStay.updateMany({ where: { userId }, data: { purpose: "business" } });
     await prisma.placeVisit.updateMany({ where: { userId }, data: { purpose: "business" } });
     const [card] = newTrips((await list()).suggestions);

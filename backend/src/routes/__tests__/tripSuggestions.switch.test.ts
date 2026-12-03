@@ -107,7 +107,7 @@ describe("trip suggestions switch (forgejo#306)", () => {
       home: null,
       truncated: false,
       disabled: true,
-      workSetup: { calendarBusinessRule: false, plugin: false },
+      workSetup: { calendarBusinessRule: false, plugin: false, calendarUnavailable: null },
     });
     const count = await get("/count");
     expect(count.body.data.count).toBe(0);

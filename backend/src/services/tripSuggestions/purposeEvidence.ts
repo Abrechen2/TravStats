@@ -1,9 +1,12 @@
 import { prisma } from "../../db";
 import { localDay } from "../../shared/time/instant";
 import logger from "../../utils/logger";
-import { profileZoneOf } from "../../shared/time/profileZone";
-import { listRules, ruleView, applyRules } from "../calendar/rules";
-import { readCalendarDay, uidHash } from "../travtrack/visits/calendarMatch";
+import {
+  readCalendarEvidence,
+  type CalendarEvidenceRange,
+  type CalendarUnavailableReason,
+} from "./calendarEvidenceCache";
+import { calendarUnavailableOf } from "./calendarEvidenceCache";
 import { cityCellOf } from "../travtrack/months/cities";
 import type { PurposeEvidence } from "./purposeGate";
 
@@ -63,52 +66,19 @@ function dayOf(at: Date, zone: string): string {
   }
 }
 
-/** The days the candidates span (`YYYY-MM-DD`, inclusive); the calendar is read for these ±3 days. */
-export interface EvidenceRange {
-  fromDay: string;
-  toDay: string;
-}
+export type EvidenceRange = CalendarEvidenceRange;
 
-const DAY_MS = 86_400_000;
-/** Slack around the candidates' days: the gate's ±1 day plus a zone's offset. */
-const READ_SLACK_DAYS = 3;
-
-/** The business-rule calendar events of the range, read live (nothing is stored). */
-async function calendarEvidence(
-  userId: string,
-  range: EvidenceRange
-): Promise<(PurposeEvidence & { uidHash: string })[]> {
-  const fromMs = Date.parse(`${range.fromDay}T00:00:00Z`) - READ_SLACK_DAYS * DAY_MS;
-  const untilMs = Date.parse(`${range.toDay}T00:00:00Z`) + (READ_SLACK_DAYS + 1) * DAY_MS;
-  if (!Number.isFinite(fromMs) || !Number.isFinite(untilMs)) return [];
-  const rules = (await listRules(userId)).map(ruleView);
-  if (!rules.some((r) => r.purpose === "business")) return [];
-  const { zone } = await profileZoneOf(userId);
-  const day = await readCalendarDay(userId, { fromMs, untilMs }, zone);
-  if (day.failed > 0)
-    logger.warn({ userId, failed: day.failed }, "purpose evidence: calendar source unreadable");
-  return day.events.flatMap(({ sourceId, event }) => {
-    const outcome = applyRules(rules, event, sourceId);
-    if (outcome.purpose !== "business") return [];
-    return [
-      {
-        day: event.allDay && event.startDay ? event.startDay : dayOf(new Date(event.startMs), zone),
-        startMs: event.startMs,
-        source: "calendar" as const,
-        town: null,
-        visitType: outcome.visitType ?? null,
-        customer: outcome.name || null,
-        uidHash: uidHash(userId, event.uid),
-      },
-    ];
-  });
+export interface LoadedEvidence {
+  evidence: PurposeEvidence[];
+  /** Set when the calendar could not be read (yet): its evidence is unknown, not none. */
+  calendarUnavailable: CalendarUnavailableReason | null;
 }
 
 export async function loadPurposeEvidence(
   userId: string,
   range: EvidenceRange | null = null
-): Promise<PurposeEvidence[]> {
-  const calendar = range ? await calendarEvidence(userId, range) : [];
+): Promise<LoadedEvidence> {
+  const { events: calendar, unavailable } = await readCalendarEvidence(userId, range);
   const hashes = calendar.map((c) => c.uidHash);
   const rows = await prisma.dawarichStay.findMany({
     where: {
@@ -168,7 +138,7 @@ export async function loadPurposeEvidence(
     const stay = byHash.get(h);
     return stay ? { ...ev, town: townOf(stay), customer: nameOf(stay) ?? ev.customer } : ev;
   });
-  return [...fromCalendar, ...plugin];
+  return { evidence: [...fromCalendar, ...plugin], calendarUnavailable: unavailable };
 }
 
 /**
@@ -176,10 +146,12 @@ export async function loadPurposeEvidence(
  * enabled calendar source under a business rule, or an enabled suggestion plugin. The
  * settings row offers the business switch with what is missing named.
  */
-export async function workSetupOf(
-  userId: string
-): Promise<{ calendarBusinessRule: boolean; plugin: boolean }> {
-  const [rule, plugin] = await Promise.all([
+export async function workSetupOf(userId: string): Promise<{
+  calendarBusinessRule: boolean;
+  plugin: boolean;
+  calendarUnavailable: CalendarUnavailableReason | null;
+}> {
+  const [rule, plugin, calendarUnavailable] = await Promise.all([
     prisma.calendarRule.findFirst({
       where: {
         userId,
@@ -193,6 +165,7 @@ export async function workSetupOf(
       select: { id: true },
     }),
     prisma.suggestionPlugin.findFirst({ where: { userId, enabled: true }, select: { id: true } }),
+    calendarUnavailableOf(userId),
   ]);
-  return { calendarBusinessRule: rule !== null, plugin: plugin !== null };
+  return { calendarBusinessRule: rule !== null, plugin: plugin !== null, calendarUnavailable };
 }

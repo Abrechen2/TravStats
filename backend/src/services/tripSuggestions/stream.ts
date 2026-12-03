@@ -134,13 +134,14 @@ export async function loadGateContext(
   travTrackNights: ReadonlySet<string>,
   range: EvidenceRange | null = null
 ): Promise<GateContext> {
-  const [evidence, settings] = await Promise.all([
+  const [{ evidence, calendarUnavailable }, settings] = await Promise.all([
     loadPurposeEvidence(userId, range),
     prisma.userSettings.findUnique({ where: { userId }, select: { data: true } }),
   ]);
   return {
     purposes: readPurposes(purposesValue),
     evidence,
+    calendarUnknown: calendarUnavailable !== null,
     travTrackNights,
     language: tripNameLanguageOf(settings?.data),
   };

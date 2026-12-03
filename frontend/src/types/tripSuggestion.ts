@@ -87,7 +87,12 @@ export interface TripSuggestionList {
   /** Absent while switched off. */
   hidden?: TripSuggestionHidden;
   /** Whether the account can back a business trip: a calendar business rule, a plugin. */
-  workSetup?: { calendarBusinessRule: boolean; plugin: boolean };
+  workSetup?: {
+    calendarBusinessRule: boolean;
+    plugin: boolean;
+    /** The calendar could not be read (yet): business evidence is unknown, not none. */
+    calendarUnavailable?: "pending" | "readFailed" | null;
+  };
 }
 
 export interface TripSuggestionEdits {
