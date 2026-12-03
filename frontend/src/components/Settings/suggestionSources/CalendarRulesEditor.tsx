@@ -23,6 +23,14 @@ const blank = (sourceId: string | null): CalendarRule => ({
   placeId: null,
 });
 
+/** The collection names a calendar rule on a CalDAV source can pick (its stored one included). */
+function collectionsOf(sources: CalendarSource[], rule: CalendarRule): string[] {
+  const source = sources.find((s) => s.id === rule.sourceId);
+  if (source?.kind !== "caldav") return [];
+  const names = source.collections.map((c) => c.name).filter(Boolean);
+  return rule.collection && !names.includes(rule.collection) ? [...names, rule.collection] : names;
+}
+
 /**
  * The calendar rules (spec 2026-11-23-plugins-and-calendar.md, "Rules → purpose
  * and name"): an ordered list, the first that matches wins, saved as a whole.
@@ -126,7 +134,7 @@ export default function CalendarRulesEditor({
                 id={`rule-source-${i}`}
                 value={rule.sourceId ?? ""}
                 disabled={disabled}
-                onChange={(e) => change(i, { sourceId: e.target.value || null })}
+                onChange={(e) => change(i, { sourceId: e.target.value || null, collection: null })}
               >
                 {rule.kind === "keyword" && <option value="">{t(`${NS}.anySource`)}</option>}
                 {sources.map((s) => (
@@ -136,6 +144,23 @@ export default function CalendarRulesEditor({
                 ))}
               </Select>
             </Field>
+            {rule.kind === "calendar" && collectionsOf(sources, rule).length > 0 && (
+              <Field label={t(`${NS}.collection`)} htmlFor={`rule-collection-${i}`}>
+                <Select
+                  id={`rule-collection-${i}`}
+                  value={rule.collection ?? ""}
+                  disabled={disabled}
+                  onChange={(e) => change(i, { collection: e.target.value || null })}
+                >
+                  <option value="">{t(`${NS}.allCollections`)}</option>
+                  {collectionsOf(sources, rule).map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             {rule.kind === "keyword" && (
               <>
                 <Field label={t(`${NS}.token`)} htmlFor={`rule-token-${i}`}>

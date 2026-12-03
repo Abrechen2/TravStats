@@ -304,12 +304,15 @@ export async function readCaldav(
   const deadlineAt = deps.deadlineAt ?? Date.now() + READ_DEADLINE_MS;
   const maxEvents = deps.maxEvents ?? MAX_EVENTS_PER_FILE;
   const texts: string[] = [];
+  const origins: Array<{ href: string; name: string }> = [];
   const failedCollections: FailedCollection[] = [];
   let firstFailure: CalendarError | null = null;
   for (const c of collections) {
     const timeoutMs = remaining(deadlineAt, CALDAV_TIMEOUT_MS);
     try {
-      texts.push(...(await queryCollection(creds, c.href, window, policy, deps.fetch, timeoutMs)));
+      const got = await queryCollection(creds, c.href, window, policy, deps.fetch, timeoutMs);
+      texts.push(...got);
+      origins.push(...got.map(() => ({ href: c.href, name: c.name })));
     } catch (error) {
       const failure = toCalendarError(error);
       if (!collectionLocal(failure)) throw failure;
@@ -326,7 +329,13 @@ export async function readCaldav(
     if (texts.length > maxEvents) throw new CalendarError("protocol", "CALENDAR_TOO_MANY_EVENTS");
   }
   if (firstFailure && failedCollections.length === collections.length) throw firstFailure;
-  const parsed = await parseIcsInWorker(texts, { ...window, profileZone, deadlineAt, maxEvents });
+  const parsed = await parseIcsInWorker(texts, {
+    ...window,
+    profileZone,
+    deadlineAt,
+    maxEvents,
+    origins,
+  });
   if (parsed.skippedEvents)
     logger.warn(
       { skippedEvents: parsed.skippedEvents, reasons: parsed.skippedReasons },

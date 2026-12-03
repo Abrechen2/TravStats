@@ -46,6 +46,8 @@ export interface CalendarEvent {
   /** All-day only: the local dates, end exclusive. */
   startDay: string | null;
   endDay: string | null;
+  /** CalDAV only: the collection the event was read from (an ICS feed has none). */
+  collection?: { href: string; name: string };
 }
 
 export interface ParsedWindow {
@@ -87,6 +89,8 @@ export interface ParseOptions {
   deadlineMs?: number;
   /** One absolute deadline for the whole read (epoch ms), shared by every text. */
   deadlineAt?: number;
+  /** CalDAV: the collection of each text, parallel to `texts`; its events carry it. */
+  origins?: ReadonlyArray<{ href: string; name: string } | null>;
   /** Test seam for the deadline. */
   now?: () => number;
 }
@@ -358,7 +362,7 @@ export function parseIcsTexts(texts: readonly string[], options: ParseOptions): 
   let skippedEvents = 0;
   const skippedReasons: Record<string, number> = {};
   let firstFailure: unknown = null;
-  for (const text of texts) {
+  for (const [i, text] of texts.entries()) {
     let one: ParsedWindow;
     try {
       one = parseOne(text, options, budget, now);
@@ -373,7 +377,8 @@ export function parseIcsTexts(texts: readonly string[], options: ParseOptions): 
       skippedReasons[reason] = (skippedReasons[reason] ?? 0) + 1;
       continue;
     }
-    events.push(...one.events);
+    const origin = options.origins?.[i];
+    events.push(...(origin ? one.events.map((e) => ({ ...e, collection: origin })) : one.events));
     skippedRules += one.skippedRules;
   }
   // Nothing parsed at all: the feed itself is broken, and that is the answer.

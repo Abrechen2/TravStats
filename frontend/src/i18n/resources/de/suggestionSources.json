@@ -132,6 +132,8 @@
     },
     "source": "Kalender",
     "anySource": "Jeder Kalender",
+    "collection": "Kalender-Sammlung",
+    "allCollections": "Alle Sammlungen",
     "token": "Stichwort",
     "matchMode": {
       "contains": "enthält",
