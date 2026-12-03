@@ -29,6 +29,10 @@ describe("calendar test failures name their cause", () => {
       { response: { status: 400, data: { error: "invalidUrl", code: "PRIVATE_TARGET" } } },
       "calendar.failure.code.PRIVATE_TARGET",
     ],
+    [
+      { response: { status: 400, data: { error: "x", code: "CREDENTIALS_REENTRY_REQUIRED" } } },
+      "calendar.failure.code.CREDENTIALS_REENTRY_REQUIRED",
+    ],
   ])("%o → %s", (error, key) => {
     expect(calendarRequestFailureKey(error)).toBe(key);
   });

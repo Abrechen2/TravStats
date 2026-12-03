@@ -20,7 +20,11 @@ export function errorText(t: TFunction, kind: string | null, fallbackKey: string
   if (kind && (MAIL_SOURCE_ERRORS as readonly string[]).includes(kind)) {
     return t(`mailIntake:errors.${kind}`);
   }
-  if (kind === "MAIL_HOST_BLOCKED" || kind === "MAIL_INTAKE_OFF")
+  if (
+    kind === "MAIL_HOST_BLOCKED" ||
+    kind === "MAIL_INTAKE_OFF" ||
+    kind === "CREDENTIALS_REENTRY_REQUIRED"
+  )
     return t(`mailIntake:errors.${kind}`);
   return t(fallbackKey);
 }

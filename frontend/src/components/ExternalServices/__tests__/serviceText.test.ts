@@ -35,6 +35,18 @@ describe("service copy and failure text", () => {
     expect(failureText(t, apiError(500))).toBe("generisch");
   });
 
+  it("asks for the key again when the server address changed, in DE and EN", () => {
+    const real = (copy: typeof de) => (key: string) =>
+      (copy.errors as Record<string, string>)[key.replace("externalServices:errors.", "")] ?? key;
+    const err = apiError(400, "CREDENTIALS_REENTRY_REQUIRED");
+    expect(failureText(real(de), err)).toBe(
+      "Zugangsdaten neu eingeben, weil der Server geändert wurde."
+    );
+    expect(failureText(real(en), err)).toBe(
+      "Enter the credentials again, because the server changed."
+    );
+  });
+
   it("carries name, purpose and the info rows for every service in German", () => {
     for (const [id, copy] of Object.entries(de.services)) {
       for (const part of ["name", "purpose", "why", "cost", "dataOut"] as const) {

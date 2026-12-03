@@ -344,3 +344,39 @@ describe("calendar sources: CalDAV", () => {
     expect(foreign.body).toMatchObject({ error: "protocol", code: "CALENDAR_FOREIGN_HREF" });
   });
 });
+
+describe("calendar sources: the stored password stays with its server", () => {
+  const caldav = (collections: Array<{ href: string; name: string }>) => ({
+    kind: "caldav",
+    label: "Arbeit",
+    url: `${base}/dav/`,
+    username: "me",
+    password: "pw",
+    collections,
+  });
+  const otherOrigin = () => base.replace("127.0.0.1", "localhost");
+
+  it("refuses to save a collection on another origin", async () => {
+    const { cookie } = await account(true);
+    const res = await api(cookie).add(
+      caldav([{ href: `${otherOrigin()}/dav/cal/work/`, name: "Fremd" }])
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("CALENDAR_FOREIGN_HREF");
+  });
+
+  it("asks for the password again when the URL changes", async () => {
+    const { cookie } = await account(true);
+    const added = await api(cookie).add(caldav([{ href: `${base}/dav/cal/work/`, name: "A" }]));
+    const patch = (body: object) =>
+      request(app)
+        .patch(`/api/v1/settings/calendar-sources/${added.body.id}`)
+        .set("Cookie", cookie)
+        .send(body);
+    const moved = await patch({ url: `${otherOrigin()}/dav/` });
+    expect(moved.status).toBe(400);
+    expect(moved.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+    expect((await patch({ url: `${base}/dav/`, label: "Same" })).status).toBe(200);
+    expect((await patch({ url: `${otherOrigin()}/dav/`, password: "pw" })).status).toBe(200);
+  });
+});

@@ -734,4 +734,7 @@ export type ApiErrorCode =
    *  value cannot be written back — a delete, an omitted value, a time or derived field,
    *  an entry that is gone, or a value that now names a missing record (409). */
   | "CHANGE_NOT_FOUND"
-  | "CHANGE_NOT_RESTORABLE";
+  | "CHANGE_NOT_RESTORABLE"
+  /** A stored mailbox password, calendar password or photo-server key is kept only for the
+   *  server it was entered for: a changed host, port, login or URL without the secret again (400). */
+  | "CREDENTIALS_REENTRY_REQUIRED";

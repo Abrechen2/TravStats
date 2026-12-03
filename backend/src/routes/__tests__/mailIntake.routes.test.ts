@@ -110,6 +110,31 @@ describe("mail intake routes (forgejo#313)", () => {
     expect(fresh.status).toBe(400);
   });
 
+  it("does not send the stored password to a changed host, port or login unless it is entered again", async () => {
+    await request(app).put("/api/v1/mail-intake/source").set("Cookie", cookie).send(body);
+    const { password: _omit, ...withoutPassword } = body;
+    for (const change of [
+      { host: "93.184.216.35" },
+      { port: 143, tlsMode: "starttls" },
+      { username: "other@example.org" },
+    ]) {
+      const res = await request(app)
+        .put("/api/v1/mail-intake/source")
+        .set("Cookie", cookie)
+        .send({ ...withoutPassword, ...change });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+    }
+    const stored = await prisma.mailIntakeSource.findUnique({ where: { userId } });
+    expect(stored?.host).toBe(body.host);
+    const retyped = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send({ ...body, host: "93.184.216.35" });
+    expect(retyped.status).toBe(200);
+    expect(retyped.body).toMatchObject({ host: "93.184.216.35", hasPassword: true });
+  });
+
   it("refuses plain IMAP for a personal folder (a typo must not look like a save)", async () => {
     const res = await request(app)
       .put("/api/v1/mail-intake/source")
