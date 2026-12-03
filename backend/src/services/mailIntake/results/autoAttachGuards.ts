@@ -14,7 +14,8 @@
 import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { readKept } from "../keptOriginal";
-import { dmarcOf, fromAddressOf, resultClauses, topAuthResultsOf } from "../mailHeaders";
+import { dmarcOf, fromAddressOf, topAuthResultsOf } from "../mailHeaders";
+import { dkimPassDomains, resultClauses } from "../authResults";
 import { brandOf } from "../prefilter";
 import { prefilterRulesOf } from "../classify/judge";
 import { loadRuleSet, ruleVerdict } from "../classify/rules";
@@ -35,12 +36,10 @@ export interface GuardMessage {
 export function dkimAligned(authResults: string | null, fromAddress: string | null): boolean {
   const domain = fromAddress?.split("@")[1]?.toLowerCase();
   if (!authResults || !domain) return false;
-  // Read per resinfo clause, never inside a comment or a quoted string (sender-controlled text).
-  return (resultClauses(authResults) ?? []).some((clause) => {
-    if (clause.method !== "dkim" || clause.result !== "pass") return false;
-    const signer = clause.props.get("header.d");
-    return !!signer && (domain === signer || domain.endsWith(`.${signer}`));
-  });
+  // Read per resinfo clause, never inside a comment or a quoted string (sender-controlled
+  // text); a header that does not parse or contradicts itself vouches for nothing.
+  const signers = dkimPassDomains(resultClauses(authResults)) ?? [];
+  return signers.some((signer) => domain === signer || domain.endsWith(`.${signer}`));
 }
 
 /** Guard 1: an authenticated mail from a known booking provider. */

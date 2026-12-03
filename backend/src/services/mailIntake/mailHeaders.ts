@@ -3,6 +3,7 @@
  * authorisation decision built on it (spec §5).
  */
 import { headerText, parseMimeMessage, type MimeMessage } from "../email/mimeMessage";
+import { resultClauses, soleDmarcClause } from "./authResults";
 
 export interface MailHeaders {
   message: MimeMessage;
@@ -138,84 +139,17 @@ export function topAuthservIdOf(raw: Buffer): string | null {
 }
 
 /**
- * The header value with RFC 8601 comments `(…)` and quoted strings removed. Both
- * carry text the sender controls — the SPF comment echoes the envelope sender,
- * whose quoted local part may read `dmarc=pass header.from=<brand>` — so a verdict
- * is never read out of them. A quoted string leaves `""` behind, a comment a space.
- * Unbalanced input (an open quote or comment) is refused as a whole: null.
- */
-export function withoutCommentsAndQuotes(value: string): string | null {
-  let out = "";
-  let depth = 0;
-  let quoted = false;
-  for (let i = 0; i < value.length; i += 1) {
-    const ch = value[i];
-    if (quoted) {
-      if (ch === "\\") i += 1;
-      else if (ch === '"') {
-        quoted = false;
-        out += '""';
-      }
-      continue;
-    }
-    if (depth > 0) {
-      if (ch === "\\") i += 1;
-      else if (ch === "(") depth += 1;
-      else if (ch === ")") {
-        depth -= 1;
-        if (depth === 0) out += " ";
-      }
-      continue;
-    }
-    if (ch === '"') quoted = true;
-    else if (ch === "(") depth += 1;
-    else out += ch;
-  }
-  return quoted || depth > 0 ? null : out;
-}
-
-export interface ResultClause {
-  /** The method, lower-cased: `dmarc`, `dkim`, `spf`, … */
-  method: string;
-  /** Its result, lower-cased: `pass`, `fail`, … */
-  result: string;
-  /** `ptype.property` (lower-cased) → value, e.g. `header.from` → `example.com`. */
-  props: Map<string, string>;
-}
-
-/**
- * The resinfo clauses of an Authentication-Results value: comments and quoted
- * strings stripped, the authserv-id part dropped, and `method=result` read only
- * at the START of a `;`-separated clause. Null when the value does not parse.
- */
-export function resultClauses(authResults: string | null): ResultClause[] | null {
-  if (!authResults) return null;
-  const clean = withoutCommentsAndQuotes(authResults);
-  if (clean === null) return null;
-  const clauses: ResultClause[] = [];
-  for (const part of clean.split(";").slice(1)) {
-    const head = /^\s*([a-z0-9_-]+)(?:\/\d+)?\s*=\s*([a-z0-9_-]+)(.*)$/i.exec(part);
-    if (!head) continue;
-    const props = new Map<string, string>();
-    for (const m of head[3].matchAll(/(?:^|\s)([a-z0-9_-]+\.[a-z0-9_.-]+)\s*=\s*(\S+)/gi)) {
-      const key = m[1].toLowerCase();
-      if (!props.has(key)) props.set(key, m[2].toLowerCase());
-    }
-    clauses.push({ method: head[1].toLowerCase(), result: head[2].toLowerCase(), props });
-  }
-  return clauses;
-}
-
-/**
- * DMARC's verdict FOR THE FROM ADDRESS. `pass` only when the dmarc clause says
- * pass and names `header.from` as the From address's own domain — a pass for
- * some other domain, or one that names none, authorises nothing.
+ * DMARC's verdict FOR THE FROM ADDRESS. `pass` only when the header parses
+ * (`authResults.ts`), holds exactly one dmarc clause, it says pass and names
+ * `header.from` as the From address's own domain — a pass for some other domain,
+ * or one that names none, authorises nothing.
  */
 export function dmarcOf(
   authResults: string | null,
   fromAddress: string | null
 ): "pass" | "fail" | "none" {
-  const clause = resultClauses(authResults)?.find((c) => c.method === "dmarc");
+  // Two dmarc clauses in one header contradict each other or were planted: no verdict.
+  const clause = soleDmarcClause(resultClauses(authResults));
   if (!clause) return "none";
   if (clause.result === "fail") return "fail";
   if (clause.result !== "pass") return "none";
