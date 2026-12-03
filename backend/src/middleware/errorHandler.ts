@@ -1,4 +1,5 @@
 import type { ApiErrorCode } from "./apiErrorCode";
+import { framesOnly, isPrismaError } from "../utils/logging/errorForLog";
 import { Request, Response, NextFunction } from "express";
 import { MulterError } from "multer";
 import { ZodError } from "zod";
@@ -114,11 +115,20 @@ export const errorHandler = async (
   // mocks the logger with plain jest.fn()s cannot see that — see
   // errorHandler.logLevel.test.ts, which runs against the REAL logger.
 
+  // A Prisma error's message quotes the failed call's arguments (documents, mail
+  // subjects, positions): the log names its code instead (review 2026-12-04, L1).
+  const prismaError = isPrismaError(err);
+  const prismaCode = (err as { code?: unknown }).code;
+  const logMessage = prismaError
+    ? `Database query failed${typeof prismaCode === "string" ? ` (${prismaCode})` : ""}`
+    : err.message;
+  const logStack = prismaError ? framesOnly(err.stack) : err.stack;
+
   // Structured AI-friendly error logging
   const logEntry = {
     category: "error",
     operation: "error_handler",
-    message: err.message,
+    message: logMessage,
     // The path without its query string, and no username: both carried names,
     // search terms and booking references into error.log (audit 2026-09-26).
     context: {
@@ -133,9 +143,10 @@ export const errorHandler = async (
     },
     error: {
       name: err.name,
-      message: err.message,
+      message: logMessage,
+      ...(prismaError && typeof prismaCode === "string" ? { code: prismaCode } : {}),
       // Only include stack trace in debug mode or development
-      stack: debugEnabled || process.env.NODE_ENV === "development" ? err.stack : undefined,
+      stack: debugEnabled || process.env.NODE_ENV === "development" ? logStack : undefined,
       // Include Zod validation details if applicable
       ...(err instanceof ZodError && {
         validationErrors: err.issues.map((e) => ({

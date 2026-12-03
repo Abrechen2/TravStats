@@ -38,6 +38,7 @@ import { isPresent, loadPresence, type Presence } from "./candidatePresence";
 import { loadRuleSet, ruleVerdict, type RuleSet } from "./classify/rules";
 import { profileOf } from "./classify/senderProfiles";
 import { recordExcludedCandidate } from "./excludedCandidate";
+import { errorForLog } from "../../utils/logging/errorForLog";
 
 /** UIDs per header FETCH during a scan. */
 export const SCAN_BATCH = 500;
@@ -183,7 +184,7 @@ function launch(row: ScanRow, fetcher: MailFetcher, pauseMs: number): JobView {
       void prisma.mailIntakeScan
         .updateMany({ where: { id: row.id, status: "running" }, data: { heartbeatAt: new Date() } })
         .catch((err: unknown) =>
-          logger.warn({ operation: "mail_intake_scan_heartbeat_failed", err })
+          logger.warn({ operation: "mail_intake_scan_heartbeat_failed", err: errorForLog(err) })
         );
     }, SCAN_HEARTBEAT_MS);
     beat.unref();

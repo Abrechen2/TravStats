@@ -25,6 +25,7 @@ import { profileOf } from "./classify/senderProfiles";
 import { decideScan } from "./classify/decide";
 import { hasTravelEvidence } from "./classify/travelEvidence";
 import { isPresent, loadPresence, type Presence } from "./candidatePresence";
+import { errorForLog } from "../../utils/logging/errorForLog";
 
 const BATCH = 200;
 
@@ -136,7 +137,11 @@ async function reclassifyProposals(result: ReclassifyResult): Promise<void> {
         if (out) result.proposalsExcluded += 1;
       } catch (error) {
         // An unreadable original stays a proposal; it is marked judged so it is not retried forever.
-        logger.warn({ operation: "mail_intake_reclassify_failed", messageId: row.id, err: error });
+        logger.warn({
+          operation: "mail_intake_reclassify_failed",
+          messageId: row.id,
+          err: errorForLog(error),
+        });
         await prisma.mailIntakeMessage.update({
           where: { id: row.id },
           data: { classifierVersion: CLASSIFIER_VERSION },

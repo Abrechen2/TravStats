@@ -16,6 +16,7 @@ import { isPresent, loadPresence, type Presence } from "../candidatePresence";
 import { loadRuleSet, ruleVerdict, type RuleSet } from "./rules";
 import { profileOf, type SenderProfile } from "./senderProfiles";
 import type { MimeMessage } from "../../email/mimeMessage";
+import { errorForLog } from "../../../utils/logging/errorForLog";
 
 export interface JudgeSource {
   senderDomains?: readonly string[];
@@ -79,7 +80,7 @@ export async function judgeMail(
   } catch (error) {
     // Unreadable body: judged on its headers, and a header-only verdict never excludes a
     // booking topic — the parser then records its own failure, visibly.
-    logger.warn({ operation: "mail_intake_classify_body_unreadable", err: error });
+    logger.warn({ operation: "mail_intake_classify_body_unreadable", err: errorForLog(error) });
   }
   const classification = classifyMail({
     from: headers.from,

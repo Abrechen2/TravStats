@@ -32,6 +32,7 @@ import {
 import { processMail } from "./pipeline";
 import { loadRuleSet, ruleVerdict, type RuleSet } from "./classify/rules";
 import { buildRules, judge, type HeaderInfo, type PrefilterRules } from "./prefilter";
+import { errorForLog } from "../../utils/logging/errorForLog";
 
 export interface RunResult {
   ran: boolean;
@@ -136,7 +137,7 @@ async function runLocked(
   } catch (error) {
     const kind = reportedKind(source, classifyImapError(error));
     result.error = kind;
-    logger.warn({ operation: "mail_intake_run_failed", sourceId, kind, err: error });
+    logger.warn({ operation: "mail_intake_run_failed", sourceId, kind, err: errorForLog(error) });
     await prisma.mailIntakeSource.update({
       where: { id: source.id },
       data: { lastRunAt: startedAt, lastError: kind, lastErrorAt: new Date() },

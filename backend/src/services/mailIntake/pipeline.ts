@@ -23,6 +23,7 @@ import { explicitTargetOf } from "./prefilter";
 import { judgeMail, type Judgement } from "./classify/judge";
 import { CLASSIFIER_VERSION } from "./classify/classifier";
 import { recordExcludedCandidate } from "./excludedCandidate";
+import { errorForLog } from "../../utils/logging/errorForLog";
 
 export type MessageStatus =
   "proposed" | "duplicate" | "nothing" | "rejected" | "failed" | "skipped" | "excluded";
@@ -196,7 +197,7 @@ export async function processMail(
   try {
     headers = readHeaders(input.raw, source.authservId ?? null);
   } catch (error) {
-    logger.warn({ operation: "mail_intake_unreadable", uid: input.uid, err: error });
+    logger.warn({ operation: "mail_intake_unreadable", uid: input.uid, err: errorForLog(error) });
     return record(source, input, null, syntheticMessageId(input), {
       status: "failed",
       reason: "unreadable_mail",
@@ -431,7 +432,7 @@ export async function classifyKept(
       summary: { found } as Prisma.InputJsonValue,
     };
   } catch (error) {
-    logger.warn({ operation: "mail_intake_parse_failed", err: error });
+    logger.warn({ operation: "mail_intake_parse_failed", err: errorForLog(error) });
     return { status: "failed", reason: failureReason(error), domain: null };
   }
 }

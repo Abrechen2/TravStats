@@ -27,6 +27,7 @@ import { buildChange } from "./change";
 import { passesAutoAttachGuards } from "./autoAttachGuards";
 import { changeDatesImplausible } from "./datePlausibility";
 import type { ResultState } from "./view";
+import { errorForLog } from "../../../utils/logging/errorForLog";
 
 const RETRYABLE = new Set(["parse_failed", "parser_timeout"]);
 
@@ -86,7 +87,7 @@ async function ensureParsed(userId: string, message: Message, reparse: boolean):
       },
     });
   } catch (error) {
-    logger.warn({ operation: "mail_import_result_reparse_failed", err: error });
+    logger.warn({ operation: "mail_import_result_reparse_failed", err: errorForLog(error) });
     await prisma.mailIntakeMessage.update({
       where: { id: message.id },
       data: { status: "failed", reason: "document_not_kept" },
@@ -109,7 +110,7 @@ async function intentOf(
       const headers = readHeaders(raw, message.source.authservId);
       mailClass = (await judgeMail(message.source, userId, headers, raw)).classification.mailClass;
     } catch (error) {
-      logger.warn({ operation: "mail_import_result_classify_failed", err: error });
+      logger.warn({ operation: "mail_import_result_classify_failed", err: errorForLog(error) });
     }
   }
   if (mailClass === "booking_cancellation") return "cancellation";
@@ -259,7 +260,7 @@ async function maybeAutoAttach(
     await addLinks(userId, row.documentId, [{ entry, provenance: "parser" }]);
   } catch (error) {
     // An auto-attach that fails leaves the result open for the user: it never pretends.
-    logger.warn({ operation: "mail_import_auto_attach_failed", err: error });
+    logger.warn({ operation: "mail_import_auto_attach_failed", err: errorForLog(error) });
     return row;
   }
   return prisma.mailImportResult.update({

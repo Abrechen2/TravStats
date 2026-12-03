@@ -19,6 +19,7 @@ import { dkimPassDomains, resultClauses } from "../authResults";
 import { brandOf } from "../prefilter";
 import { prefilterRulesOf } from "../classify/judge";
 import { loadRuleSet, ruleVerdict } from "../classify/rules";
+import { errorForLog } from "../../../utils/logging/errorForLog";
 
 export interface GuardMessage {
   status: string;
@@ -53,7 +54,10 @@ export async function authenticatedProvider(
   try {
     raw = await readKept(userId, message.documentId);
   } catch (error) {
-    logger.warn({ operation: "mail_import_auto_attach_original_unreadable", err: error });
+    logger.warn({
+      operation: "mail_import_auto_attach_original_unreadable",
+      err: errorForLog(error),
+    });
     return false;
   }
   // The From of the kept bytes, not the stored column: what the authentication vouched for.
