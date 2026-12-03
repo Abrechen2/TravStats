@@ -97,6 +97,16 @@ describe("TripSuggestionPurposeRows", () => {
     expect(screen.getByText("settingsRows:trips.privat.hidden")).toBeInTheDocument();
   });
 
+  it("an unreadable calendar is said as a visible line, not only logged", async () => {
+    vi.mocked(tripSuggestionsApi.list).mockResolvedValue(
+      status({
+        workSetup: { calendarBusinessRule: true, plugin: false, calendarUnavailable: "readFailed" },
+      })
+    );
+    await renderIt();
+    expect(await screen.findByText("settingsRows:trips.dienst.calendarFailed")).toBeInTheDocument();
+  });
+
   it("a failed status read is said, not hidden", async () => {
     vi.mocked(tripSuggestionsApi.list).mockRejectedValue(new Error("Network Error"));
     await renderIt();

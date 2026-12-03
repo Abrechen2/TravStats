@@ -67,6 +67,8 @@
       "missing": "No work calendar rule – add one under Calendar",
       "hidden_one": "{{count}} business trip hidden",
       "hidden_other": "{{count}} business trips hidden",
+      "calendarPending": "The calendar is still being read: business evidence is unknown, not empty. Reload shortly.",
+      "calendarFailed": "Calendar could not be read: business evidence is unknown, not empty. Suggestions stay visible.",
       "statusFailed": "Could not load the suggestion status. Please try again later."
     },
     "beleg": {

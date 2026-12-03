@@ -120,6 +120,14 @@ const workSetup = z
       .boolean()
       .describe("An enabled calendar source under a rule with purpose business exists"),
     plugin: z.boolean().describe("An enabled suggestion plugin exists"),
+    calendarUnavailable: z
+      .enum(["pending", "readFailed"])
+      .nullable()
+      .optional()
+      .describe(
+        "Set when the calendar could not be read (yet): business evidence is unknown, not none. " +
+          "pending = the first read is still running, readFailed = the last read failed"
+      ),
   })
   .describe(
     "Whether the account can back a business trip at all — the settings row names what is missing"

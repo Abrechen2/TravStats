@@ -106,6 +106,15 @@ export default function TripSuggestionPurposeRows(): JSX.Element | null {
           />
         }
       />
+      {setup?.calendarUnavailable && (
+        <ErrorLine>
+          {t(
+            setup.calendarUnavailable === "pending"
+              ? "settingsRows:trips.dienst.calendarPending"
+              : "settingsRows:trips.dienst.calendarFailed"
+          )}
+        </ErrorLine>
+      )}
       {failed && <ErrorLine>{t("settingsRows:trips.dienst.statusFailed")}</ErrorLine>}
     </>
   );

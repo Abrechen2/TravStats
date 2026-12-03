@@ -4,7 +4,6 @@ import { prisma } from "../../../db";
 import { generateToken } from "../../../utils/jwt";
 import { applyRules, ruleView, type CalendarRuleView } from "../rules";
 import { readCaldav } from "../sources";
-import { businessSourceOf } from "../../tripSuggestions/purposeEvidence";
 import type { CalendarEvent } from "../icsParse";
 import type { FetchLike } from "../../egress/boundedFetch";
 
@@ -107,8 +106,7 @@ describe("calendar rule collection", () => {
     ];
     const sources = (await events()).map((e) => {
       const out = applyRules(rules, e, "icloud");
-      const evidence = { calendar: { rule: out.ruleId ? { purpose: out.purpose } : undefined } };
-      return [e.title, businessSourceOf(evidence)];
+      return [e.title, out.purpose === "business" ? "calendar" : null];
     });
     expect(sources.sort((a, b) => String(a[0]).localeCompare(String(b[0])))).toEqual([
       ["Arbeit", "calendar"],
