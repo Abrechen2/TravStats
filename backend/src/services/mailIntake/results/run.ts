@@ -13,6 +13,7 @@ import { imapFetcher, type MailFetcher } from "../mailFetcher";
 import { guardedConnection, isServiceOff, reportedKind } from "../runSource";
 import { importOne, type CandidateRow, type SourceRow } from "../candidates";
 import { evaluateMessage, recordCandidateFailure } from "./evaluate";
+import { errorForLog } from "../../../utils/logging/errorForLog";
 
 export interface RunRequest {
   mailIds?: string[];
@@ -279,7 +280,7 @@ async function recordEvaluationFailure(
   messageId: string,
   error: unknown
 ): Promise<void> {
-  logger.warn({ operation: "mail_import_result_failed", err: error });
+  logger.warn({ operation: "mail_import_result_failed", err: errorForLog(error) });
   const data = {
     userId,
     runId,

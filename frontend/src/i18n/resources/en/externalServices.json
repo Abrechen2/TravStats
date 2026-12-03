@@ -145,7 +145,8 @@
     "LLM_BASE_URL_INVALID": "I don't accept this address. It needs https and the version path.",
     "TEMPLATE_REPO_URL_INVALID": "I don't accept this address for the templates.",
     "AEROAPI_BUDGET_REQUIRED": "With a custom plan I need a monthly limit in USD.",
-    "PRIVATE_TARGET": "This address is on the local network. Only an admin may set up an own connection to it."
+    "PRIVATE_TARGET": "This address is on the local network. Only an admin may set up an own connection to it.",
+    "CREDENTIALS_REENTRY_REQUIRED": "Enter the credentials again, because the server changed."
   },
   "info": {
     "why": "Why does TravStats need it?",

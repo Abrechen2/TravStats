@@ -82,6 +82,16 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
     if (payload.apiKey !== undefined) {
       update.dawarichApiKey = payload.apiKey === null ? null : encryptApiKey(payload.apiKey);
     }
+    // The stored key was entered for one server: another address gets it only typed again.
+    if (update.dawarichBaseUrl && payload.apiKey === undefined) {
+      const stored = await prisma.userSettings.findUnique({
+        where: { userId },
+        select: { dawarichBaseUrl: true, dawarichApiKey: true },
+      });
+      if (stored?.dawarichApiKey && stored.dawarichBaseUrl !== update.dawarichBaseUrl)
+        // `keyRequired` is the kind the client already shows for exactly this case.
+        throw new AppError("keyRequired", 400, "CREDENTIALS_REENTRY_REQUIRED");
+    }
 
     await prisma.userSettings.upsert({
       where: { userId },
@@ -117,14 +127,12 @@ router.post("/test", async (req: AuthRequest, res: Response, next: NextFunction)
       if (!stored) throw new AppError("notConfigured", 400);
 
       // A URL and the key that reaches it are ONE connection, not two fields.
-      // A stored key the caller never saw — admin-global or ENV — may only be
-      // spent on the target it was configured for. Without that binding, any
-      // signed-in user could name their own server, omit the key, and have the
-      // instance-wide credential delivered to them (AUD-087). The caller's OWN
-      // key carries no such restriction: they supplied it, so sending it back
-      // to a target of their choosing reveals nothing they did not already
-      // have.
-      if (!apiKey && baseUrl && stored.source !== "user") {
+      // A stored key — admin-global, ENV or the account's own — may only be spent
+      // on the target it was configured for. Without that binding a session (or a
+      // leaked token) could name its own server, omit the key, and have the stored
+      // credential delivered to it (AUD-087; the account's own key since the
+      // 2026-12-04 review).
+      if (!apiKey && baseUrl) {
         let requested: string;
         try {
           requested = normalizeDawarichBaseUrl(baseUrl, { allowPrivate: true });

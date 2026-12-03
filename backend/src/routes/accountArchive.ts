@@ -73,6 +73,9 @@ router.post(
   // The shared demo account is sample data on a public instance; nothing to move.
   rejectDemo,
   requireWriteScope,
+  // The whole account in one file (location history, kept mails): a signed-in browser only,
+  // the same gate as the import — a leaked API token cannot carry it off.
+  requireBrowserSession,
   accountArchiveLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {

@@ -10,6 +10,7 @@ import { prisma } from "../../db";
 import logger from "../../utils/logger";
 import { readKept } from "./keptOriginal";
 import { topAuthservIdOf } from "./mailHeaders";
+import { errorForLog } from "../../utils/logging/errorForLog";
 
 /** Agreeing mails needed before an id is offered. */
 export const MIN_AGREEING_MAILS = 10;
@@ -41,7 +42,7 @@ export async function suggestAuthservId(userId: string): Promise<AuthservSuggest
       id = topAuthservIdOf(await readKept(userId, mail.documentId!));
     } catch (error) {
       // A kept original that is gone says nothing either way.
-      logger.debug({ operation: "mail_authserv_suggestion_unreadable", err: error });
+      logger.debug({ operation: "mail_authserv_suggestion_unreadable", err: errorForLog(error) });
       continue;
     }
     if (id) counts.set(id, (counts.get(id) ?? 0) + 1);

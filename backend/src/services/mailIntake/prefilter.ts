@@ -19,6 +19,7 @@
 import catalogue from "./bookingSenders.json";
 import { templateRegistry } from "../parsers/templates/registry";
 import logger from "../../utils/logger";
+import { errorForLog } from "../../utils/logging/errorForLog";
 
 export type BookingKind =
   "flight" | "lodging" | "rail" | "bus" | "ferry" | "cruise" | "rental" | "package";
@@ -142,7 +143,7 @@ function templateDomains(): SenderDomain[] {
     }
   } catch (err) {
     // The built-in list still applies; a template store that cannot be read only narrows it.
-    logger.warn({ operation: "mail_intake_template_senders_unreadable", err });
+    logger.warn({ operation: "mail_intake_template_senders_unreadable", err: errorForLog(err) });
   }
   return out.filter((d) => isValidDomain(d.domain));
 }

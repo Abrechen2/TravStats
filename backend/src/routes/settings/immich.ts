@@ -91,6 +91,16 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
     if (payload.apiKey !== undefined) {
       update.immichApiKey = payload.apiKey === null ? null : encryptApiKey(payload.apiKey);
     }
+    // The stored key was entered for one server: another address gets it only typed again.
+    if (update.immichBaseUrl && payload.apiKey === undefined) {
+      const stored = await prisma.userSettings.findUnique({
+        where: { userId },
+        select: { immichBaseUrl: true, immichApiKey: true },
+      });
+      if (stored?.immichApiKey && stored.immichBaseUrl !== update.immichBaseUrl)
+        // `keyRequired` is the kind the client already shows for exactly this case.
+        throw new AppError("keyRequired", 400, "CREDENTIALS_REENTRY_REQUIRED");
+    }
     // `payload.defaultMode` is still accepted and ignored (settings v3 S6, rule 6).
 
     await prisma.userSettings.upsert({
@@ -128,17 +138,13 @@ router.post("/test", async (req: AuthRequest, res: Response, next: NextFunction)
       if (!stored) throw new AppError("notConfigured", 400);
 
       // A URL and the key that reaches it are ONE connection, not two fields.
-      // A stored key the caller never saw — admin-global or ENV — may only be
-      // spent on the target it was configured for. Without that binding, any
-      // signed-in user could name their own server, omit the key, and have the
-      // instance-wide credential delivered to them (AUD-087). The caller's OWN
-      // key carries no such restriction: they supplied it, so sending it back
-      // to a target of their choosing reveals nothing they did not already
-      // have.
-      if (!apiKey && baseUrl && stored.source !== "user") {
-        // Both sides normalized, so a trailing slash is not mistaken for a
-        // different target — and the normalized form is what gets tested, the
-        // same shape the PUT handler stores.
+      // A stored key — admin-global, ENV or the account's own — may only be spent
+      // on the target it was configured for. Without that binding a session (or a
+      // leaked token) could name its own server, omit the key, and have the stored
+      // credential delivered to it (AUD-087; the account's own key since the
+      // 2026-12-04 review). Both sides normalized, so a trailing slash is not
+      // mistaken for a different target, and the normalized form is what gets tested.
+      if (!apiKey && baseUrl) {
         const requested = normalizeRequestedBaseUrl(baseUrl, true);
         if (requested !== stored.baseUrl) throw new AppError("keyRequired", 400);
         baseUrl = requested;

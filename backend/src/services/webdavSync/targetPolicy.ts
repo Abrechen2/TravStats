@@ -61,6 +61,7 @@ for (const [network, prefix] of [
   ["203.0.113.0", 24],
   ["224.0.0.0", 4], // multicast
   ["240.0.0.0", 4], // reserved, broadcast
+  ["192.88.99.0", 24], // 6to4 relay anycast
 ] as const) {
   BLOCKED.addSubnet(network, prefix, "ipv4");
 }
@@ -72,8 +73,43 @@ for (const [network, prefix] of [
   ["ff00::", 8], // multicast
   ["2001:db8::", 32], // documentation
   ["64:ff9b::", 96], // NAT64 — maps onto IPv4, private ones included
+  ["64:ff9b:1::", 48], // local-use NAT64
+  ["::", 96], // IPv4-compatible (deprecated), embeds an IPv4 address
+  ["2002::", 16], // 6to4 — embeds an IPv4 address
+  ["2001::", 32], // Teredo — embeds an obfuscated IPv4 address
+  ["100::", 64], // discard-only
 ] as const) {
   BLOCKED.addSubnet(network, prefix, "ipv6");
+}
+
+/** The eight 16-bit groups of an IPv6 literal (a dotted IPv4 tail counts as two), or null. */
+function ipv6Groups(address: string): number[] | null {
+  let text = address.toLowerCase().split("%")[0];
+  const v4 = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (v4) {
+    const [a, b, c, d] = v4.slice(1).map(Number);
+    text = `${text.slice(0, v4.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const [head, tail, ...rest] = text.split("::");
+  if (rest.length > 0) return null;
+  const part = (s: string | undefined): string[] => (s ? s.split(":") : []);
+  const left = part(head);
+  const right = part(tail);
+  const missing = 8 - left.length - right.length;
+  if (tail === undefined ? missing !== 0 : missing < 1) return null;
+  const groups = [...left, ...Array<string>(tail === undefined ? 0 : missing).fill("0"), ...right];
+  const values = groups.map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN));
+  return values.some(Number.isNaN) ? null : values;
+}
+
+/** The IPv4 address an IPv4-mapped or IPv4-translated IPv6 literal names, or null. */
+function embeddedIpv4(address: string): string | null {
+  const g = ipv6Groups(address);
+  if (!g || g[0] || g[1] || g[2] || g[3]) return null;
+  const mapped = g[4] === 0 && g[5] === 0xffff;
+  const translated = g[4] === 0xffff && g[5] === 0;
+  if (!mapped && !translated) return null;
+  return [g[6] >> 8, g[6] & 255, g[7] >> 8, g[7] & 255].join(".");
 }
 
 /** Whether an IP literal lies outside the public internet. */
@@ -82,9 +118,10 @@ export function isBlockedAddress(address: string): boolean {
   const version = net.isIP(bare);
   if (version === 4) return BLOCKED.check(bare, "ipv4");
   if (version === 6) {
-    // An IPv4-mapped address (::ffff:10.0.0.1) is the IPv4 address it names.
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(bare);
-    if (mapped) return BLOCKED.check(mapped[1], "ipv4");
+    // An IPv4-mapped (::ffff:a.b.c.d, also written ::ffff:a00:1) or IPv4-translated
+    // (::ffff:0:a.b.c.d) address is the IPv4 address it names.
+    const embedded = embeddedIpv4(bare);
+    if (embedded) return BLOCKED.check(embedded, "ipv4");
     return BLOCKED.check(bare, "ipv6");
   }
   // Not an address at all: nothing to connect to, so nothing to allow.

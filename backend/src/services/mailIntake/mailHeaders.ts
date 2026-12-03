@@ -3,6 +3,7 @@
  * authorisation decision built on it (spec §5).
  */
 import { headerText, parseMimeMessage, type MimeMessage } from "../email/mimeMessage";
+import { resultClauses, soleDmarcClause } from "./authResults";
 
 export interface MailHeaders {
   message: MimeMessage;
@@ -138,24 +139,24 @@ export function topAuthservIdOf(raw: Buffer): string | null {
 }
 
 /**
- * DMARC's verdict FOR THE FROM ADDRESS. `pass` only when the clause says pass
- * and, where it names `header.from`, that domain is the From address's own —
- * a pass for some other domain authorises nothing.
+ * DMARC's verdict FOR THE FROM ADDRESS. `pass` only when the header parses
+ * (`authResults.ts`), holds exactly one dmarc clause, it says pass and names
+ * `header.from` as the From address's own domain — a pass for some other domain,
+ * or one that names none, authorises nothing.
  */
 export function dmarcOf(
   authResults: string | null,
   fromAddress: string | null
 ): "pass" | "fail" | "none" {
-  const clause = authResults ? /\bdmarc=(\w+)([^;]*)/i.exec(authResults) : null;
+  // Two dmarc clauses in one header contradict each other or were planted: no verdict.
+  const clause = soleDmarcClause(resultClauses(authResults));
   if (!clause) return "none";
-  const verdict = clause[1].toLowerCase();
-  if (verdict === "fail") return "fail";
-  if (verdict !== "pass") return "none";
-  // A pass that does not say WHICH domain it is for authorises nothing.
-  const aligned = /header\.from=([^\s;]+)/i.exec(clause[2]);
+  if (clause.result === "fail") return "fail";
+  if (clause.result !== "pass") return "none";
+  const aligned = clause.props.get("header.from");
   if (!aligned) return "none";
   const domain = fromAddress?.split("@")[1]?.toLowerCase();
-  return domain && aligned[1].toLowerCase() === domain ? "pass" : "none";
+  return domain && aligned === domain ? "pass" : "none";
 }
 
 export function readHeaders(raw: Buffer, authservId: string | null = null): MailHeaders {

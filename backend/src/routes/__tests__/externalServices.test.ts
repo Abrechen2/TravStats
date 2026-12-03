@@ -384,6 +384,38 @@ describe("external services (forgejo#392)", () => {
     });
   });
 
+  describe("a stored key stays with its server", () => {
+    it.each([
+      ["immich", "immichBaseUrl", "immichApiKey", "apiKey"],
+      ["photoprism", "photoprismBaseUrl", "photoprismToken", "token"],
+    ])(
+      "%s: a new address or an http downgrade without the key again is refused and changes nothing",
+      async (id, urlColumn, keyColumn) => {
+        await prisma.userSettings.update({
+          where: { userId: userA },
+          data: {
+            [urlColumn]: "https://photos.example.com",
+            [keyColumn]: encryptApiKey("stored-photo-key-1234567"),
+          },
+        });
+        for (const baseUrl of ["https://elsewhere.example.org", "http://photos.example.com"]) {
+          const res = await putAcct(id, { fields: { baseUrl } });
+          expect(res.status).toBe(400);
+          expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+        }
+        const row = (await prisma.userSettings.findUnique({ where: { userId: userA } })) as Record<
+          string,
+          unknown
+        > | null;
+        expect(row?.[urlColumn]).toBe("https://photos.example.com");
+        await prisma.userSettings.update({
+          where: { userId: userA },
+          data: { [urlColumn]: null, [keyColumn]: null },
+        });
+      }
+    );
+  });
+
   describe("tests", () => {
     it("a disabled service answers 409 SERVICE_DISABLED without calling out", async () => {
       await putAdmin("airlabs", { enabled: false }).expect(200);

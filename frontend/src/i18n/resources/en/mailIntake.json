@@ -64,7 +64,8 @@
     "unreachable": "The server cannot be reached.",
     "protocol_error": "The server answered unexpectedly. The cause is in the server log.",
     "MAIL_HOST_BLOCKED": "This server is not on the public internet and cannot be used.",
-    "MAIL_INTAKE_OFF": "Booking-mail intake is switched off."
+    "MAIL_INTAKE_OFF": "Booking-mail intake is switched off.",
+    "CREDENTIALS_REENTRY_REQUIRED": "Enter the credentials again, because the server changed."
   },
   "forwarding": {
     "title": "Forwarding address",

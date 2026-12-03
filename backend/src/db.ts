@@ -31,6 +31,7 @@ import {
 } from "./services/changeLedger/capture";
 import logger, { dbLogger } from "./utils/logger";
 import { toLoggable } from "./utils/logging/toLoggable";
+import { framesOnly, isPrismaError } from "./utils/logging/errorForLog";
 import { getLoggingRuntimeFlags } from "./utils/logging/runtimeFlags";
 
 const basePrisma = createPrismaClient({
@@ -386,18 +387,7 @@ const queried = basePrisma.$extends({
       } catch (error) {
         // A statement cancelled by the timeout is the slowest query of all.
         slowQueries.note(model ? `${model}.${operation}` : operation, Date.now() - startTime);
-        logQuerySafely(
-          () =>
-            logQueryFailure(
-              error,
-              model,
-              operation,
-              verbose && !model?.startsWith("TravelPlan") ? args : undefined,
-              startTime
-            ),
-          model,
-          operation
-        );
+        logQuerySafely(() => logQueryFailure(error, model, operation, startTime), model, operation);
         throw error;
       }
     },
@@ -467,26 +457,28 @@ const CONNECTION_ERROR_MARKERS = [
   "P1017", // Prisma: server closed the connection
 ];
 
+/**
+ * A failed query is logged by model, action and error code — never with its
+ * arguments, and never with Prisma's message, which quotes them (a validation
+ * error prints the whole argument object, a driver error the offending row):
+ * document payloads, mail subjects, calendar titles and positions would land in
+ * error.log (review 2026-12-04, L1).
+ */
 function logQueryFailure(
   error: unknown,
   model: string | undefined,
   operation: string,
-  args: unknown,
   startTime: number
 ): void {
   const originalMessage = error instanceof Error ? error.message : "Unknown error";
+  const code = (error as { code?: unknown })?.code;
   const errorMessage = model?.startsWith("TravelPlan")
     ? "Planning database operation failed"
-    : error instanceof Error
-      ? error.message
-      : "Unknown error";
-  const code = (error as { code?: unknown })?.code;
+    : isPrismaError(error) || !(error instanceof Error)
+      ? `Database query failed${typeof code === "string" ? ` (${code})` : ""}`
+      : error.message.split("\n")[0].slice(0, 200);
   const entry = {
-    context: {
-      model,
-      action: operation,
-      ...(args !== undefined ? { args: toLoggable(args) } : {}),
-    },
+    context: { model, action: operation },
     performance: { duration: Date.now() - startTime },
   };
 
@@ -528,7 +520,9 @@ function logQueryFailure(
       name: error instanceof Error ? error.name : undefined,
       code: typeof code === "string" ? code : undefined,
       message: errorMessage,
-      stack: !model?.startsWith("TravelPlan") && error instanceof Error ? error.stack : undefined,
+      stack: model?.startsWith("TravelPlan")
+        ? undefined
+        : framesOnly((error as { stack?: unknown } | null)?.stack),
     },
   });
 }

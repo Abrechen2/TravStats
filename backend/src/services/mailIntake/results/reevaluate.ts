@@ -9,6 +9,7 @@ import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { explicitTargetOf } from "../prefilter";
 import { evaluateMessage } from "./evaluate";
+import { errorForLog } from "../../../utils/logging/errorForLog";
 
 const CAP = 300;
 
@@ -36,7 +37,7 @@ export async function reevaluateOpenResults(): Promise<number> {
       await evaluateMessage(row.userId, row.messageId!, { reparse });
       done += 1;
     } catch (error) {
-      logger.warn({ operation: "mail_import_reevaluate_failed", err: error });
+      logger.warn({ operation: "mail_import_reevaluate_failed", err: errorForLog(error) });
     }
   }
   return done;

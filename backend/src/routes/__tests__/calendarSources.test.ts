@@ -5,6 +5,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { generateToken } from "../../utils/jwt";
 import { updatePolicy } from "../../services/externalServices/policy";
+import * as evidenceCache from "../../services/tripSuggestions/calendarEvidenceCache";
 
 /**
  * Calendar sources (spec 2026-11-23-plugins-and-calendar.md, P1): the
@@ -342,5 +343,65 @@ describe("calendar sources: CalDAV", () => {
       password: "pw",
     });
     expect(foreign.body).toMatchObject({ error: "protocol", code: "CALENDAR_FOREIGN_HREF" });
+  });
+});
+
+describe("calendar sources: the stored password stays with its server", () => {
+  const caldav = (collections: Array<{ href: string; name: string }>) => ({
+    kind: "caldav",
+    label: "Arbeit",
+    url: `${base}/dav/`,
+    username: "me",
+    password: "pw",
+    collections,
+  });
+  const otherOrigin = () => base.replace("127.0.0.1", "localhost");
+
+  it("refuses to save a collection on another origin", async () => {
+    const { cookie } = await account(true);
+    const res = await api(cookie).add(
+      caldav([{ href: `${otherOrigin()}/dav/cal/work/`, name: "Fremd" }])
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("CALENDAR_FOREIGN_HREF");
+  });
+
+  it("asks for the password again when the URL changes", async () => {
+    const { cookie } = await account(true);
+    const added = await api(cookie).add(caldav([{ href: `${base}/dav/cal/work/`, name: "A" }]));
+    const patch = (body: object) =>
+      request(app)
+        .patch(`/api/v1/settings/calendar-sources/${added.body.id}`)
+        .set("Cookie", cookie)
+        .send(body);
+    const moved = await patch({ url: `${otherOrigin()}/dav/` });
+    expect(moved.status).toBe(400);
+    expect(moved.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+    // A change of scheme alone counts as another server too (the same code refuses https → http).
+    const downgrade = await patch({ url: `${base.replace("http:", "https:")}/dav/` });
+    expect(downgrade.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+    expect((await patch({ url: `${base}/dav/`, label: "Same" })).status).toBe(200);
+    expect((await patch({ url: `${otherOrigin()}/dav/`, password: "pw" })).status).toBe(200);
+  });
+});
+
+describe("calendar sources: cached calendar evidence", () => {
+  it("is dropped when a source is added, changed or deleted, or the rules are saved", async () => {
+    const { id, cookie } = await account(true);
+    const spy = jest.spyOn(evidenceCache, "invalidateCalendarEvidence");
+    const added = await api(cookie).add({ kind: "ics", label: "Feed", icsUrl: `${base}/ok.ics` });
+    await request(app)
+      .patch(`/api/v1/settings/calendar-sources/${added.body.id}`)
+      .set("Cookie", cookie)
+      .send({ label: "Neu" });
+    await request(app)
+      .put("/api/v1/settings/calendar-sources/rules")
+      .set("Cookie", cookie)
+      .send({ rules: [] });
+    await request(app)
+      .delete(`/api/v1/settings/calendar-sources/${added.body.id}`)
+      .set("Cookie", cookie);
+    expect(spy.mock.calls).toEqual([[id], [id], [id], [id]]);
+    spy.mockRestore();
   });
 });

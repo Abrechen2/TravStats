@@ -124,7 +124,7 @@ describe("account archive routes", () => {
     expect(res.body.code).toBe("ACCOUNT_ARCHIVE_INVALID");
   });
 
-  it("refuses a read-scoped token, and any token for an import", async () => {
+  it("refuses a read-scoped token, and any token for an import or an export", async () => {
     const a = await makeUser("tok");
     const bearer = async (scope: "read" | "write") => {
       const tok = await generateApiToken();
@@ -147,6 +147,11 @@ describe("account archive routes", () => {
     const write = await bearer("write");
     expect(
       (await request(app).post("/api/v1/me/account-archive/import").set("Authorization", write))
+        .status
+    ).toBe(403);
+    // The export is the whole account in one file: a write-scope token is refused too.
+    expect(
+      (await request(app).post("/api/v1/me/account-archive/export").set("Authorization", write))
         .status
     ).toBe(403);
   });

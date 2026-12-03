@@ -199,6 +199,22 @@ export async function saveSource(userId: string | null, input: SourceInput): Pro
       // Unresolvable now: saved anyway, the next test says `unreachable`.
     }
   }
+  // The stored password belongs to one server, one login and one transport. Another host,
+  // port, user or TLS mode gets it only when the user types it again; otherwise the next test
+  // would hand it over (or send it in clear after a switch to plain IMAP).
+  const endpointChanged =
+    !!existing &&
+    (existing.host !== input.host ||
+      existing.port !== input.port ||
+      existing.username !== input.username ||
+      existing.tlsMode !== input.tlsMode);
+  if (endpointChanged && !input.password && existing?.passwordEncrypted) {
+    throw new AppError(
+      "Enter the password again: the server or login changed",
+      400,
+      "CREDENTIALS_REENTRY_REQUIRED"
+    );
+  }
   const passwordEncrypted = input.password
     ? encrypt(input.password)
     : (existing?.passwordEncrypted ?? null);

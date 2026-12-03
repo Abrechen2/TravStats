@@ -11,6 +11,7 @@ import { loadAdminState } from "./adminView";
 import { AI_SERVICES, getService } from "./catalogue";
 import { accountMayReachPrivate } from "../egress/privateTargets";
 import { collectWrites } from "./fields";
+import { assertSecretsFollowEndpoint } from "./credentialBinding";
 import { updatePrefs, withMember } from "./policy";
 import { testAccountService } from "./testRunner";
 import { recordTest } from "./tests";
@@ -73,6 +74,12 @@ export async function applyAccountUpdate(
     allowPrivate: await accountMayReachPrivate(userId),
   });
   if (Object.keys(writes.user).length > 0) {
+    const stored = await prisma.userSettings.findUnique({ where: { userId } });
+    assertSecretsFollowEndpoint(
+      service.accountFields,
+      writes.user,
+      stored as Record<string, unknown> | null
+    );
     await prisma.userSettings.upsert({
       where: { userId },
       create: { userId, data: {}, ...writes.user },

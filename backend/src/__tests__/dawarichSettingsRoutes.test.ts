@@ -155,20 +155,47 @@ describe("POST /settings/dawarich/test", () => {
       );
     });
 
-    it("does not restrict the caller's OWN stored key", async () => {
+    it("does not send the caller's OWN stored key to an address they name either", async () => {
+      // A session or a leaked token must not turn the stored key into a readable one.
       getDawarichConnection.mockResolvedValue({ ...SHARED, source: "user" });
-      testDawarichConnection.mockResolvedValue({ success: true, message: "Connected" });
 
       const res = await request(makeApp())
         .post("/dawarich/test")
         .send({ baseUrl: "https://my-new-box.lan" });
 
-      expect(res.status).toBe(200);
-      expect(testDawarichConnection).toHaveBeenCalledWith(
-        "https://my-new-box.lan",
-        "instance-wide-secret",
-        expect.anything()
-      );
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("keyRequired");
+      expect(testDawarichConnection).not.toHaveBeenCalled();
+    });
+
+    it("refuses an https to http downgrade that keeps the stored key", async () => {
+      userSettingsFindUnique.mockResolvedValue({
+        dawarichBaseUrl: "https://photos.example.org",
+        dawarichApiKey: "enc:k",
+      });
+
+      const res = await request(makeApp())
+        .put("/dawarich")
+        .send({ baseUrl: "http://photos.example.org" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+      expect(userSettingsUpsert).not.toHaveBeenCalled();
+    });
+
+    it("refuses a saved address change that keeps the stored key", async () => {
+      userSettingsFindUnique.mockResolvedValue({
+        dawarichBaseUrl: "https://old.example.org",
+        dawarichApiKey: "enc:k",
+      });
+
+      const res = await request(makeApp())
+        .put("/dawarich")
+        .send({ baseUrl: "https://new.example.org" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+      expect(userSettingsUpsert).not.toHaveBeenCalled();
     });
 
     it("rejects a malformed target with invalidUrl rather than keyRequired", async () => {

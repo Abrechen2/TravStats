@@ -35,6 +35,7 @@ import { CalendarError, toCalendarError } from "../../services/calendar/errors";
 import { egressBlock, assertEgressAllowed } from "../../services/externalServices/egress";
 import { profileZoneOf } from "../../shared/time/profileZone";
 import logger from "../../utils/logger";
+import { invalidateCalendarEvidence } from "../../services/tripSuggestions/calendarEvidenceCache";
 import { prisma } from "../../db";
 import {
   calendarRulesPutSchema,
@@ -109,7 +110,9 @@ router.get("/rules", async (req: AuthRequest, res: Response, next: NextFunction)
 router.put("/rules", async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const { rules } = calendarRulesPutSchema.parse(req.body);
-    res.json({ rules: (await replaceRules(req.userId!, rules)).map(ruleView) });
+    const saved = await replaceRules(req.userId!, rules);
+    invalidateCalendarEvidence(req.userId!);
+    res.json({ rules: saved.map(ruleView) });
   } catch (error) {
     next(error);
   }
@@ -118,6 +121,7 @@ router.put("/rules", async (req: AuthRequest, res: Response, next: NextFunction)
 router.post("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const row = await createSource(req.userId!, calendarSourceCreateSchema.parse(req.body));
+    invalidateCalendarEvidence(req.userId!);
     logger.info({ operation: "calendar.sourceCreated", userId: req.userId, kind: row.kind });
     res.status(201).json(viewOf(row));
   } catch (error) {
@@ -129,6 +133,7 @@ router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction)
   try {
     const id = z.string().uuid().parse(req.params.id);
     const row = await updateSource(req.userId!, id, calendarSourceUpdateSchema.parse(req.body));
+    invalidateCalendarEvidence(req.userId!);
     res.json(viewOf(row));
   } catch (error) {
     next(error);
@@ -139,6 +144,7 @@ router.delete("/:id", async (req: AuthRequest, res: Response, next: NextFunction
   try {
     const id = z.string().uuid().parse(req.params.id);
     await deleteSource(req.userId!, id);
+    invalidateCalendarEvidence(req.userId!);
     res.status(204).end();
   } catch (error) {
     next(error);

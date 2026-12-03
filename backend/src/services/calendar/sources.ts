@@ -35,6 +35,7 @@ import { parseIcsInWorker } from "./icsWorker";
 import {
   CALDAV_TIMEOUT_MS,
   queryCollection,
+  resolveHref,
   type CaldavCollection,
   type CaldavCredentials,
 } from "./caldav";
@@ -94,6 +95,20 @@ export function normaliseCalendarUrl(raw: string, policy: TargetPolicy): string 
   if (parsed.protocol === "http:" && !plainHttpAllowed(parsed.toString(), policy))
     throw new AppError("invalidUrl", 400, "CALENDAR_HTTPS_REQUIRED");
   return parsed.toString();
+}
+
+/**
+ * A saved collection gets the same check as a discovered one: the CalDAV server's own
+ * origin or its registrable domain over https. Anywhere else would receive the password.
+ */
+function savedCollectionHref(base: string, href: string, policy: TargetPolicy): string {
+  let resolved: string;
+  try {
+    resolved = resolveHref(base, href);
+  } catch {
+    throw new AppError("invalidUrl", 400, "CALENDAR_FOREIGN_HREF");
+  }
+  return normaliseCalendarUrl(resolved, policy);
 }
 
 export async function policyFor(userId: string): Promise<TargetPolicy> {
@@ -184,7 +199,7 @@ export async function createSource(
       caldavUsername: input.username,
       caldavPasswordEncrypted: encryptApiKey(input.password),
       caldavCollections: input.collections.map((c) => ({
-        href: normaliseCalendarUrl(new URL(c.href, url).toString(), policy),
+        href: savedCollectionHref(url, c.href, policy),
         name: c.name,
       })),
     },
@@ -208,12 +223,19 @@ export async function updateSource(
   }
   if (row.kind === "caldav") {
     const base = input.url !== undefined ? normaliseCalendarUrl(input.url, policy) : row.caldavUrl!;
+    // The stored password was given for one server; another URL gets it only typed again.
+    if (base !== row.caldavUrl && input.password === undefined)
+      throw new AppError(
+        "Enter the password again: the server changed",
+        400,
+        "CREDENTIALS_REENTRY_REQUIRED"
+      );
     if (input.url !== undefined) data.caldavUrl = base;
     if (input.username !== undefined) data.caldavUsername = input.username;
     if (input.password !== undefined) data.caldavPasswordEncrypted = encryptApiKey(input.password);
     if (input.collections !== undefined)
       data.caldavCollections = input.collections.map((c) => ({
-        href: normaliseCalendarUrl(new URL(c.href, base).toString(), policy),
+        href: savedCollectionHref(base, c.href, policy),
         name: c.name,
       }));
   }

@@ -15,9 +15,11 @@ import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { readKept } from "../keptOriginal";
 import { dmarcOf, fromAddressOf, topAuthResultsOf } from "../mailHeaders";
+import { dkimPassDomains, resultClauses } from "../authResults";
 import { brandOf } from "../prefilter";
 import { prefilterRulesOf } from "../classify/judge";
 import { loadRuleSet, ruleVerdict } from "../classify/rules";
+import { errorForLog } from "../../../utils/logging/errorForLog";
 
 export interface GuardMessage {
   status: string;
@@ -35,13 +37,10 @@ export interface GuardMessage {
 export function dkimAligned(authResults: string | null, fromAddress: string | null): boolean {
   const domain = fromAddress?.split("@")[1]?.toLowerCase();
   if (!authResults || !domain) return false;
-  for (const clause of authResults.split(";")) {
-    const verdict = /\bdkim=(\w+)/i.exec(clause);
-    if (verdict?.[1].toLowerCase() !== "pass") continue;
-    const signer = /header\.d=([^\s;]+)/i.exec(clause)?.[1]?.toLowerCase();
-    if (signer && (domain === signer || domain.endsWith(`.${signer}`))) return true;
-  }
-  return false;
+  // Read per resinfo clause, never inside a comment or a quoted string (sender-controlled
+  // text); a header that does not parse or contradicts itself vouches for nothing.
+  const signers = dkimPassDomains(resultClauses(authResults)) ?? [];
+  return signers.some((signer) => domain === signer || domain.endsWith(`.${signer}`));
 }
 
 /** Guard 1: an authenticated mail from a known booking provider. */
@@ -55,7 +54,10 @@ export async function authenticatedProvider(
   try {
     raw = await readKept(userId, message.documentId);
   } catch (error) {
-    logger.warn({ operation: "mail_import_auto_attach_original_unreadable", err: error });
+    logger.warn({
+      operation: "mail_import_auto_attach_original_unreadable",
+      err: errorForLog(error),
+    });
     return false;
   }
   // The From of the kept bytes, not the stored column: what the authentication vouched for.

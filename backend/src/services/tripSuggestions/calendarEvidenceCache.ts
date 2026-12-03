@@ -42,11 +42,25 @@ interface Entry {
 }
 const entries = new Map<string, Entry>();
 const inFlight = new Map<string, Promise<void>>();
+/** Bumped by every invalidation: a refresh that started before it does not store its result. */
+const generations = new Map<string, number>();
 
 export const clearCalendarEvidenceCache = (): void => {
   entries.clear();
   inFlight.clear();
+  generations.clear();
 };
+
+/**
+ * Drops the account's cached evidence after a calendar source or rule changed, so a deleted
+ * calendar's or an old rule's business days do not keep feeding suggestions until the TTL ends.
+ * A refresh still running read the old settings: it lands without being stored.
+ */
+export function invalidateCalendarEvidence(userId: string): void {
+  generations.set(userId, (generations.get(userId) ?? 0) + 1);
+  entries.delete(userId);
+  inFlight.delete(userId);
+}
 
 function dayOf(at: Date, zone: string): string {
   try {
@@ -78,6 +92,7 @@ export function eventDays(
 }
 
 async function refresh(userId: string, range: CalendarEvidenceRange): Promise<void> {
+  const generation = generations.get(userId) ?? 0;
   const fromMs = Date.parse(`${range.fromDay}T00:00:00Z`) - READ_SLACK_DAYS * DAY_MS;
   const untilMs = Date.parse(`${range.toDay}T00:00:00Z`) + (READ_SLACK_DAYS + 1) * DAY_MS;
   let entry: Entry;
@@ -107,6 +122,7 @@ async function refresh(userId: string, range: CalendarEvidenceRange): Promise<vo
     logger.warn({ userId, error }, "calendar evidence: refresh failed");
     entry = { range, events: [], failed: true, at: Date.now() };
   }
+  if ((generations.get(userId) ?? 0) !== generation) return;
   if (entries.size >= MAX_CACHED_USERS && !entries.has(userId)) {
     const oldest = entries.keys().next().value;
     if (oldest !== undefined) entries.delete(oldest);
@@ -130,7 +146,10 @@ export function startRefresh(userId: string, range: CalendarEvidenceRange): Prom
         toDay: prior.toDay > range.toDay ? prior.toDay : range.toDay,
       }
     : range;
-  const p = refresh(userId, union).finally(() => inFlight.delete(userId));
+  const p: Promise<void> = refresh(userId, union).finally(() => {
+    // An invalidation may have replaced this refresh with a newer one meanwhile.
+    if (inFlight.get(userId) === p) inFlight.delete(userId);
+  });
   inFlight.set(userId, p);
   return p;
 }

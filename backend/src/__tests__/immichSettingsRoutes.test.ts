@@ -323,23 +323,47 @@ describe("POST /settings/immich/test", () => {
       );
     });
 
-    it("does not restrict the caller's OWN stored key", async () => {
-      // They configured it, so they already know it; sending it to an address
-      // of their choosing reveals nothing. Restricting this would break the
-      // ordinary "I am moving my server" flow for no gain.
+    it("does not send the caller's OWN stored key to an address they name either", async () => {
+      // A session or a leaked token must not turn the stored key into a readable one.
       getImmichConnection.mockResolvedValue({ ...shared, source: "user" });
-      testImmichConnection.mockResolvedValue({ success: true, message: "Connected to Immich" });
 
       const res = await request(makeApp(immichSettingsRouter))
         .post("/immich/test")
         .send({ baseUrl: "https://my-new-box.lan" });
 
-      expect(res.status).toBe(200);
-      expect(testImmichConnection).toHaveBeenCalledWith(
-        "https://my-new-box.lan",
-        "instance-wide-secret",
-        expect.anything()
-      );
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe("keyRequired");
+      expect(testImmichConnection).not.toHaveBeenCalled();
+    });
+
+    it("refuses an https to http downgrade that keeps the stored key", async () => {
+      userSettingsFindUnique.mockResolvedValue({
+        immichBaseUrl: "https://photos.example.org",
+        immichApiKey: "enc:k",
+      });
+
+      const res = await request(makeApp(immichSettingsRouter))
+        .put("/immich")
+        .send({ baseUrl: "http://photos.example.org" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+      expect(userSettingsUpsert).not.toHaveBeenCalled();
+    });
+
+    it("refuses a saved address change that keeps the stored key", async () => {
+      userSettingsFindUnique.mockResolvedValue({
+        immichBaseUrl: "https://old.example.org",
+        immichApiKey: "enc:k",
+      });
+
+      const res = await request(makeApp(immichSettingsRouter))
+        .put("/immich")
+        .send({ baseUrl: "https://new.example.org" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+      expect(userSettingsUpsert).not.toHaveBeenCalled();
     });
 
     it("rejects a malformed target with invalidUrl rather than keyRequired", async () => {

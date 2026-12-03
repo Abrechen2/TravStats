@@ -64,7 +64,8 @@
     "unreachable": "Der Server ist nicht erreichbar.",
     "protocol_error": "Der Server hat unerwartet geantwortet. Die Ursache steht im Server-Log.",
     "MAIL_HOST_BLOCKED": "Dieser Server liegt nicht im öffentlichen Netz und darf nicht verwendet werden.",
-    "MAIL_INTAKE_OFF": "Das Einlesen von Buchungsmails ist ausgeschaltet."
+    "MAIL_INTAKE_OFF": "Das Einlesen von Buchungsmails ist ausgeschaltet.",
+    "CREDENTIALS_REENTRY_REQUIRED": "Zugangsdaten neu eingeben, weil der Server geändert wurde."
   },
   "forwarding": {
     "title": "Weiterleitungsadresse",
