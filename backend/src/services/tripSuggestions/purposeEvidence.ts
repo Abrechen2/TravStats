@@ -1,23 +1,30 @@
 import { prisma } from "../../db";
 import { localDay } from "../../shared/time/instant";
 import logger from "../../utils/logger";
+import { profileZoneOf } from "../../shared/time/profileZone";
+import { listRules, ruleView, applyRules } from "../calendar/rules";
+import { readCalendarDay, uidHash } from "../travtrack/visits/calendarMatch";
 import { cityCellOf } from "../travtrack/months/cities";
 import type { PurposeEvidence } from "./purposeGate";
 
 /**
- * The account's business-backed visits (spec 2026-12-01, "Evidence rule"): visit
- * findings (`dawarich_stays`, TravTrack or Dawarich) a calendar event under a
- * BUSINESS rule matched, or a plugin answered with `purpose: business`. Pending,
- * accepted and rejected findings all count — an accepted visit keeps its finding
- * row and with it the provenance; a rejected one still says the event happened.
+ * The account's business-backed visits (spec 2026-12-01, "Evidence rule"), from two sources:
  *
- * An event without a rule is no evidence: the calendar match writes a purpose only
- * when a rule gave one (`withCalendar`), and a rule's purpose is the only business
- * signal read here. Entries imported with `purpose = business` are not read at all
- * (owner, 2026-12-01).
+ * - **Plugin:** visit findings (`dawarich_stays`) a suggestion plugin answered with
+ *   `purpose: business`. Pending, accepted and rejected findings all count: an accepted
+ *   visit keeps its finding row and with it the provenance.
+ * - **Calendar:** the account's calendar events themselves, read live for the candidates'
+ *   window and matched by the BUSINESS rules. NOT a finding's stored copy: the
+ *   `dawarich_stays_shrink_calendar` trigger (calendar_privacy, 2026-11-23) deliberately
+ *   strips the rule and the suggested purpose from every finding that leaves the open
+ *   states, so an accepted or rejected finding no longer says "business". The finding is
+ *   read only for what the shrink keeps (the keyed UID hash) to borrow its town.
  *
- * Read only — no geocoder is asked. A visit's town is its place's city, else the
- * city the TravTrack city lookup already cached for its 0.01° cell, else unknown.
+ * An event without a business rule is no evidence. Entries imported with
+ * `purpose = business` are not read at all (owner, 2026-12-01).
+ *
+ * No geocoder is asked. A visit's town is its place's city, else the city the TravTrack
+ * city lookup already cached for its 0.01 degree cell, else unknown.
  */
 
 const EVIDENCE_STATUSES = ["pending", "accepting", "accepted", "rejected"];
@@ -28,16 +35,16 @@ type Rec = Record<string, unknown>;
 const rec = (v: unknown): Rec =>
   v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Rec) : {};
 
-/** Which business source backs a finding's evidence, or null. */
+/**
+ * Which business source backs a finding's evidence, or null. Only a plugin answer counts
+ * here: a finding's calendar copy is shrunk once it is answered, so calendar evidence is
+ * read from the calendar (`calendarEvidence`).
+ */
 export function businessSourceOf(evidence: unknown): PurposeEvidence["source"] | null {
   const e = rec(evidence);
-  const rule = rec(rec(e.calendar).rule);
-  if (rule.purpose === "business") return "calendar";
   if (e.suggestedPurpose !== "business") return null;
   const from = e.suggestedPurposeFrom;
-  if (from === "calendar") return "calendar";
-  if (typeof from === "string" && from.startsWith("plugin:")) return "plugin";
-  return null;
+  return typeof from === "string" && from.startsWith("plugin:") ? "plugin" : null;
 }
 
 /** The calendar keyword rule's visit type a finding carries, if any. */
@@ -56,14 +63,60 @@ function dayOf(at: Date, zone: string): string {
   }
 }
 
-export async function loadPurposeEvidence(userId: string): Promise<PurposeEvidence[]> {
+/** The days the candidates span (`YYYY-MM-DD`, inclusive); the calendar is read for these ±3 days. */
+export interface EvidenceRange {
+  fromDay: string;
+  toDay: string;
+}
+
+const DAY_MS = 86_400_000;
+/** Slack around the candidates' days: the gate's ±1 day plus a zone's offset. */
+const READ_SLACK_DAYS = 3;
+
+/** The business-rule calendar events of the range, read live (nothing is stored). */
+async function calendarEvidence(
+  userId: string,
+  range: EvidenceRange
+): Promise<(PurposeEvidence & { uidHash: string })[]> {
+  const fromMs = Date.parse(`${range.fromDay}T00:00:00Z`) - READ_SLACK_DAYS * DAY_MS;
+  const untilMs = Date.parse(`${range.toDay}T00:00:00Z`) + (READ_SLACK_DAYS + 1) * DAY_MS;
+  if (!Number.isFinite(fromMs) || !Number.isFinite(untilMs)) return [];
+  const rules = (await listRules(userId)).map(ruleView);
+  if (!rules.some((r) => r.purpose === "business")) return [];
+  const { zone } = await profileZoneOf(userId);
+  const day = await readCalendarDay(userId, { fromMs, untilMs }, zone);
+  if (day.failed > 0)
+    logger.warn({ userId, failed: day.failed }, "purpose evidence: calendar source unreadable");
+  return day.events.flatMap(({ sourceId, event }) => {
+    const outcome = applyRules(rules, event, sourceId);
+    if (outcome.purpose !== "business") return [];
+    return [
+      {
+        day: event.allDay && event.startDay ? event.startDay : dayOf(new Date(event.startMs), zone),
+        startMs: event.startMs,
+        source: "calendar" as const,
+        town: null,
+        visitType: outcome.visitType ?? null,
+        customer: outcome.name || null,
+        uidHash: uidHash(userId, event.uid),
+      },
+    ];
+  });
+}
+
+export async function loadPurposeEvidence(
+  userId: string,
+  range: EvidenceRange | null = null
+): Promise<PurposeEvidence[]> {
+  const calendar = range ? await calendarEvidence(userId, range) : [];
+  const hashes = calendar.map((c) => c.uidHash);
   const rows = await prisma.dawarichStay.findMany({
     where: {
       userId,
       status: { in: EVIDENCE_STATUSES },
       OR: [
         { evidence: { path: ["suggestedPurpose"], equals: "business" } },
-        { evidence: { path: ["calendar", "rule", "purpose"], equals: "business" } },
+        ...hashes.map((h) => ({ evidence: { path: ["calendar", "uidHash"], equals: h } })),
       ],
     },
     orderBy: { startAt: "desc" },
@@ -78,11 +131,7 @@ export async function loadPurposeEvidence(userId: string): Promise<PurposeEviden
       place: { select: { city: true } },
     },
   });
-  const backed = rows.flatMap((r) => {
-    const source = businessSourceOf(r.evidence);
-    return source ? [{ ...r, source }] : [];
-  });
-  const cells = [...new Set(backed.map((r) => cityCellOf(r.lat, r.lon).cell))];
+  const cells = [...new Set(rows.map((r) => cityCellOf(r.lat, r.lon).cell))];
   const cached = cells.length
     ? await prisma.geoCityCache.findMany({
         where: { cell: { in: cells } },
@@ -90,14 +139,36 @@ export async function loadPurposeEvidence(userId: string): Promise<PurposeEviden
       })
     : [];
   const cityByCell = new Map(cached.map((c) => [c.cell, c.name]));
-  return backed.map((r) => ({
-    day: dayOf(r.startAt, r.zone),
-    startMs: r.startAt.getTime(),
-    source: r.source,
-    town: r.place?.city?.trim() || cityByCell.get(cityCellOf(r.lat, r.lon).cell) || null,
-    visitType: visitTypeOf(r.evidence),
-    customer: r.name && r.name !== "—" ? r.name : null,
-  }));
+  const townOf = (r: (typeof rows)[number]) =>
+    r.place?.city?.trim() || cityByCell.get(cityCellOf(r.lat, r.lon).cell) || null;
+  const nameOf = (r: (typeof rows)[number]) => (r.name && r.name !== "—" ? r.name : null);
+
+  const plugin: PurposeEvidence[] = rows.flatMap((r) =>
+    businessSourceOf(r.evidence) === "plugin"
+      ? [
+          {
+            day: dayOf(r.startAt, r.zone),
+            startMs: r.startAt.getTime(),
+            source: "plugin" as const,
+            town: townOf(r),
+            visitType: visitTypeOf(r.evidence),
+            customer: nameOf(r),
+          },
+        ]
+      : []
+  );
+  // The finding's keyed UID hash survives the privacy shrink: it lends the event its town.
+  const byHash = new Map(
+    rows.flatMap((r) => {
+      const h = rec(rec(r.evidence).calendar).uidHash;
+      return typeof h === "string" ? [[h, r] as const] : [];
+    })
+  );
+  const fromCalendar: PurposeEvidence[] = calendar.map(({ uidHash: h, ...ev }) => {
+    const stay = byHash.get(h);
+    return stay ? { ...ev, town: townOf(stay), customer: nameOf(stay) ?? ev.customer } : ev;
+  });
+  return [...fromCalendar, ...plugin];
 }
 
 /**

@@ -6,7 +6,7 @@ import { loadTrips, readUserScope, resolveHome } from "./context";
 import { computeTripSuggestions, loadAnswered, type EngineResult } from "./engine";
 import { COVERED_SHARE, coveredShare, spanDecisions, tripSpans } from "./proposals";
 import { clampQuietDays, homeSignature, judgeSpan, overlapDays } from "./rejectionMemory";
-import { loadPurposeEvidence } from "./purposeEvidence";
+import { loadPurposeEvidence, type EvidenceRange } from "./purposeEvidence";
 import {
   decorate,
   emptyHidden,
@@ -117,14 +117,25 @@ export function mergeStream(input: {
   };
 }
 
+/** The span of days the candidates cover, for the calendar read (null: no candidate). */
+export function rangeOf(
+  spans: readonly { startDay: string; endDay: string }[]
+): EvidenceRange | null {
+  if (spans.length === 0) return null;
+  const starts = spans.map((s) => s.startDay).sort();
+  const ends = spans.map((s) => s.endDay).sort();
+  return { fromDay: starts[0], toDay: ends[ends.length - 1] };
+}
+
 /** The account's purpose switches, its business evidence and its name language. */
 export async function loadGateContext(
   userId: string,
   purposesValue: unknown,
-  travTrackNights: ReadonlySet<string>
+  travTrackNights: ReadonlySet<string>,
+  range: EvidenceRange | null = null
 ): Promise<GateContext> {
   const [evidence, settings] = await Promise.all([
-    loadPurposeEvidence(userId),
+    loadPurposeEvidence(userId, range),
     prisma.userSettings.findUnique({ where: { userId }, select: { data: true } }),
   ]);
   return {
@@ -177,7 +188,8 @@ export async function gatedEngineSuggestions(userId: string): Promise<TripSugges
   const ctx = await loadGateContext(
     userId,
     switches.tripSuggestionPurposes,
-    new Set(rows.flatMap((r) => r.nights ?? []))
+    new Set(rows.flatMap((r) => r.nights ?? [])),
+    rangeOf(result.suggestions)
   );
   return gateEngine(result.suggestions, result.entries, ctx).shown;
 }
@@ -204,7 +216,10 @@ export async function travTrackQuestionPurpose(
   if (!switches.tripSuggestionsEnabled) return null;
   const row = (await pendingTravTrackTrips(userId)).find((r) => r.id === id);
   if (!row) return null;
-  const ctx = await loadGateContext(userId, switches.tripSuggestionPurposes, new Set());
+  const ctx = await loadGateContext(userId, switches.tripSuggestionPurposes, new Set(), {
+    fromDay: row.fromDay,
+    toDay: row.toDay,
+  });
   const verdict = judgeTravTrackRow(row, ctx);
   return verdict.show ? verdict.meta : null;
 }
@@ -223,7 +238,8 @@ export async function openTripCards(userId: string): Promise<TripCardStream | nu
   const ctx = await loadGateContext(
     userId,
     switches.tripSuggestionPurposes,
-    new Set(rows.flatMap((r) => r.nights ?? []))
+    new Set(rows.flatMap((r) => r.nights ?? [])),
+    rangeOf([...result.suggestions, ...rows.map((r) => ({ startDay: r.fromDay, endDay: r.toDay }))])
   );
   const engine = gateEngine(result.suggestions, result.entries, ctx);
   const travTrackMeta = new Map<string, PurposeMeta>();

@@ -278,10 +278,10 @@ describe("purpose evidence — what backs a visit", () => {
     expect(businessSourceOf({ calendar: { title: "Kunde Meier", match: "geocoded" } })).toBeNull();
   });
 
-  it("an event under a business rule is", () => {
+  it("a finding's calendar copy is not read: the calendar itself is (purposeEvidence.calendar)", () => {
     expect(
       businessSourceOf({ calendar: { rule: { id: "r", kind: "calendar", purpose: "business" } } })
-    ).toBe("calendar");
+    ).toBeNull();
   });
 
   it("an event under a private rule is not", () => {
