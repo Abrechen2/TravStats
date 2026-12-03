@@ -85,12 +85,12 @@ describe("CalendarRulesEditor", () => {
     await screen.findAllByTestId("calendar-rule");
     await userEvent.selectOptions(
       screen.getByLabelText("suggestionSources:rules.collection"),
-      "Arbeit"
+      "h1"
     );
     await userEvent.click(screen.getByText("suggestionSources:rules.save"));
     await waitFor(() =>
       expect(api.saveRules).toHaveBeenCalledWith([
-        expect.objectContaining({ collection: "Arbeit" }),
+        expect.objectContaining({ collection: "h1" }),
       ])
     );
   });
