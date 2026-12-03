@@ -14,7 +14,31 @@ export interface TrackArchiveFileOutcome {
   action: TrackArchiveAction;
   tourId: string | null;
   tourName: string | null;
-  message?: "unreadable" | "noTimestamps" | "roadtripNotFound" | "ambiguousTour";
+  message?: "unreadable" | "noTimestamps" | "dateRequired" | "roadtripNotFound" | "ambiguousTour";
+  /** Set for a GPX with no timestamps: the day that is (or would be) used and where it came from. */
+  untimed?: {
+    date: string | null;
+    startTime: string | null;
+    dateSource: "user" | "file" | null;
+  };
+  /** The app the GPX names (Kurviger, Calimoto, …) and the vehicle it suggests. */
+  sourceApp?: string | null;
+  suggestedVehicle?: string | null;
+  vehicle?: string | null;
+}
+
+/** What the user said about one file: its ride day (and start) and its vehicle. */
+export interface TrackArchiveChoice {
+  date?: string | null;
+  startTime?: string | null;
+  vehicle?: string | null;
+}
+
+export interface TrackArchiveImportOptions {
+  /** The vehicle for every file without a choice of its own. */
+  vehicle?: string | null;
+  /** Keyed by file name. */
+  choices?: Record<string, TrackArchiveChoice>;
 }
 
 export interface TrackArchiveImportResult {
@@ -72,10 +96,15 @@ export const trackArchiveApi = {
   /** `dryRun` true reports what would happen and writes nothing. */
   importFiles: async (
     files: readonly File[],
-    dryRun: boolean
+    dryRun: boolean,
+    options: TrackArchiveImportOptions = {}
   ): Promise<TrackArchiveImportResult> => {
     const form = new FormData();
     form.append("dryRun", String(dryRun));
+    if (options.vehicle) form.append("vehicle", options.vehicle);
+    if (options.choices && Object.keys(options.choices).length > 0) {
+      form.append("choices", JSON.stringify(options.choices));
+    }
     for (const file of files) form.append("files", file);
     try {
       const { data } = await api.post<TrackArchiveImportResult>("/track-archive/import", form, {

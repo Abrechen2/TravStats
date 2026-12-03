@@ -225,7 +225,7 @@ const readTours: Read = async (userId, window, db = prisma) => {
       select: {
         id: true,
         tourDate: true,
-        tracks: { select: { startedAt: true, endedAt: true } },
+        tracks: { select: { startedAt: true, endedAt: true, timesKnown: true } },
         stops: {
           where: { viaPoint: false },
           orderBy: { routeOrderIdx: "asc" },
@@ -236,7 +236,10 @@ const readTours: Read = async (userId, window, db = prisma) => {
     }),
     profileZoneOf(userId, db),
   ]);
-  return rows.flatMap((t) => {
+  return rows.flatMap((raw) => {
+    // A recording with no timestamps of its own is only a day the user typed:
+    // it places the tour on that day (`tourDate`), it is not a measured span.
+    const t = { ...raw, tracks: raw.tracks.filter((r) => r.timesKnown) };
     const recorded = t.tracks.length > 0;
     const zone = t.stops[0]?.stopZone ?? profile.zone;
     const from = recorded

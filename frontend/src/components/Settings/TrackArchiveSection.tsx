@@ -17,8 +17,10 @@ import { useTranslation } from "../../hooks/useTranslation";
 import {
   TrackArchiveTooLarge,
   trackArchiveApi,
+  type TrackArchiveChoice,
   type TrackArchiveImportResult,
 } from "../../lib/api/trackArchive";
+import { UntimedFileControls, VehicleSelect, defaultChoices } from "./TrackArchiveChoices";
 import { downloadBlob } from "../../lib/export";
 import { useToursVisible } from "../../hooks/useToursVisible";
 import { Icon } from "../ui/Icon";
@@ -49,6 +51,9 @@ export default function TrackArchiveSection({
   const [result, setResult] = useState<TrackArchiveImportResult | null>(null);
   /** Held for the confirm step, so applying sends exactly what was previewed. */
   const [pending, setPending] = useState<File[]>([]);
+  /** The day and vehicle the user gave per file, and the vehicle for the whole batch. */
+  const [choices, setChoices] = useState<Record<string, TrackArchiveChoice>>({});
+  const [batchVehicle, setBatchVehicle] = useState("");
 
   const handleExport = useCallback(async () => {
     setExportStatus("running");
@@ -61,16 +66,56 @@ export default function TrackArchiveSection({
     }
   }, []);
 
-  const run = useCallback(async (files: File[], dryRun: boolean) => {
-    setImportStatus(dryRun ? "checking" : "applying");
-    try {
-      const outcome = await trackArchiveApi.importFiles(files, dryRun);
+  const run = useCallback(
+    async (
+      files: File[],
+      dryRun: boolean,
+      given: Record<string, TrackArchiveChoice>,
+      vehicle: string
+    ) => {
+      setImportStatus(dryRun ? "checking" : "applying");
+      try {
+        const options = { vehicle: vehicle || null, choices: given };
+        return await trackArchiveApi.importFiles(files, dryRun, options);
+      } catch (err) {
+        setImportStatus(err instanceof TrackArchiveTooLarge ? "tooLarge" : "failed");
+        return null;
+      }
+    },
+    []
+  );
+
+  /** One preview; on a fresh selection a second one with the first defaults (app's vehicle, file's day). */
+  const preview = useCallback(
+    async (
+      files: File[],
+      given: Record<string, TrackArchiveChoice>,
+      vehicle: string,
+      fresh: boolean
+    ) => {
+      let outcome = await run(files, true, given, vehicle);
+      if (outcome && fresh) {
+        const defaults = defaultChoices(outcome.files, files);
+        if (Object.keys(defaults).length > 0) {
+          setChoices(defaults);
+          outcome = (await run(files, true, defaults, vehicle)) ?? outcome;
+        }
+      }
+      if (outcome) {
+        setResult(outcome);
+        setImportStatus("previewed");
+      }
+    },
+    [run]
+  );
+
+  const apply = useCallback(async () => {
+    const outcome = await run(pending, false, choices, batchVehicle);
+    if (outcome) {
       setResult(outcome);
-      setImportStatus(dryRun ? "previewed" : "applied");
-    } catch (err) {
-      setImportStatus(err instanceof TrackArchiveTooLarge ? "tooLarge" : "failed");
+      setImportStatus("applied");
     }
-  }, []);
+  }, [run, pending, choices, batchVehicle]);
 
   const handleFiles = useCallback(
     (list: FileList | null) => {
@@ -78,15 +123,36 @@ export default function TrackArchiveSection({
       if (files.length === 0) return;
       setPending(files);
       setResult(null);
-      void run(files, true);
+      setChoices({});
+      setBatchVehicle("");
+      void preview(files, {}, "", true);
     },
-    [run]
+    [preview]
+  );
+
+  const changeChoice = useCallback(
+    (file: string, next: TrackArchiveChoice) => {
+      const merged = { ...choices, [file]: next };
+      setChoices(merged);
+      void preview(pending, merged, batchVehicle, false);
+    },
+    [choices, pending, batchVehicle, preview]
+  );
+
+  const changeBatchVehicle = useCallback(
+    (vehicle: string) => {
+      setBatchVehicle(vehicle);
+      void preview(pending, choices, vehicle, false);
+    },
+    [choices, pending, preview]
   );
 
   const reset = useCallback(() => {
     setImportStatus("idle");
     setResult(null);
     setPending([]);
+    setChoices({});
+    setBatchVehicle("");
   }, []);
 
   const files = result?.files ?? [];
@@ -167,6 +233,16 @@ export default function TrackArchiveSection({
                   error: count("error"),
                 })}
               </p>
+              {importStatus === "previewed" && (
+                <label className="flex flex-wrap items-center gap-2">
+                  <span>{t("roadtrips:trackArchive.vehicleBatch")}</span>
+                  <VehicleSelect
+                    value={batchVehicle}
+                    onChange={changeBatchVehicle}
+                    label={t("roadtrips:trackArchive.vehicleBatch")}
+                  />
+                </label>
+              )}
               <ul className="space-y-1">
                 {files.slice(0, LISTED_FILES).map((f, i) => (
                   <li
@@ -180,6 +256,13 @@ export default function TrackArchiveSection({
                           name: f.tourName ?? "",
                         })
                       : t(`roadtrips:trackArchive.actions.${f.action}`, { name: f.tourName ?? "" })}
+                    {importStatus === "previewed" && (
+                      <UntimedFileControls
+                        outcome={f}
+                        choice={choices[f.file] ?? {}}
+                        onChange={(next) => changeChoice(f.file, next)}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -193,7 +276,7 @@ export default function TrackArchiveSection({
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
-                    onClick={() => void run(pending, false)}
+                    onClick={() => void apply()}
                     disabled={writable === 0}
                     className="btn-primary text-sm disabled:opacity-50"
                   >

@@ -8,6 +8,17 @@ import { filterParsedTrack } from "../../tracks/recordingJitter";
 import { ingestedTrackColumns } from "./trackRow";
 import { readArchiveBlock, restoredTrackColumns, type ArchiveBlock } from "./gpxArchive";
 import { prefillTourDateFromTrack } from "../tourDay";
+import { dayColumn } from "../../tripSuggestions/time";
+import { tourJitterMode } from "../../tracks/jitterProfiles";
+import { ROADTRIP_VEHICLES } from "../../../shared/tour/roadtrip";
+import {
+  detectSourceApp,
+  findNearDuplicate,
+  geometryHash,
+  minuteOfTime,
+  suggestedDay,
+  untimedInstant,
+} from "./untimedTrack";
 import { ensureTourDomainEnabled } from "../../domainVisibility";
 import { propagateWrite, shareSnapshot } from "../../sharing/propagate";
 
@@ -48,8 +59,49 @@ export interface ArchiveFileOutcome {
   tourId: string | null;
   tourName: string | null;
   /** Fixed vocabulary for `error` — the client picks the sentence. */
-  message?: "unreadable" | "noTimestamps" | "roadtripNotFound" | "ambiguousTour";
+  message?: "unreadable" | "noTimestamps" | "dateRequired" | "roadtripNotFound" | "ambiguousTour";
+  /**
+   * Set for a GPX with no timestamps: the dialog asks for its day. `date` is
+   * the day that is (or, in a dry run, would be) used, `dateSource` where it
+   * came from — "user" (typed at import) or "file" (the GPX's own metadata).
+   */
+  untimed?: {
+    date: string | null;
+    startTime: string | null;
+    dateSource: "user" | "file" | null;
+  };
+  /** The app the GPX `creator` names, and the vehicle it suggests (the user decides). */
+  sourceApp?: string | null;
+  suggestedVehicle?: string | null;
+  vehicle?: string | null;
+  /** The same ride is already stored (by geometry or by start, end and length), in this tour. */
+  duplicateOf?: string | null;
 }
+
+/** What the user said about one file at import (keyed by the file's name). */
+export interface ImportFileChoice {
+  date?: string | null;
+  startTime?: string | null;
+  vehicle?: string | null;
+}
+
+export interface ImportOptions {
+  /** The vehicle for every file that has none of its own. */
+  vehicle?: string | null;
+  files?: Record<string, ImportFileChoice>;
+}
+
+const ROAD_VEHICLES = new Set(["car", "motorcycle", "motorhome", "campervan", "caravan"]);
+
+/** The leg mode a tour made for this vehicle starts with; no vehicle keeps the on-foot default. */
+function modeForVehicle(vehicle: string | null): string {
+  if (vehicle === null) return "foot";
+  if (ROAD_VEHICLES.has(vehicle)) return "road";
+  return vehicle === "bicycle" ? "bike" : "foot";
+}
+
+const isVehicle = (v: string | null | undefined): v is string =>
+  typeof v === "string" && (ROADTRIP_VEHICLES as readonly string[]).includes(v);
 
 interface RouteRef {
   id: string;
@@ -88,7 +140,8 @@ async function toursNamed(userId: string, kind: string, name: string) {
 export async function importTrackArchive(
   userId: string,
   files: readonly ArchiveFile[],
-  dryRun: boolean
+  dryRun: boolean,
+  options: ImportOptions = {}
 ): Promise<ArchiveFileOutcome[]> {
   const out: ArchiveFileOutcome[] = [];
   /** Source tour id → route in this account, so two recordings of one tour land together. */
@@ -114,19 +167,65 @@ export async function importTrackArchive(
 
     let columns: Record<string, unknown>;
     let externalRef: string;
+    /** What a foreign file adds to the tour it creates (nothing for our own files). */
+    let extra: Partial<ArchiveFileOutcome> = {};
+    let createdVehicle: string | null = null;
+    let createdTags: string[] = [];
+    let createdDay: { date: string; startTime: string | null } | null = null;
     if (block) {
       columns = restoredTrackColumns(parsedFile.track, block);
       externalRef = block.track.externalRef ?? `travstats:${block.track.id}`;
     } else {
-      // A foreign file lands in a new tour on foot (below), so it is
-      // filtered as one (forgejo#319).
-      const ingested = ingestTrack(filterParsedTrack(parsedFile.track, "foot"));
+      const choice = options.files?.[file.name] ?? {};
+      const vehicleChoice = choice.vehicle ?? options.vehicle ?? null;
+      createdVehicle = isVehicle(vehicleChoice) ? vehicleChoice : null;
+      const app = parsedFile.format === "gpx" ? detectSourceApp(parsedFile.track.creator) : null;
+      if (app) createdTags = [app.name];
+      const timed = parsedFile.track.startedAt !== null && parsedFile.track.endedAt !== null;
+      const info: Partial<ArchiveFileOutcome> = {
+        sourceApp: app?.name ?? null,
+        suggestedVehicle: app?.motorcycle ? "motorcycle" : null,
+        vehicle: createdVehicle,
+      };
+
+      // A GPX with no timestamps takes the day the user gives (else the file's
+      // own metadata day); any other format without times stays refused.
+      let untimedAt: Date | undefined;
+      if (!timed && parsedFile.format === "gpx") {
+        const typed = choice.date ?? null;
+        const date = typed ?? suggestedDay(parsedFile.track);
+        const startTime = choice.startTime ?? null;
+        info.untimed = {
+          date,
+          startTime,
+          dateSource: typed ? "user" : date ? "file" : null,
+        };
+        if (!date) {
+          out.push({
+            file: file.name,
+            action: "error",
+            tourId: null,
+            tourName: null,
+            ...info,
+            message: "dateRequired",
+          });
+          continue;
+        }
+        untimedAt = untimedInstant(parsedFile.track, date, startTime);
+        createdDay = { date, startTime };
+      }
+
+      // A foreign file lands in a new tour (below), filtered as that tour's
+      // mode would be (forgejo#319).
+      const jitterMode = tourJitterMode({ mode: modeForVehicle(createdVehicle) });
+      const ingested = ingestTrack(filterParsedTrack(parsedFile.track, jitterMode), { untimedAt });
       if (!ingested) {
         out.push({
           file: file.name,
           action: "error",
           tourId: null,
           tourName: null,
+          ...info,
           message: "noTimestamps",
         });
         continue;
@@ -137,7 +236,25 @@ export async function importTrackArchive(
         name: parsedFile.track.name,
         truncated: false,
       };
-      externalRef = `sha256:${createHash("sha256").update(file.content).digest("hex")}`;
+      externalRef = ingested.timesKnown
+        ? `sha256:${createHash("sha256").update(file.content).digest("hex")}`
+        : geometryHash(parsedFile.track.points);
+      extra = { ...extra, ...info };
+
+      if (!ingested.timesKnown) {
+        const near = await findNearDuplicate(userId, parsedFile.track.points, ingested.distanceKm);
+        if (near) {
+          out.push({
+            ...extra,
+            file: file.name,
+            action: "duplicate",
+            tourId: near.routeId,
+            tourName: near.routeName,
+            duplicateOf: near.routeId,
+          });
+          continue;
+        }
+      }
     }
 
     // ---- which tour
@@ -185,6 +302,7 @@ export async function importTrackArchive(
       });
       if (taken || takenInRun.has(externalRef)) {
         out.push({
+          ...extra,
           file: file.name,
           action: "duplicate",
           tourId: taken?.route.id ?? null,
@@ -196,7 +314,7 @@ export async function importTrackArchive(
         name: parsedFile.track.name?.trim() || baseName(file.name),
         kind: "tour",
         activity: null,
-        mode: "foot",
+        mode: modeForVehicle(createdVehicle),
       };
     }
 
@@ -212,7 +330,13 @@ export async function importTrackArchive(
         select: { id: true },
       });
       if (existing || takenInRun.has(`${route.id}|${externalRef}`)) {
-        out.push({ file: file.name, action: "duplicate", tourId: route.id, tourName: route.name });
+        out.push({
+          ...extra,
+          file: file.name,
+          action: "duplicate",
+          tourId: route.id,
+          tourName: route.name,
+        });
         continue;
       }
     }
@@ -232,6 +356,17 @@ export async function importTrackArchive(
               kind: "tour",
               mode: create.mode,
               activity: create.activity,
+              vehicle: createdVehicle,
+              tags: createdTags,
+              // A recording with no times of its own takes the day the user gave.
+              ...(createdDay
+                ? {
+                    tourDate: dayColumn(createdDay.date),
+                    tourStartMinute: createdDay.startTime
+                      ? minuteOfTime(createdDay.startTime)
+                      : null,
+                  }
+                : {}),
             },
             select: { id: true, name: true },
           });
@@ -258,6 +393,7 @@ export async function importTrackArchive(
     takenInRun.add(externalRef);
     takenInRun.add(`${route.id}|${externalRef}`);
     out.push({
+      ...extra,
       file: file.name,
       action: createdTour ? "createTour" : "attach",
       tourId: route.id.startsWith(PENDING) ? null : route.id,

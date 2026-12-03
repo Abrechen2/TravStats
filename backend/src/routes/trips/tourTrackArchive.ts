@@ -15,6 +15,8 @@ import {
   importTrackArchive,
   type ArchiveFile,
 } from "../../services/tour/tracks/trackArchiveImport";
+import { ROADTRIP_VEHICLES } from "../../shared/tour/roadtrip";
+import { DAY_PATTERN, TIME_PATTERN } from "../../services/tour/tracks/untimedTrack";
 import { resolveRouteFromRequest } from "./tourRoutes";
 import { resolveTrack } from "./tourTracks";
 import logger from "../../utils/logger";
@@ -148,8 +150,35 @@ router.get(
   }
 );
 
+const vehicleField = z.enum(ROADTRIP_VEHICLES).nullish();
+const choiceSchema = z.object({
+  date: z.string().regex(DAY_PATTERN).nullish(),
+  startTime: z.string().regex(TIME_PATTERN).nullish(),
+  vehicle: vehicleField,
+});
+
+/**
+ * `vehicle` is the batch default; `choices` is a JSON object keyed by file name
+ * with a day (and start) for a GPX that has no timestamps, and a vehicle of its own.
+ */
 const importFieldsSchema = z.object({
   dryRun: z.enum(["true", "false"]).default("true"),
+  vehicle: vehicleField,
+  choices: z
+    .string()
+    .max(200_000)
+    .optional()
+    .transform((raw, ctx) => {
+      if (!raw) return {};
+      try {
+        const parsed = z.record(z.string(), choiceSchema).safeParse(JSON.parse(raw));
+        if (parsed.success) return parsed.data;
+      } catch {
+        // falls through to the issue below
+      }
+      ctx.addIssue({ code: "custom", message: "choices is not valid" });
+      return z.NEVER;
+    }),
 });
 
 /**
@@ -168,14 +197,17 @@ router.post(
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const fields = importFieldsSchema.safeParse(req.body ?? {});
-      if (!fields.success) throw new AppError("dryRun must be true or false", 400);
+      if (!fields.success) throw new AppError("Invalid import fields", 400, "VALIDATION_FAILED");
       const uploaded = (req.files as Express.Multer.File[] | undefined) ?? [];
       if (uploaded.length === 0) throw new AppError("No file uploaded", 400);
 
       const files = uploaded.flatMap(unpack);
       if (files.length > MAX_FILES) throw new AppError("archive_too_large", 413);
       const dryRun = fields.data.dryRun === "true";
-      const outcomes = await importTrackArchive(req.userId!, files, dryRun);
+      const outcomes = await importTrackArchive(req.userId!, files, dryRun, {
+        vehicle: fields.data.vehicle ?? null,
+        files: fields.data.choices,
+      });
 
       logger.info({
         operation: "tour.trackArchive.import",

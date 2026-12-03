@@ -29,6 +29,7 @@ import {
   SHARE_TX_TIMEOUT_MS,
 } from "../../services/sharing/propagate";
 import { prefillTourDateFromTrack } from "../../services/tour/tourDay";
+import { DAY_PATTERN, TIME_PATTERN, untimedInstant } from "../../services/tour/tracks/untimedTrack";
 import { filterParsedTrack } from "../../services/tracks/recordingJitter";
 import { jitterModeOfRoute } from "../../services/tracks/tourJitterMode";
 
@@ -114,6 +115,7 @@ export interface TrackMetaRow {
   name: string | null;
   startedAt: Date;
   endedAt: Date;
+  timesKnown: boolean;
   pointCount: number;
   /** See `TripRouteTrack.jitterDropped` in schema.prisma (forgejo#319). */
   jitterDropped: number | null;
@@ -150,6 +152,7 @@ const TRACK_META_SELECT = {
   name: true,
   startedAt: true,
   endedAt: true,
+  timesKnown: true,
   pointCount: true,
   jitterDropped: true,
   distanceKm: true,
@@ -169,6 +172,7 @@ function toTrackMetaDto(track: TrackMetaRow): Record<string, unknown> {
     name: track.name,
     startedAt: track.startedAt,
     endedAt: track.endedAt,
+    timesKnown: track.timesKnown,
     pointCount: track.pointCount,
     jitterDropped: track.jitterDropped,
     distanceKm: track.distanceKm,
@@ -206,6 +210,9 @@ function toTrackDto(track: TrackRow): Record<string, unknown> {
 const uploadFieldsSchema = z.object({
   externalRef: z.string().trim().min(1).max(200).optional(),
   origin: z.enum(["healthkit", "healthconnect"]).optional(),
+  /** The ride's day (and start) for a GPX that has no timestamps of its own. */
+  date: z.string().regex(DAY_PATTERN).optional(),
+  startTime: z.string().regex(TIME_PATTERN).optional(),
 });
 
 /**
@@ -266,7 +273,12 @@ router.post(
 
       // Jitter out before anything is measured (forgejo#319).
       const mode = await jitterModeOfRoute(routeId);
-      const ingested = ingestTrack(filterParsedTrack(file.track, mode));
+      const ingested = ingestTrack(filterParsedTrack(file.track, mode), {
+        untimedAt:
+          file.format === "gpx" && fields.data.date
+            ? untimedInstant(file.track, fields.data.date, fields.data.startTime)
+            : undefined,
+      });
       if (!ingested) {
         throw new AppError(
           "This recording has no timestamps, so it cannot be placed in time",

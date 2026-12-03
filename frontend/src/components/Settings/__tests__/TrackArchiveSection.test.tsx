@@ -78,14 +78,66 @@ describe("TrackArchiveSection", () => {
     choose([file]);
 
     await screen.findByText("roadtrips:trackArchive.preview");
-    expect(importFiles).toHaveBeenCalledWith([file], true);
+    expect(importFiles).toHaveBeenCalledWith([file], true, { vehicle: null, choices: {} });
     // Why a file cannot land is said per file, not folded into a count.
     expect(screen.getByText(/roadtrips:trackArchive.errors.roadtripNotFound/)).toBeInTheDocument();
 
     // Only the one file that would be written counts toward the button.
     fireEvent.click(screen.getByText('roadtrips:trackArchive.apply {"count":1}'));
     await screen.findByText("roadtrips:trackArchive.applied");
-    expect(importFiles).toHaveBeenLastCalledWith([file], false);
+    expect(importFiles).toHaveBeenLastCalledWith([file], false, { vehicle: null, choices: {} });
+  });
+
+  it("asks the day and vehicle of a GPX without times, preselects Motorrad from its app, and sends the choices", async () => {
+    const untimed = {
+      file: "tour.gpx",
+      action: "error",
+      tourId: null,
+      tourName: null,
+      message: "dateRequired",
+      sourceApp: "Kurviger",
+      suggestedVehicle: "motorcycle",
+      untimed: { date: null, startTime: null, dateSource: null },
+    };
+    importFiles
+      .mockResolvedValueOnce({ dryRun: true, files: [untimed] })
+      // second preview, with the defaults: the file's modification day is taken and marked as the user's
+      .mockResolvedValueOnce({
+        dryRun: true,
+        files: [
+          {
+            ...untimed,
+            action: "createTour",
+            message: undefined,
+            vehicle: "motorcycle",
+            untimed: { date: "2026-05-17", startTime: null, dateSource: "user" },
+          },
+        ],
+      })
+      .mockResolvedValue({ dryRun: false, files: [] });
+    render(<TrackArchiveSection />);
+    const file = new File(["<gpx/>"], "tour.gpx", {
+      lastModified: Date.UTC(2026, 4, 17, 12),
+    });
+    choose([file]);
+
+    await screen.findByText("roadtrips:trackArchive.dateSource.user");
+    expect(importFiles).toHaveBeenNthCalledWith(2, [file], true, {
+      vehicle: null,
+      choices: { "tour.gpx": { vehicle: "motorcycle", date: "2026-05-17" } },
+    });
+    expect((screen.getByLabelText(/dateLabel/) as HTMLInputElement).value).toBe("2026-05-17");
+    expect((screen.getByLabelText(/vehicleFileLabel/) as HTMLSelectElement).value).toBe(
+      "motorcycle"
+    );
+
+    fireEvent.click(screen.getByText('roadtrips:trackArchive.apply {"count":1}'));
+    await waitFor(() =>
+      expect(importFiles).toHaveBeenLastCalledWith([file], false, {
+        vehicle: null,
+        choices: { "tour.gpx": { vehicle: "motorcycle", date: "2026-05-17" } },
+      })
+    );
   });
 
   it("offers nothing to apply when every file is already there", async () => {

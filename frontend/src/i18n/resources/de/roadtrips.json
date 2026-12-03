@@ -770,8 +770,18 @@
     "errors": {
       "unreadable": "keine lesbare GPX-, TCX- oder FIT-Datei",
       "noTimestamps": "ohne Zeitstempel – nicht einzuordnen",
+      "dateRequired": "ohne Zeitstempel – bitte das Fahrtdatum angeben",
       "roadtripNotFound": "gehört zum Roadtrip „{{name}}“, der hier fehlt – erst die Tabelle einlesen",
       "ambiguousTour": "mehrere Touren heißen „{{name}}“ – nicht eindeutig"
+    },
+    "vehicleNone": "Fahrzeug offen",
+    "vehicleBatch": "Fahrzeug für alle",
+    "vehicleFileLabel": "Fahrzeug für {{name}}",
+    "dateLabel": "Fahrtdatum für {{name}}",
+    "startLabel": "Startzeit für {{name}} (optional)",
+    "dateSource": {
+      "user": "Datum von dir",
+      "file": "Datum aus der Datei"
     },
     "more": "… und {{count}} weitere",
     "apply": "{{count}} übernehmen",

@@ -770,8 +770,18 @@
     "errors": {
       "unreadable": "not a readable GPX, TCX or FIT file",
       "noTimestamps": "no timestamps – cannot be placed",
+      "dateRequired": "no timestamps – please give the ride date",
       "roadtripNotFound": "belongs to the roadtrip “{{name}}”, which is missing here – read the spreadsheet first",
       "ambiguousTour": "several tours are called “{{name}}” – not unique"
+    },
+    "vehicleNone": "Vehicle open",
+    "vehicleBatch": "Vehicle for all",
+    "vehicleFileLabel": "Vehicle for {{name}}",
+    "dateLabel": "Ride date for {{name}}",
+    "startLabel": "Start time for {{name}} (optional)",
+    "dateSource": {
+      "user": "Date from you",
+      "file": "Date from the file"
     },
     "more": "… and {{count}} more",
     "apply": "Apply {{count}}",

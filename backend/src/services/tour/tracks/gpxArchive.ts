@@ -49,6 +49,8 @@ export const archiveBlockSchema = z.object({
     externalRef: z.string().max(200).nullable(),
     startedAt: z.string().datetime(),
     endedAt: z.string().datetime(),
+    // Added with untimed imports; a file written before it was always timed.
+    timesKnown: z.boolean().optional(),
     pointCount: z.number().int().min(0).max(10_000_000),
     // Added with forgejo#319; a file written before it has none, read as
     // "not checked" rather than as a filter that found nothing.
@@ -74,6 +76,7 @@ export interface ExportableTrack {
   externalRef: string | null;
   startedAt: Date;
   endedAt: Date;
+  timesKnown: boolean;
   pointCount: number;
   jitterDropped: number | null;
   distanceKm: number;
@@ -143,6 +146,7 @@ export function trackToGpx(tour: ExportableTour, track: ExportableTrack): string
       externalRef: track.externalRef,
       startedAt: track.startedAt.toISOString(),
       endedAt: track.endedAt.toISOString(),
+      timesKnown: track.timesKnown,
       pointCount: track.pointCount,
       jitterDropped: track.jitterDropped,
       distanceKm: track.distanceKm,
@@ -162,12 +166,16 @@ export function trackToGpx(tour: ExportableTour, track: ExportableTrack): string
   for (let i = 0; i < bounds.length - 1; i++) {
     const pts = line.slice(bounds[i], bounds[i + 1]).map(([lon, lat], j, arr) => {
       const globalIndex = bounds[i] + j;
+      // An untimed recording's start is only the day the user gave: writing
+      // it as a point time would hand the next reader an invented timestamp.
       const time =
-        globalIndex === 0
-          ? track.startedAt
-          : globalIndex === line.length - 1 && j === arr.length - 1
-            ? track.endedAt
-            : null;
+        track.timesKnown === false
+          ? null
+          : globalIndex === 0
+            ? track.startedAt
+            : globalIndex === line.length - 1 && j === arr.length - 1
+              ? track.endedAt
+              : null;
       return `      <trkpt lat="${lat}" lon="${lon}">${time ? `<time>${time.toISOString()}</time>` : ""}</trkpt>`;
     });
     segments.push(`    <trkseg>\n${pts.join("\n")}\n    </trkseg>`);
@@ -178,7 +186,7 @@ export function trackToGpx(tour: ExportableTour, track: ExportableTrack): string
     `<gpx version="1.1" creator="TravStats" xmlns="http://www.topografix.com/GPX/1/1" xmlns:ts="${TRAVSTATS_GPX_NS}">`,
     `  <metadata>`,
     `    <name>${escapeXml(tour.name)}</name>`,
-    `    <time>${track.startedAt.toISOString()}</time>`,
+    ...(track.timesKnown !== false ? [`    <time>${track.startedAt.toISOString()}</time>`] : []),
     `    <extensions><ts:track>${cdata(JSON.stringify(block))}</ts:track></extensions>`,
     `  </metadata>`,
     `  <trk>`,
@@ -233,6 +241,7 @@ export function restoredTrackColumns(parsed: ParsedTrack, block: ArchiveBlock) {
   return {
     startedAt: new Date(t.startedAt),
     endedAt: new Date(t.endedAt),
+    timesKnown: t.timesKnown ?? true,
     geometry: parsed.points as unknown as Prisma.InputJsonValue,
     segmentStarts: parsed.segmentStarts as unknown as Prisma.InputJsonValue,
     cumulativeKm:
