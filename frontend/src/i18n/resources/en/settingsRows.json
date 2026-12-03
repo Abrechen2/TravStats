@@ -58,8 +58,8 @@
     },
     "jfrag": {
       "t": "Ask about trip segments",
-      "s": "Off: car, train on rails",
-      "h": "Off: the inbox does not ask about every segment. What you do not say counts as car, or train on a rail line. Open questions stay stored."
+      "s": "Off: car, train at train speed",
+      "h": "Off: the inbox does not ask about every segment. What you do not say counts as car, or train at train speed. Open questions stay stored."
     },
     "dienst": {
       "t": "Suggest business trips",

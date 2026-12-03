@@ -58,8 +58,8 @@
     },
     "jfrag": {
       "t": "Fahrten abfragen",
-      "s": "Aus: Auto, auf Gleisen Zug",
-      "h": "Aus: Der Posteingang fragt nicht nach jeder Fahrt. Was du nicht sagst, ist Auto; auf einer Zugstrecke Zug. Offene Fragen bleiben gespeichert."
+      "s": "Aus: Auto, bei Zugtempo Zug",
+      "h": "Aus: Der Posteingang fragt nicht nach jeder Fahrt. Was du nicht sagst, ist Auto; bei Zugtempo Zug. Offene Fragen bleiben gespeichert."
     },
     "dienst": {
       "t": "Dienstreisen vorschlagen",

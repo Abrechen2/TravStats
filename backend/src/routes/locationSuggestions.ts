@@ -150,7 +150,8 @@ router.get("/", async (req: AuthRequest, res, next) => {
     const rows = await prisma.locationSuggestion.findMany({
       where: {
         userId,
-        ...(journeysShown ? {} : { kind: { not: "journey" } }),
+        // Only the OPEN questions are hidden; answered history stays listed.
+        ...(journeysShown || !pending ? {} : { kind: { not: "journey" } }),
         status: pending ? { in: ["pending", "accepting"] } : status,
         ...(pending ? { OR: [{ kind: { not: "trip" } }, { id: { in: tripIds } }] } : {}),
       },

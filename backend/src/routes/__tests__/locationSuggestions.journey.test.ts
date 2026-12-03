@@ -129,6 +129,22 @@ describe("journey questions", () => {
     expect((await list()).map((a) => a.id)).toEqual([id]);
   });
 
+  it("journey suggestions off: an answered question stays in the history listing", async () => {
+    await prisma.locationSuggestion.update({ where: { id }, data: { status: "rejected" } });
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: false },
+    });
+    const res = await request(app)
+      .get("/api/v1/location-suggestions?status=rejected")
+      .set("Cookie", cookie);
+    expect(res.body.data.map((a: { id: string }) => a.id)).toEqual([id]);
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: true },
+    });
+  });
+
   it("a run carries the mode it counts as while unanswered", async () => {
     const res = await request(app)
       .get("/api/v1/location-suggestions?status=pending")
