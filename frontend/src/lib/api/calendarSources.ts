@@ -123,6 +123,8 @@ const CALENDAR_REQUEST_TIMEOUT_MS = 45_000;
 export interface CalendarRule {
   kind: "calendar" | "keyword";
   sourceId: string | null;
+  /** calendar rule on a CalDAV source: only that collection (display name); null = whole source. */
+  collection?: string | null;
   token: string | null;
   matchMode: "contains" | "startsWith";
   purpose: "private" | "business" | null;

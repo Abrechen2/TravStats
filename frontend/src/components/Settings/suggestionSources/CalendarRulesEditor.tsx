@@ -23,6 +23,20 @@ const blank = (sourceId: string | null): CalendarRule => ({
   placeId: null,
 });
 
+/** The collections a calendar rule on a CalDAV source can pick: href as value, name as label. */
+function collectionsOf(
+  sources: CalendarSource[],
+  rule: CalendarRule
+): { value: string; label: string }[] {
+  const source = sources.find((s) => s.id === rule.sourceId);
+  if (source?.kind !== "caldav") return [];
+  const options = source.collections.map((c) => ({ value: c.href, label: c.name || c.href }));
+  // A stored name (or an href the source no longer lists) stays selectable, never dropped.
+  return rule.collection && !options.some((o) => o.value === rule.collection)
+    ? [...options, { value: rule.collection, label: rule.collection }]
+    : options;
+}
+
 /**
  * The calendar rules (spec 2026-11-23-plugins-and-calendar.md, "Rules → purpose
  * and name"): an ordered list, the first that matches wins, saved as a whole.
@@ -126,7 +140,7 @@ export default function CalendarRulesEditor({
                 id={`rule-source-${i}`}
                 value={rule.sourceId ?? ""}
                 disabled={disabled}
-                onChange={(e) => change(i, { sourceId: e.target.value || null })}
+                onChange={(e) => change(i, { sourceId: e.target.value || null, collection: null })}
               >
                 {rule.kind === "keyword" && <option value="">{t(`${NS}.anySource`)}</option>}
                 {sources.map((s) => (
@@ -136,6 +150,23 @@ export default function CalendarRulesEditor({
                 ))}
               </Select>
             </Field>
+            {rule.kind === "calendar" && collectionsOf(sources, rule).length > 0 && (
+              <Field label={t(`${NS}.collection`)} htmlFor={`rule-collection-${i}`}>
+                <Select
+                  id={`rule-collection-${i}`}
+                  value={rule.collection ?? ""}
+                  disabled={disabled}
+                  onChange={(e) => change(i, { collection: e.target.value || null })}
+                >
+                  <option value="">{t(`${NS}.allCollections`)}</option>
+                  {collectionsOf(sources, rule).map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             {rule.kind === "keyword" && (
               <>
                 <Field label={t(`${NS}.token`)} htmlFor={`rule-token-${i}`}>

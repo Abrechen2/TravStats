@@ -67,4 +67,36 @@ describe("CalendarRulesEditor", () => {
     await userEvent.click(screen.getByText("suggestionSources:rules.save"));
     expect(await screen.findByText("suggestionSources:rules.limit")).toBeTruthy();
   });
+
+  it("lists a CalDAV source's collections for a calendar rule and saves the pick", async () => {
+    const caldav = {
+      ...SOURCE,
+      kind: "caldav" as const,
+      collections: [
+        { href: "h1", name: "Arbeit" },
+        { href: "h2", name: "Privat" },
+      ],
+    };
+    api.rules.mockResolvedValue([
+      { ...rule(""), kind: "calendar", sourceId: "s1", token: null, collection: null },
+    ]);
+    api.saveRules.mockImplementation(async (r) => r);
+    render(<CalendarRulesEditor sources={[caldav]} disabled={false} />);
+    await screen.findAllByTestId("calendar-rule");
+    await userEvent.selectOptions(
+      screen.getByLabelText("suggestionSources:rules.collection"),
+      "h1"
+    );
+    await userEvent.click(screen.getByText("suggestionSources:rules.save"));
+    await waitFor(() =>
+      expect(api.saveRules).toHaveBeenCalledWith([expect.objectContaining({ collection: "h1" })])
+    );
+  });
+
+  it("offers no collection choice for an ICS source", async () => {
+    api.rules.mockResolvedValue([{ ...rule(""), kind: "calendar", sourceId: "s1", token: null }]);
+    render(<CalendarRulesEditor sources={[SOURCE]} disabled={false} />);
+    await screen.findAllByTestId("calendar-rule");
+    expect(screen.queryByLabelText("suggestionSources:rules.collection")).toBeNull();
+  });
 });

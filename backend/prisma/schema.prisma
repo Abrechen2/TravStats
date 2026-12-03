@@ -8813,6 +8813,8 @@ model CalendarRule {
   /// "calendar" (every event of `sourceId`) | "keyword" (`token` in the title).
   kind         String
   sourceId     String?  @map("source_id")
+  /// calendar: only events of this CalDAV collection (display name or href); null = the whole source.
+  collection   String?
   /// keyword: matched case-insensitively at word boundaries.
   token        String?
   /// keyword: "contains" | "startsWith".

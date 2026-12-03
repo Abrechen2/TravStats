@@ -17,6 +17,8 @@ export const calendarRuleInputSchema = z
   .object({
     kind: z.enum(["calendar", "keyword"]),
     sourceId: z.string().uuid().nullable().optional(),
+    /** calendar: only events of this CalDAV collection (its name or href); absent = the whole source. */
+    collection: z.string().trim().min(1).max(500).nullable().optional(),
     token: z.string().trim().min(1).max(80).nullable().optional(),
     matchMode: z.enum(["contains", "startsWith"]).default("contains"),
     purpose: z.enum(["private", "business"]).nullable().optional(),
@@ -41,6 +43,7 @@ export const calendarRuleViewSchema = z.object({
   position: z.number().int(),
   kind: z.enum(["calendar", "keyword"]),
   sourceId: z.string().nullable(),
+  collection: z.string().nullable(),
   token: z.string().nullable(),
   matchMode: z.enum(["contains", "startsWith"]),
   purpose: z.enum(["private", "business"]).nullable(),
@@ -55,6 +58,7 @@ export function ruleView(r: CalendarRule): CalendarRuleView {
     position: r.position,
     kind: r.kind === "calendar" ? "calendar" : "keyword",
     sourceId: r.sourceId,
+    collection: r.collection,
     token: r.token,
     matchMode: r.matchMode === "startsWith" ? "startsWith" : "contains",
     purpose: r.purpose === "private" || r.purpose === "business" ? r.purpose : null,
@@ -94,6 +98,7 @@ export async function replaceRules(
         position,
         kind: r.kind,
         sourceId: r.sourceId ?? null,
+        collection: r.kind === "calendar" ? (r.collection ?? null) : null,
         token: r.kind === "keyword" ? (r.token ?? null) : null,
         matchMode: r.matchMode,
         purpose: r.purpose ?? null,
@@ -139,6 +144,14 @@ function fill(template: string, event: CalendarEvent, after: string): string {
     .trim();
 }
 
+/** Whether the event was read from the named CalDAV collection (by display name or href). */
+function inCollection(event: CalendarEvent, collection: string): boolean {
+  const c = event.collection;
+  if (!c) return false;
+  const want = collection.trim().toLowerCase();
+  return c.name.trim().toLowerCase() === want || c.href === collection.trim();
+}
+
 /** The first rule that matches the event, applied; without one the title and no purpose. */
 export function applyRules(
   rules: readonly CalendarRuleView[],
@@ -149,6 +162,7 @@ export function applyRules(
     let after = "";
     if (rule.kind === "calendar") {
       if (rule.sourceId !== sourceId) continue;
+      if (rule.collection && !inCollection(event, rule.collection)) continue;
     } else {
       if (rule.sourceId && rule.sourceId !== sourceId) continue;
       const end = rule.token ? tokenAt(event.title, rule.token, rule.matchMode) : -1;

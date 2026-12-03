@@ -132,6 +132,8 @@
     },
     "source": "Calendar",
     "anySource": "Any calendar",
+    "collection": "Calendar collection",
+    "allCollections": "All collections",
     "token": "Keyword",
     "matchMode": {
       "contains": "contains",
