@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.63.** One new migration, additive: the calendar a rule applies to.
+
+### Changed
+
+- **A calendar rule can name one calendar of a CalDAV account.** Until now a "Kalender" rule covered the whole account, so marking your work calendar as business also marked the private one. The rule editor lists the account's calendars; a rule without a choice still covers all of them. Business trip suggestions use it as evidence.
+
 **Upgrading to 2.8.0-rc.62.** One new migration, additive: trip suggestions per purpose. Existing accounts keep their behaviour. About five minutes after the start, open mail import results are evaluated again.
 
 ### Changed
