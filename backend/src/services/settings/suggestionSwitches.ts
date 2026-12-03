@@ -92,6 +92,17 @@ export const travPlanSettingsSchema = z
   .object({ enabled: z.boolean(), ai: z.boolean(), weather: z.boolean() })
   .partial()
   .strict();
+/**
+ * `journeySuggestions.enabled` (owner, 2026-12-03): whether the inbox asks what a day segment
+ * was. Default OFF for every account — an unanswered segment is inferred instead (car; train on
+ * a rail-speed profile), see `services/travtrack/legs/inferMode.ts`. Off stops the work (no new
+ * question is created) and hides the open ones everywhere; nothing is deleted.
+ */
+export const journeySuggestionsSettingsSchema = z
+  .object({ enabled: z.boolean() })
+  .partial()
+  .strict();
+type JourneySuggestionsPatch = z.infer<typeof journeySuggestionsSettingsSchema>;
 type TripRecordingPatch = { enabled?: boolean };
 type TravPlanPatch = z.infer<typeof travPlanSettingsSchema>;
 type TripSuggestionsPatch = z.infer<typeof tripSuggestionsSettingsSchema>;
@@ -106,6 +117,7 @@ export const SUGGESTION_SWITCH_SELECT = {
   staySuggestionsImmichEvidence: true,
   staySuggestionsLlmPlaceClassification: true,
   tripRecordingEnabled: true,
+  journeySuggestionsEnabled: true,
   travPlanEnabled: true,
   travPlanAiEnabled: true,
   travPlanWeatherEnabled: true,
@@ -120,6 +132,7 @@ export interface SuggestionSwitchColumns {
   staySuggestionsImmichEvidence: boolean;
   staySuggestionsLlmPlaceClassification: boolean;
   tripRecordingEnabled: boolean;
+  journeySuggestionsEnabled: boolean;
   travPlanEnabled: boolean;
   travPlanAiEnabled: boolean;
   travPlanWeatherEnabled: boolean;
@@ -134,6 +147,7 @@ export const SUGGESTION_SWITCH_DEFAULTS: SuggestionSwitchColumns = {
   staySuggestionsImmichEvidence: true,
   staySuggestionsLlmPlaceClassification: false,
   tripRecordingEnabled: true,
+  journeySuggestionsEnabled: false,
   travPlanEnabled: false,
   travPlanAiEnabled: true,
   travPlanWeatherEnabled: true,
@@ -144,6 +158,8 @@ export interface SuggestionSwitchesView {
   staySuggestions: { enabled: boolean; immichEvidence: boolean; llmPlaceClassification: boolean };
   /** Whether the server stores the Companion's trip positions (forgejo#316). */
   tripRecording: { enabled: boolean };
+  /** Whether the inbox asks what a day segment was; off = inferred (owner, 2026-12-03). */
+  journeySuggestions: { enabled: boolean };
   /** Whether this account uses TravPlan (owner, 2026-10-27). */
   travPlan: { enabled: boolean; ai: boolean; weather: boolean };
 }
@@ -161,6 +177,7 @@ export function suggestionSwitchesView(record: SuggestionSwitchColumns): Suggest
       llmPlaceClassification: record.staySuggestionsLlmPlaceClassification,
     },
     tripRecording: { enabled: record.tripRecordingEnabled },
+    journeySuggestions: { enabled: record.journeySuggestionsEnabled },
     travPlan: {
       enabled: record.travPlanEnabled,
       ai: record.travPlanAiEnabled,
@@ -179,9 +196,11 @@ export function suggestionSwitchesUpdate(
   trip: TripSuggestionsPatch | undefined,
   stay: StaySuggestionsPatch | undefined,
   recording?: TripRecordingPatch,
-  travPlan?: TravPlanPatch
+  travPlan?: TravPlanPatch,
+  journey?: JourneySuggestionsPatch
 ): SuggestionSwitchUpdate {
   return {
+    ...(journey?.enabled !== undefined ? { journeySuggestionsEnabled: journey.enabled } : {}),
     ...(travPlan?.enabled !== undefined ? { travPlanEnabled: travPlan.enabled } : {}),
     ...(travPlan?.ai !== undefined ? { travPlanAiEnabled: travPlan.ai } : {}),
     ...(travPlan?.weather !== undefined ? { travPlanWeatherEnabled: travPlan.weather } : {}),
@@ -219,4 +238,8 @@ export async function staySuggestionsEnabled(userId: string): Promise<boolean> {
 
 export async function tripRecordingEnabled(userId: string): Promise<boolean> {
   return (await readSuggestionSwitches(userId)).tripRecordingEnabled;
+}
+
+export async function journeySuggestionsEnabled(userId: string): Promise<boolean> {
+  return (await readSuggestionSwitches(userId)).journeySuggestionsEnabled;
 }

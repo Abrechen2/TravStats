@@ -20,6 +20,13 @@ export const legSchema = z.object({
   modeSource: z
     .enum(["auto", "entry", "manual"])
     .describe("The owner's correction, a logbook entry covering the leg, or the phone's motion"),
+  modeInferred: z
+    .boolean()
+    .describe(
+      "True when nothing named the mode and the server inferred it: `car` by default, `train` " +
+        "when the speed profile reads like rail. Always `modeSource` `auto`, `confidence` `low`; " +
+        "the owner's correction replaces it. Additive."
+    ),
   confidence: z.enum(["high", "low"]).describe("Auto only can be low; entry and manual are high"),
   entryRef: z
     .object({ domain: z.string(), id: z.string() })

@@ -8,6 +8,7 @@ import type { SafeSpan } from "../readSafe";
 import { classRuns, modeOfSteps, settleStill, stepClass } from "./autoMode";
 import { entryModeOf, isBroadEntry, tightestWindow } from "./entries";
 import { legFigures } from "./figures";
+import { inferUnansweredMode } from "./inferMode";
 import { hasUsableMotion, modeFromSpeed } from "./speedMode";
 import { coverageOf } from "./coverage";
 import { mergeNearStops } from "./mergeStops";
@@ -55,6 +56,8 @@ type Piece = {
   mode: LegMode;
   source: "auto" | "entry";
   confidence: "high" | "low";
+  /** The mode is the unanswered-segment fallback (`inferMode.ts`), not a reading. */
+  inferred?: boolean;
 };
 
 /** Steps `first..last` (step k joins vertex k and k + 1) cut where the covering narrow entry changes. */
@@ -112,7 +115,16 @@ function piecesOfRun(
         !coarseOnly && fromMotion.mode === "unknown" && !hasUsableMotion(runPoints, read.rowOf)
           ? modeFromSpeed(runPoints, read.rowOf)
           : null;
-      const auto = fromSpeed ?? fromMotion;
+      const reading = fromSpeed ?? fromMotion;
+      // Nothing named it: car, or train on a rail-speed profile, rather than `unknown`. A speed-only
+      // "car" is read again because a train at 180 km/h passes the car band too.
+      const guess =
+        !coarseOnly && (reading.mode === "unknown" || fromSpeed?.mode === "car")
+          ? inferUnansweredMode(runPoints, read.rowOf)
+          : null;
+      const inferred =
+        guess && (reading.mode === "unknown" || guess.mode === "train") ? guess : null;
+      const auto = inferred ? { mode: inferred.mode, confidence: "low" as const } : reading;
       const mid = (segment[r.from][0] + segment[r.to + 1][0]) / 2;
       const wide = tightestWindow(mid, broad);
       // A rental or roadtrip window spans days of walking too: it names the
@@ -135,6 +147,7 @@ function piecesOfRun(
         mode: auto.mode,
         source: "auto",
         confidence: auto.confidence,
+        ...(inferred ? { inferred: true } : {}),
       };
     });
   });
@@ -471,6 +484,7 @@ export function deriveLegs(read: SafeSpan, inputs: LegInputs): { legs: Leg[]; st
           ...span,
           mode,
           modeSource: manual ? "manual" : piece.source,
+          modeInferred: !manual && piece.inferred === true,
           confidence: manual ? "high" : piece.confidence,
           entryRef:
             !manual && piece.entry ? { domain: piece.entry.domain, id: piece.entry.id } : null,

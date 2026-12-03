@@ -102,6 +102,7 @@ export interface SettingsResponse extends SettingsDataJson {
   tripSuggestions: SuggestionSwitchesView["tripSuggestions"];
   staySuggestions: SuggestionSwitchesView["staySuggestions"];
   tripRecording: SuggestionSwitchesView["tripRecording"];
+  journeySuggestions: SuggestionSwitchesView["journeySuggestions"];
   /** Settings prototype rows (forgejo#321), column-backed, nested here. */
   tripDefaults: AccountPrefsView["tripDefaults"];
   cruiseSeaDays: AccountPrefsView["cruiseSeaDays"];

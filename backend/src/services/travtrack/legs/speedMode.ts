@@ -78,7 +78,7 @@ export function hasUsableMotion(points: readonly StoredPoint[], rowOf: RowOf): b
   });
 }
 
-type MovingStep = { mps: number; ms: number };
+export type MovingStep = { mps: number; ms: number };
 
 /**
  * The moving windows with a believable speed, plus the longest unbroken run
@@ -88,7 +88,7 @@ type MovingStep = { mps: number; ms: number };
  * only, because reported speeds of 1 Hz fixes inside their own error circle
  * are as noisy as the deltas.
  */
-function movingSteps(
+export function movingSteps(
   points: readonly StoredPoint[],
   rowOf: RowOf
 ): { steps: MovingStep[]; footRunMs: number } | null {
@@ -109,7 +109,7 @@ function movingSteps(
 }
 
 /** Time-weighted quantile of already sorted steps. */
-function quantile(sorted: readonly MovingStep[], total: number, q: number): number {
+export function quantile(sorted: readonly MovingStep[], total: number, q: number): number {
   let acc = 0;
   for (const s of sorted) {
     acc += s.ms;

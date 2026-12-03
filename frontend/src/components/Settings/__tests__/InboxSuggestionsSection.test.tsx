@@ -44,6 +44,21 @@ describe("InboxSuggestionsSection", () => {
     expect(tripsSwitch()).toBeChecked();
   });
 
+  it("journey questions are off by default and the row turns them on, saved before the store follows", async () => {
+    useSuggestionSwitchesStore.setState({ journeySuggestions: false });
+    const update = vi.spyOn(settingsApi, "update").mockResolvedValue({} as UserSettings);
+    await renderIt();
+    const row = screen.getByRole("switch", { name: /settingsRows:trips\.jfrag\.t/ });
+    expect(row).not.toBeChecked();
+    await userEvent.click(row);
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({ journeySuggestions: { enabled: true } })
+    );
+    await waitFor(() =>
+      expect(useSuggestionSwitchesStore.getState().journeySuggestions).toBe(true)
+    );
+  });
+
   it("turning trip suggestions off saves it and only then updates the store", async () => {
     const update = vi.spyOn(settingsApi, "update").mockResolvedValue({} as UserSettings);
     await renderIt();

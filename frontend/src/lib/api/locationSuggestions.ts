@@ -28,6 +28,8 @@ export interface JourneyRun {
   endZone: string;
   /** From the speed profile only — a hint for the form it opens. */
   modeHint: "rail" | "road" | "unknown";
+  /** What the run counts as while nobody answers; additive. */
+  inferredMode?: "train" | "car";
   state: "open" | "linked" | "closed" | "invalidated";
   link: { entryKind: JourneyEntryKind; entryId: string } | null;
 }

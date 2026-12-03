@@ -176,6 +176,8 @@ export interface UserSettings {
   };
   /** Whether the server stores the app's trip positions (forgejo#316). */
   tripRecording?: { enabled?: boolean };
+  /** Whether the inbox asks what a day segment was; default off (owner, 2026-12-03). */
+  journeySuggestions?: { enabled?: boolean };
   /**
    * The account's TravPlan switch (owner, 2026-10-27), and — settings v3 —
    * whether AI proposals and weather forecasts work inside its plans.

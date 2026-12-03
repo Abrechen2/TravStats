@@ -22,6 +22,7 @@ export const SWITCH_PAYLOADS = {
     staySuggestions: { llmPlaceClassification },
   }),
   tripRecording: (enabled: boolean): Payload => ({ tripRecording: { enabled } }),
+  journeySuggestions: (enabled: boolean): Payload => ({ journeySuggestions: { enabled } }),
   tripDefaultColor: (color: string | null): Payload => ({ tripDefaults: { color } }),
   cruiseSeaDaysCounted: (counted: boolean): Payload => ({ cruiseSeaDays: { counted } }),
   liveTracking: (enabled: boolean): Payload => ({ liveTracking: { enabled } }),

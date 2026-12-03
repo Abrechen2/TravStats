@@ -1235,6 +1235,9 @@ model UserSettings {
   /// trip (forgejo#316). Off: an upload is refused with 409
   /// TRIP_RECORDING_DISABLED and nothing is stored; what is stored stays.
   tripRecordingEnabled                  Boolean @default(true) @map("trip_recording_enabled")
+  /// Whether the inbox asks what a day segment was ("journey" questions). Off for
+  /// every account: an unanswered segment is inferred (car, train on a rail-speed profile).
+  journeySuggestionsEnabled             Boolean @default(false) @map("journey_suggestions_enabled")
 
   /// Account preferences from the settings prototype (forgejo#321), flat
   /// columns like the switches above and nested by the API

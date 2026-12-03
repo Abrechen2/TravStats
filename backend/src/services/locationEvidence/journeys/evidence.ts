@@ -132,6 +132,8 @@ export type PublicJourneyRun = {
   startZone: string;
   endZone: string;
   modeHint: "rail" | "road" | "unknown";
+  /** What the run is taken for while nobody answers: train on a rail profile, car otherwise. */
+  inferredMode: "train" | "car";
   state: RunState;
   link: { entryKind: JourneyEntryKind; entryId: string } | null;
 };
@@ -155,6 +157,7 @@ export function publicJourney(evidence: JourneyEvidence): PublicJourney {
       startZone: r.startZone,
       endZone: r.endZone,
       modeHint: r.modeHint,
+      inferredMode: r.modeHint === "rail" ? "train" : "car",
       state: r.state,
       link: r.link,
     })),

@@ -702,6 +702,24 @@
               "en": ["Open suggestions", "", ""],
               "m": "suggestions",
               "x": 0
+            },
+            {
+              "id": "jfrag",
+              "t": "toggle",
+              "v": false,
+              "inv": "Journey questions (owner, 2026-12-03)",
+              "de": [
+                "Fahrten abfragen",
+                "Aus: Auto, Zug erkennt TravStats am Gleis",
+                "Aus: Der Posteingang fragt nicht nach jeder Fahrt. Was du nicht sagst, ist Auto; auf einer Zugstrecke Zug. Offene Fragen bleiben gespeichert."
+              ],
+              "en": [
+                "Ask about trip segments",
+                "Off: car, train when the track is on rails",
+                "Off: the inbox does not ask about every segment. What you do not say counts as car, or train on a rail line. Open questions stay stored."
+              ],
+              "m": "suggestions",
+              "x": 0
             }
           ]
         },

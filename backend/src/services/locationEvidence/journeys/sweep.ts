@@ -8,7 +8,8 @@
  * seven finished days (`suggestJourneys`), whether or not it consented to stay
  * suggestions: a journey question is its own question. Nothing runs while the
  * instance's TravTrack is off; Dawarich accounts are never selected (open
- * owner decision (c)). One account's failure is logged and stops no other.
+ * owner decision (c)). Only accounts that switched `journeySuggestions` on are asked
+ * (default off, owner 2026-12-03). One account's failure is logged and stops no other.
  */
 import { prisma } from "../../../db";
 import { TRAVTRACK_PROVIDER_WHERE } from "../../locationProvider/kinds";
@@ -19,7 +20,7 @@ import { suggestJourneys } from "./suggest";
 export async function runTravTrackJourneySweep(nowMs?: number): Promise<void> {
   if (!(await travTrackInstanceOn())) return;
   const accounts = await prisma.userSettings.findMany({
-    where: TRAVTRACK_PROVIDER_WHERE,
+    where: { ...TRAVTRACK_PROVIDER_WHERE, journeySuggestionsEnabled: true },
     select: { userId: true },
   });
   for (const { userId } of accounts) {

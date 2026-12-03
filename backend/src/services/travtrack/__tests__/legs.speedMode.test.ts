@@ -134,7 +134,11 @@ describe("deriveLegs — speed-profile fallback when no point carries motion", (
   });
 
   it("cycle edge: p95 over the cycle ceiling is not a cycle, and slow car-like creeping is not a car", () => {
-    expect(run(read(rep(15, CYCLE_P95_MAX_MPS + 0.5)))[0].mode).toBe("unknown");
+    // Not a reading of the bands: the unanswered-segment fallback calls steady motorised pace a car.
+    expect(run(read(rep(15, CYCLE_P95_MAX_MPS + 0.5)))[0]).toMatchObject({
+      mode: "car",
+      modeInferred: true,
+    });
     expect(run(read(rep(15, 6.9)))[0].mode).toBe("cycle");
   });
 

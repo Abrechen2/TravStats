@@ -172,6 +172,25 @@ describe("suggestJourneys", () => {
     expect(await rows()).toHaveLength(0);
   });
 
+  it("journey suggestions switched off (the default) → no question is created", async () => {
+    await storeJourney(userId, morning("2026-10-20"));
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: false },
+    });
+    expect(await suggestJourneys(userId, { nowMs: NOW })).toMatchObject({
+      status: "skipped",
+      reason: "switchedOff",
+      created: 0,
+    });
+    expect(await prisma.locationSuggestion.count({ where: { userId } })).toBe(0);
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: true },
+    });
+    expect((await suggestJourneys(userId, { nowMs: NOW })).created).toBe(1);
+  });
+
   it("provider dawarich → none", async () => {
     await prisma.userSettings.update({ where: { userId }, data: { locationProvider: "dawarich" } });
     await storeJourney(userId, morning("2026-10-20"));

@@ -41,6 +41,8 @@ interface SuggestionSwitchesState {
   stayLlmPlaceClassification: boolean;
   /** Whether the server stores the app's trip positions (forgejo#316); server default on. */
   tripRecording: boolean;
+  /** Whether the inbox asks what a day segment was (owner, 2026-12-03); server default OFF. */
+  journeySuggestions: boolean;
   /** The colour of a new trip (forgejo#321); null = automatic, the server default. */
   tripDefaultColor: string | null;
   /** Whether sea days count in the cruise day total (forgejo#321); server default on. */
@@ -77,6 +79,7 @@ interface SuggestionSwitchesState {
   setStayImmichEvidence: (enabled: boolean) => void;
   setStayLlmPlaceClassification: (enabled: boolean) => void;
   setTripRecording: (enabled: boolean) => void;
+  setJourneySuggestions: (enabled: boolean) => void;
   setTripDefaultColor: (color: string | null) => void;
   setCruiseSeaDaysCounted: (counted: boolean) => void;
   setLiveTracking: (enabled: boolean) => void;
@@ -144,6 +147,7 @@ export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, 
   stayImmichEvidence: true,
   stayLlmPlaceClassification: false,
   tripRecording: true,
+  journeySuggestions: false,
   tripDefaultColor: null,
   cruiseSeaDaysCounted: true,
   liveTracking: true,
@@ -159,6 +163,7 @@ export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, 
       tripSuggestions?: unknown;
       staySuggestions?: unknown;
       tripRecording?: unknown;
+      journeySuggestions?: unknown;
       tripDefaults?: unknown;
       cruiseSeaDays?: unknown;
       liveTracking?: unknown;
@@ -179,6 +184,7 @@ export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, 
       stayLlmPlaceClassification:
         booleanIn(stay, "llmPlaceClassification") ?? get().stayLlmPlaceClassification,
       tripRecording: enabledIn(body?.tripRecording) ?? get().tripRecording,
+      journeySuggestions: enabledIn(body?.journeySuggestions) ?? get().journeySuggestions,
       tripDefaultColor: color === undefined ? get().tripDefaultColor : color,
       cruiseSeaDaysCounted: booleanIn(body?.cruiseSeaDays, "counted") ?? get().cruiseSeaDaysCounted,
       liveTracking: enabledIn(body?.liveTracking) ?? get().liveTracking,
@@ -225,6 +231,12 @@ export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, 
     current: () => get().tripRecording,
     apply: (tripRecording) => set({ tripRecording }),
     what: "trip recording switch",
+  }),
+  setJourneySuggestions: serializedSetting({
+    payload: SWITCH_PAYLOADS.journeySuggestions,
+    current: () => get().journeySuggestions,
+    apply: (journeySuggestions) => set({ journeySuggestions }),
+    what: "journey suggestions switch",
   }),
   setTripDefaultColor: serializedSetting({
     payload: SWITCH_PAYLOADS.tripDefaultColor,

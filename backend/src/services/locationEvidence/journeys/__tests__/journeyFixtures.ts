@@ -53,6 +53,8 @@ export async function makeJourneyUser(
       userId,
       data: { display: { timezone: "Europe/Berlin" } },
       locationProvider: settings.locationProvider ?? "travtrack",
+      // Journey questions are asked only for an account that switched them on (default off).
+      journeySuggestionsEnabled: true,
       enabledDomains: settings.enabledDomains ?? ["flight", "rail", "bus", "roadtrip"],
     },
   });
