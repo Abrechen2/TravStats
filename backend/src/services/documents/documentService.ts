@@ -152,8 +152,17 @@ export async function listUnfiledDocuments(
   userId: string,
   limit: number = UNFILED_LIST_LIMIT
 ): Promise<Document[]> {
+  const resultOwned = await prisma.mailImportResult.findMany({
+    where: { userId, documentId: { not: null } },
+    select: { documentId: true },
+  });
   return prisma.document.findMany({
-    where: { userId, ...NO_OWNER },
+    where: {
+      userId,
+      ...NO_OWNER,
+      ...notOwnedByMailResult,
+      id: { notIn: resultOwned.map((r) => r.documentId as string) },
+    },
     // By when it became unfiled, not when it was uploaded: that is the order of
     // the deadline the list is about. `id` breaks the tie, because `unlinkedAt`
     // is neither unique nor — on rows the migration backfilled — distinct.
@@ -161,6 +170,16 @@ export async function listUnfiledDocuments(
     take: limit,
   });
 }
+
+/**
+ * A kept mail original that belongs to a mail-import result (open or resolved)
+ * is owned by that result, not unfiled: the result card carries it, and the
+ * sweep must not take it while the result row still names it. `MailImportResult.documentId`
+ * has no relation, so callers also exclude its ids; the message relation covers the rest.
+ */
+const notOwnedByMailResult: Prisma.DocumentWhereInput = {
+  mailIntakeMessages: { none: { importResult: { isNot: null } } },
+};
 
 const NO_OWNER: Prisma.DocumentWhereInput = {
   flightId: null,
@@ -694,8 +713,18 @@ async function deleteStillExpired(
   const ids = candidates.map((d) => d.id);
   return inLinkTransaction(async (tx) => {
     await lockDocuments(tx, ids);
+    const resultOwned = await tx.mailImportResult.findMany({
+      where: { documentId: { in: ids } },
+      select: { documentId: true },
+    });
     const still = await tx.document.findMany({
-      where: { id: { in: ids }, ...NO_OWNER, links: { none: {} }, unlinkedAt: { lt: cutoff } },
+      where: {
+        id: { in: ids.filter((id) => !resultOwned.some((r) => r.documentId === id)) },
+        ...NO_OWNER,
+        ...notOwnedByMailResult,
+        links: { none: {} },
+        unlinkedAt: { lt: cutoff },
+      },
       select: { id: true, storedName: true },
     });
     if (still.length > 0) {
