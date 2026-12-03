@@ -1,5 +1,11 @@
 import { prisma } from "../../../db";
-import { clearCalendarEvidenceCache, startRefresh } from "../calendarEvidenceCache";
+import {
+  clearCalendarEvidenceCache,
+  invalidateCalendarEvidence,
+  readCalendarEvidence,
+  settleCalendarRefresh,
+  startRefresh,
+} from "../calendarEvidenceCache";
 import * as sources from "../../calendar/sources";
 import { loadPurposeEvidence, businessSourceOf } from "../purposeEvidence";
 import type { CalendarEvent } from "../../calendar/icsParse";
@@ -174,5 +180,23 @@ describe("purpose evidence from the calendar", () => {
     const { evidence } = await warmThenLoad(user.id);
     expect(evidence.map((e) => e.day).sort()).toEqual(["2026-11-10", "2026-11-11", "2026-11-12"]);
     expect(new Set(evidence.map((e) => e.eventId)).size).toBe(1);
+  });
+
+  it("a source or rule change drops the cached evidence, and a refresh that started before it is not stored", async () => {
+    const user = await setup();
+    mockEvents = [event("u9", "Kunde", "Arbeit")];
+    await startRefresh(user.id, RANGE);
+    expect((await readCalendarEvidence(user.id, RANGE)).events).toHaveLength(1);
+    invalidateCalendarEvidence(user.id);
+    const after = await readCalendarEvidence(user.id, RANGE);
+    expect(after).toEqual({ events: [], unavailable: "pending" });
+    await settleCalendarRefresh(user.id);
+
+    clearCalendarEvidenceCache();
+    const stale = startRefresh(user.id, RANGE);
+    invalidateCalendarEvidence(user.id);
+    await stale;
+    expect((await readCalendarEvidence(user.id, RANGE)).unavailable).toBe("pending");
+    await settleCalendarRefresh(user.id);
   });
 });

@@ -5,6 +5,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { generateToken } from "../../utils/jwt";
 import { updatePolicy } from "../../services/externalServices/policy";
+import * as evidenceCache from "../../services/tripSuggestions/calendarEvidenceCache";
 
 /**
  * Calendar sources (spec 2026-11-23-plugins-and-calendar.md, P1): the
@@ -381,5 +382,26 @@ describe("calendar sources: the stored password stays with its server", () => {
     expect(downgrade.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
     expect((await patch({ url: `${base}/dav/`, label: "Same" })).status).toBe(200);
     expect((await patch({ url: `${otherOrigin()}/dav/`, password: "pw" })).status).toBe(200);
+  });
+});
+
+describe("calendar sources: cached calendar evidence", () => {
+  it("is dropped when a source is added, changed or deleted, or the rules are saved", async () => {
+    const { id, cookie } = await account(true);
+    const spy = jest.spyOn(evidenceCache, "invalidateCalendarEvidence");
+    const added = await api(cookie).add({ kind: "ics", label: "Feed", icsUrl: `${base}/ok.ics` });
+    await request(app)
+      .patch(`/api/v1/settings/calendar-sources/${added.body.id}`)
+      .set("Cookie", cookie)
+      .send({ label: "Neu" });
+    await request(app)
+      .put("/api/v1/settings/calendar-sources/rules")
+      .set("Cookie", cookie)
+      .send({ rules: [] });
+    await request(app)
+      .delete(`/api/v1/settings/calendar-sources/${added.body.id}`)
+      .set("Cookie", cookie);
+    expect(spy.mock.calls).toEqual([[id], [id], [id], [id]]);
+    spy.mockRestore();
   });
 });
