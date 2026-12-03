@@ -168,6 +168,21 @@ describe("POST /settings/dawarich/test", () => {
       expect(testDawarichConnection).not.toHaveBeenCalled();
     });
 
+    it("refuses an https to http downgrade that keeps the stored key", async () => {
+      userSettingsFindUnique.mockResolvedValue({
+        dawarichBaseUrl: "https://photos.example.org",
+        dawarichApiKey: "enc:k",
+      });
+
+      const res = await request(makeApp())
+        .put("/dawarich")
+        .send({ baseUrl: "http://photos.example.org" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+      expect(userSettingsUpsert).not.toHaveBeenCalled();
+    });
+
     it("refuses a saved address change that keeps the stored key", async () => {
       userSettingsFindUnique.mockResolvedValue({
         dawarichBaseUrl: "https://old.example.org",

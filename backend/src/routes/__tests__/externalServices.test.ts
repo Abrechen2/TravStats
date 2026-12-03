@@ -389,7 +389,7 @@ describe("external services (forgejo#392)", () => {
       ["immich", "immichBaseUrl", "immichApiKey", "apiKey"],
       ["photoprism", "photoprismBaseUrl", "photoprismToken", "token"],
     ])(
-      "%s: a new address without the key again is refused and changes nothing",
+      "%s: a new address or an http downgrade without the key again is refused and changes nothing",
       async (id, urlColumn, keyColumn) => {
         await prisma.userSettings.update({
           where: { userId: userA },
@@ -398,9 +398,11 @@ describe("external services (forgejo#392)", () => {
             [keyColumn]: encryptApiKey("stored-photo-key-1234567"),
           },
         });
-        const res = await putAcct(id, { fields: { baseUrl: "https://elsewhere.example.org" } });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+        for (const baseUrl of ["https://elsewhere.example.org", "http://photos.example.com"]) {
+          const res = await putAcct(id, { fields: { baseUrl } });
+          expect(res.status).toBe(400);
+          expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+        }
         const row = (await prisma.userSettings.findUnique({ where: { userId: userA } })) as Record<
           string,
           unknown

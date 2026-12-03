@@ -376,6 +376,9 @@ describe("calendar sources: the stored password stays with its server", () => {
     const moved = await patch({ url: `${otherOrigin()}/dav/` });
     expect(moved.status).toBe(400);
     expect(moved.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+    // A change of scheme alone counts as another server too (the same code refuses https → http).
+    const downgrade = await patch({ url: `${base.replace("http:", "https:")}/dav/` });
+    expect(downgrade.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
     expect((await patch({ url: `${base}/dav/`, label: "Same" })).status).toBe(200);
     expect((await patch({ url: `${otherOrigin()}/dav/`, password: "pw" })).status).toBe(200);
   });

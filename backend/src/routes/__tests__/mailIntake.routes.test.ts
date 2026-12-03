@@ -116,6 +116,7 @@ describe("mail intake routes (forgejo#313)", () => {
     for (const change of [
       { host: "93.184.216.35" },
       { port: 143, tlsMode: "starttls" },
+      { tlsMode: "starttls" },
       { username: "other@example.org" },
     ]) {
       const res = await request(app)
@@ -133,6 +134,20 @@ describe("mail intake routes (forgejo#313)", () => {
       .send({ ...body, host: "93.184.216.35" });
     expect(retyped.status).toBe(200);
     expect(retyped.body).toMatchObject({ host: "93.184.216.35", hasPassword: true });
+  });
+
+  it("the instance mailbox switched to plain IMAP asks for the password again", async () => {
+    await request(app)
+      .put("/api/v1/mail-intake/instance")
+      .set("Cookie", adminCookie)
+      .send(instanceBody);
+    const { password: _omit, ...withoutPassword } = instanceBody;
+    const res = await request(app)
+      .put("/api/v1/mail-intake/instance")
+      .set("Cookie", adminCookie)
+      .send({ ...withoutPassword, tlsMode: "none" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
   });
 
   it("refuses plain IMAP for a personal folder (a typo must not look like a save)", async () => {

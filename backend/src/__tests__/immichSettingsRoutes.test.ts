@@ -336,6 +336,21 @@ describe("POST /settings/immich/test", () => {
       expect(testImmichConnection).not.toHaveBeenCalled();
     });
 
+    it("refuses an https to http downgrade that keeps the stored key", async () => {
+      userSettingsFindUnique.mockResolvedValue({
+        immichBaseUrl: "https://photos.example.org",
+        immichApiKey: "enc:k",
+      });
+
+      const res = await request(makeApp(immichSettingsRouter))
+        .put("/immich")
+        .send({ baseUrl: "http://photos.example.org" });
+
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+      expect(userSettingsUpsert).not.toHaveBeenCalled();
+    });
+
     it("refuses a saved address change that keeps the stored key", async () => {
       userSettingsFindUnique.mockResolvedValue({
         immichBaseUrl: "https://old.example.org",
