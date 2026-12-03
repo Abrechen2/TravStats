@@ -4,6 +4,12 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { generateToken } from "../../utils/jwt";
 import { travTrackSwitches } from "../../services/travtrack/__tests__/switches";
+import * as calendarSources from "../../services/calendar/sources";
+import {
+  clearCalendarEvidenceCache,
+  startRefresh,
+} from "../../services/tripSuggestions/calendarEvidenceCache";
+import { uidHash } from "../../services/travtrack/visits/calendarMatch";
 import { suggestTrips } from "../../services/locationEvidence/trips/suggest";
 import {
   AWAY,
@@ -26,6 +32,13 @@ import {
  */
 
 const PREFIX = "location-suggestions-trip-";
+
+// Business evidence is read from the calendar itself (a finding's stored copy is shrunk
+// by the privacy trigger once answered), so the fixture serves one event under a rule.
+jest.mock("../../services/calendar/sources", () => ({
+  ...jest.requireActual("../../services/calendar/sources"),
+  readSourceWindow: jest.fn(),
+}));
 
 beforeAll(() => {
   process.env.ENCRYPTION_KEY ??= "c".repeat(64);
@@ -121,8 +134,38 @@ describe("trip questions", () => {
 
   describe("by purpose (spec 2026-12-01)", () => {
     /** A visit finding on the 10th that a calendar event under a business rule matched. */
-    const calendarVisit = () =>
-      prisma.dawarichStay.create({
+    const calendarVisit = async () => {
+      const source = await prisma.calendarSource.create({
+        data: { userId, label: "iCloud", kind: "caldav" },
+      });
+      await prisma.calendarRule.create({
+        data: {
+          userId,
+          position: 0,
+          kind: "calendar",
+          sourceId: source.id,
+          collection: "Arbeit",
+          purpose: "business",
+        },
+      });
+      jest.mocked(calendarSources.readSourceWindow).mockResolvedValue({
+        events: [
+          {
+            uid: "cal-1",
+            title: "WAR: Musterfirma",
+            location: null,
+            startMs: Date.UTC(2026, 9, 10, 8),
+            endMs: Date.UTC(2026, 9, 10, 10),
+            allDay: false,
+            startDay: null,
+            endDay: null,
+            collection: { href: "https://c.example/Arbeit/", name: "Arbeit" },
+          },
+        ],
+      } as never);
+      clearCalendarEvidenceCache();
+      await startRefresh(userId, { fromDay: "2026-10-10", toDay: "2026-10-11" });
+      return prisma.dawarichStay.create({
         data: {
           userId,
           fingerprint: `${PREFIX}cal`,
@@ -142,16 +185,22 @@ describe("trip questions", () => {
             calendar: {
               title: "WAR: Musterfirma",
               rule: { id: "r", kind: "keyword", purpose: "business" },
+              uidHash: uidHash(userId, "cal-1"),
             },
             suggestedPurpose: "business",
             suggestedPurposeFrom: "calendar",
           },
         },
       });
+    };
     const createdTrip = async (id: string) =>
       prisma.trip.findUniqueOrThrow({ where: { id: (await row(id)).acceptedEntryId! } });
 
-    afterEach(() => prisma.dawarichStay.deleteMany({ where: { userId } }));
+    afterEach(async () => {
+      await prisma.dawarichStay.deleteMany({ where: { userId } });
+      await prisma.calendarSource.deleteMany({ where: { userId } });
+      clearCalendarEvidenceCache();
+    });
 
     it("an evidenced business question is created as a business trip", async () => {
       await prisma.userSettings.update({
