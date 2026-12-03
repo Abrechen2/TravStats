@@ -6,6 +6,7 @@ import { SettingItem, SwitchControl, useSettingWrite } from "../ui/settings";
 import { useSuggestionSwitchesStore } from "../../store/suggestionSwitchesStore";
 import { saveSwitch } from "../../store/confirmedSettings";
 import { useRowCopy } from "./rowCopy";
+import JourneySuggestionsRow from "./JourneySuggestionsRow";
 import OpenSuggestionsRow from "./OpenSuggestionsRow";
 import TripSuggestionMemoryRows from "./TripSuggestionMemoryRows";
 import TripSuggestionPurposeRows from "./TripSuggestionPurposeRows";
@@ -41,6 +42,7 @@ export default function InboxSuggestionsSection(): JSX.Element {
         />
         <TripSuggestionPurposeRows />
         <OpenSuggestionsRow />
+        <JourneySuggestionsRow />
         <TripSuggestionMemoryRows />
       </SettingRows>
     </SectionCard>

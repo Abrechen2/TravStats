@@ -27,6 +27,11 @@ export type Leg = {
   untilMs: number;
   mode: LegMode;
   modeSource: LegModeSource;
+  /**
+   * True when no answer, entry or reading named the mode and the server filled it in (car, or
+   * train on a rail-speed profile; `inferMode.ts`). Never true with `modeSource` `manual`/`entry`.
+   */
+  modeInferred: boolean;
   /** `auto` only can be `low`; entry and manual are `high`. */
   confidence: "high" | "low";
   entryRef: { domain: string; id: string } | null;

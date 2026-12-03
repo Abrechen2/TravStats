@@ -34,7 +34,12 @@ describe("TravTrack — a day's labels from TravStats", () => {
   const settings = async (enabledDomains: string[]) => {
     await prisma.userSettings.deleteMany({ where: { userId } });
     await prisma.userSettings.create({
-      data: { userId, data: { display: { timezone: "Europe/Berlin" } }, enabledDomains },
+      data: {
+        userId,
+        data: { display: { timezone: "Europe/Berlin" } },
+        enabledDomains,
+        journeySuggestionsEnabled: true,
+      },
     });
   };
 
@@ -245,6 +250,57 @@ describe("TravTrack — a day's labels from TravStats", () => {
       data: { status: "rejected" },
     });
     expect(ofKind(await context(), "suggestion")).toEqual([]);
+  });
+
+  it("an open journey question is hidden while journey suggestions are off, and back once on", async () => {
+    const run = {
+      fromMs: at("2026-10-20T06:00:00Z"),
+      untilMs: at("2026-10-20T07:00:00Z"),
+      km: 85,
+      start: { lat: 50.1, lon: 8.66 },
+      end: { lat: 49.8, lon: 9.2 },
+      startRecorded: true,
+      endRecorded: true,
+      startZone: "Europe/Berlin",
+      endZone: "Europe/Berlin",
+      line: [],
+      modeHint: "rail",
+      pointCount: 30,
+      pointDigests: ["bb"],
+      state: "open",
+      link: null,
+    };
+    await prisma.locationSuggestion.create({
+      data: {
+        userId,
+        kind: "journey",
+        provider: "travtrack",
+        providerRev: 1,
+        algorithm: 1,
+        evidenceKey: "journey-off",
+        windowFrom: new Date(run.fromMs),
+        windowUntil: new Date(run.untilMs + 1),
+        explanation: { code: "journey.unlogged", params: { runs: 1, km: 85 } },
+        evidence: {
+          source: "travtrack",
+          day: "2026-10-20",
+          zone: "Europe/Berlin",
+          readCoverage: "complete",
+          runs: [run],
+        },
+      },
+    });
+    expect(ofKind(await context(), "suggestion")).toHaveLength(1);
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: false },
+    });
+    expect(ofKind(await context(), "suggestion")).toEqual([]);
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: true },
+    });
+    expect(ofKind(await context(), "suggestion")).toHaveLength(1);
   });
 
   it("a pending stay is not shown while the account has stay suggestions switched off", async () => {

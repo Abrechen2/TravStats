@@ -33,6 +33,7 @@ import {
   suggestionSwitchesUpdate,
   suggestionSwitchesView,
   travPlanSettingsSchema,
+  journeySuggestionsSettingsSchema,
   tripRecordingSettingsSchema,
   tripSuggestionsSettingsSchema,
   type SuggestionSwitchColumns,
@@ -230,6 +231,7 @@ const settingsSchema = z
     staySuggestions: staySuggestionsSettingsSchema.optional(),
     // Whether the Companion's trip positions are stored (forgejo#316).
     tripRecording: tripRecordingSettingsSchema.optional(),
+    journeySuggestions: journeySuggestionsSettingsSchema.optional(), // owner, 2026-12-03
     travPlan: travPlanSettingsSchema.optional(), // TravPlan for this account (2026-10-27)
     // Settings prototype rows (forgejo#321), column-backed like the switches above.
     tripDefaults: tripDefaultsSettingsSchema.optional(),
@@ -546,6 +548,7 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
       tripSuggestions,
       staySuggestions,
       tripRecording,
+      journeySuggestions,
       travPlan,
       tripDefaults,
       cruiseSeaDays,
@@ -557,7 +560,13 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
       ...rest
     } = payload;
     const switches = {
-      ...suggestionSwitchesUpdate(tripSuggestions, staySuggestions, tripRecording, travPlan),
+      ...suggestionSwitchesUpdate(
+        tripSuggestions,
+        staySuggestions,
+        tripRecording,
+        travPlan,
+        journeySuggestions
+      ),
       ...accountPrefsUpdate(tripDefaults, cruiseSeaDays, liveTracking, railImport),
     };
     const instance = await getInstanceSettings();

@@ -22,6 +22,8 @@ export interface TravTrackLeg {
   untilMs: number;
   mode: LegMode;
   modeSource: "auto" | "entry" | "manual";
+  /** True when the server filled the mode in (car by default, train on a rail profile); additive. */
+  modeInferred?: boolean;
   confidence: "high" | "low";
   entryRef: { domain: string; id: string } | null;
   distanceM: number;

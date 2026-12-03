@@ -3,7 +3,7 @@ import { localDay } from "../../shared/time/instant";
 import { profileZoneOf } from "../../shared/time/profileZone";
 import type { DomainKey } from "../../shared/domains";
 import { loadVisibleDomains } from "../domainVisibility";
-import { staySuggestionsEnabled } from "../settings/suggestionSwitches";
+import { journeySuggestionsEnabled, staySuggestionsEnabled } from "../settings/suggestionSwitches";
 import {
   ENTRY_WINDOW_ADAPTERS,
   logbookWindows,
@@ -249,6 +249,8 @@ async function suggestionContext(
 ): Promise<{ entries: DayContextEntry[]; runs: Span[] }> {
   const overlapping = { lt: new Date(window.untilMs) };
   const staysShown = await staySuggestionsEnabled(userId);
+  // Open journey questions stay stored while the switch is off, but the day does not show them.
+  const journeysShown = await journeySuggestionsEnabled(userId);
   const [stays, journeys] = await Promise.all([
     staysShown
       ? prisma.dawarichStay.findMany({
@@ -262,17 +264,19 @@ async function suggestionContext(
           select: { id: true, name: true, startAt: true, endAt: true, lat: true, lon: true },
         })
       : Promise.resolve([]),
-    prisma.locationSuggestion.findMany({
-      where: {
-        userId,
-        kind: "journey",
-        provider: "travtrack",
-        status: "pending",
-        windowFrom: overlapping,
-        windowUntil: { gt: new Date(window.fromMs) },
-      },
-      select: { id: true, evidence: true },
-    }),
+    journeysShown
+      ? prisma.locationSuggestion.findMany({
+          where: {
+            userId,
+            kind: "journey",
+            provider: "travtrack",
+            status: "pending",
+            windowFrom: overlapping,
+            windowUntil: { gt: new Date(window.fromMs) },
+          },
+          select: { id: true, evidence: true },
+        })
+      : Promise.resolve([]),
   ]);
   const entries: DayContextEntry[] = [];
   for (const s of stays) {

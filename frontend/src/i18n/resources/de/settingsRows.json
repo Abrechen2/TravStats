@@ -56,6 +56,11 @@
       "count_one": "{{count}} im Posteingang",
       "count_other": "{{count}} im Posteingang"
     },
+    "jfrag": {
+      "t": "Fahrten abfragen",
+      "s": "Aus: Auto, bei Zugtempo Zug",
+      "h": "Aus: Der Posteingang fragt nicht nach jeder Fahrt. Was du nicht sagst, ist Auto; bei Zugtempo Zug. Offene Fragen bleiben gespeichert."
+    },
     "dienst": {
       "t": "Dienstreisen vorschlagen",
       "s": "Mit Kalendertermin oder Kundenbesuch",

@@ -23,6 +23,12 @@ const journeyRun = z.object({
   startZone: z.string(),
   endZone: z.string(),
   modeHint: z.enum(["rail", "road", "unknown"]).describe("From the speed profile only"),
+  inferredMode: z
+    .enum(["train", "car"])
+    .describe(
+      "What the run counts as while nobody answers (journey questions are off by default): " +
+        "`train` on a rail speed profile, `car` otherwise. Additive."
+    ),
   state: z.enum(["open", "linked", "closed", "invalidated"]),
   link: z
     .object({ entryKind: z.enum(["rail", "bus", "roadtrip"]), entryId: z.string() })

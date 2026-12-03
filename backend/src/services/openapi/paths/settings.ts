@@ -118,11 +118,22 @@ const travPlanField = z
       "forecasts are kept."
   );
 
+const journeySuggestionsField = z
+  .object({ enabled: z.boolean() })
+  .describe(
+    "Whether the inbox asks what a day segment was (car, train, ...). Default OFF for every " +
+      "account (owner, 2026-12-03): an unanswered segment is inferred — car, or train on a " +
+      "rail-speed profile — and a leg then carries `modeInferred: true`. Off creates no new " +
+      "question and hides the open ones (GET /location-suggestions, the day view); nothing " +
+      "is deleted, switching on shows them again."
+  );
+
 const settingsResponseSchema = z
   .object({
     settingsLevel: settingsLevelField,
     ...accountPrefsFields,
     travPlan: travPlanField,
+    journeySuggestions: journeySuggestionsField,
     displayCurrency: z
       .string()
       .describe(
@@ -145,6 +156,7 @@ const settingsUpdateBodySchema = z
     liveTracking: liveTrackingSettingsSchema.optional(),
     railImport: railImportSettingsSchema.optional(),
     travPlan: travPlanField.partial().optional(),
+    journeySuggestions: journeySuggestionsField.partial().optional(),
     displayCurrency: z
       .string()
       .nullable()

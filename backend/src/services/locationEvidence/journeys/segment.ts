@@ -33,7 +33,7 @@ export const MAX_MEDIAN_KMH = 300;
 /** The stored line's vertices, all pieces together. */
 export const LINE_MAX_VERTICES = 200;
 /** At this 85th-percentile speed the profile reads like a train. */
-const RAIL_P85_KMH = 160;
+export const RAIL_P85_KMH = 160;
 /** At or below this median the profile reads like a road. */
 const ROAD_MEDIAN_KMH = 110;
 

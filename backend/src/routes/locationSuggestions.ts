@@ -23,7 +23,10 @@ import {
 import { acceptTripSuggestion, tripAcceptSchema } from "../services/locationEvidence/trips/accept";
 import { publicTrip, tripIdOf, type PublicTrip } from "../services/locationEvidence/trips/evidence";
 import type { EvidenceSuggested } from "../services/locationEvidence/types";
-import { tripSuggestionsEnabled } from "../services/settings/suggestionSwitches";
+import {
+  journeySuggestionsEnabled,
+  tripSuggestionsEnabled,
+} from "../services/settings/suggestionSwitches";
 import type { PurposeMeta } from "../services/tripSuggestions/purposeGate";
 import { openTripCards, travTrackQuestionPurpose } from "../services/tripSuggestions/stream";
 import { recordTravTrackTripDecision } from "../services/tripSuggestions/travTrackDecision";
@@ -141,9 +144,14 @@ router.get("/", async (req: AuthRequest, res, next) => {
     // Pending trip rows are only those the merged stream keeps open (null: off).
     const stream = pending ? await openTripCards(userId) : null;
     const tripIds = [...(stream?.travTrackIds ?? [])];
+    // Journey questions are asked only while the account's switch is on; the open ones stay
+    // stored while it is off and come back when it is switched on again.
+    const journeysShown = await journeySuggestionsEnabled(userId);
     const rows = await prisma.locationSuggestion.findMany({
       where: {
         userId,
+        // Only the OPEN questions are hidden; answered history stays listed.
+        ...(journeysShown || !pending ? {} : { kind: { not: "journey" } }),
         status: pending ? { in: ["pending", "accepting"] } : status,
         ...(pending ? { OR: [{ kind: { not: "trip" } }, { id: { in: tripIds } }] } : {}),
       },

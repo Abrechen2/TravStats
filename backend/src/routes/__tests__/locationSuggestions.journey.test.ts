@@ -108,6 +108,52 @@ describe("journey questions", () => {
     expect(text).not.toContain((await evidence()).runs[0].pointDigests[0]);
   });
 
+  it("journey suggestions off: the open question is hidden from the list, stays stored, and returns once on", async () => {
+    const list = async () =>
+      (await request(app).get("/api/v1/location-suggestions?status=pending").set("Cookie", cookie))
+        .body.data as Array<{ id: string }>;
+    expect((await list()).map((a) => a.id)).toEqual([id]);
+
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: false },
+    });
+    expect(await list()).toEqual([]);
+    // Nothing is deleted.
+    expect(await prisma.locationSuggestion.count({ where: { id } })).toBe(1);
+
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: true },
+    });
+    expect((await list()).map((a) => a.id)).toEqual([id]);
+  });
+
+  it("journey suggestions off: an answered question stays in the history listing", async () => {
+    await prisma.locationSuggestion.update({ where: { id }, data: { status: "rejected" } });
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: false },
+    });
+    const res = await request(app)
+      .get("/api/v1/location-suggestions?status=rejected")
+      .set("Cookie", cookie);
+    expect(res.body.data.map((a: { id: string }) => a.id)).toEqual([id]);
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { journeySuggestionsEnabled: true },
+    });
+  });
+
+  it("a run carries the mode it counts as while unanswered", async () => {
+    const res = await request(app)
+      .get("/api/v1/location-suggestions?status=pending")
+      .set("Cookie", cookie);
+    for (const run of res.body.data[0].journey.runs) {
+      expect(run.inferredMode).toBe(run.modeHint === "rail" ? "train" : "car");
+    }
+  });
+
   it("accept links once; twice the same; another entry 409", async () => {
     const r = await railOver(0);
     const first = await accept({ runIndex: 0, entryKind: "rail", entryId: r.id });

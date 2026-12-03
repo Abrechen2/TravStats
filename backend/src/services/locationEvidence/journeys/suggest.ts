@@ -30,6 +30,7 @@ import { now } from "../../../shared/time/clock";
 import { profileZoneOf } from "../../../shared/time/profileZone";
 import { zoneOfCoordinates } from "../../../shared/time/resolveInput";
 import logger from "../../../utils/logger";
+import { journeySuggestionsEnabled } from "../../settings/suggestionSwitches";
 import { loadVisibleDomains } from "../../domainVisibility";
 import { getLocationProvider } from "../../locationProvider/provider";
 import { privacyCirclesFor } from "../../travtrack/privacyCircles";
@@ -59,7 +60,7 @@ const DAY_MS = 86_400_000;
 
 export type SuggestJourneysResult = {
   status: "done" | "skipped" | "stale" | "cancelled";
-  reason?: Exclude<DerivationAllowance, "ok"> | "noJourneyDomains";
+  reason?: Exclude<DerivationAllowance, "ok"> | "noJourneyDomains" | "switchedOff";
   created: number;
   /** Days with a question still to ask, held back by the per-run cap. */
   deferred: number;
@@ -156,6 +157,9 @@ export async function suggestJourneys(
   userId: string,
   opts: SuggestJourneysOptions = {}
 ): Promise<SuggestJourneysResult> {
+  // Off by default (owner, 2026-12-03): no question is created, and none is computed for.
+  if (!(await journeySuggestionsEnabled(userId)))
+    return result("skipped", { reason: "switchedOff" });
   const allowance = await travTrackDerivationAllowed(userId);
   if (allowance !== "ok") return result("skipped", { reason: allowance });
   if (!(await hasJourneyDomain(userId))) return result("skipped", { reason: "noJourneyDomains" });

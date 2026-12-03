@@ -40,6 +40,20 @@ describe("runTravTrackJourneySweep", () => {
     await prisma.$disconnect();
   });
 
+  it("an account with journey suggestions switched off is not asked", async () => {
+    await switches.set({ beta: true, config: true });
+    await prisma.userSettings.update({
+      where: { userId: travtrack },
+      data: { journeySuggestionsEnabled: false },
+    });
+    await runTravTrackJourneySweep(NOW);
+    expect(await questions(travtrack)).toBe(0);
+    await prisma.userSettings.update({
+      where: { userId: travtrack },
+      data: { journeySuggestionsEnabled: true },
+    });
+  });
+
   it("asks TravTrack accounts and never a Dawarich one", async () => {
     await switches.set({ beta: true, config: true });
     await runTravTrackJourneySweep(NOW);
