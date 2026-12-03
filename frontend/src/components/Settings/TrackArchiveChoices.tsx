@@ -27,6 +27,7 @@ export function defaultChoices(
   const out: Record<string, TrackArchiveChoice> = {};
   for (const f of files) {
     const choice: TrackArchiveChoice = {};
+    // A vehicle is preselected only where a per-file control lets the user correct it.
     if (f.suggestedVehicle) choice.vehicle = f.suggestedVehicle;
     if (f.untimed && f.untimed.date === null) {
       const source = picked.find((p) => p.name === f.file);
@@ -78,32 +79,37 @@ export function UntimedFileControls({
   onChange: (next: TrackArchiveChoice) => void;
 }): JSX.Element | null {
   const { t } = useTranslation(["roadtrips"]);
-  if (!outcome.untimed) return null;
-  const date = choice.date ?? outcome.untimed.date ?? "";
-  const source = choice.date ? "user" : outcome.untimed.dateSource;
+  const untimed = outcome.untimed;
+  if (!untimed && !outcome.suggestedVehicle) return null;
+  const date = choice.date ?? untimed?.date ?? "";
+  const source = choice.date ? "user" : (untimed?.dateSource ?? null);
   return (
     <span className="mt-1 flex flex-wrap items-center gap-2">
       {outcome.sourceApp && (
         <span className="rounded-sm bg-(--bg-surface) px-1.5 py-0.5">{outcome.sourceApp}</span>
       )}
-      <input
-        type="date"
-        aria-label={t("roadtrips:trackArchive.dateLabel", { name: outcome.file })}
-        className={selectClass}
-        value={date}
-        onChange={(e) => onChange({ ...choice, date: e.target.value || null })}
-      />
-      <input
-        type="time"
-        aria-label={t("roadtrips:trackArchive.startLabel", { name: outcome.file })}
-        className={selectClass}
-        value={choice.startTime ?? outcome.untimed.startTime ?? ""}
-        onChange={(e) => onChange({ ...choice, startTime: e.target.value || null })}
-      />
-      {source && (
-        <span style={{ color: "var(--text-muted)" }}>
-          {t(`roadtrips:trackArchive.dateSource.${source}`)}
-        </span>
+      {untimed && (
+        <>
+          <input
+            type="date"
+            aria-label={t("roadtrips:trackArchive.dateLabel", { name: outcome.file })}
+            className={selectClass}
+            value={date}
+            onChange={(e) => onChange({ ...choice, date: e.target.value || null })}
+          />
+          <input
+            type="time"
+            aria-label={t("roadtrips:trackArchive.startLabel", { name: outcome.file })}
+            className={selectClass}
+            value={choice.startTime ?? untimed?.startTime ?? ""}
+            onChange={(e) => onChange({ ...choice, startTime: e.target.value || null })}
+          />
+          {source && (
+            <span style={{ color: "var(--text-muted)" }}>
+              {t(`roadtrips:trackArchive.dateSource.${source}`)}
+            </span>
+          )}
+        </>
       )}
       <VehicleSelect
         value={choice.vehicle ?? outcome.vehicle ?? ""}

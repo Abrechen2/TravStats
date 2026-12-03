@@ -158,6 +158,9 @@ export default function TrackArchiveSection({
   const files = result?.files ?? [];
   const count = (action: string) => files.filter((f) => f.action === action).length;
   const writable = count("attach") + count("createTour");
+  // Past the cap only the files that ask something of the user stay listed: a day
+  // that cannot be typed is a file that cannot be imported.
+  const listed = files.filter((f, i) => i < LISTED_FILES || f.untimed || f.suggestedVehicle);
   const busy = importStatus === "checking" || importStatus === "applying";
 
   const exportCopy = row("gpxzip");
@@ -244,7 +247,7 @@ export default function TrackArchiveSection({
                 </label>
               )}
               <ul className="space-y-1">
-                {files.slice(0, LISTED_FILES).map((f, i) => (
+                {listed.map((f, i) => (
                   <li
                     key={`${f.file}-${i}`}
                     style={f.action === "error" ? { color: "var(--ts-bad)" } : undefined}
@@ -266,9 +269,9 @@ export default function TrackArchiveSection({
                   </li>
                 ))}
               </ul>
-              {files.length > LISTED_FILES && (
+              {files.length > listed.length && (
                 <p style={{ color: "var(--text-muted)" }}>
-                  {t("roadtrips:trackArchive.more", { count: files.length - LISTED_FILES })}
+                  {t("roadtrips:trackArchive.more", { count: files.length - listed.length })}
                 </p>
               )}
 

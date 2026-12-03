@@ -89,19 +89,39 @@ export function geometryHash(points: ReadonlyArray<[number, number]>): string {
 const NEAR_ENDPOINT_KM = 0.15;
 const NEAR_LENGTH_RATIO = 0.02;
 const NEAR_LENGTH_FLOOR_KM = 0.2;
+/** The halfway point must agree too: two loops from one home share start, end and length. */
+const NEAR_MIDPOINT_KM = 0.4;
 
-function endpoints(geometry: unknown): [[number, number], [number, number]] | null {
-  if (!Array.isArray(geometry) || geometry.length < 2) return null;
-  const first = geometry[0] as unknown;
-  const last = geometry[geometry.length - 1] as unknown;
-  const ok = (p: unknown): p is [number, number] =>
-    Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number";
-  return ok(first) && ok(last) ? [first, last] : null;
+/** The point halfway along a line, by length — what tells two loops from one start apart. */
+function midpoint(line: ReadonlyArray<[number, number]>): [number, number] {
+  const cumulative = [0];
+  for (let i = 1; i < line.length; i++) {
+    cumulative.push(cumulative[i - 1] + polylineDistanceKm([line[i - 1], line[i]]));
+  }
+  const half = cumulative[cumulative.length - 1] / 2;
+  const next = Math.max(
+    1,
+    cumulative.findIndex((c) => c >= half)
+  );
+  // Interpolate inside the segment: a stored line is simplified, a straight
+  // road may be two vertices, and "the first vertex past half" would be its end.
+  const span = cumulative[next] - cumulative[next - 1];
+  const t = span > 0 ? (half - cumulative[next - 1]) / span : 0;
+  const [a, b] = [line[next - 1], line[next]];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
+function isLine(geometry: unknown): geometry is Array<[number, number]> {
+  return (
+    Array.isArray(geometry) &&
+    geometry.length >= 2 &&
+    geometry.every((p) => Array.isArray(p) && typeof p[0] === "number" && typeof p[1] === "number")
+  );
 }
 
 /**
  * The caller's stored track that is the same ride as this one: start and end
- * within 150 m and a length within 2 %. No times needed — this is what stands
+ * within 150 m, the halfway point within 400 m and a length within 2 %. No times needed — this is what stands
  * in for "same day, same span" when the file has none. The point list is the
  * RAW one, so its first and last point are the ride's own ends.
  */
@@ -122,12 +142,14 @@ export async function findNearDuplicate(
   });
   const start = points[0];
   const end = points[points.length - 1];
+  const middle = midpoint(points);
   for (const c of candidates) {
-    const ends = endpoints(c.geometry);
-    if (!ends) continue;
+    if (!isLine(c.geometry)) continue;
+    const line = c.geometry;
     if (
-      polylineDistanceKm([start, ends[0]]) <= NEAR_ENDPOINT_KM &&
-      polylineDistanceKm([end, ends[1]]) <= NEAR_ENDPOINT_KM
+      polylineDistanceKm([start, line[0]]) <= NEAR_ENDPOINT_KM &&
+      polylineDistanceKm([end, line[line.length - 1]]) <= NEAR_ENDPOINT_KM &&
+      polylineDistanceKm([middle, midpoint(line)]) <= NEAR_MIDPOINT_KM
     ) {
       return { routeId: c.route.id, routeName: c.route.name };
     }

@@ -165,6 +165,23 @@ describe("track import without timestamps", () => {
     expect(other.body.files[0].action).toBe("createTour");
   });
 
+  it("does not mistake two out-and-back loops from the same start for one ride", async () => {
+    const leg = (dLat: number, dLon: number): Array<[number, number]> =>
+      Array.from({ length: 30 }, (_, i) => [46 + i * dLat, 8 + i * dLon]);
+    const loopOf = (dLat: number, dLon: number) => [
+      ...leg(dLat, dLon),
+      ...leg(dLat, dLon).reverse(),
+    ];
+    const east = await importFiles([["east.gpx", gpx(loopOf(0, 0.0015))]], false, {
+      choices: { "east.gpx": { date: "2026-07-01" } },
+    });
+    const north = await importFiles([["north.gpx", gpx(loopOf(0.001, 0))]], false, {
+      choices: { "north.gpx": { date: "2026-07-02" } },
+    });
+    expect(east.body.files[0].action).toBe("createTour");
+    expect(north.body.files[0].action).toBe("createTour");
+  });
+
   it("rejects a malformed date in the choices instead of storing it", async () => {
     const res = await importFiles([["x.gpx", gpx(ride([44, 6]))]], true, {
       choices: { "x.gpx": { date: "17.05.2026" } },
