@@ -764,6 +764,7 @@
       "run": "Laufen",
       "cycle": "Rad",
       "car": "Auto",
+      "motorcycle": "Motorrad",
       "bus": "Bus",
       "train": "Bahn",
       "boat": "Boot",
@@ -1050,6 +1051,43 @@
       "create": "Der Roadtrip konnte nicht angelegt werden.",
       "stations": "Die Stationen konnten nicht gespeichert werden, und der halb angelegte Roadtrip ließ sich nicht entfernen – lösche ihn unter Roadtrips.",
       "line": "Die Strecke konnte nicht gespeichert werden, und der halb angelegte Roadtrip ließ sich nicht entfernen – lösche ihn unter Roadtrips."
+    }
+  },
+  "tourFromTrack": {
+    "open": "Tour aus Track",
+    "title": "Tour aus Track",
+    "loading": "Fahrt wird aus der Spur gelesen …",
+    "start": "Start",
+    "end": "Ende",
+    "vehicle": "Fahrzeug",
+    "name": "Name",
+    "defaultName": "Tour am {{day}}",
+    "source": {
+      "home": "Vorschlag: von zu Hause los bis zurück.",
+      "standstill": "Vorschlag: zwischen den längsten Pausen.",
+      "day": "Vorschlag: die ganze Aufzeichnung des Tages."
+    },
+    "stations": "Jeder Halt wird eine Station der Tour, kein eigener Besuch.",
+    "privacyCut": "Deine Privatzone schneidet die ersten und letzten Kilometer ab.",
+    "becomesRoadtrip": "Über Nacht: daraus wird ein Roadtrip.",
+    "spanInvalid": "Das Ende muss nach dem Start liegen.",
+    "save": "Tour anlegen",
+    "saving": "Wird angelegt …",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "error": {
+      "noHome": "Kein bestätigter Wohnort – wähle Start und Ende selbst.",
+      "noReturnHome": "In den drei Tagen danach keine Rückkehr nach Hause gefunden.",
+      "noPoints": "Hier gibt es keine aufgezeichneten Punkte.",
+      "truncated": "Zu viele Punkte – wähle einen kürzeren Zeitraum.",
+      "overlap": "Für diese Fahrt gibt es schon eine Tour oder einen Roadtrip."
+    },
+    "pick": {
+      "from": "Tour von hier",
+      "to": "Tour bis hier",
+      "toHome": "bis nach Hause",
+      "startSet": "Start gesetzt: {{at}}",
+      "discard": "Start verwerfen"
     }
   },
   "cleanup": {

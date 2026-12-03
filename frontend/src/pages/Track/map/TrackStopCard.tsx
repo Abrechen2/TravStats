@@ -15,6 +15,7 @@ import TrackStopPlace from "./TrackStopPlace";
 import { durationText, spanText } from "./trackLegFormat";
 import { pillStyle } from "./trackMapStyle";
 import InlineError from "../../../components/ui/InlineError";
+import TourPickActions from "../tour/TourPickActions";
 
 /**
  * One stop (a dwell between legs) opened from its marker: its time span and
@@ -119,6 +120,8 @@ export default function TrackStopCard({
         </p>
       )}
       {failure && <InlineError>{t(failure)}</InlineError>}
+      {/* A stop starts a tour where it is left and ends one where it is reached. */}
+      <TourPickActions startMs={stop.untilMs} endMs={stop.fromMs} zone={zone} />
       <div className="flex flex-wrap items-center gap-2">
         {stay && status === "pending" && (
           <>

@@ -24,7 +24,9 @@ export const MODE_COLOR_KEYS = [
 ] as const;
 export type ModeColorKey = (typeof MODE_COLOR_KEYS)[number];
 
-export const modeColorKeyOf = (mode: LegMode): ModeColorKey => (mode === "run" ? "walk" : mode);
+/** A run is a walk for the eye, a motorcycle a car: both share the road's colour. */
+export const modeColorKeyOf = (mode: LegMode): ModeColorKey =>
+  mode === "run" ? "walk" : mode === "motorcycle" ? "car" : mode;
 
 /** The domain whose colour a mode starts from; none for the modes without a domain. */
 const DOMAIN_OF: Partial<Record<ModeColorKey, DomainKey>> = {
