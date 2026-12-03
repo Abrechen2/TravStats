@@ -69,6 +69,20 @@ describe("isBlockedAddress", () => {
     ["::ffff:127.0.0.1", true],
     ["::ffff:8.8.8.8", false],
     ["not-an-ip", true],
+    // Encodings that embed or translate an IPv4 address (review 2026-12-04, L4).
+    ["::ffff:a00:1", true], // ::ffff:10.0.0.1 in hex
+    ["::ffff:7f00:1", true],
+    ["[::ffff:a9fe:a9fe]", true], // 169.254.169.254
+    ["::ffff:808:808", false], // 8.8.8.8 in hex
+    ["0:0:0:0:0:ffff:c0a8:0101", true], // 192.168.1.1, uncompressed
+    ["::ffff:0:a00:1", true], // IPv4-translated 10.0.0.1
+    ["::a00:1", true], // IPv4-compatible
+    ["::10.0.0.1", true],
+    ["2002:a00:1::1", true], // 6to4
+    ["2001:0:4136:e378::1", true], // Teredo
+    ["64:ff9b:1::a00:1", true], // local-use NAT64
+    ["100::1", true], // discard-only
+    ["192.88.99.1", true], // 6to4 relay anycast
   ])("%s → %s", (address, blocked) => {
     expect(isBlockedAddress(address)).toBe(blocked);
   });
