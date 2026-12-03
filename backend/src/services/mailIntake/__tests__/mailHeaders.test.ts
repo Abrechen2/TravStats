@@ -189,6 +189,21 @@ describe("Authentication-Results verdicts are not read out of comments or quoted
     );
   });
 
+  it("a quoted method or result is no verdict; a quoted mailbox does not spoil a real one", () => {
+    expect(dmarcOf('mx.example; "dmarc"="pass" header.from=brand.example', "a@brand.example")).toBe(
+      "none"
+    );
+    expect(dmarcOf('mx.example; dmarc="pass" header.from=brand.example', "a@brand.example")).toBe(
+      "none"
+    );
+    expect(
+      dmarcOf(
+        'mx.example; spf=pass smtp.mailfrom="a b"@brand.example; dmarc=pass header.from=brand.example',
+        "a@brand.example"
+      )
+    ).toBe("pass");
+  });
+
   it("still reads a real verdict next to comments", () => {
     expect(
       dmarcOf(

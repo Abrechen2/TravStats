@@ -9,6 +9,8 @@
 
 /** Quoted content that may stand as itself: a domain or a bare word, nothing that parses. */
 const PLAIN_QUOTED = /^[A-Za-z0-9.-]+$/;
+/** Marks where a quoted string stood; never part of a method, a result or a token. */
+const Q = "\u0001";
 
 export interface ResultClause {
   /** The method, lower-cased: `dmarc`, `dkim`, `spf`, … */
@@ -22,10 +24,11 @@ export interface ResultClause {
 /**
  * The value with comments and quoted strings removed. Quoted strings are
  * tracked at every comment depth: inside one, `(`, `)` and `;` are literal and a
- * backslash escapes the next character. A top-level quoted string keeps its
- * content only when that is a plain domain-like word (`header.from="x.example"`);
- * anything else leaves `""` behind. A comment leaves a space. Anything left open,
- * or a `)` without its `(`, refuses the whole value: null.
+ * backslash escapes the next character. A top-level quoted string becomes a
+ * marked value `Q…Q` that keeps its content only when that is a plain
+ * domain-like word (`header.from="x.example"`); the mark keeps it out of any
+ * method or result. A comment leaves a space. Anything left open, or a `)`
+ * without its `(`, refuses the whole value: null.
  */
 export function withoutCommentsAndQuotes(value: string): string | null {
   let out = "";
@@ -40,7 +43,7 @@ export function withoutCommentsAndQuotes(value: string): string | null {
         content += "\\"; // an escape never counts as a plain word
       } else if (ch === '"') {
         quoted = false;
-        if (depth === 0) out += PLAIN_QUOTED.test(content) ? content : '""';
+        if (depth === 0) out += `${Q}${PLAIN_QUOTED.test(content) ? content : ""}${Q}`;
       } else content += ch;
       continue;
     }
@@ -61,11 +64,17 @@ const METHOD_RESULT = /^([a-z0-9_-]+)(?:\/\d+)?=([a-z0-9_-]+)$/i;
 const PROPERTY = /^([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)=(.+)$/i;
 /**
  * A token (domain, selector, IP, base64 fragment), an addr-spec whose local part is RFC 5322
- * dot-atom text, or `""`. None of those characters can end a word, a clause or a comment, and a
+ * dot-atom text or a quoted string, or a quoted value. None of those characters can end a word, a clause or a comment, and a
  * word is one property, so an `=` inside its value (SRS, VERP) never starts another one.
  */
-const PVALUE =
-  /^(?:""|[A-Za-z0-9._+/:-]+=*|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]*@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)$/;
+const PVALUE = new RegExp(
+  "^(?:" +
+    `${Q}[A-Za-z0-9.-]*${Q}` + // a quoted value
+    "|[A-Za-z0-9._+/:-]+=*" + // a token
+    `|(?:[A-Za-z0-9.!#$%&'*+/=?^_\`{|}~-]*|${Q}[A-Za-z0-9.-]*${Q})` + // a local part, maybe quoted
+    "@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?" +
+    ")$"
+);
 
 /** One `;`-separated resinfo, or null when any word of it does not fit the grammar. */
 function parseClause(text: string): ResultClause | null {
@@ -83,7 +92,7 @@ function parseClause(text: string): ResultClause | null {
     const key = prop[1].toLowerCase();
     // A property named twice in one clause is ambiguous: refuse rather than pick one.
     if (props.has(key)) return null;
-    props.set(key, prop[2].toLowerCase());
+    props.set(key, prop[2].split(Q).join("").toLowerCase());
   }
   return { method: head[1].toLowerCase(), result: head[2].toLowerCase(), props };
 }
