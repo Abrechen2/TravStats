@@ -89,9 +89,7 @@ describe("CalendarRulesEditor", () => {
     );
     await userEvent.click(screen.getByText("suggestionSources:rules.save"));
     await waitFor(() =>
-      expect(api.saveRules).toHaveBeenCalledWith([
-        expect.objectContaining({ collection: "h1" }),
-      ])
+      expect(api.saveRules).toHaveBeenCalledWith([expect.objectContaining({ collection: "h1" })])
     );
   });
 
