@@ -79,3 +79,9 @@ Owner questions:
 2. Should "Motorrad" be a new leg mode everywhere (also in the day view and stats), or
    only a vehicle label on the tour?
 3. Is C (suggestions) wanted at all, or is manual A/B enough?
+
+## Decisions (owner, 2026-12-03)
+
+- **Build A with B as the entry point.** C (automatic suggestion) is not built now.
+- **The vehicle is a free choice, not motorcycle only.** The dialog offers every vehicle the tour model knows (car, motorcycle, bicycle, motorhome, and so on); motorcycle is merely preselected when the span looks like a ride from home or the source app says so. A bicycle ride or any other tour uses the same flow.
+- Defaults taken from the recommendation, to be revisited on request: every stop inside the span stays a station of the tour; one hotel night turns the span into a road trip; the vehicle becomes a real leg mode (day view, statistics), not only a label.
