@@ -2659,6 +2659,11 @@ model TripRoute {
   /// recorded span, as profile days, the roadtrip page links back to.
   trackFromDay              DateTime? @map("track_from_day") @db.Date
   trackToDay                DateTime? @map("track_to_day") @db.Date
+  /// "Tour aus Track" (spec 2026-12-03-tour-from-track): the recorded span to
+  /// the minute, `[trackFromAt, trackUntilAt)`. A day tour has no whole-day
+  /// span to name, and two tours of one day must not claim the same ride.
+  trackFromAt               DateTime? @map("track_from_at")
+  trackUntilAt              DateTime? @map("track_until_at")
   /// Trip sharing (forgejo#404): the same key on every member's copy of a
   /// ROADTRIP. Null for a tour (never shared) and for a roadtrip outside a
   /// shared trip. Unique per owner, like the other shareable tables.

@@ -10,6 +10,7 @@ export const LEG_MODES = [
   "run",
   "cycle",
   "car",
+  "motorcycle",
   "bus",
   "train",
   "boat",

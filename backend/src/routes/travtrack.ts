@@ -36,6 +36,7 @@ import viewRoutes from "./travtrack/views";
 import zoneRoutes from "./travtrack/zones";
 import cleanupRoutes from "./travtrack/cleanup";
 import roadtripPreviewRoutes from "./travtrack/roadtripPreview";
+import tourFromTrackRoutes from "./travtrack/tourFromTrack";
 
 /**
  * TravTrack, the own location history (TravTrack plan, phase 2): the router
@@ -120,6 +121,7 @@ router.use(pointRoutes);
 router.use(zoneRoutes);
 router.use(cleanupRoutes);
 router.use(roadtripPreviewRoutes);
+router.use(tourFromTrackRoutes);
 router.use(placeRoutes);
 router.use(timeAtPlacesRoutes);
 router.use(dayRoutes);

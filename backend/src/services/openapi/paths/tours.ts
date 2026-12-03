@@ -108,6 +108,18 @@ const tourRoute = registry.register(
         .regex(/^\d{2}:\d{2}$/)
         .nullable()
         .describe("Tour only: when on that day it started, local time HH:MM"),
+      trackSpan: z
+        .object({ fromDay: z.string(), toDay: z.string() })
+        .nullable()
+        .optional()
+        .describe("Taken over from TravTrack: the recorded profile days it links back to"),
+      trackSpanMs: z
+        .object({ fromMs: z.number().int(), untilMs: z.number().int() })
+        .nullable()
+        .optional()
+        .describe(
+          'Made with "Tour aus Track" (2.8.0-rc.66): the recorded span to the minute, [fromMs, untilMs)'
+        ),
       orderIdx: z.number().int(),
       color: z.string().nullable(),
       notes: z.string().nullable(),

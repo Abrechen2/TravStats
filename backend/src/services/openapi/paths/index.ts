@@ -153,6 +153,7 @@ import "./travtrackPlaces";
 import "./timeAtPlaces";
 import "./travtrackLegs";
 import "./travtrackCleanup";
+import "./travtrackTourFromTrack";
 import "./travtrackDiagnostics";
 import "./travtrackExplored";
 import "./travtrackMonths";
