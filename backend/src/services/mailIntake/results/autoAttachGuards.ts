@@ -14,7 +14,7 @@
 import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { readKept } from "../keptOriginal";
-import { dmarcOf, fromAddressOf, topAuthResultsOf } from "../mailHeaders";
+import { dmarcOf, fromAddressOf, resultClauses, topAuthResultsOf } from "../mailHeaders";
 import { brandOf } from "../prefilter";
 import { prefilterRulesOf } from "../classify/judge";
 import { loadRuleSet, ruleVerdict } from "../classify/rules";
@@ -35,13 +35,12 @@ export interface GuardMessage {
 export function dkimAligned(authResults: string | null, fromAddress: string | null): boolean {
   const domain = fromAddress?.split("@")[1]?.toLowerCase();
   if (!authResults || !domain) return false;
-  for (const clause of authResults.split(";")) {
-    const verdict = /\bdkim=(\w+)/i.exec(clause);
-    if (verdict?.[1].toLowerCase() !== "pass") continue;
-    const signer = /header\.d=([^\s;]+)/i.exec(clause)?.[1]?.toLowerCase();
-    if (signer && (domain === signer || domain.endsWith(`.${signer}`))) return true;
-  }
-  return false;
+  // Read per resinfo clause, never inside a comment or a quoted string (sender-controlled text).
+  return (resultClauses(authResults) ?? []).some((clause) => {
+    if (clause.method !== "dkim" || clause.result !== "pass") return false;
+    const signer = clause.props.get("header.d");
+    return !!signer && (domain === signer || domain.endsWith(`.${signer}`));
+  });
 }
 
 /** Guard 1: an authenticated mail from a known booking provider. */
