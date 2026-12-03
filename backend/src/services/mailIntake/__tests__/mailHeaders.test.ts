@@ -129,7 +129,7 @@ describe("Authentication-Results verdicts are not read out of comments or quoted
     ).toBe("none");
     expect(
       dmarcOf(
-        "mx.example; spf=pass smtp.mailfrom=a!b@x.example; dmarc=pass header.from=brand.example",
+        "mx.example; spf=pass smtp.mailfrom=<a,b@x.example>; dmarc=pass header.from=brand.example",
         "a@brand.example"
       )
     ).toBe("none");
@@ -175,6 +175,18 @@ describe("Authentication-Results verdicts are not read out of comments or quoted
   ])("a real %s header still passes", (_name, header) => {
     expect(dmarcOf(header, "booking@brand.example")).toBe("pass");
     expect(dkimAligned(header, "booking@brand.example")).toBe(true);
+  });
+
+  it("keeps a quoted domain value and a mailbox with unusual atext characters", () => {
+    expect(
+      dmarcOf(
+        'mx.example; spf=pass smtp.mailfrom=o\'brien!x%y@brand.example; dmarc=pass header.from="brand.example"',
+        "a@brand.example"
+      )
+    ).toBe("pass");
+    expect(dmarcOf('mx.example; dmarc=pass header.from="brand.example x"', "a@brand.example")).toBe(
+      "none"
+    );
   });
 
   it("still reads a real verdict next to comments", () => {

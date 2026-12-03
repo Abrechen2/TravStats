@@ -7,6 +7,9 @@
  * `null` as unauthenticated.
  */
 
+/** Quoted content that may stand as itself: a domain or a bare word, nothing that parses. */
+const PLAIN_QUOTED = /^[A-Za-z0-9.-]+$/;
+
 export interface ResultClause {
   /** The method, lower-cased: `dmarc`, `dkim`, `spf`, … */
   method: string;
@@ -19,24 +22,29 @@ export interface ResultClause {
 /**
  * The value with comments and quoted strings removed. Quoted strings are
  * tracked at every comment depth: inside one, `(`, `)` and `;` are literal and a
- * backslash escapes the next character. A top-level quoted string leaves `""`
- * behind, a comment a space. Anything left open, or a `)` without its `(`,
- * refuses the whole value: null.
+ * backslash escapes the next character. A top-level quoted string keeps its
+ * content only when that is a plain domain-like word (`header.from="x.example"`);
+ * anything else leaves `""` behind. A comment leaves a space. Anything left open,
+ * or a `)` without its `(`, refuses the whole value: null.
  */
 export function withoutCommentsAndQuotes(value: string): string | null {
   let out = "";
   let depth = 0;
   let quoted = false;
+  let content = "";
   for (let i = 0; i < value.length; i += 1) {
     const ch = value[i];
     if (quoted) {
-      if (ch === "\\") i += 1;
-      else if (ch === '"') {
+      if (ch === "\\") {
+        i += 1;
+        content += "\\"; // an escape never counts as a plain word
+      } else if (ch === '"') {
         quoted = false;
-        if (depth === 0) out += '""';
-      }
+        if (depth === 0) out += PLAIN_QUOTED.test(content) ? content : '""';
+      } else content += ch;
       continue;
     }
+    if (ch === '"') content = "";
     if (ch === "\\" && depth > 0) i += 1;
     else if (ch === '"') quoted = true;
     else if (ch === "(") depth += 1;
@@ -52,12 +60,12 @@ export function withoutCommentsAndQuotes(value: string): string | null {
 const METHOD_RESULT = /^([a-z0-9_-]+)(?:\/\d+)?=([a-z0-9_-]+)$/i;
 const PROPERTY = /^([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)=(.+)$/i;
 /**
- * A token (domain, selector, IP, base64 fragment), an addr-spec with a strict local part, or
- * `""`. The local part allows `=` for SRS and VERP bounce addresses; a word is one property, so
- * an `=` inside its value can never start another one.
+ * A token (domain, selector, IP, base64 fragment), an addr-spec whose local part is RFC 5322
+ * dot-atom text, or `""`. None of those characters can end a word, a clause or a comment, and a
+ * word is one property, so an `=` inside its value (SRS, VERP) never starts another one.
  */
 const PVALUE =
-  /^(?:""|[A-Za-z0-9._+/:-]+=*|[A-Za-z0-9._+=-]*@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)$/;
+  /^(?:""|[A-Za-z0-9._+/:-]+=*|[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]*@[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)$/;
 
 /** One `;`-separated resinfo, or null when any word of it does not fit the grammar. */
 function parseClause(text: string): ResultClause | null {
