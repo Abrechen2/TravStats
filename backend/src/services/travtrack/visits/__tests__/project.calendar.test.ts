@@ -17,6 +17,7 @@ import {
   targetOf,
 } from "../../../externalServices/useConsent";
 import { calendarGeocodeDisclosure } from "../../../calendar/geocodeConsent";
+import * as nominatim from "../../../geo/nominatim";
 import type { GeocodeOutcome } from "../../../geo/nominatim";
 
 jest.mock("../../../../utils/achievements", () => ({
@@ -381,6 +382,22 @@ describe("projectVisitSuggestions with a calendar", () => {
       resolveStop.mockResolvedValue(noVenue);
       await projectVisitSuggestions(userId, deps);
       expect(geocode).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing when the geocoder moves to another host during the run (day stays owed)", async () => {
+      const confirmed = await nominatim.resolveNominatimBase();
+      const spy = jest
+        .spyOn(nominatim, "resolveNominatimBase")
+        .mockResolvedValueOnce(confirmed)
+        .mockResolvedValue("https://moved-geocoder.example.org");
+      try {
+        resolveStop.mockResolvedValue(noVenue);
+        await projectVisitSuggestions(userId, deps);
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(geocode).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it("still matches by the venue's name without geocoding", async () => {

@@ -89,6 +89,12 @@ describe("mail intake retention", () => {
     await prisma.mailImportResult.create({
       data: { userId, messageId: openResult.id, state: "ambiguous" },
     });
+    const dismissedOpenResult = await message("dismissed-open", 400, "proposed", {
+      dismissedAt: daysAgo(390),
+    });
+    await prisma.mailImportResult.create({
+      data: { userId, messageId: dismissedOpenResult.id, state: "update" },
+    });
     const young = await message("young", 30, "nothing");
 
     expect(await pruneMailMessages(NOW)).toBe(3);
@@ -99,6 +105,7 @@ describe("mail intake retention", () => {
     expect(await exists(openProposal.id)).toBe(true);
     expect(await exists(openResult.id)).toBe(true);
     expect(await exists(young.id)).toBe(true);
+    expect(await exists(dismissedOpenResult.id)).toBe(true);
   });
 
   it("follows the source's own setting, and 0 keeps everything", async () => {

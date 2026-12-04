@@ -52,11 +52,9 @@ export async function pruneMailMessages(now: Date = new Date()): Promise<number>
            LEFT JOIN mail_import_results r ON r.message_id = m.id
           WHERE s.retention_days > 0
             AND m.created_at < ${now}::timestamptz - make_interval(days => s.retention_days)
-            AND (
-              m.dismissed_at IS NOT NULL
-              OR (r.id IS NOT NULL AND r.resolution IS NOT NULL)
-              OR (r.id IS NULL AND m.status <> 'proposed')
-            )
+            -- An open import result is never pruned, not even under a dismissed proposal.
+            AND (r.id IS NULL OR r.resolution IS NOT NULL)
+            AND (m.dismissed_at IS NOT NULL OR r.id IS NOT NULL OR m.status <> 'proposed')
           LIMIT ${BATCH}
        )`
   );

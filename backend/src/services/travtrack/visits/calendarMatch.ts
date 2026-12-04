@@ -10,7 +10,12 @@ import crypto from "crypto";
 import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { deriveInstanceSecret } from "../../../utils/encryptionKey";
-import { geocodeAddressDetailed, type GeocodeOutcome } from "../../geo/nominatim";
+import {
+  geocodeAddressDetailed,
+  resolveNominatimBase,
+  type GeocodeOutcome,
+} from "../../geo/nominatim";
+import { hostOf } from "../../externalServices/useConsent";
 import { calendarGeocodeState } from "../../calendar/geocodeConsent";
 import { readSourceWindow, type CalendarReadDeps } from "../../calendar/sources";
 import { toCalendarError } from "../../calendar/errors";
@@ -202,10 +207,29 @@ export async function loadCalendarContext(
     day,
     rules,
     rulePlaces: new Map(places.map((p) => [p.id, p])),
-    geocode:
-      deps.geocode ?? ((q) => geocodeAddressDetailed({ address: q }, { privateQuery: true })),
+    geocode: confirmedHostOnly(
+      geocode.disclosure.host,
+      deps.geocode ?? ((q) => geocodeAddressDetailed({ address: q }, { privateQuery: true }))
+    ),
     geocodesLeft: CALENDAR_GEOCODES_PER_RUN,
     geocodeAllowed,
+  };
+}
+
+/**
+ * The geocoder may be moved between the consent check and a request of the same run: a host the
+ * account did not confirm gets nothing, and the day stays owed (a failure, never "no match").
+ */
+function confirmedHostOnly(
+  confirmedHost: string,
+  lookup: (query: string) => Promise<GeocodeOutcome>
+): (query: string) => Promise<GeocodeOutcome> {
+  return async (query) => {
+    if (hostOf(await resolveNominatimBase()) !== confirmedHost) {
+      logger.warn({ operation: "calendar_geocode_host_moved" });
+      return { coords: null, failed: true };
+    }
+    return lookup(query);
   };
 }
 
