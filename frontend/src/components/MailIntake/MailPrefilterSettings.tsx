@@ -4,6 +4,8 @@ import { useState, type JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 import {
   MAIL_FETCH_FROM,
+  MAIL_RETENTION_DEFAULT_DAYS,
+  MAIL_RETENTION_OPTIONS,
   type MailFetchFrom,
   type MailPrefilterDefaults,
 } from "../../lib/api/mailIntake";
@@ -19,6 +21,8 @@ export interface PrefilterDraft {
   removedSenderDomains: string[];
   subjectKeywords: string[];
   removedSubjectKeywords: string[];
+  /** Days a settled per-mail row is kept; 0 keeps them. */
+  retentionDays: number;
 }
 
 export const EMPTY_PREFILTER: PrefilterDraft = {
@@ -30,7 +34,14 @@ export const EMPTY_PREFILTER: PrefilterDraft = {
   removedSenderDomains: [],
   subjectKeywords: [],
   removedSubjectKeywords: [],
+  retentionDays: MAIL_RETENTION_DEFAULT_DAYS,
 };
+
+/** The offered choices, plus a stored value set elsewhere (the API) so it is never shown wrong. */
+const retentionChoices = (current: number): number[] =>
+  (MAIL_RETENTION_OPTIONS as readonly number[]).includes(current)
+    ? [...MAIL_RETENTION_OPTIONS]
+    : [...MAIL_RETENTION_OPTIONS, current];
 
 const DOMAIN_RE = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 export const normalizeDomain = (value: string): string =>
@@ -185,6 +196,26 @@ export default function MailPrefilterSettings({
         </select>
       </label>
       <p className="t-caption">{t("mailIntake:privacy.fetchFromHelp")}</p>
+
+      <label>
+        <span className="label">{t("mailIntake:privacy.retention")}</span>
+        <select
+          className="input"
+          value={draft.retentionDays}
+          disabled={disabled}
+          data-testid="mail-retention"
+          onChange={(e) => set("retentionDays", Number(e.target.value))}
+        >
+          {retentionChoices(draft.retentionDays).map((days) => (
+            <option key={days} value={days}>
+              {days === 0
+                ? t("mailIntake:privacy.retentionKeep")
+                : t("mailIntake:privacy.retentionDays", { count: days })}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="t-caption">{t("mailIntake:privacy.retentionHelp")}</p>
 
       <h6 className="t-label-mono">{t("mailIntake:privacy.keywords.title")}</h6>
       <p className="t-caption">{t("mailIntake:privacy.keywords.help")}</p>

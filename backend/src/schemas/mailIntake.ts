@@ -18,6 +18,9 @@ const domainList = z
   .array(z.string().trim().toLowerCase().refine(isValidDomain, "must be a domain like example.com"))
   .max(MAX_LIST);
 const keywordList = z.array(z.string().trim().min(2).max(100)).max(MAX_LIST);
+/** Days a settled per-mail row is kept; 0 keeps them (services/retention/privacyRetention.ts). */
+const MAX_RETENTION_DAYS = 3650;
+const retentionDays = z.number().int().min(0).max(MAX_RETENTION_DAYS);
 
 /** The pre-filter and cursor settings a personal folder takes (privacy for a private INBOX). */
 const prefilterFields = {
@@ -29,6 +32,7 @@ const prefilterFields = {
   removedSenderDomains: domainList.optional(),
   subjectKeywords: keywordList.optional(),
   removedSubjectKeywords: keywordList.optional(),
+  retentionDays: retentionDays.optional(),
 };
 
 export const personalSourceBodySchema = z.strictObject({
@@ -60,6 +64,7 @@ export const instanceSourceBodySchema = z.strictObject({
   password: z.string().min(1).max(500).optional(),
   folder: folder.default("INBOX"),
   enabled: z.boolean().optional(),
+  retentionDays: retentionDays.optional(),
 });
 
 export const senderBodySchema = z.strictObject({
@@ -96,6 +101,8 @@ export const sourceViewSchema = z.object({
   newsletterSkippedCount: z.number(),
   /** "Nie Newsletter" (default on): a mail classified as an advert never becomes a proposal. */
   neverNewsletters: z.boolean(),
+  /** Days a settled per-mail row (dismissed, resolved, nothing to do) is kept; 0 = keep. */
+  retentionDays: z.number(),
 });
 
 export const mailIntakeStatusSchema = z.object({

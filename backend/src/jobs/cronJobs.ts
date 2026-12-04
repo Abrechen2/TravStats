@@ -204,6 +204,13 @@ export const CRON_JOBS: CronJob[] = [
         await import("./travTrackDiagnosticsRetentionScheduler")
       ).stopTravTrackDiagnosticsRetentionScheduler(),
   },
+  // Mail-intake rows, plugin calls and orphaned import results past retention, daily 03:52.
+  {
+    name: "privacy_retention",
+    start: async () =>
+      (await import("./privacyRetentionScheduler")).startPrivacyRetentionScheduler(),
+    stop: async () => (await import("./privacyRetentionScheduler")).stopPrivacyRetentionScheduler(),
+  },
   // TravTrack links whose flight or trip is gone, daily 03:55 (TravTrack plan T2).
   {
     name: "travtrack_orphan_links",

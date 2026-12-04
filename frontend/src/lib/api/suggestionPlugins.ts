@@ -203,9 +203,17 @@ export const suggestionPluginsApi = {
   async list(): Promise<{
     plugins: SuggestionPlugin[];
     blocked: "internet_off" | "service_off" | null;
+    /** Days a call to a plugin is kept; 0 keeps them. Absent from older servers. */
+    callRetentionDays?: number;
   }> {
     const { data } = await api.get("/settings/suggestion-plugins");
     return data;
+  },
+  async setCallRetentionDays(callRetentionDays: number): Promise<number> {
+    const { data } = await api.patch("/settings/suggestion-plugins/preferences", {
+      callRetentionDays,
+    });
+    return data.callRetentionDays;
   },
   async add(input: {
     name: string;

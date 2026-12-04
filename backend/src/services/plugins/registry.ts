@@ -44,6 +44,11 @@ export const pluginUpdateSchema = z
   })
   .strict();
 
+/** Days a call to a plugin is kept by the nightly retention; 0 keeps them. */
+export const pluginPreferencesSchema = z
+  .object({ callRetentionDays: z.number().int().min(0).max(3650) })
+  .strict();
+
 export const pluginViewSchema = z.object({
   id: z.string(),
   name: z.string(),

@@ -54,7 +54,13 @@ export interface MailPrefilterSettings {
   removedSenderDomains: string[];
   subjectKeywords: string[];
   removedSubjectKeywords: string[];
+  /** Days a settled per-mail row is kept; 0 keeps them. Absent: the server's default. */
+  retentionDays?: number;
 }
+
+/** The choices of "Verarbeitete Mails aufbewahren" (days; 0 = keep). */
+export const MAIL_RETENTION_OPTIONS = [30, 90, 180, 365, 730, 0] as const;
+export const MAIL_RETENTION_DEFAULT_DAYS = 365;
 
 export interface MailPrefilterDefaults {
   senderDomains: Array<{ domain: string; brand: string; kind: string | null }>;
@@ -87,6 +93,8 @@ export interface MailSourceView {
   /** Absent from a server before the classifier (2.8.0-rc.56). */
   neverNewsletters?: boolean;
   processedCount: number;
+  /** Days a settled per-mail row is kept (0 = keep); absent from older servers. */
+  retentionDays?: number;
 }
 
 export interface MailIntakeStatus {

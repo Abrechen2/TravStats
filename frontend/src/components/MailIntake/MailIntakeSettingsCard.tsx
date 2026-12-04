@@ -5,6 +5,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { useIsDemoAccount } from "../../hooks/useIsDemoAccount";
 import { logger } from "../../lib/logger";
 import {
+  MAIL_RETENTION_DEFAULT_DAYS,
   mailIntakeApi,
   type MailIntakeStatus,
   type MailSourceInput,
@@ -89,6 +90,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
           removedSenderDomains: next.source.removedSenderDomains ?? [],
           subjectKeywords: next.source.subjectKeywords ?? [],
           removedSubjectKeywords: next.source.removedSubjectKeywords ?? [],
+          retentionDays: next.source.retentionDays ?? MAIL_RETENTION_DEFAULT_DAYS,
         });
       }
     } catch (err) {
@@ -136,6 +138,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
         removedSenderDomains: prefs.removedSenderDomains,
         subjectKeywords: prefs.subjectKeywords,
         removedSubjectKeywords: prefs.removedSubjectKeywords,
+        retentionDays: prefs.retentionDays,
         // Unset: the server's default for the folder (a private INBOX keeps mails unread).
         ...(prefs.keepUnread !== null ? { keepUnread: prefs.keepUnread } : {}),
       };

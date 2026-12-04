@@ -167,6 +167,11 @@
     "keepUnreadHelp": "TravStats setzt nur eine unsichtbare Markierung; „gelesen“ bleibt deine Sache.",
     "fetchFrom": "Ab wann abholen",
     "fetchFromHelp": "Gilt für einen neuen Ordner und nach jeder Änderung. Ältere Mails findest du über „Postfach durchsuchen“ im Posteingang.",
+    "retention": "Verarbeitete Mails aufbewahren",
+    "retentionDays_one": "{{count}} Tag",
+    "retentionDays_other": "{{count}} Tage",
+    "retentionKeep": "Unbegrenzt",
+    "retentionHelp": "Erledigte Einträge (verworfen, übernommen, nichts gefunden) werden danach gelöscht; offene nie. Das Dokument bleibt.",
     "fetchFromOption": {
       "now": "Nur neue Mails ab jetzt",
       "days_30": "Die letzten 30 Tage",

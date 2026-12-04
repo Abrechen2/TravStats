@@ -25,7 +25,12 @@ import {
   pluginResponseSchema,
   pluginSuggestionSchema,
 } from "../../plugins/contract";
-import { pluginCreateSchema, pluginUpdateSchema, pluginViewSchema } from "../../plugins/registry";
+import {
+  pluginCreateSchema,
+  pluginPreferencesSchema,
+  pluginUpdateSchema,
+  pluginViewSchema,
+} from "../../plugins/registry";
 
 registry.register("SuggestionPluginRequestV1", pluginRequestSchema);
 registry.register("SuggestionPluginResponseV1", pluginResponseSchema);
@@ -73,9 +78,29 @@ registry.registerPath({
         z.object({
           plugins: z.array(pluginViewSchema),
           blocked: z.enum(["internet_off", "service_off"]).nullable(),
+          callRetentionDays: z.number().int(),
         })
       ),
     },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/settings/suggestion-plugins/preferences",
+  summary: "How long calls to plugins are kept",
+  description:
+    "Days a call (time, rounded coordinates, outcome) is kept before the nightly retention " +
+    "deletes it; 0 keeps them. The hourly/daily limits count only the last 24 h. An answer a " +
+    "pending stay suggestion still relies on is kept.",
+  tags,
+  request: { body: { content: json(pluginPreferencesSchema) } },
+  responses: {
+    200: {
+      description: "Saved",
+      content: json(z.object({ callRetentionDays: z.number().int() })),
+    },
+    400: { description: "Invalid", content: errorContent },
   },
 });
 

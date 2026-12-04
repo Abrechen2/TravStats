@@ -13,6 +13,7 @@ import {
   type SuggestionPlugin,
 } from "../../../lib/api/suggestionPlugins";
 import PluginCard from "./PluginCard";
+import PluginCallRetention from "./PluginCallRetention";
 import SecretOnce from "./SecretOnce";
 import InlineError from "../../ui/InlineError";
 
@@ -28,6 +29,7 @@ export default function PluginsSection(): JSX.Element {
   const isDemo = useIsDemoAccount();
   const [plugins, setPlugins] = useState<SuggestionPlugin[] | null>(null);
   const [blocked, setBlocked] = useState<"internet_off" | "service_off" | null>(null);
+  const [retentionDays, setRetentionDays] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -43,6 +45,7 @@ export default function PluginsSection(): JSX.Element {
       const r = await suggestionPluginsApi.list();
       setPlugins(r.plugins);
       setBlocked(r.blocked);
+      setRetentionDays(r.callRetentionDays ?? null);
     } catch (e) {
       console.warn("plugins could not be loaded", e);
       setError(`suggestionSources:${pluginRequestFailureKey(e)}`);
@@ -169,6 +172,9 @@ export default function PluginsSection(): JSX.Element {
           sub={t(`${NS}.sent.sub`)}
           help={t(`${NS}.sent.help`)}
         />
+        {retentionDays !== null && (
+          <PluginCallRetention days={retentionDays} disabled={isDemo} onSaved={setRetentionDays} />
+        )}
       </SettingRows>
       <ConfirmDialog
         open={removing !== null}

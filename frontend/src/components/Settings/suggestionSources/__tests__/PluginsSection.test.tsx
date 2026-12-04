@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   backfill: vi.fn(),
   reask: vi.fn(),
   capabilities: vi.fn(),
+  setCallRetentionDays: vi.fn(),
 }));
 vi.mock("../../../../lib/api/suggestionPlugins", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../lib/api/suggestionPlugins")>()),
@@ -99,5 +100,29 @@ describe("PluginsSection", () => {
     const line = await screen.findByText(/lastAnswer/);
     expect(line.textContent).not.toContain("2026-11-23 10:00");
     expect(line.textContent).toContain("23.11.2026");
+  });
+
+  it("shows how long calls are kept and saves a new period", async () => {
+    api.list.mockResolvedValue({ plugins: [PLUGIN], blocked: null, callRetentionDays: 90 });
+    api.setCallRetentionDays.mockResolvedValue(30);
+    render(<PluginsSection />);
+    const select = (await screen.findByLabelText(
+      "suggestionSources:plugins.retention.label"
+    )) as HTMLSelectElement;
+    expect(select.value).toBe("90");
+    await userEvent.selectOptions(select, "30");
+    await waitFor(() => expect(api.setCallRetentionDays).toHaveBeenCalledWith(30));
+    await waitFor(() => expect(select.value).toBe("30"));
+  });
+
+  it("a failed save of the period says so visibly", async () => {
+    api.list.mockResolvedValue({ plugins: [PLUGIN], blocked: null, callRetentionDays: 90 });
+    api.setCallRetentionDays.mockRejectedValue(new Error("network"));
+    render(<PluginsSection />);
+    await userEvent.selectOptions(
+      await screen.findByLabelText("suggestionSources:plugins.retention.label"),
+      "0"
+    );
+    expect(await screen.findByText("suggestionSources:plugins.retention.error")).toBeTruthy();
   });
 });

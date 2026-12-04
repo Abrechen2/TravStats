@@ -236,6 +236,20 @@ describe("MailIntakeSettingsCard (forgejo#313)", () => {
       });
     });
 
+    it("shows how long settled mails are kept (365 days by default) and saves the choice", async () => {
+      vi.mocked(mailIntakeApi.status).mockResolvedValue(status());
+      vi.mocked(mailIntakeApi.saveSource).mockResolvedValue(status().source!);
+      render(<MailIntakeSettingsCard />);
+      const select = (await screen.findByTestId("mail-retention")) as HTMLSelectElement;
+      expect(select.value).toBe("365");
+      fireEvent.change(select, { target: { value: "0" } });
+      fireEvent.click(screen.getByText("mailIntake:folder.save"));
+      await waitFor(() => expect(mailIntakeApi.saveSource).toHaveBeenCalled());
+      expect(vi.mocked(mailIntakeApi.saveSource).mock.calls[0][0]).toMatchObject({
+        retentionDays: 0,
+      });
+    });
+
     it("refuses a sender that is not a domain, visibly", async () => {
       vi.mocked(mailIntakeApi.status).mockResolvedValue(status());
       render(<MailIntakeSettingsCard />);
