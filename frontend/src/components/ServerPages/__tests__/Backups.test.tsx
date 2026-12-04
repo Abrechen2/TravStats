@@ -343,6 +343,10 @@ describe("Sicherungen › Vorhandene", () => {
     );
   });
 
+  it("maps a throttled re-authentication (REAUTH_THROTTLED) to its own sentence, not 'rate limited' or 'failed'", () => {
+    expect(restoreOutcome(new JobFailedError("REAUTH_THROTTLED", 429))).toBe("recoveryKeyThrottled");
+  });
+
   it("names why a restore was refused and that nothing was written", async () => {
     backup.restore.mockResolvedValue({ jobId: "j2" });
     jobs.waitForJob.mockRejectedValue(new JobFailedError("RESTORE_ARCHIVE_NEWER", 409));

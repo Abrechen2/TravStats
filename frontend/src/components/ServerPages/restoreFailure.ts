@@ -12,6 +12,7 @@ export type RestoreOutcome =
   | "recoveryKeySecondFactor"
   | "recoveryKeyPasskey"
   | "recoveryKeyPasskeyTooNew"
+  | "recoveryKeyThrottled"
   | "keySwapUnresolved"
   | "unknown"
   | "incomplete"
@@ -39,6 +40,7 @@ const BY_CODE: Record<string, RestoreOutcome> = {
   DELETE_PASSKEY_INVALID: "recoveryKeyPasskey",
   PASSKEY_UNAVAILABLE: "recoveryKeyPasskey",
   REAUTH_PASSKEY_TOO_NEW: "recoveryKeyPasskeyTooNew",
+  REAUTH_THROTTLED: "recoveryKeyThrottled",
   RESTORE_ARCHIVE_INCOMPLETE: "incomplete",
   RESTORE_ARCHIVE_UNREADABLE: "unreadable",
   RESTORE_MIGRATION_FAILED: "migrationFailed",
@@ -76,5 +78,6 @@ export const RECOVERY_KEY_OUTCOMES: ReadonlySet<RestoreOutcome> = new Set([
   "recoveryKeySecondFactor",
   "recoveryKeyPasskey",
   "recoveryKeyPasskeyTooNew",
+  "recoveryKeyThrottled",
   "keySwapUnresolved",
 ]);

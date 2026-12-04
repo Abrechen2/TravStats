@@ -14,6 +14,7 @@ import {
 } from "../../services/accountArchive/archiveJobs";
 import { removeAccount } from "../../services/account/removeAccount";
 import { generateToken } from "../../utils/jwt";
+import { LOGIN_LOCK_THRESHOLD, recordLoginFailure } from "../../services/auth/loginThrottle";
 import { generateApiToken } from "../../utils/apiTokens";
 
 /**
@@ -95,6 +96,22 @@ describe("account archive routes", () => {
       .send({ password: PASSWORD });
     expect(blocked.status).toBe(429);
     expect(blocked.body.code).toBe("RATE_LIMITED");
+  });
+
+  it("locks the export re-authentication out after repeated failed proofs (REAUTH_THROTTLED), even for the right password", async () => {
+    const a = await makeUser("lockout");
+    for (let i = 0; i < LOGIN_LOCK_THRESHOLD; i += 1) {
+      await recordLoginFailure(`r:${a.id}`, { reason: "REAUTH_PASSWORD_INCORRECT" });
+    }
+    const locked = await request(app)
+      .post("/api/v1/me/account-archive/export")
+      .set("Cookie", a.cookie)
+      .send({ password: PASSWORD });
+    expect(locked.status).toBe(429);
+    expect(locked.body.code).toBe("REAUTH_THROTTLED");
+    expect(locked.body.retryAfterSeconds).toBeGreaterThan(0);
+    const status = await request(app).get("/api/v1/me/account-archive").set("Cookie", a.cookie);
+    expect(status.body.data.busy).toBe(false);
   });
 
   it("exports as a job and lets only the owner download the ZIP", async () => {
