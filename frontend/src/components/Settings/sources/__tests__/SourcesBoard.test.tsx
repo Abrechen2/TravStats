@@ -42,7 +42,7 @@ describe("SourcesBoard", () => {
     );
     expect(within(card).getByRole("link", { name: "sources:wiki" })).toHaveAttribute(
       "href",
-      "https://travstats.de/docs/sources-and-automation/"
+      "https://travstats.de/docs/sources-and-automation/sources/#calendar"
     );
   });
 

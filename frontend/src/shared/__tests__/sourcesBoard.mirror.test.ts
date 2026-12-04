@@ -73,3 +73,18 @@ describe("sources board", () => {
     expect(new URL(to, "http://x").pathname).toBe(url.pathname);
   });
 });
+
+describe("wiki links of the board cards", () => {
+  it("every card maps to a known wiki page, and an anchor is a lowercase slug", async () => {
+    const board = await import("../sourcesBoard");
+    expect(Object.keys(board.SOURCE_WIKI).sort()).toEqual([...board.SOURCE_CARD_IDS].sort());
+    for (const id of board.SOURCE_CARD_IDS) {
+      const { page, anchor } = board.SOURCE_WIKI[id];
+      expect(board.WIKI_PAGES).toContain(page);
+      if (anchor !== null) expect(anchor).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(board.sourceWikiUrl(id)).toMatch(
+        new RegExp(`^https://travstats\\.de/docs/sources-and-automation/${page}/(#.+)?$`)
+      );
+    }
+  });
+});

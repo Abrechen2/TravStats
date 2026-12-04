@@ -173,3 +173,37 @@ export const SOURCE_EDGES: readonly SourceEdge[] = [
   { from: "pluginEvidence", to: "tripSuggestions" },
   { from: "mailClasses", to: "documents" },
 ];
+
+/** The wiki section the cards link to; one page per topic, an anchor only where it is a known heading. */
+export const WIKI_SECTION_URL = "https://travstats.de/docs/sources-and-automation/";
+export const WIKI_PAGES = ["concepts", "sources", "recipes", "troubleshooting"] as const;
+export type WikiPage = (typeof WIKI_PAGES)[number];
+
+/**
+ * Per card: the wiki page and the Starlight anchor of the heading that explains it
+ * (headings of `sources-and-automation/*.md` in TravStatsWeb-docs). `null` links the page only.
+ */
+export const SOURCE_WIKI: Readonly<
+  Record<SourceCardId, { page: WikiPage; anchor: string | null }>
+> = {
+  calendar: { page: "sources", anchor: "calendar" },
+  mail: { page: "sources", anchor: "mail" },
+  plugins: { page: "sources", anchor: "plugins-external-suggestion-sources" },
+  travtrack: { page: "sources", anchor: "travtrack-location" },
+  photos: { page: "sources", anchor: "photos" },
+  chains: { page: "sources", anchor: "chains" },
+  calendarRules: { page: "recipes", anchor: "business-trips-from-the-calendar" },
+  purposes: { page: "concepts", anchor: "purposes" },
+  pluginEvidence: { page: "recipes", anchor: "customer-visits-via-a-plugin" },
+  mailClasses: { page: "sources", anchor: "mail" },
+  tripSuggestions: { page: "troubleshooting", anchor: "why-is-there-no-suggestion" },
+  placeVisits: { page: "concepts", anchor: "trip-or-day-visit" },
+  documents: { page: "troubleshooting", anchor: "the-mail-was-not-attached" },
+  journeys: { page: "concepts", anchor: null },
+};
+
+/** The wiki address a card's info link opens. */
+export function sourceWikiUrl(id: SourceCardId): string {
+  const { page, anchor } = SOURCE_WIKI[id];
+  return `${WIKI_SECTION_URL}${page}/${anchor ? `#${anchor}` : ""}`;
+}

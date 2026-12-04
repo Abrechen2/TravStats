@@ -6,13 +6,8 @@ import { Icon, type IconName } from "../../ui/Icon";
 import InlineError from "../../ui/InlineError";
 import Pill from "../../ui/Pill";
 import { profileDateTime } from "../../../lib/profileInstant";
-import {
-  reasonLine,
-  WIKI_SECTION_URL,
-  type CardId,
-  type CardState,
-  type SourceCard,
-} from "./sourcesModel";
+import { sourceWikiUrl } from "../../../shared/sourcesBoard";
+import { reasonLine, type CardId, type CardState, type SourceCard } from "./sourcesModel";
 
 const STATE_COLOR: Readonly<Record<CardState, string>> = {
   ready: "var(--ts-good)",
@@ -68,7 +63,7 @@ export default function SourceCardView({ card }: { card: SourceCard }): JSX.Elem
           {title}
         </h3>
         <a
-          href={WIKI_SECTION_URL}
+          href={sourceWikiUrl(card.id)}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t("sources:wiki", { title })}

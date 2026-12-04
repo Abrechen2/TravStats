@@ -21,8 +21,6 @@ import {
  * reason code into its copy and lights the arrows of the dependency table.
  */
 
-/** The section index of the wiki; the per-source pages come later (spec §6). */
-export const WIKI_SECTION_URL = "https://travstats.de/docs/sources-and-automation/";
 
 export type ColumnId = SourceColumnId;
 export { SOURCE_COLUMNS as COLUMNS } from "../../../shared/sourcesBoard";
