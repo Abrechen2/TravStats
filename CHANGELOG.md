@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.69.** One new migration, additive: how many automatic pre-upgrade dumps are kept. On the first start with this version the setting does not exist yet, so the default of 2 applies once.
+
+### Changed
+
+- **The automatic dumps before an upgrade are limited.** Every version change writes a full dump of the database into the backups folder; these piled up to many gigabytes. From now on the newest 2 dumps of release candidates and betas are kept (Settings, Backups, Advanced; 0 keeps everything). Dumps of final versions are never removed, the oldest dump of the running version stays as the clean state before its upgrade, and nothing is pruned unless a new dump was written successfully.
+
 **Upgrading to 2.8.0-rc.68.** Three new migrations, all additive: per-source retention settings, custom purposes on calendar rules and plugins, and the holds for business visits in linked trips. **Calendar locations are no longer resolved by a geocoder until you confirm it once** (Settings, calendar source: the confirmation names the service and what is sent, the event location without titles); until then matching works without location lookups and the settings say so.
 
 ### Changed
