@@ -24,6 +24,7 @@ const BASELINE_PATH = resolve(__dirname, "uiPatterns.baseline.json");
 /** Drawn pictures, brand marks and chart marks: not icons, so not `<Icon>`. */
 const ILLUSTRATION_SVG = new Set([
   "components/Brand/Abrechen2Wordmark.tsx",
+  "components/Settings/sources/SourcesArrows.tsx",
   "components/Brand/Logo.tsx",
   "components/GlobeLoader.tsx",
   "components/friends/CompareRadar.tsx",
