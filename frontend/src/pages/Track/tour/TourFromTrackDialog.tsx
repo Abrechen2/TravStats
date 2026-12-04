@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../../../components/ui/Button";
+import DateField from "../../../components/ui/DateField";
 import Dialog from "../../../components/ui/Dialog";
 import InlineError from "../../../components/ui/InlineError";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -194,18 +195,16 @@ export default function TourFromTrackDialog({
         <div className="flex flex-wrap gap-3">
           <label className="flex flex-col gap-1">
             <span className="label">{text("start")}</span>
-            <input
-              className="input"
-              type="datetime-local"
+            <DateField
+              kind="datetime-local"
               value={from.local}
               onChange={(e) => setFromClock(edited(e.target.value, zone))}
             />
           </label>
           <label className="flex flex-col gap-1">
             <span className="label">{text("end")}</span>
-            <input
-              className="input"
-              type="datetime-local"
+            <DateField
+              kind="datetime-local"
               value={until.local}
               onChange={(e) => setUntilClock(edited(e.target.value, zone))}
             />

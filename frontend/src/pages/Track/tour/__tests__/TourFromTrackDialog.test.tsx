@@ -61,8 +61,15 @@ function show(node: JSX.Element) {
   );
 }
 
-const input = (label: string) =>
-  screen.getByText(label).closest("label")!.querySelector("input") as HTMLInputElement;
+/** The field's wire value (`YYYY-MM-DDTHH:mm`), read off the day and the clock box of the shared DateField. */
+const input = (label: string) => {
+  const [day, clock] = Array.from(
+    screen.getByText(label).closest("label")!.querySelectorAll("input")
+  ) as HTMLInputElement[];
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(day.value);
+  const date = m ? `${m[3]}-${m[2]}-${m[1]}` : day.value;
+  return { value: clock.value ? `${date}T${clock.value}` : date === "" ? "" : date };
+};
 
 describe("TourFromTrackDialog", () => {
   beforeEach(() => {
