@@ -113,6 +113,7 @@ export const SOURCE_REASON_CODES = [
   "reason.plugins.none",
   "reason.travtrack.notOffered",
   "reason.photos.none",
+  "reason.photos.notAvailable",
   "reason.needsCalendar",
   "reason.rules.none",
   "reason.needsPlugin",

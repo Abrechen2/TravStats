@@ -86,7 +86,8 @@
       "notOffered": "This server does not offer TravTrack."
     },
     "photos": {
-      "none": "No photo library connected."
+      "none": "No photo library connected.",
+      "notAvailable": "This server's photo library is not available to this account."
     },
     "needsCalendar": "Needs a calendar source.",
     "rules": {

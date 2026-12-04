@@ -254,6 +254,8 @@ describe("external services (forgejo#392)", () => {
       process.env.IMMICH_BASE_URL = "https://immich.example.com";
       process.env.IMMICH_API_KEY = "env-immich-key";
       const original = await prisma.user.findUniqueOrThrow({ where: { id: userB } });
+      // The username is unique: a "demo" another suite left in the database must not decide this test.
+      await prisma.user.deleteMany({ where: { username: DEMO_USERNAME, id: { not: userB } } });
       await prisma.user.update({
         where: { id: userB },
         data: { isDemo: true, username: DEMO_USERNAME },

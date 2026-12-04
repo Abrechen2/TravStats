@@ -59,6 +59,11 @@ function instanceHas(service: ServiceDef, src: FieldSource): boolean {
   );
 }
 
+/** Whether the instance itself holds a complete configuration for this service. */
+export function instanceProvides(service: ServiceDef, state: AdminState): boolean {
+  return instanceHas(service, { admin: state.admin, smtp: state.smtp });
+}
+
 /** Where a request of this account would be served from, account → instance → none. */
 export function effectiveSourceFor(
   service: ServiceDef,

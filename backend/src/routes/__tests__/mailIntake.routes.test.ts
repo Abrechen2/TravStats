@@ -19,6 +19,7 @@ describe("mail intake routes (forgejo#313)", () => {
   let cookie: string;
   let adminCookie: string;
   let demoCookie: string;
+  let createdDemoId: string | null = null;
 
   const body = {
     host: "93.184.216.34",
@@ -45,11 +46,15 @@ describe("mail intake routes (forgejo#313)", () => {
         data: { username: `${prefix}-a`, passwordHash, isActive: true, isAdmin: true },
       })
     ).id;
+    const existingDemo = await prisma.user.findFirst({ where: { username: DEMO_USERNAME } });
     const demo =
-      (await prisma.user.findFirst({ where: { username: DEMO_USERNAME } })) ??
+      existingDemo ??
       (await prisma.user.create({
         data: { username: DEMO_USERNAME, passwordHash, isActive: true, isDemo: true },
       }));
+    // Only a demo account this suite created is removed again: a "demo" left behind made
+    // externalServices.test.ts fail on its username (unique) in the same database.
+    if (!existingDemo) createdDemoId = demo.id;
     cookie = `auth_token=${generateToken(userId)}`;
     adminCookie = `auth_token=${generateToken(adminId)}`;
     demoCookie = `auth_token=${generateToken(demo.id)}`;
@@ -63,7 +68,9 @@ describe("mail intake routes (forgejo#313)", () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: { in: [userId, adminId] } } });
+    await prisma.user.deleteMany({
+      where: { id: { in: [userId, adminId, ...(createdDemoId ? [createdDemoId] : [])] } },
+    });
   });
 
   it("requires a login", async () => {

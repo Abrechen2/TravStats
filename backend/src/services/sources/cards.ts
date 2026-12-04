@@ -173,7 +173,7 @@ function travtrack(facts: SourcesFacts): Body {
 
 function photos(facts: SourcesFacts): Body {
   if (!facts.photos.ok) return unreadable(FIX.photos);
-  const { connected, allBlocked } = facts.photos.value;
+  const { connected, allBlocked, notLent } = facts.photos.value;
   const name = (id: string): string => SERVICE_NAME[id] ?? id;
   const tests = connected.flatMap((c) => (c.lastTest ? [c.lastTest] : []));
   const times = {
@@ -188,6 +188,7 @@ function photos(facts: SourcesFacts): Body {
     return body("ready", "ready.photos", FIX.photos, { services }, times);
   }
   if (allBlocked) return body("idle", "reason.serviceOff", facts.isAdmin ? FIX.services : null);
+  if (notLent) return body("idle", "reason.photos.notAvailable", null);
   return body("idle", "reason.photos.none", FIX.photos);
 }
 
@@ -239,7 +240,13 @@ function tripSuggestions(facts: SourcesFacts): Body {
   if (tripPurposes.business.enabled && setup.calendarUnavailable === "readFailed")
     return body("error", "error.tripsCalendar", FIX.calendar);
   const needsEvidence = tripPurposes.business.enabled && tripPurposes.business.requireEvidence;
-  if (needsEvidence && !setup.calendarBusinessRule && !setup.plugin)
+  // Business without its evidence proposes nothing, but a private suggestion still can.
+  if (
+    needsEvidence &&
+    !tripPurposes.private.enabled &&
+    !setup.calendarBusinessRule &&
+    !setup.plugin
+  )
     return body("idle", "reason.trips.noEvidence", FIX.calendar);
   return body("ready", "ready.tripSuggestions", fix);
 }

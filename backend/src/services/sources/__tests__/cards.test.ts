@@ -53,7 +53,7 @@ function readyFacts(): SourcesFacts {
     },
     photos: {
       ok: true,
-      value: { connected: [{ id: "immich", lastTest: null }], allBlocked: false },
+      value: { connected: [{ id: "immich", lastTest: null }], allBlocked: false, notLent: false },
     },
     readiness: { ok: true, value: new Map() },
     workSetup: {
@@ -105,6 +105,42 @@ describe("buildSourceCards", () => {
     };
     expect(cardOf(f, "calendar")).toMatchObject({ state: "info" });
     expect(cardOf(f, "calendar").code).toBe("ready.calendarGeocodeUnconfirmed");
+  });
+
+  it("photos: a library the account may not use is 'not available', not 'none connected'", () => {
+    const f: SourcesFacts = {
+      ...readyFacts(),
+      photos: { ok: true, value: { connected: [], allBlocked: false, notLent: true } },
+    };
+    expect(cardOf(f, "photos")).toMatchObject({
+      state: "idle",
+      idleReason: "reason.photos.notAvailable",
+    });
+  });
+
+  it("trip suggestions stay ready when business lacks evidence but private can still be proposed", () => {
+    const base = readyFacts();
+    const noEvidence = {
+      ok: true as const,
+      value: { calendarBusinessRule: false, plugin: false, calendarUnavailable: null },
+    };
+    if (!base.switches.ok) throw new Error("fixture");
+    const withPrivate: SourcesFacts = { ...base, workSetup: noEvidence };
+    expect(cardOf(withPrivate, "tripSuggestions").state).toBe("ready");
+    const privateOff: SourcesFacts = {
+      ...withPrivate,
+      switches: {
+        ok: true,
+        value: {
+          ...base.switches.value,
+          tripPurposes: { ...base.switches.value.tripPurposes, private: { enabled: false } },
+        },
+      },
+    };
+    expect(cardOf(privateOff, "tripSuggestions")).toMatchObject({
+      state: "idle",
+      idleReason: "reason.trips.noEvidence",
+    });
   });
 
   it("a group that could not be read is unknown, never 'nothing set up'", () => {
@@ -218,9 +254,18 @@ describe("buildSourceCards", () => {
     expect(cardOf(failed, "tripSuggestions").idleReason).toBe("error.tripsCalendar");
   });
 
-  it("business with required evidence but no rule and no plugin names the missing evidence (R8)", () => {
+  it("business with required evidence but no rule and no plugin, private off, names the missing evidence (R8)", () => {
+    const base = readyFacts();
+    if (!base.switches.ok) throw new Error("fixture");
     const f = {
-      ...readyFacts(),
+      ...base,
+      switches: {
+        ok: true as const,
+        value: {
+          ...base.switches.value,
+          tripPurposes: { ...base.switches.value.tripPurposes, private: { enabled: false } },
+        },
+      },
       workSetup: {
         ok: true as const,
         value: { calendarBusinessRule: false, plugin: false, calendarUnavailable: null },
@@ -248,7 +293,7 @@ describe("buildSourceCards", () => {
   it("both photo libraries switched off by the server: only an admin gets the catalogue link", () => {
     const f = {
       ...readyFacts(),
-      photos: { ok: true as const, value: { connected: [], allBlocked: true } },
+      photos: { ok: true as const, value: { connected: [], allBlocked: true, notLent: false } },
     };
     expect(cardOf(f, "photos")).toMatchObject({ idleReason: "reason.serviceOff", fix: null });
     expect(cardOf({ ...f, isAdmin: true }, "photos").fix).toBe("/settings/dienste");

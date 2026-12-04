@@ -86,7 +86,8 @@
       "notOffered": "Dieser Server bietet TravTrack nicht an."
     },
     "photos": {
-      "none": "Keine Fotobibliothek verbunden."
+      "none": "Keine Fotobibliothek verbunden.",
+      "notAvailable": "Die Foto-Bibliothek dieses Servers ist für dieses Konto nicht freigegeben."
     },
     "needsCalendar": "Braucht eine Kalender-Quelle.",
     "rules": {

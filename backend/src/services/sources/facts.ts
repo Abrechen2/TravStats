@@ -14,7 +14,10 @@ import { isSharedDemoUser } from "../../utils/sharedDemo";
 import { CALENDAR_SERVICE_ID, listSources } from "../calendar/sources";
 import { calendarGeocodeState, type CalendarGeocodeStatus } from "../calendar/geocodeConsent";
 import { egressBlock, type EgressBlock } from "../externalServices/egress";
-import { buildAccountView } from "../externalServices/accountView";
+import { buildAccountView, instanceProvides } from "../externalServices/accountView";
+import { loadAdminState } from "../externalServices/adminView";
+import { getService } from "../externalServices/catalogue";
+import { mayUseGlobalPhotoLibrary } from "../photoSource/globalLibraryGrant";
 import type { LastTest } from "../externalServices/types";
 import { getLocationProvider } from "../locationProvider/provider";
 import { buildStatus } from "../mailIntake/sourceSettings";
@@ -77,6 +80,8 @@ export interface SourcesFacts {
   photos: Read<{
     connected: Array<{ id: string; lastTest: LastTest | null }>;
     allBlocked: boolean;
+    /** The instance holds a photo library this account may not use (no grant, not an admin). */
+    notLent: boolean;
   }>;
   /** `failed`: the check itself could not run (its facts did not load). */
   readiness: Read<
@@ -164,12 +169,30 @@ async function loadPlugins(userId: string): Promise<ReadValue<"plugins">> {
 async function loadPhotos(userId: string): Promise<ReadValue<"photos">> {
   const view = await buildAccountView(userId);
   const isPhoto = (id: string): boolean => (PHOTO_SERVICES as readonly string[]).includes(id);
+  // "instance": the admin's library, counted only where effectiveSource already honours the
+  // account's grant (allowGlobalPhotoLibrary) or admin status.
+  const connected = view.connections
+    .filter((c) => isPhoto(c.id) && !c.accountDisabled)
+    .filter((c) => c.effectiveSource === "account" || c.effectiveSource === "instance")
+    .map((c) => ({ id: c.id, lastTest: c.lastTest }));
+  let notLent = false;
+  if (connected.length === 0 && !(await mayUseGlobalPhotoLibrary(userId))) {
+    const state = await loadAdminState();
+    notLent = view.connections.some((c) => {
+      const service = getService(c.id);
+      return (
+        isPhoto(c.id) &&
+        !c.accountDisabled &&
+        !c.configured &&
+        !!service &&
+        instanceProvides(service, state)
+      );
+    });
+  }
   return {
-    connected: view.connections
-      .filter((c) => isPhoto(c.id) && c.configured && !c.accountDisabled)
-      .filter((c) => c.effectiveSource !== "off")
-      .map((c) => ({ id: c.id, lastTest: c.lastTest })),
+    connected,
     allBlocked: view.blocked.filter((b) => isPhoto(b.id)).length === PHOTO_SERVICES.length,
+    notLent,
   };
 }
 
