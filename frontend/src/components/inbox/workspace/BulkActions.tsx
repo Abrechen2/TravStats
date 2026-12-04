@@ -17,8 +17,15 @@ type Line = { ok: boolean; text: string; failures: string[]; undo: Undo[] };
  * so "annehmen" is not offered for it (owner 2026-12-05).
  */
 const ACCEPTS_AS_IS: ReadonlySet<string> = new Set(["updates", "dawarich"]);
-/** The most items one bulk request carries (server `BULK_MAX`). */
-const CHUNK = 200;
+/** The most items one bulk or undo request carries (server `BULK_MAX`, undo schema). */
+export const CHUNK = 200;
+
+/** `items` cut into requests of at most `CHUNK`. */
+export function inChunks<T>(items: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (let at = 0; at < items.length; at += CHUNK) out.push(items.slice(at, at + CHUNK));
+  return out;
+}
 
 /**
  * "Alle annehmen" / "Alle ablehnen" for a group (a trip) or the filtered set (owner 2026-11-26,
@@ -74,8 +81,7 @@ export default function BulkActions({
       const all = target.map((i) => ({ kind: i.source, id: String(i.data.id) }));
       const results: BulkResult[] = [];
       let broken = false;
-      for (let at = 0; at < all.length; at += CHUNK) {
-        const chunk = all.slice(at, at + CHUNK);
+      for (const chunk of inChunks(all)) {
         const failed = chunk.map((c) => ({ ...c, outcome: "failed" as const, reason: "failed" }));
         if (broken) {
           results.push(...failed);
@@ -123,13 +129,13 @@ export default function BulkActions({
     setBusy(true);
     let failed = 0;
     const trips = answers.filter((a) => a.kind === "trips").map((a) => a.id);
-    if (trips.length > 0) {
+    for (const chunk of inChunks(trips)) {
       try {
-        const undone = await tripSuggestionsApi.undoDismissals(trips);
-        failed += trips.length - undone;
+        const undone = await tripSuggestionsApi.undoDismissals(chunk);
+        failed += chunk.length - undone;
       } catch (e) {
         console.warn("inbox bulk undo failed", "trips", e);
-        failed += trips.length;
+        failed += chunk.length;
       }
     }
     for (const { id } of answers.filter((a) => a.kind === "review")) {

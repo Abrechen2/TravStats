@@ -10,6 +10,7 @@ vi.mock("../../../../hooks/useTranslation", () => ({
 
 import TripProposalCard from "../TripProposalCard";
 import { monthCounts } from "../SourcePanel";
+import { inChunks } from "../BulkActions";
 
 /**
  * Owner 2026-12-05: a calendar-backed card shows its days as a strip — events and the entries it
@@ -114,5 +115,12 @@ describe("monthCounts", () => {
       ["2024-07", 2],
       ["2024-06", 1],
     ]);
+  });
+});
+
+describe("inChunks — bulk and undo requests stay within the server's 200", () => {
+  it("cuts 401 ids into 200, 200 and 1", () => {
+    const ids = Array.from({ length: 401 }, (_, i) => `s${i}`);
+    expect(inChunks(ids).map((c) => c.length)).toEqual([200, 200, 1]);
   });
 });
