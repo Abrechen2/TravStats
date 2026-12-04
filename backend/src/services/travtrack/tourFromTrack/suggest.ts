@@ -4,6 +4,7 @@ import { profileZoneOf } from "../../../shared/time/profileZone";
 import { loadHomePeriods } from "../../home/homeStore";
 import { confirmedHomes } from "../../locationEvidence/trips/awayPeriods";
 import { deriveDay, DAY_POINT_CAP } from "../dayDerivation";
+import { PREVIEW_MAX_DAYS } from "../roadtrip/load";
 import { withoutBadVertices } from "../drawnFixes";
 import { privacyCirclesFor } from "../privacyCircles";
 import { dayAfter, midnightOf } from "../range";
@@ -12,9 +13,11 @@ import {
   findOutings,
   homeCircle,
   homeReturnAfter,
+  openLeave,
   prefillSpan,
   type Fix,
   type Outing,
+  type PrefillSpan,
   type SpanSource,
 } from "./outings";
 
@@ -26,6 +29,7 @@ import {
  */
 
 /** How far "bis nach Hause" looks ahead for the return. */
+const DAY_MS = 86_400_000;
 export const TO_HOME_MAX_MS = 3 * 86_400_000;
 
 export type SuggestFailure = "noHome" | "noReturnHome" | "noPoints" | "truncated";
@@ -53,6 +57,12 @@ export type TourSuggestion = {
   vehicleHint: TourVehicleHint;
   /** A span across a night becomes a roadtrip; one day stays a tour. */
   kind: "tour" | "roadtrip" | null;
+  /**
+   * The ride left home on this day and no return home was found within the
+   * supported two weeks: `span.untilMs` is only the end of the day, for the
+   * user to move. False everywhere else.
+   */
+  openEnded: boolean;
 };
 
 const fixesOf = (segments: readonly (readonly [number, number, number, ...unknown[]])[][]) =>
@@ -69,6 +79,46 @@ async function homeOn(userId: string, day: string, zone: string, fromMs: number)
   if (!at) return null;
   const circle = homeCircle(at, await privacyCirclesFor(userId, fromMs));
   return { at, ...circle };
+}
+
+/**
+ * An outing that leaves home on `day` and does not return the same day: the
+ * span starts at the home leave and ends at the next return home within the
+ * supported days (a roadtrip), else at the end of the day, `openEnded`.
+ * Null when the tapped moment lies inside a same-day outing, or no such leave exists.
+ */
+async function leaveAcrossNight(
+  userId: string,
+  fixes: readonly Fix[],
+  home: { at: { lat: number; lon: number }; radiusKm: number },
+  window: { fromMs: number; untilMs: number },
+  aroundMs: number | null,
+  closedOutings: readonly { fromMs: number; untilMs: number }[]
+) {
+  const leave = openLeave(fixes, home.at, home.radiusKm);
+  if (!leave) return null;
+  // A same-day outing keeps its place (unchanged behaviour): the one tapped, or with no tap any.
+  const held =
+    aroundMs === null
+      ? closedOutings.length > 0
+      : closedOutings.some((o) => o.fromMs <= aroundMs && aroundMs <= o.untilMs);
+  if (held) return null;
+  const read = await readSafeTravTrack(
+    userId,
+    { fromMs: leave.fromMs, untilMs: leave.fromMs + PREVIEW_MAX_DAYS * DAY_MS },
+    DAY_POINT_CAP
+  );
+  const back = homeReturnAfter(
+    fixesOf(withoutBadVertices(read).segments),
+    home.at,
+    home.radiusKm,
+    leave.fromMs
+  );
+  // A read cut short by its cap may have missed the return: not "still away", but unknown.
+  if (back === null && read.next !== null) throw new SuggestError("truncated");
+  return back === null
+    ? { fromMs: leave.fromMs, untilMs: window.untilMs, openEnded: true }
+    : { fromMs: leave.fromMs, untilMs: back, openEnded: false };
 }
 
 /** The day's outings and the pre-filled span; `aroundMs` is the stop or leg tapped. */
@@ -88,12 +138,10 @@ export async function suggestForDay(
   if (fixes.length === 0) throw new SuggestError("noPoints");
   const home = await homeOn(userId, day, zone, window.fromMs);
   const outings = home ? findOutings(fixes, home.at, home.radiusKm) : [];
-  const span = prefillSpan(
-    fixes,
-    stops,
-    home && { at: home.at, radiusKm: home.radiusKm },
-    aroundMs
-  );
+  const left = home && (await leaveAcrossNight(userId, fixes, home, window, aroundMs, outings));
+  const span: (PrefillSpan & { openEnded?: boolean }) | null = left
+    ? { ...left, source: "home" }
+    : prefillSpan(fixes, stops, home && { at: home.at, radiusKm: home.radiusKm }, aroundMs);
   return {
     zone,
     span: span && { fromMs: span.fromMs, untilMs: span.untilMs },
@@ -102,7 +150,9 @@ export async function suggestForDay(
     home: home !== null,
     privacyCut: home?.cut ?? false,
     vehicleHint: span?.source === "home" ? "motorcycle" : null,
-    kind: span ? kindOfSpan(span, zone) : null,
+    // An open end is the end of the day, which alone reads as a tour: the ride left home and is still away.
+    kind: span ? (span.openEnded ? "roadtrip" : kindOfSpan(span, zone)) : null,
+    openEnded: span?.openEnded ?? false,
   };
 }
 
@@ -136,5 +186,6 @@ export async function suggestToHome(userId: string, fromMs: number): Promise<Tou
     privacyCut: home.cut,
     vehicleHint: fromHome ? "motorcycle" : null,
     kind: kindOfSpan(span, zone),
+    openEnded: false,
   };
 }

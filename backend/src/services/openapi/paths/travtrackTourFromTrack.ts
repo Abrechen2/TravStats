@@ -68,6 +68,13 @@ registry.registerPath({
             .describe(
               "What the span would become: one profile day a tour, across a night a roadtrip"
             ),
+          openEnded: z
+            .boolean()
+            .describe(
+              "The ride left home on this day and no return home was found within 14 days: " +
+                "`span.untilMs` is only the end of the day (kind `roadtrip`), for the user to move. " +
+                "Additive; false for every other answer."
+            ),
         })
       ),
     },
@@ -83,7 +90,9 @@ registry.registerPath({
   description:
     "One transaction: a route of kind `tour` (span inside one profile day) or `roadtrip` (across a " +
     "night) with the minute-exact span (`trackSpanMs`), every station of the roadtrip preview as a " +
-    "station (never a place visit) with its recorded line as a `recorded` leg, and the vehicle as " +
+    "station (never a place visit) with its recorded line as a `recorded` leg, one " +
+    "`travtrack` track row cut from the privacy-safe points (so the tour reads as recorded: " +
+    "distance, climb, moving time), and the vehicle as " +
     "ONE TravTrack mode correction over the span (`legMode`; `other` sets none). A span another " +
     "route already holds is refused with 409 `TOUR_FROM_TRACK_OVERLAP` (`routeId`, `kind`); a span " +
     "no route can be built from with `TRAVTRACK_ROADTRIP_PREVIEW_FAILED` and its `reason`.",

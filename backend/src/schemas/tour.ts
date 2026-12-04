@@ -73,6 +73,8 @@ export const TRACK_SOURCES = [
   "strava",
   "healthkit",
   "healthconnect",
+  // A tour made from the recorded TravTrack points (`POST /travtrack/tour-from-track`).
+  "travtrack",
 ] as const;
 export type TrackSource = (typeof TRACK_SOURCES)[number];
 

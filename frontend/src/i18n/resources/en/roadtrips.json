@@ -586,6 +586,7 @@
       "strava": "Strava · only you",
       "healthkit": "Apple Health",
       "healthconnect": "Health Connect",
+      "travtrack": "TravTrack",
       "ais": "AIS"
     },
     "distanceRuleMore": "A straight line joins the stations directly, a route follows the routing provider's roads, a GPS track is a recorded drive. A leg counts as driven once its destination was reached before today. “Driven” appears only when a GPS track covers every kilometre or both odometer readings are entered."
