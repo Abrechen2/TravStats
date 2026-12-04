@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.66.** One new migration, additive: the minute-exact span of a tour made from the track.
+
+### Changed
+
+- **Make a tour from your recorded track.** In the TravTrack day view, pick a span or tap "Tour von hier" on a stop or leg. Start and end are pre-filled from leaving home to returning home (fallback: the longest standstill), and you can move them. The vehicle is your choice — motorcycle, bicycle, car, motorhome and more — and motorcycle is preselected for a ride that starts and ends at home. The stops in between become stations of the tour, never separate visits, and the vehicle becomes the mode of that span in the day view. One day is a tour, a span with a hotel night becomes a road trip. The privacy zones cut the first and last kilometres, and the dialog says so. A span that already belongs to a road trip is refused with a clear message.
+
 **Upgrading to 2.8.0-rc.65.** One new migration, additive: whether a stored track carries real times. If you change the mail server, the calendar address or the address of a photo library, you are asked for the password or key again.
 
 ### Changed
