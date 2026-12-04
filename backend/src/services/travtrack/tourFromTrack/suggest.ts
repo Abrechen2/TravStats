@@ -114,6 +114,8 @@ async function leaveAcrossNight(
     home.radiusKm,
     leave.fromMs
   );
+  // A read cut short by its cap may have missed the return: not "still away", but unknown.
+  if (back === null && read.next !== null) throw new SuggestError("truncated");
   return back === null
     ? { fromMs: leave.fromMs, untilMs: window.untilMs, openEnded: true }
     : { fromMs: leave.fromMs, untilMs: back, openEnded: false };
