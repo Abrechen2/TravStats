@@ -94,6 +94,25 @@ describe("mail intake routes (forgejo#313)", () => {
     expect(stored.passwordEncrypted).not.toContain("secret-pw");
   });
 
+  it("keeps settled mail rows 365 days by default and saves the retention setting (0 = keep)", async () => {
+    const first = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send(body);
+    expect(first.body.retentionDays).toBe(365);
+    const saved = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send({ ...body, retentionDays: 0 });
+    expect(saved.status).toBe(200);
+    expect(saved.body.retentionDays).toBe(0);
+    const bad = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send({ ...body, retentionDays: -1 });
+    expect(bad.status).toBe(400);
+  });
+
   it("keeps the stored password when a later save omits it, and refuses a new one without", async () => {
     await request(app).put("/api/v1/mail-intake/source").set("Cookie", cookie).send(body);
     const { password: _omit, ...withoutPassword } = body;

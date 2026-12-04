@@ -51,6 +51,8 @@ export interface SourceView {
   newsletterSkippedCount: number;
   /** "Nie Newsletter": an advert never becomes a proposal. */
   neverNewsletters: boolean;
+  /** Days a settled per-mail row is kept by the nightly retention; 0 keeps them. */
+  retentionDays: number;
 }
 
 const iso = (date: Date | null): string | null => (date ? date.toISOString() : null);
@@ -89,6 +91,7 @@ export function viewOf(source: SourceRow, newsletterSkippedCount = 0): SourceVie
     processedCount: source.processedCount,
     newsletterSkippedCount,
     neverNewsletters: source.neverNewsletters,
+    retentionDays: source.retentionDays,
   };
 }
 
@@ -176,6 +179,7 @@ interface SourceInput {
   removedSenderDomains?: string[];
   subjectKeywords?: string[];
   removedSubjectKeywords?: string[];
+  retentionDays?: number;
 }
 
 const uniq = (values: string[]): string[] => [...new Set(values)];
@@ -257,6 +261,7 @@ export async function saveSource(userId: string | null, input: SourceInput): Pro
     keepUnread,
     ...(input.prefilter !== undefined ? { prefilter: input.prefilter } : {}),
     ...(input.neverNewsletters !== undefined ? { neverNewsletters: input.neverNewsletters } : {}),
+    ...(input.retentionDays !== undefined ? { retentionDays: input.retentionDays } : {}),
     ...(input.senderDomains
       ? { senderDomains: uniq(input.senderDomains.map(normalizeDomain)) }
       : {}),
@@ -287,8 +292,15 @@ export async function deleteSource(userId: string | null): Promise<void> {
     : await instanceSource();
   if (!existing) return;
   stopWatcher(existing.id);
-  // Its message rows go with it; the mails stay as Documents until filed or swept.
-  await prisma.mailIntakeSource.delete({ where: { id: existing.id } });
+  // Its message rows go with it; the mails stay as Documents until filed or swept. A
+  // candidate's import result only loses its link on a candidate delete (SetNull), so the
+  // failure rows of mails that were never downloaded are removed here, in the same step.
+  await prisma.$transaction([
+    prisma.mailImportResult.deleteMany({
+      where: { candidate: { sourceId: existing.id } },
+    }),
+    prisma.mailIntakeSource.delete({ where: { id: existing.id } }),
+  ]);
 }
 
 export async function testSource(

@@ -36,7 +36,9 @@ import { egressBlock, assertEgressAllowed } from "../../services/externalService
 import { profileZoneOf } from "../../shared/time/profileZone";
 import logger from "../../utils/logger";
 import { invalidateCalendarEvidence } from "../../services/tripSuggestions/calendarEvidenceCache";
-import { prisma } from "../../db";
+import { calendarGeocodeState, setCalendarGeocode } from "../../services/calendar/geocodeConsent";
+import { sendConfirmationRequired } from "../../services/externalServices/useConsent";
+import { useConfirmationSchema } from "../../schemas/externalServices";
 import {
   calendarRulesPutSchema,
   listRules,
@@ -66,33 +68,39 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const rows = await listSources(req.userId!);
     const block = await egressBlock(CALENDAR_SERVICE_ID);
-    const settings = await prisma.userSettings.findUnique({
-      where: { userId: req.userId! },
-      select: { calendarGeocodeLocations: true },
-    });
+    const geocode = await calendarGeocodeState(req.userId!);
     res.json({
       sources: rows.map(viewOf),
       blocked: block,
-      geocodeLocations: settings?.calendarGeocodeLocations ?? false,
+      geocodeLocations: geocode.enabled,
+      geocode: { status: geocode.status, blocked: geocode.blocked, disclosure: geocode.disclosure },
     });
   } catch (error) {
     next(error);
   }
 });
 
-/** "Kalenderorte zur Zuordnung nachschlagen": off by default, an event location is personal text. */
+/**
+ * "Kalenderorte zur Zuordnung nachschlagen": off by default, an event location is personal text.
+ * Turning it on names the geocoder first: without a confirmation for its current host the answer
+ * is 409 CONFIRMATION_REQUIRED with the disclosure, and nothing is saved.
+ */
 router.patch("/preferences", async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const { geocodeLocations } = z
-      .object({ geocodeLocations: z.boolean() })
+    const { geocodeLocations, confirmation } = z
+      .object({ geocodeLocations: z.boolean(), confirmation: useConfirmationSchema.optional() })
       .strict()
       .parse(req.body);
-    await prisma.userSettings.upsert({
-      where: { userId: req.userId! },
-      update: { calendarGeocodeLocations: geocodeLocations },
-      create: { userId: req.userId!, data: {}, calendarGeocodeLocations: geocodeLocations },
+    const result = await setCalendarGeocode(req.userId!, geocodeLocations, confirmation);
+    if (!result.ok) {
+      sendConfirmationRequired(res, result.disclosure);
+      return;
+    }
+    const { state } = result;
+    res.json({
+      geocodeLocations: state.enabled,
+      geocode: { status: state.status, blocked: state.blocked, disclosure: state.disclosure },
     });
-    res.json({ geocodeLocations });
   } catch (error) {
     next(error);
   }

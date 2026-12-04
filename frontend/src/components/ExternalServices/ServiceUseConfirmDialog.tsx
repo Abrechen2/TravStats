@@ -14,9 +14,12 @@ import type { ServiceDisclosure, UseConfirmation } from "../../lib/api/serviceUs
 export default function ServiceUseConfirmDialog({
   disclosure,
   onDecide,
+  alwaysOnly = false,
 }: {
   disclosure: ServiceDisclosure;
   onDecide: (confirmation: UseConfirmation | null) => void;
+  /** Only "Immer erlauben": the use runs unattended later, a one-time allowance covers nothing. */
+  alwaysOnly?: boolean;
 }): JSX.Element {
   const { t } = useTranslation(["externalServices"]);
   const target = `${disclosure.provider}@${disclosure.host.toLowerCase()}`;
@@ -56,9 +59,15 @@ export default function ServiceUseConfirmDialog({
       closeLabel={t("externalServices:actions.close")}
       action={
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => decide("once")} data-testid="use-consent-once">
-            {t("externalServices:useConsent.once")}
-          </Button>
+          {!alwaysOnly && (
+            <Button
+              variant="secondary"
+              onClick={() => decide("once")}
+              data-testid="use-consent-once"
+            >
+              {t("externalServices:useConsent.once")}
+            </Button>
+          )}
           <Button
             variant="primary"
             onClick={() => decide("always")}

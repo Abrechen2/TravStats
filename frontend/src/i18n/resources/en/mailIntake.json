@@ -167,6 +167,11 @@
     "keepUnreadHelp": "TravStats sets only an invisible flag; “read” stays your call.",
     "fetchFrom": "Fetch from",
     "fetchFromHelp": "Applies to a new folder and after every change. Older mails can be found with \"Search mailbox\" in the inbox.",
+    "retention": "Keep processed mails",
+    "retentionDays_one": "{{count}} day",
+    "retentionDays_other": "{{count}} days",
+    "retentionKeep": "Forever",
+    "retentionHelp": "Settled rows (dismissed, applied, nothing found) are deleted after this; open ones never. The document stays.",
     "fetchFromOption": {
       "now": "Only new mail from now on",
       "days_30": "The last 30 days",

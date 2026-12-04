@@ -894,7 +894,8 @@
     "services": {
       "aiSuggestionHelp": "KI-Hilfe für unklare Vorschläge",
       "mapMatching": "An Straßen anpassen",
-      "publicRouting": "Öffentliches Routing"
+      "publicRouting": "Öffentliches Routing",
+      "calendarGeocoder": "Kalenderorte nachschlagen"
     },
     "fieldNames": {
       "candidates": "Kandidatennamen",
@@ -904,7 +905,8 @@
       "localDay": "Tag",
       "positions": "Positionen",
       "points": "Positionen mit Zeit",
-      "costing": "Fahrzeugart"
+      "costing": "Fahrzeugart",
+      "eventLocation": "Ort des Termins (Text)"
     },
     "cloudNote": "Der Anbieter verarbeitet die Daten nach seinen eigenen Bedingungen.",
     "once": "Einmal erlauben",

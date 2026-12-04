@@ -89,7 +89,11 @@
       "label": "Look calendar places up for matching",
       "sub": "Off: appointments match only through own places, the place found at the stop, or a rule's place.",
       "help": "Looks up event places outside your private zones. Nothing is stored.",
-      "error": "The setting could not be saved. Please try again."
+      "error": "The setting could not be saved. Please try again.",
+      "helpHost": "Sends only an event's location (never its title) to {{provider}} ({{host}}), outside your privacy zones.",
+      "needsConfirmation": "Off until you confirm that event locations may go to this service. Until then events match without lookups.",
+      "confirm": "Confirm",
+      "blocked": "The server switched lookups off. Events match without lookups."
     }
   },
   "inbox": {
@@ -324,6 +328,15 @@
       "generic": "The plugin announces no list: standard columns only.",
       "open": "Open list “{{name}}”",
       "failed": "List not switched"
+    },
+    "retention": {
+      "title": "Keep requests",
+      "label": "Retention period",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "keep": "Forever",
+      "help": "After this, each request's time, rounded coordinates and outcome are deleted. The limits still apply.",
+      "error": "The setting could not be saved. Please try again."
     }
   }
 }

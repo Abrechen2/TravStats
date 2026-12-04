@@ -10,8 +10,13 @@ import crypto from "crypto";
 import { prisma } from "../../../db";
 import logger from "../../../utils/logger";
 import { deriveInstanceSecret } from "../../../utils/encryptionKey";
-import { geocodeAddressDetailed, type GeocodeOutcome } from "../../geo/nominatim";
-import { egressBlock } from "../../externalServices/egress";
+import {
+  geocodeAddressDetailed,
+  resolveNominatimBase,
+  type GeocodeOutcome,
+} from "../../geo/nominatim";
+import { hostOf } from "../../externalServices/useConsent";
+import { calendarGeocodeState } from "../../calendar/geocodeConsent";
 import { readSourceWindow, type CalendarReadDeps } from "../../calendar/sources";
 import { toCalendarError } from "../../calendar/errors";
 import type { CalendarEvent } from "../../calendar/icsParse";
@@ -93,8 +98,9 @@ export interface CalendarContext {
   geocode: (query: string) => Promise<GeocodeOutcome>;
   geocodesLeft: number;
   /**
-   * Whether event locations may go to the geocoder: the account's own switch (off by default)
-   * and the geocoder's catalogue entry under the internet switch. Without it an event still
+   * Whether event locations may go to the geocoder: the account's own switch (off by default),
+   * its confirmation of the geocoder's current host, and the geocoder's catalogue entry under
+   * the internet switch. Without it an event still
    * matches by an own place's or the venue's name, or a rule's place.
    */
   geocodeAllowed: boolean;
@@ -183,12 +189,12 @@ export async function loadCalendarContext(
     ? await deps.read(userId, window)
     : await readCalendarDay(userId, window, profileZone, deps.readDeps);
   const rules = (await listRules(userId)).map(ruleView);
-  const settings = await prisma.userSettings.findUnique({
-    where: { userId },
-    select: { calendarGeocodeLocations: true },
-  });
-  const geocodeAllowed =
-    settings?.calendarGeocodeLocations === true && (await egressBlock("geocoder")) === null;
+  // The switch alone is not enough: the account must have confirmed this geocoder's host.
+  const geocode = await calendarGeocodeState(userId);
+  const geocodeAllowed = geocode.status === "active";
+  if (geocode.status === "needsConfirmation") {
+    logger.info({ operation: "calendar_geocode_unconfirmed", userId });
+  }
   const placeIds = rules.flatMap((r) => (r.placeId ? [r.placeId] : []));
   const places = placeIds.length
     ? await prisma.place.findMany({
@@ -201,10 +207,29 @@ export async function loadCalendarContext(
     day,
     rules,
     rulePlaces: new Map(places.map((p) => [p.id, p])),
-    geocode:
-      deps.geocode ?? ((q) => geocodeAddressDetailed({ address: q }, { privateQuery: true })),
+    geocode: confirmedHostOnly(
+      geocode.disclosure.host,
+      deps.geocode ?? ((q) => geocodeAddressDetailed({ address: q }, { privateQuery: true }))
+    ),
     geocodesLeft: CALENDAR_GEOCODES_PER_RUN,
     geocodeAllowed,
+  };
+}
+
+/**
+ * The geocoder may be moved between the consent check and a request of the same run: a host the
+ * account did not confirm gets nothing, and the day stays owed (a failure, never "no match").
+ */
+function confirmedHostOnly(
+  confirmedHost: string,
+  lookup: (query: string) => Promise<GeocodeOutcome>
+): (query: string) => Promise<GeocodeOutcome> {
+  return async (query) => {
+    if (hostOf(await resolveNominatimBase()) !== confirmedHost) {
+      logger.warn({ operation: "calendar_geocode_host_moved" });
+      return { coords: null, failed: true };
+    }
+    return lookup(query);
   };
 }
 

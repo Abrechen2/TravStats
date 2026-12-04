@@ -14,6 +14,7 @@ import type { AuthRequest } from "../../middleware/auth";
 import { AppError } from "../../middleware/errorHandler";
 import { patAwareMax, userOrIpKey } from "../../middleware/rateLimit";
 import { prisma } from "../../db";
+import { PLUGIN_CALL_RETENTION_DEFAULT_DAYS } from "../../services/retention/privacyRetention";
 import { egressBlock } from "../../services/externalServices/egress";
 import { startJob } from "../../services/jobs/jobRegistry";
 import { assertTravTrackDerivationAllowed } from "../../services/locationEvidence/allowed";
@@ -24,6 +25,7 @@ import {
   listPlugins,
   ownPlugin,
   pluginCreateSchema,
+  pluginPreferencesSchema,
   pluginUpdateSchema,
   pluginView,
   rotateSecret,
@@ -130,7 +132,30 @@ router.post(
 router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const plugins = await listPlugins(req.userId!);
-    res.json({ plugins: plugins.map(pluginView), blocked: await egressBlock(PLUGIN_SERVICE_ID) });
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId: req.userId! },
+      select: { pluginCallRetentionDays: true },
+    });
+    res.json({
+      plugins: plugins.map(pluginView),
+      blocked: await egressBlock(PLUGIN_SERVICE_ID),
+      callRetentionDays: settings?.pluginCallRetentionDays ?? PLUGIN_CALL_RETENTION_DEFAULT_DAYS,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** How long the calls to plugins are kept (nightly retention); 0 keeps them. */
+router.patch("/preferences", async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const { callRetentionDays } = pluginPreferencesSchema.parse(req.body);
+    await prisma.userSettings.upsert({
+      where: { userId: req.userId! },
+      update: { pluginCallRetentionDays: callRetentionDays },
+      create: { userId: req.userId!, data: {}, pluginCallRetentionDays: callRetentionDays },
+    });
+    res.json({ callRetentionDays });
   } catch (error) {
     next(error);
   }

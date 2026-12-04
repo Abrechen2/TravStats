@@ -107,6 +107,8 @@
   "ready": {
     "calendar_one": "{{count}} Quelle aktiv.",
     "calendar_other": "{{count}} Quellen aktiv.",
+    "calendarGeocodeUnconfirmed_one": "{{count}} Quelle aktiv. Terminorte werden nicht nachgeschlagen, bis du den Dienst bestätigst.",
+    "calendarGeocodeUnconfirmed_other": "{{count}} Quellen aktiv. Terminorte werden nicht nachgeschlagen, bis du den Dienst bestätigst.",
     "mailbox": "Postfach {{host}} wird gelesen.",
     "mailForwarding": "Weiterleitungsadresse aktiv.",
     "plugins_one": "{{count}} Plugin aktiv.",

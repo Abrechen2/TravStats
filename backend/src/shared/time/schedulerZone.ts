@@ -42,6 +42,7 @@ export type SchedulerJob =
   | "changeHistoryRetention"
   | "publicUrlCheck"
   | "travTrackDiagnosticsRetention"
+  | "privacyRetention"
   | "travTrackOrphanLinks"
   | "travTrackProjections"
   | "travTrackTrips"

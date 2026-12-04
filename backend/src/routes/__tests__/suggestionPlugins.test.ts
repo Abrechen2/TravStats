@@ -283,3 +283,21 @@ describe("suggestion plugins", () => {
     expect(asked.outcomes).toEqual({ held: 1 });
   });
 });
+
+describe("suggestion plugins: how long calls are kept", () => {
+  it("keeps calls 90 days by default and saves the account's setting (0 = keep)", async () => {
+    const { cookie } = await account(false);
+    expect((await request(app).get(root).set("Cookie", cookie)).body.callRetentionDays).toBe(90);
+    const saved = await request(app)
+      .patch(`${root}/preferences`)
+      .set("Cookie", cookie)
+      .send({ callRetentionDays: 0 });
+    expect(saved.status).toBe(200);
+    expect((await request(app).get(root).set("Cookie", cookie)).body.callRetentionDays).toBe(0);
+    const bad = await request(app)
+      .patch(`${root}/preferences`)
+      .set("Cookie", cookie)
+      .send({ callRetentionDays: 1.5 });
+    expect(bad.status).toBe(400);
+  });
+});

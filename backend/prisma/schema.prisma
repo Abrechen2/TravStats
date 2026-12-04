@@ -1228,6 +1228,9 @@ model UserSettings {
   /// 2026-11-23-plugins-and-calendar.md). Off by default: a location is personal text, and
   /// matching against own places and the venue works without it.
   calendarGeocodeLocations              Boolean @default(false) @map("calendar_geocode_locations")
+  /// Days a call to a suggestion plugin is kept (the nightly retention job); 0 keeps them. The
+  /// hourly/daily limits read only the last 24 h, so pruning never lifts them.
+  pluginCallRetentionDays               Int     @default(90) @map("plugin_call_retention_days")
   /// Immich photos as evidence for which place a stay was at. Read by the stay
   /// place identification of forgejo#305; it only ever applies where the
   /// account has an Immich connection.
@@ -8125,6 +8128,9 @@ model MailIntakeSource {
   /// Aggregate counters only: a skipped mail leaves no other trace.
   skippedCount           Int       @default(0) @map("skipped_count")
   processedCount         Int       @default(0) @map("processed_count")
+  /// Days a settled per-mail row (dismissed, resolved, or nothing to do) is kept by the nightly
+  /// retention job; 0 keeps them. An open proposal or open result is never pruned.
+  retentionDays          Int       @default(365) @map("retention_days")
   createdAt              DateTime  @default(now()) @map("created_at")
   updatedAt              DateTime  @updatedAt @map("updated_at")
 

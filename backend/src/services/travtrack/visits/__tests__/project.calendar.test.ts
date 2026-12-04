@@ -11,6 +11,13 @@ import { clearVisitRetry, projectVisitSuggestions, type VisitProjectionDeps } fr
 import type { VisitResolution } from "../resolve";
 import { clearCalendarGeocodeCache, type CalendarDay } from "../calendarMatch";
 import { updatePolicy } from "../../../externalServices/policy";
+import {
+  requireUseConsent,
+  revokeUseConsent,
+  targetOf,
+} from "../../../externalServices/useConsent";
+import { calendarGeocodeDisclosure } from "../../../calendar/geocodeConsent";
+import * as nominatim from "../../../geo/nominatim";
 import type { GeocodeOutcome } from "../../../geo/nominatim";
 
 jest.mock("../../../../utils/achievements", () => ({
@@ -142,6 +149,9 @@ describe("projectVisitSuggestions with a calendar", () => {
         calendarGeocodeLocations: true,
       },
     });
+    // The account confirmed the geocoder's current host (the switch alone sends nothing).
+    const disclosure = await calendarGeocodeDisclosure();
+    await requireUseConsent(userId, disclosure, { mode: "always", target: targetOf(disclosure) });
     await prisma.travTrackPrivacyZone.deleteMany({ where: { userId } });
     clearCalendarGeocodeCache();
     await prisma.dawarichStay.deleteMany({ where: { userId } });
@@ -354,6 +364,40 @@ describe("projectVisitSuggestions with a calendar", () => {
       resolveStop.mockResolvedValue(noVenue);
       expect(await projectVisitSuggestions(userId, deps)).toMatchObject({ created: 0 });
       expect(geocode).not.toHaveBeenCalled();
+    });
+
+    it("asks nothing while the switch is on but the geocoder's host was never confirmed", async () => {
+      await revokeUseConsent(userId, "calendarGeocoder");
+      resolveStop.mockResolvedValue(noVenue);
+      await projectVisitSuggestions(userId, deps);
+      expect(geocode).not.toHaveBeenCalled();
+    });
+
+    it("asks nothing after the geocoder moved to a host the account did not confirm", async () => {
+      await requireUseConsent(
+        userId,
+        { ...(await calendarGeocodeDisclosure()), host: "old-geocoder.example.org" },
+        { mode: "always", target: "nominatim@old-geocoder.example.org" }
+      );
+      resolveStop.mockResolvedValue(noVenue);
+      await projectVisitSuggestions(userId, deps);
+      expect(geocode).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing when the geocoder moves to another host during the run (day stays owed)", async () => {
+      const confirmed = await nominatim.resolveNominatimBase();
+      const spy = jest
+        .spyOn(nominatim, "resolveNominatimBase")
+        .mockResolvedValueOnce(confirmed)
+        .mockResolvedValue("https://moved-geocoder.example.org");
+      try {
+        resolveStop.mockResolvedValue(noVenue);
+        await projectVisitSuggestions(userId, deps);
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(geocode).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it("still matches by the venue's name without geocoding", async () => {

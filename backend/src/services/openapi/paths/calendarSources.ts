@@ -15,6 +15,7 @@ import {
   calendarTestResultSchema,
 } from "../../../schemas/calendarSources";
 import { calendarRuleViewSchema, calendarRulesPutSchema } from "../../calendar/rules";
+import { disclosureSchema, useConfirmationSchema } from "../../../schemas/externalServices";
 
 const tags = ["Settings"];
 const json = <T extends z.ZodTypeAny>(schema: T) => ({ "application/json": { schema } });
@@ -25,6 +26,11 @@ const failed = {
   content: errorContent,
 };
 const idParam = z.object({ id: z.string().uuid() });
+const geocodeStateSchema = z.object({
+  status: z.enum(["off", "blocked", "needsConfirmation", "active"]),
+  blocked: z.enum(["internet_off", "service_off"]).nullable(),
+  disclosure: disclosureSchema,
+});
 
 registry.registerPath({
   method: "get",
@@ -41,6 +47,7 @@ registry.registerPath({
           sources: z.array(calendarSourceViewSchema),
           blocked: z.enum(["internet_off", "service_off"]).nullable(),
           geocodeLocations: z.boolean(),
+          geocode: geocodeStateSchema,
         })
       ),
     },
@@ -160,11 +167,31 @@ registry.registerPath({
   summary: "Whether event locations may be looked up in the geocoder",
   description:
     "Off by default: an event location is personal text. Without it an event still matches a " +
-    "stop by an own place's or the venue's name, or by a rule's place.",
+    "stop by an own place's or the venue's name, or by a rule's place. Turning it on needs the " +
+    "account's confirmation for the geocoder's current host (`confirmation`, mode `always`); " +
+    "without it the answer is 409 `CONFIRMATION_REQUIRED` with the disclosure and nothing is " +
+    "saved. `geocode.status` says whether lookups really run (`needsConfirmation` after the " +
+    "geocoder moved to another host).",
   tags,
-  request: { body: { content: json(z.object({ geocodeLocations: z.boolean() })) } },
+  request: {
+    body: {
+      content: json(
+        z.object({
+          geocodeLocations: z.boolean(),
+          confirmation: useConfirmationSchema.optional(),
+        })
+      ),
+    },
+  },
   responses: {
-    200: { description: "Saved", content: json(z.object({ geocodeLocations: z.boolean() })) },
+    200: {
+      description: "Saved",
+      content: json(z.object({ geocodeLocations: z.boolean(), geocode: geocodeStateSchema })),
+    },
     400: { description: "Invalid", content: errorContent },
+    409: {
+      description: "CONFIRMATION_REQUIRED: the disclosure of what would be sent, nothing saved",
+      content: errorContent,
+    },
   },
 });
