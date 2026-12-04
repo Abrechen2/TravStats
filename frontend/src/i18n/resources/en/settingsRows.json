@@ -444,6 +444,13 @@
       "after": "The backup uses a different key; I can't decrypt these credentials and you enter them again afterwards. Or put the original key (ENCRYPTION_KEY) back and try once more.",
       "confirm": "Restore anyway"
     },
+    "restorekeyreq": {
+      "title": "Recovery key needed",
+      "affects": "Backup of {{date}}",
+      "amount": "The whole backup",
+      "after": "The backup is encrypted with the recovery key of the server that wrote it. It cannot be read without it.",
+      "confirm": "Restore with key"
+    },
     "bakdel": {
       "title": "Delete backup?",
       "affects": "Backup of {{date}}",
@@ -1488,6 +1495,8 @@
     },
     "restoreFailure": {
       "keyMismatch": "The backup uses a different key.",
+      "keyRequired": "This backup is encrypted with the recovery key of the server that wrote it. Nothing is restored without it.",
+      "decryptFailed": "The backup is damaged or was changed; I can't decrypt it. Nothing was restored.",
       "unknown": "I don't know whether the restore finished: the server restarted meanwhile. Check the backups and your data.",
       "incomplete": "The archive is missing the part you chose. I restored nothing.",
       "unreadable": "I can't read the file part of the archive. I restored nothing.",

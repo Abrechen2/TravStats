@@ -15,6 +15,7 @@ import { restoreBackup as restoreBackupImpl } from "./backup/backupRestore";
 import { syncToCloudIfEnabled, deleteCloudBackup } from "./cloudSyncService";
 import { AppError } from "../middleware/errorHandler";
 import { backupFailureCode, backupRowFailureCode } from "./backup/backupFailure";
+import { backupEncryptionKeyHex } from "./backup/archiveCrypto";
 
 // Re-export types for backward compatibility
 export type { BackupOptions, RestoreOptions } from "./backup/backupConfig";
@@ -191,6 +192,9 @@ export async function createBackup(options: BackupOptions = {}): Promise<string>
       backupId: backup.id,
     });
 
+    // Before anything is dumped: a backup that cannot be encrypted is not written.
+    const encryptionKeyHex = backupEncryptionKeyHex();
+
     // Step 1: Backup database
     logger.info({ operation: "backup_db_start", message: "Backing up database" });
     await createDatabaseDump(dbBackupPath);
@@ -205,7 +209,13 @@ export async function createBackup(options: BackupOptions = {}): Promise<string>
 
     // Step 4: Create final archive
     logger.info({ operation: "backup_archive_start", message: "Creating final archive" });
-    await writeFinalArchive(finalArchivePath, dbBackupPath, filesBackupPath, metadata);
+    await writeFinalArchive(
+      finalArchivePath,
+      dbBackupPath,
+      filesBackupPath,
+      metadata,
+      encryptionKeyHex
+    );
 
     const totalSize = fs.statSync(finalArchivePath).size;
 
@@ -237,7 +247,8 @@ export async function createBackup(options: BackupOptions = {}): Promise<string>
         status: "failed",
         errorMessage: error instanceof Error ? error.message : "Unknown error",
         // The reason the history row shows, after the toast is gone (D12).
-        errorCode: backupFailureCode(error) ?? "BACKUP_FAILED",
+        errorCode:
+          (error instanceof AppError && error.code) || backupFailureCode(error) || "BACKUP_FAILED",
         completedAt: new Date(),
       },
     });

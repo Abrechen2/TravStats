@@ -67,6 +67,8 @@ export default function BackupsExisting(): JSX.Element {
   const [rowError, setRowError] = useState<string | null>(null);
   const [restore, setRestore] = useState<{ backup: Backup; scope: Scope } | null>(null);
   const [acceptKey, setAcceptKey] = useState(false);
+  // An encrypted archive of another server: only its recovery key opens it.
+  const [keyRequired, setKeyRequired] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [restoreFailed, setRestoreFailed] = useState<RestoreOutcome | null>(null);
@@ -197,14 +199,17 @@ export default function BackupsExisting(): JSX.Element {
       addToast("success", t("settingsRows:backups.restored"));
       setRestore(null);
       setAcceptKey(false);
+      setKeyRequired(false);
     } catch (error) {
       logger.error("Failed to restore backup:", error);
       const outcome = restoreOutcome(error);
       // The key refusal is a question, not an error: nothing was written, and the
       // admin decides whether to paste the recovery key or go on without the
       // services' credentials. A refused pasted key keeps that question open.
-      if (outcome === "keyMismatch") setAcceptKey(true);
-      else if (RECOVERY_KEY_OUTCOMES.has(outcome)) {
+      if (outcome === "keyMismatch" || outcome === "keyRequired") {
+        setAcceptKey(true);
+        setKeyRequired(outcome === "keyRequired");
+      } else if (RECOVERY_KEY_OUTCOMES.has(outcome)) {
         setKeyError(t(`settingsRows:backups.restoreFailure.${outcome}`));
       } else {
         setRestore(null);
@@ -415,12 +420,16 @@ export default function BackupsExisting(): JSX.Element {
       ) : null}
       {restore && acceptKey ? (
         <RestoreKeyMismatchDialog
-          copy={dialog("restorekey", { date: when(restore.backup.completedAt) })}
+          copy={dialog(keyRequired ? "restorekeyreq" : "restorekey", {
+            date: when(restore.backup.completedAt),
+          })}
+          keyRequired={keyRequired}
           busy={restoring}
           error={keyError}
           onCancel={() => {
             setRestore(null);
             setAcceptKey(false);
+            setKeyRequired(false);
             setKeyError(null);
           }}
           onRestoreWithKey={(recoveryKey, reauth) =>

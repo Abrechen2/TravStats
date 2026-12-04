@@ -334,6 +334,50 @@ describe("Sicherungen › Vorhandene", () => {
     expect(backup.restore).toHaveBeenCalledTimes(1);
   });
 
+  it("an encrypted archive of another server asks only for its recovery key — no restore without it", async () => {
+    backup.restore.mockResolvedValue({ jobId: "j2" });
+    jobs.waitForJob.mockRejectedValueOnce(new JobFailedError("RESTORE_ARCHIVE_KEY_REQUIRED", 409));
+    renderExisting();
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "settingsRows:backups.restoreAction.full" })
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "settingsRows:dialogs.restore.confirm",
+      })
+    );
+    const dialog = await screen.findByTestId("restore-key-mismatch");
+    expect(
+      within(dialog).getByText("settingsRows:dialogs.restorekeyreq.title")
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "settings:recoveryKey.restore.withKey" })
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: /restorekey/ })).toBeNull();
+  });
+
+  it("names a damaged encrypted archive and that nothing was restored", async () => {
+    expect(restoreOutcome(new JobFailedError("RESTORE_ARCHIVE_DECRYPT_FAILED", 400))).toBe(
+      "decryptFailed"
+    );
+    backup.restore.mockResolvedValue({ jobId: "j2" });
+    jobs.waitForJob.mockRejectedValue(new JobFailedError("RESTORE_ARCHIVE_DECRYPT_FAILED", 400));
+    renderExisting();
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "settingsRows:backups.restoreAction.full" })
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "settingsRows:dialogs.restore.confirm",
+      })
+    );
+    expect(
+      await screen.findByText("settingsRows:backups.restoreFailure.decryptFailed")
+    ).toBeInTheDocument();
+  });
+
   it("maps a refused restore passkey to its own sentence", () => {
     expect(restoreOutcome(new JobFailedError("DELETE_PASSKEY_INVALID", 400))).toBe(
       "recoveryKeyPasskey"

@@ -38,6 +38,7 @@ import {
   resolveArchiveRecoveryKey,
   revertKeySwap,
 } from "./restoreRecoveryKey";
+import { archiveDecryption, extractBackupArchive } from "./archiveExtract";
 
 // Their home is restoreAftermath.ts; the tests and the share-link suite still
 // reach them through this module.
@@ -407,21 +408,18 @@ export async function restoreBackup(
   fs.mkdirSync(tempDir, { recursive: true });
 
   try {
-    // Extract archive
-    logger.info({ operation: "restore_extract", message: "Extracting backup archive" });
-    await new Promise<void>((resolve, reject) => {
-      const tar = spawn("tar", ["-xzf", backup.backupPath!, "-C", tempDir]);
-
-      tar.on("close", (code: number) => {
-        if (code !== 0) {
-          reject(new Error(`tar extraction failed with code ${code}`));
-        } else {
-          resolve();
-        }
-      });
-
-      tar.on("error", reject);
+    // Which key opens the archive is decided from its header before a byte is
+    // decrypted: a missing or wrong recovery key is refused here, and a failed
+    // verification while unpacking stops the restore before the preflight, the
+    // safety backup and any write (archiveCrypto.ts). An old plain archive has
+    // no header and unpacks as before.
+    const decryption = await archiveDecryption(backup.backupPath, options.recoveryKey);
+    logger.info({
+      operation: "restore_extract",
+      message: "Extracting backup archive",
+      encrypted: decryption.decryptKeyHex !== null,
     });
+    await extractBackupArchive(backup.backupPath, tempDir, decryption.decryptKeyHex);
 
     // Every objection to this archive, BEFORE a byte is written and before the
     // safety backup is taken — a refused restore should cost neither a changed

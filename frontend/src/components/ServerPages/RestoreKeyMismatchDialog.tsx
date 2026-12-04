@@ -26,6 +26,10 @@ export type RestoreReauth =
  * archive and installed before the restore, so the services' credentials stay
  * readable — or restore without it and enter those credentials again (the
  * acknowledgement that existed before, unchanged).
+ *
+ * `keyRequired` (RESTORE_ARCHIVE_KEY_REQUIRED): the archive itself is encrypted
+ * with the other server's recovery key, so "restore without it" does not exist
+ * and its button is not drawn.
  */
 export default function RestoreKeyMismatchDialog({
   copy,
@@ -34,8 +38,11 @@ export default function RestoreKeyMismatchDialog({
   onCancel,
   onRestoreWithKey,
   onRestoreWithout,
+  keyRequired = false,
 }: {
   copy: DialogCopy;
+  /** The archive is encrypted under the other key: no way on without it. */
+  keyRequired?: boolean;
   busy: boolean;
   /** Why the pasted key was refused, already worded. */
   error: string | null;
@@ -108,9 +115,11 @@ export default function RestoreKeyMismatchDialog({
           <Button onClick={requestClose} disabled={working}>
             {t("settings:recoveryKey.restore.cancel")}
           </Button>
-          <Button variant="danger" onClick={onRestoreWithout} disabled={working}>
-            {copy.confirmLabel}
-          </Button>
+          {keyRequired ? null : (
+            <Button variant="danger" onClick={onRestoreWithout} disabled={working}>
+              {copy.confirmLabel}
+            </Button>
+          )}
           <Button
             variant="primary"
             onClick={() => void submit()}

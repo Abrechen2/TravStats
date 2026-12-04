@@ -53,7 +53,7 @@ export const jobSchema = z.object({
           "Stable cause, e.g. `RESTORE_ENCRYPTION_KEY_MISMATCH`, `backup_failed`, or " +
           "`JOB_FAILED` for an unexpected failure. A backup/restore job names its cause: " +
           "`BACKUP_TOOL_MISSING`, `BACKUP_DISK_FULL`, `BACKUP_PERMISSION_DENIED`, " +
-          "`BACKUP_DB_UNREACHABLE`, `BACKUP_TOOL_VERSION_MISMATCH`, else `BACKUP_FAILED` / " +
+          "`BACKUP_DB_UNREACHABLE`, `BACKUP_TOOL_VERSION_MISMATCH`, `BACKUP_ENCRYPTION_KEY_MISSING`, else `BACKUP_FAILED` / " +
           "`RESTORE_FAILED`. A `mailIntake.scan` job that could not talk to the mailbox carries " +
           `the lowercase source-error kind: ${SOURCE_ERROR_KINDS.map((k) => `\`${k}\``).join(", ")}. ` +
           "Never prose.",

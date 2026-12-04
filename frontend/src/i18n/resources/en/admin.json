@@ -561,6 +561,7 @@
       "BACKUP_PERMISSION_DENIED": "The server may not read or write the backup directory. Please check the permissions of the data volume.",
       "BACKUP_DB_UNREACHABLE": "The backup tool cannot reach the database. Please check that the database is running and the connection settings are right.",
       "BACKUP_TOOL_VERSION_MISMATCH": "pg_dump is older than the database server. Please update the PostgreSQL client tools to the server's version.",
+      "BACKUP_ENCRYPTION_KEY_MISSING": "The recovery key cannot be read, so I can't encrypt the backup. No backup was written. Check the secrets folder (encryption.key) or ENCRYPTION_KEY.",
       "BACKUP_FAILED": "The backup failed. The cause is in the server log.",
       "RESTORE_FAILED": "The restore failed. The cause is in the server log.",
       "BACKUP_INTERRUPTED": "The backup was cut off because the server restarted or a restore was applied. Simply start it again."
