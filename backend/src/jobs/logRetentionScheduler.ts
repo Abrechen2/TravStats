@@ -17,8 +17,12 @@ import type { ScheduledTask } from "node-cron";
 
 import { enforceLogRetention } from "../services/logRetention";
 import { pruneRouteStores } from "../services/routing/routeStore";
+import { prisma } from "../db";
 import logger from "../utils/logger";
 import { schedulerZone } from "../shared/time/schedulerZone";
+import { enforcePreUpgradeDumpRetention } from "../services/backup/preUpgradeDumpRetention";
+import { BACKUP_BASE_DIR } from "../services/backup/backupConfig";
+import { getCurrentVersion } from "../utils/upgradeBackup";
 import { runHeavyJob } from "../services/jobs/heavySlot";
 
 const CRON_EXPRESSION = "45 3 * * *";
@@ -35,6 +39,13 @@ export async function runLogRetention(): Promise<void> {
   // Durable route geometry had no sweep of its own and grew forever; it is
   // storage hygiene on the same night. Logs each domain's failure itself.
   await pruneRouteStores();
+  // Disk hygiene on the same night: old rc/beta pre-upgrade dumps (they once
+  // filled the RC's disk). Best effort, logs its own failure.
+  try {
+    await enforcePreUpgradeDumpRetention(prisma, BACKUP_BASE_DIR, getCurrentVersion());
+  } catch (error) {
+    logger.warn({ operation: "pre_upgrade_dump_retention_failed", error });
+  }
 }
 
 export function startLogRetentionScheduler(): void {

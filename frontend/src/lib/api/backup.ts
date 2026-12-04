@@ -9,6 +9,8 @@ import type { BackupEntry } from "./types";
 export interface BackupScheduleSettings {
   backupInterval: "daily" | "weekly" | "monthly";
   backupRetentionDays: number;
+  /** rc/beta pre-upgrade dumps kept (0 = all); finals are never pruned. */
+  preUpgradeDumpKeep?: number;
   backupCloudRetention?: boolean;
   /** The zone the backup hour is read in; null = the server's own zone (ADR 0002). */
   backupZone?: string | null;

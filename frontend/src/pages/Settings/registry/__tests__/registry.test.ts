@@ -47,7 +47,7 @@ describe("the settings registry follows the settings v3 page model", () => {
     }
   });
 
-  it("counts 35 pages, 131 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 278 rows", () => {
+  it("counts 35 pages, 131 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 279 rows", () => {
     const sections = SETTINGS_REGISTRY.flatMap((p) => p.sections);
     // +1 page, group and row: Quellen & Automatik's overview (owner, 2026-12-04).
     expect(SETTINGS_REGISTRY).toHaveLength(35);
@@ -56,7 +56,7 @@ describe("the settings registry follows the settings v3 page model", () => {
     expect(sections.filter((s) => s.serviceCategory)).toHaveLength(51);
     expect(registryPage("dienstek")!.sections).toHaveLength(19);
     expect(registryPage("dienste")!.sections).toHaveLength(32);
-    expect(sections.flatMap((s) => s.rows)).toHaveLength(278);
+    expect(sections.flatMap((s) => s.rows)).toHaveLength(279);
   });
 
   it("lists the rows added after the first generation, so search can find them (forgejo#407)", () => {
@@ -526,7 +526,7 @@ describe("the server area follows the prototype (settings v3 S5)", () => {
       "bakliste",
       "bakwdload",
     ]);
-    for (const id of ["baktakt", "bakhalten", "bakwddel", "bakzone"]) {
+    for (const id of ["baktakt", "bakhalten", "bakdump", "bakwddel", "bakzone"]) {
       expect(level("sicherungen", id), id).toBe("expert");
     }
     // Automatic backup has no switch since S6: it is always on.
