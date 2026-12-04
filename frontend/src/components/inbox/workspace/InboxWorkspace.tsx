@@ -79,8 +79,10 @@ export default function InboxWorkspace({
     }),
     [photosVisible, tripsVisible, staysVisible, locationVisible]
   );
-  const data = useInboxData(visibility, active);
   const [params, setParams] = useSearchParams();
+  // "Alle anzeigen" (owner 2026-12-05), `?all=1`: every trip suggestion, not only the open three.
+  const showAll = params.get("all") === "1";
+  const data = useInboxData(visibility, active, showAll);
   const requestedView = params.get("view");
   const view: InboxView =
     requestedView === "list" || requestedView === "journey" ? requestedView : "cards";
@@ -279,7 +281,19 @@ export default function InboxWorkspace({
               )
             }
           />
-          <BulkActions items={visible} onDone={data.reload} testId="inbox-bulk-all" />
+          <BulkActions
+            items={visible}
+            onDone={data.reload}
+            testId="inbox-bulk-all"
+            tripsCapped={
+              !showAll && data.proposalInfo
+                ? {
+                    shown: data.proposalInfo.suggestions.length,
+                    total: data.proposalInfo.total + (data.proposalInfo.older ?? 0),
+                  }
+                : null
+            }
+          />
         </div>
       )}
       {!nothingAtAll && (
@@ -310,6 +324,8 @@ export default function InboxWorkspace({
         proposalInfo={data.proposalInfo}
         reload={data.reload}
         updateIds={visible.flatMap((item) => (item.source === "updates" ? [item.data.id] : []))}
+        showAll={showAll}
+        onShowAll={(all) => setParam("all", all ? "1" : null)}
       />
       {historySource && (
         <div className="space-y-3">
@@ -471,9 +487,15 @@ export default function InboxWorkspace({
                   visitReview={visitReview}
                 />
                 <div className="mt-4 border-t border-(--ts-border) pt-3">
-                  <Button onClick={() => postpone(item.key)}>
+                  <Button
+                    onClick={() => postpone(item.key)}
+                    title={deferred.has(item.key) ? undefined : t(`${W}.postponeHint`)}
+                  >
                     {t(`${W}.${deferred.has(item.key) ? "restore" : "postpone"}`)}
                   </Button>
+                  {!deferred.has(item.key) && (
+                    <p className="t-caption mt-1">{t(`${W}.postponeHint`)}</p>
+                  )}
                 </div>
               </article>
             </div>

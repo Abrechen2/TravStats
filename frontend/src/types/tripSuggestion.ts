@@ -64,6 +64,26 @@ export interface TripSuggestion {
   customers?: string[];
   /** Backed customer days beside an entry that is not business: no category preset. */
   mixed?: true;
+  /** Only in the "Alle anzeigen" list: a place-only link older than a year, never an open card. */
+  older?: true;
+  /** Calendar-backed cards: the days with their business events and the entries it attaches. */
+  calendarDays?: TripCalendarDay[];
+}
+
+/** One day of a card's calendar strip (contract 2026-12-05, from the server's evidence cache). */
+export interface TripCalendarDay {
+  day: string;
+  events: Array<{
+    title: string;
+    calendar: string;
+    allDay: boolean;
+    /** Local "HH:mm" in the profile zone; null for an all-day event. */
+    from: string | null;
+    until: string | null;
+  }>;
+  /** Events of the day beyond the six listed. */
+  more: number;
+  visits: Array<{ key: string; domain: TripSuggestionDomain; label: string }>;
 }
 
 /** Cards the account's purpose switches hide, counted (spec 2026-12-01). */
@@ -79,6 +99,8 @@ export type TripSuggestionHome = "history" | "estimated" | "missing";
 export interface TripSuggestionList {
   suggestions: TripSuggestion[];
   total: number;
+  /** Place-only links older than a year, kept out of the open cards (absent on older servers). */
+  older?: number;
   /** null while the account has trip suggestions switched off (forgejo#306). */
   home: TripSuggestionHome | null;
   truncated: boolean;

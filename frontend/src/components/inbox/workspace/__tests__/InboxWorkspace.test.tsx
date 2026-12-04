@@ -172,7 +172,7 @@ describe("Inbox workspace", () => {
   it("defers and restores an item without dismissing or saving it", async () => {
     mount();
     await ready();
-    await userEvent.click(screen.getAllByRole("button", { name: "Später in diesem Besuch" })[0]);
+    await userEvent.click(screen.getAllByRole("button", { name: "Vorerst ausblenden" })[0]);
     expect(
       screen.queryByRole("button", { name: "Reisezeitraum speichern und prüfen" })
     ).not.toBeInTheDocument();

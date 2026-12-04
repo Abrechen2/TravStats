@@ -33,8 +33,12 @@ const hiddenSource = (source: InboxSource, visible: InboxVisibility): boolean =>
   (source === "dawarich" && !visible.stays) ||
   (source === "location" && !visible.location);
 
-/** A failed source is named, never reported as an empty inbox. Latest load wins. */
-export function useInboxData(visible: InboxVisibility, active = true) {
+/**
+ * A failed source is named, never reported as an empty inbox. Latest load wins.
+ * `all` ("Alle anzeigen", owner 2026-12-05): trip suggestions and TravTrack trip questions
+ * come in full, not only the three open cards, so a bulk answer can act on the whole set.
+ */
+export function useInboxData(visible: InboxVisibility, active = true, all = false) {
   const {
     photos: photosVisible,
     trips: tripsVisible,
@@ -56,7 +60,7 @@ export function useInboxData(visible: InboxVisibility, active = true) {
     setLoading(true);
     const requests = [
       dataQualityFlagsApi.getAll({ status: "open" }),
-      tripsVisible ? tripSuggestionsApi.list() : Promise.resolve(null),
+      tripsVisible ? tripSuggestionsApi.list({ all }) : Promise.resolve(null),
       // Edited proposals are still awaiting application.
       pendingUpdatesApi.getAll({ status: "pending" }),
       pendingUpdatesApi.getAll({ status: "edited" }),
@@ -69,7 +73,7 @@ export function useInboxData(visible: InboxVisibility, active = true) {
             choices: rows.length ? await dawarichStaysApi.choices() : { places: [], trips: [] },
           }))
         : Promise.resolve({ rows: [], truncated: false, choices: { places: [], trips: [] } }),
-      locationVisible ? locationSuggestionsApi.list("pending") : Promise.resolve([]),
+      locationVisible ? locationSuggestionsApi.list("pending", { all }) : Promise.resolve([]),
     ] as const;
     const [flags, suggestions, updates, edited, photos, tripList, stays, location] =
       await Promise.allSettled(requests);
@@ -122,7 +126,7 @@ export function useInboxData(visible: InboxVisibility, active = true) {
     setFailed([...new Set(errors)]);
     setLoading(false);
     setLoaded(true);
-  }, [photosVisible, tripsVisible, staysVisible, locationVisible]);
+  }, [photosVisible, tripsVisible, staysVisible, locationVisible, all]);
 
   useEffect(() => {
     if (active) void reload();

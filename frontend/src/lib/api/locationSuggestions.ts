@@ -95,8 +95,12 @@ export interface JourneyAnswer {
 const base = "/location-suggestions";
 
 export const locationSuggestionsApi = {
-  list: async (status = "pending"): Promise<LocationSuggestion[]> =>
-    (await api.get(base, { params: { status } })).data.data,
+  /** `all`: every pending trip question the stream keeps, not only the open cards. */
+  list: async (
+    status = "pending",
+    options: { all?: boolean } = {}
+  ): Promise<LocationSuggestion[]> =>
+    (await api.get(base, { params: options.all ? { status, all: 1 } : { status } })).data.data,
   /** Answer a country question. */
   accept: async (id: string, verdict: CountryVerdict): Promise<LocationSuggestion> =>
     (await api.post(`${base}/${id}/accept`, { verdict })).data.data,

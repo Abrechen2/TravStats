@@ -174,7 +174,7 @@
       "description": "Vorschläge aus deinen Einträgen. Angelegt wird erst beim Übernehmen.",
       "nameFallback": "Reise",
       "planned": "geplant",
-      "capped": "{{shown}} von {{total}} Vorschlägen angezeigt — beantworte einige, dann rücken die nächsten nach.",
+      "capped": "{{shown}} von {{total}} Reise-Vorschlägen offen.",
       "truncated": "Dein Logbuch ist größer, als eine Auswertung liest. Einige Vorschläge können fehlen.",
       "zoneUnknown_one": "Bei {{count}} Eintrag ist die Zeitzone des Ortes unbekannt — sein Tag kann um einen abweichen.",
       "zoneUnknown_other": "Bei {{count}} Einträgen ist die Zeitzone des Ortes unbekannt — ihr Tag kann um einen abweichen.",
@@ -261,6 +261,19 @@
         "plugin_one": "{{count}} Kundenbesuch",
         "plugin_other": "{{count}} Kundenbesuche",
         "customers": "Kunden: {{list}}"
+      },
+      "showAll": "Alle anzeigen ({{count}})",
+      "showOpen": "Nur die offenen zeigen",
+      "allShown": "Alle {{count}} Reise-Vorschläge geladen.",
+      "olderNote_one": "{{count}} ältere Ortszuordnung (über ein Jahr) steht nur unter „Alle anzeigen“.",
+      "olderNote_other": "{{count}} ältere Ortszuordnungen (über ein Jahr) stehen nur unter „Alle anzeigen“.",
+      "older": "älter als ein Jahr",
+      "byMonth": "Nach Monat",
+      "strip": {
+        "title": "Kalender und Einträge",
+        "allDay": "ganztägig",
+        "more": "+{{count}} weitere",
+        "attaches": "wird zugeordnet"
       }
     },
     "workspace": {
@@ -289,7 +302,7 @@
         "location": "Aus TravTrack"
       },
       "later": "Zurückgestellt",
-      "laterHint": "Diese Einträge sind nur für diesen Besuch zurückgestellt. Es wurden keine Daten geändert.",
+      "laterHint": "Vorerst ausgeblendet, bis du den Posteingang neu öffnest. Es wurden keine Daten geändert.",
       "loadFailed": "Nicht alle Bereiche konnten geladen werden:",
       "retry": "Erneut versuchen",
       "staysTruncated": "Es werden nur die ersten 200 Aufenthalte gezeigt. Nimm diese zuerst an oder lehne sie ab, dann erscheinen die weiteren.",
@@ -305,7 +318,7 @@
       "next": "Nächster",
       "groupCount": "{{count}} offene Fragen und Vorschläge",
       "restore": "Zurück in die offenen Einträge",
-      "postpone": "Später in diesem Besuch",
+      "postpone": "Vorerst ausblenden",
       "knownTrip": "Zugeordnete Reise",
       "proposedTrip": "Mögliche neue Reise: {{name}}",
       "unassigned": "Ohne bekannte Reisezuordnung",
@@ -465,13 +478,13 @@
         "new_trip": "Reise mit ausgewählten Einträgen anlegen",
         "assign": "Ausgewählte Einträge zuordnen",
         "extend": "Zeitraum und Zuordnung übernehmen",
-        "place_visit": "Besuch anlegen"
+        "place_visit": "Ortsbesuch anlegen"
       },
       "dismissProposal": {
-        "new_trip": "Das ist keine gemeinsame Reise",
-        "assign": "Gehört nicht zu dieser Reise",
-        "extend": "Reise so beibehalten",
-        "place_visit": "Kein Besuch an diesem Ort"
+        "new_trip": "Keine Reise – nicht mehr fragen",
+        "assign": "Nicht zuordnen – nicht mehr fragen",
+        "extend": "Reise so lassen – nicht mehr fragen",
+        "place_visit": "Kein Ortsbesuch – nicht mehr fragen"
       },
       "acceptPhoto": {
         "visit": "Besuch mit diesen Angaben anlegen",
@@ -520,12 +533,12 @@
       },
       "bulk": {
         "accept": "Alle annehmen",
-        "reject": "Alle verwerfen",
+        "reject": "Alle ablehnen",
         "acceptTitle": "Alle annehmen?",
-        "rejectTitle": "Alle verwerfen?",
+        "rejectTitle": "Alle ablehnen?",
         "summary": "{{count}} Vorschläge: {{kinds}}",
-        "acceptNote": "Angenommen wird nur, was ohne Eingabe geht. Der Rest bleibt als „braucht Eingabe“.",
-        "rejectNote": "Alle werden abgelehnt und verschwinden aus dem Posteingang.",
+        "acceptNote": "Angenommen wird nur, was ohne Eingabe geht. {{rest}} weitere bleiben offen.",
+        "rejectNote": "Alle {{count}} werden abgelehnt und nicht mehr vorgeschlagen. Wo möglich, direkt danach rückgängig.",
         "result": "{{done}} erledigt · {{skipped}} braucht Eingabe · {{failed}} fehlgeschlagen",
         "failed": "Die Sammelantwort hat nicht geklappt. Bitte später erneut versuchen.",
         "undo": "Rückgängig ({{count}})",
@@ -538,13 +551,23 @@
           "STAY_SUGGESTIONS_DISABLED": "Aufenthaltsvorschläge sind ausgeschaltet",
           "TRIP_SUGGESTIONS_DISABLED": "Reisevorschläge sind ausgeschaltet",
           "failed": "fehlgeschlagen"
-        }
+        },
+        "scope": "Gilt für die {{count}} gefilterten Einträge: {{kinds}}",
+        "tripsCapped": "Von den Reise-Vorschlägen sind nur {{shown}} von {{total}} geladen. „Alle anzeigen“ nimmt alle mit.",
+        "acceptOnly": "Sammel-Annehmen nur für Flug-Updates und GPS-Aufenthalte. Reise-Vorschläge brauchen Name und Auswahl."
       },
       "period": {
         "label": "Zeitraum",
         "from": "Von",
         "to": "Bis",
         "clear": "Zeitraum löschen"
+      },
+      "postponeHint": "Bis du den Posteingang neu öffnest. Es wird nichts gespeichert.",
+      "editorClose": "Bearbeiten schließen",
+      "editorCloseHint": "Verwirft nur die Änderungen hier. Der Vorschlag bleibt offen.",
+      "dismissHint": {
+        "trip": "Diese Tage werden nicht mehr vorgeschlagen, erst wieder bei doppelt so langem Zeitraum.",
+        "place_visit": "Dieser Ort wird für diese Tage nicht mehr vorgeschlagen."
       }
     },
     "tabs": {

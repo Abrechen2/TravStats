@@ -3,45 +3,66 @@ import { useTranslation } from "../../../hooks/useTranslation";
 import { useConfirmDialog } from "../../../hooks/useConfirmDialog";
 import { answerInBulk, type BulkResult } from "../../../lib/api/inboxBulk";
 import { dataQualityFlagsApi } from "../../../lib/api/dataQualityFlags";
+import { tripSuggestionsApi } from "../../../lib/api/tripSuggestions";
 import Button from "../../ui/Button";
 import { W, type InboxItem } from "./model";
 
-type Line = { ok: boolean; text: string; failures: string[]; undo: string[] };
+type Undo = { kind: BulkResult["kind"]; id: string };
+type Line = { ok: boolean; text: string; failures: string[]; undo: Undo[] };
 
 /**
- * "Alle annehmen" / "Alle verwerfen" for a group (a trip) or the filtered set (owner 2026-11-26).
- * The confirmation names the count and the kinds; accepting takes only what needs no input and
- * says what stays. Each item is answered on its own; failures are listed with their reason.
+ * The kinds the server accepts without input (`services/inbox/bulk.ts`): a flight update as
+ * proposed, a GPS stay that names its place. Everything else — a trip's name and members, a
+ * country verdict, a photo's trip, a data question — would only come back as "braucht Eingabe",
+ * so "annehmen" is not offered for it (owner 2026-12-05).
+ */
+const ACCEPTS_AS_IS: ReadonlySet<string> = new Set(["updates", "dawarich"]);
+/** The most items one bulk request carries (server `BULK_MAX`). */
+const CHUNK = 200;
+
+/**
+ * "Alle annehmen" / "Alle ablehnen" for a group (a trip) or the filtered set (owner 2026-11-26,
+ * 2026-12-05: on the WHOLE filtered set, with "Alle anzeigen" loaded). The bar names what it acts
+ * on; the confirmation names the exact count and the kinds. Each item is answered on its own;
+ * failures are listed with their reason, and an answer the kind can take back is undoable.
  */
 export default function BulkActions({
   items,
   onDone,
   testId,
+  tripsCapped = null,
 }: {
   items: InboxItem[];
   onDone: () => void | Promise<void>;
   testId?: string;
+  /** Only part of the trip suggestions is loaded: the bar says so instead of acting silently. */
+  tripsCapped?: { shown: number; total: number } | null;
 }): JSX.Element | null {
   const { t } = useTranslation(["dataQuality"]);
   const { confirm, confirmDialog } = useConfirmDialog();
   const [busy, setBusy] = useState(false);
   const [line, setLine] = useState<Line | null>(null);
   if (items.length < 2 && !line) return null;
+  const acceptable = items.filter((i) => ACCEPTS_AS_IS.has(i.source));
 
-  const kinds = () => {
+  const kinds = (of: InboxItem[]) => {
     const by = new Map<string, number>();
-    for (const i of items) by.set(i.source, (by.get(i.source) ?? 0) + 1);
+    for (const i of of) by.set(i.source, (by.get(i.source) ?? 0) + 1);
     return [...by.entries()].map(([k, n]) => `${n} ${t(`${W}.sources.${k}`)}`).join(", ");
   };
   const subject = (r: BulkResult) =>
     items.find((i) => i.source === r.kind && i.data.id === r.id)?.subject ?? r.id;
 
   const run = async (action: "accept" | "reject") => {
+    const target = action === "accept" ? acceptable : items;
     const ok = await confirm({
       title: t(`${W}.bulk.${action}Title`),
       message: [
-        t(`${W}.bulk.summary`, { count: items.length, kinds: kinds() }),
-        t(`${W}.bulk.${action}Note`),
+        t(`${W}.bulk.summary`, { count: target.length, kinds: kinds(target) }),
+        t(`${W}.bulk.${action}Note`, {
+          count: target.length,
+          rest: items.length - acceptable.length,
+        }),
       ].join("\n"),
       confirmText: t(`${W}.bulk.${action}`),
       destructive: action === "reject",
@@ -50,10 +71,10 @@ export default function BulkActions({
     setBusy(true);
     setLine(null);
     try {
-      const results = await answerInBulk(
-        action,
-        items.map((i) => ({ kind: i.source, id: String(i.data.id) }))
-      );
+      const all = target.map((i) => ({ kind: i.source, id: String(i.data.id) }));
+      const results: BulkResult[] = [];
+      for (let at = 0; at < all.length; at += CHUNK)
+        results.push(...(await answerInBulk(action, all.slice(at, at + CHUNK))));
       const n = (o: BulkResult["outcome"]) => results.filter((r) => r.outcome === o).length;
       setLine({
         ok: n("failed") === 0,
@@ -68,7 +89,9 @@ export default function BulkActions({
             (r) =>
               `${subject(r)}: ${t(`${W}.bulk.reasons.${r.reason}`, { defaultValue: r.reason ?? "" })}`
           ),
-        undo: results.filter((r) => r.undoable && r.outcome === "done").map((r) => r.id),
+        undo: results
+          .filter((r) => r.undoable && r.outcome === "done")
+          .map((r) => ({ kind: r.kind, id: r.id })),
       });
       await onDone();
     } catch (e) {
@@ -79,10 +102,20 @@ export default function BulkActions({
     }
   };
 
-  const undo = async (ids: string[]) => {
+  const undo = async (answers: Undo[]) => {
     setBusy(true);
     let failed = 0;
-    for (const id of ids) {
+    const trips = answers.filter((a) => a.kind === "trips").map((a) => a.id);
+    if (trips.length > 0) {
+      try {
+        const undone = await tripSuggestionsApi.undoDismissals(trips);
+        failed += trips.length - undone;
+      } catch (e) {
+        console.warn("inbox bulk undo failed", "trips", e);
+        failed += trips.length;
+      }
+    }
+    for (const { id } of answers.filter((a) => a.kind === "review")) {
       try {
         await dataQualityFlagsApi.undo(id);
       } catch (e) {
@@ -103,14 +136,31 @@ export default function BulkActions({
   return (
     <div className="flex flex-col gap-2" data-testid={testId}>
       {items.length >= 2 && (
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => void run("accept")}>
-            {t(`${W}.bulk.accept`)} ({items.length})
-          </Button>
-          <Button disabled={busy} onClick={() => void run("reject")}>
-            {t(`${W}.bulk.reject`)} ({items.length})
-          </Button>
-        </div>
+        <>
+          <p className="t-caption">
+            {t(`${W}.bulk.scope`, { count: items.length, kinds: kinds(items) })}
+          </p>
+          {tripsCapped &&
+            tripsCapped.total > tripsCapped.shown &&
+            items.some((i) => i.source === "trips") && (
+              <p role="note" className="t-caption text-(--ts-warn)">
+                {t(`${W}.bulk.tripsCapped`, tripsCapped)}
+              </p>
+            )}
+          <div className="flex flex-wrap gap-2">
+            {acceptable.length > 0 && (
+              <Button disabled={busy} onClick={() => void run("accept")}>
+                {t(`${W}.bulk.accept`)} ({acceptable.length})
+              </Button>
+            )}
+            <Button disabled={busy} onClick={() => void run("reject")}>
+              {t(`${W}.bulk.reject`)} ({items.length})
+            </Button>
+          </div>
+          {acceptable.length < items.length && (
+            <p className="t-caption">{t(`${W}.bulk.acceptOnly`)}</p>
+          )}
+        </>
       )}
       {line && (
         <div role={line.ok ? "status" : "alert"} className="t-caption">

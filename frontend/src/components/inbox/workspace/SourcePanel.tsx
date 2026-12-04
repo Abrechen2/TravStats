@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "../../../hooks/useTranslation";
 import type { TripSuggestionList } from "../../../types/tripSuggestion";
 import StayScanSection from "../../Settings/location/StayScanSection";
+import Button from "../../ui/Button";
 import { Card } from "../../ui/Card";
 import EmptyState from "../../ui/EmptyState";
 import BulkUpdatesBar from "./BulkUpdatesBar";
@@ -42,6 +43,8 @@ export default function SourcePanel({
   proposalInfo,
   reload,
   updateIds = [],
+  showAll = false,
+  onShowAll,
 }: {
   source: InboxSource | "all";
   empty: boolean;
@@ -49,8 +52,11 @@ export default function SourcePanel({
   reload: () => Promise<void>;
   /** The flight updates currently shown; the bulk bar acts on exactly these. */
   updateIds?: string[];
+  /** "Alle anzeigen" (owner 2026-12-05): every trip suggestion is loaded, not only the open ones. */
+  showAll?: boolean;
+  onShowAll?: (all: boolean) => void;
 }) {
-  const { t } = useTranslation(["dataQuality", "pendingUpdates", "trips"]);
+  const { t, i18n } = useTranslation(["dataQuality", "pendingUpdates", "trips"]);
   const showTripNotes = (source === "all" || source === "trips") && proposalInfo;
   return (
     <div className="space-y-3">
@@ -71,13 +77,13 @@ export default function SourcePanel({
       {showTripNotes && proposalInfo.home === "estimated" && (
         <p className="t-caption">{t(`${TRIPS}.home.estimated`)}</p>
       )}
-      {showTripNotes && proposalInfo.total > proposalInfo.suggestions.length && (
-        <p className="t-caption">
-          {t(`${TRIPS}.capped`, {
-            shown: proposalInfo.suggestions.length,
-            total: proposalInfo.total,
-          })}
-        </p>
+      {showTripNotes && (
+        <TripSetNote
+          info={proposalInfo}
+          showAll={showAll}
+          onShowAll={onShowAll}
+          language={i18n.language}
+        />
       )}
       {showTripNotes && proposalInfo.truncated && (
         <p className="t-caption">{t(`${TRIPS}.truncated`)}</p>
@@ -94,4 +100,68 @@ export default function SourcePanel({
       )}
     </div>
   );
+}
+
+/** "3 von 32 offen · Alle anzeigen", or — everything loaded — the count by month. */
+function TripSetNote({
+  info,
+  showAll,
+  onShowAll,
+  language,
+}: {
+  info: TripSuggestionList;
+  showAll: boolean;
+  onShowAll?: (all: boolean) => void;
+  language: string;
+}) {
+  const { t } = useTranslation(["dataQuality"]);
+  const older = info.older ?? 0;
+  if (showAll) {
+    const months = monthCounts(info.suggestions.map((s) => s.startDay));
+    const label = new Intl.DateTimeFormat(language, {
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    return (
+      <div className="space-y-1" data-testid="trip-set-note">
+        <p className="t-caption">
+          {t(`${TRIPS}.allShown`, { count: info.suggestions.length })}{" "}
+          {onShowAll && <Button onClick={() => onShowAll(false)}>{t(`${TRIPS}.showOpen`)}</Button>}
+        </p>
+        {months.length > 1 && (
+          <p className="t-caption">
+            {t(`${TRIPS}.byMonth`)}:{" "}
+            {months
+              .map(([m, n]) => `${label.format(new Date(`${m}-01T00:00:00Z`))} ${n}`)
+              .join(" · ")}
+          </p>
+        )}
+      </div>
+    );
+  }
+  const hiddenCount = info.total - info.suggestions.length + older;
+  if (hiddenCount <= 0) return null;
+  return (
+    <div className="space-y-1" data-testid="trip-set-note">
+      {info.total > info.suggestions.length && (
+        <p className="t-caption">
+          {t(`${TRIPS}.capped`, { shown: info.suggestions.length, total: info.total })}
+        </p>
+      )}
+      {older > 0 && <p className="t-caption">{t(`${TRIPS}.olderNote`, { count: older })}</p>}
+      {onShowAll && (
+        <Button onClick={() => onShowAll(true)}>
+          {t(`${TRIPS}.showAll`, { count: info.total + older })}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Newest month first, with how many suggestions start in it. */
+export function monthCounts(days: readonly string[]): [string, number][] {
+  const by = new Map<string, number>();
+  for (const d of days) by.set(d.slice(0, 7), (by.get(d.slice(0, 7)) ?? 0) + 1);
+  return [...by.entries()].sort((a, b) => b[0].localeCompare(a[0]));
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { useDisplayFormat } from "../../../lib/format";
@@ -6,6 +6,7 @@ import { tripSuggestionsApi } from "../../../lib/api/tripSuggestions";
 import type { TripSuggestion, TripSuggestionEdits } from "../../../types/tripSuggestion";
 import TripMemberMark, { memberAccent } from "../TripMemberMark";
 import BusinessBackingLine from "./BusinessBackingLine";
+import TripCalendarStrip from "./TripCalendarStrip";
 import TripSuggestionEditor, { domainKey } from "../TripSuggestionEditor";
 import { suggestedTripName } from "../tripSuggestionCopy";
 import Button from "../../ui/Button";
@@ -25,6 +26,7 @@ export default function TripProposalCard({
   const { t, i18n } = useTranslation(["dataQuality", "common"]);
   const format = useDisplayFormat();
   const [editing, setEditing] = useState(true);
+  const hintId = useId();
   const day = (d: string) => format.date(`${d}T00:00:00Z`, { timeZone: "UTC" });
   const name = suggestedTripName(s, i18n.language, t);
   const reason = t(
@@ -67,6 +69,8 @@ export default function TripProposalCard({
         </p>
       )}
       <BusinessBackingLine backing={s} />
+      {s.older && <p className="t-caption">{t(`${NS}.older`)}</p>}
+      <TripCalendarStrip suggestion={s} />
       {s.signals.length > 0 && (
         <p className="t-caption">
           {s.signals.map((signal) => t(`${NS}.signals.${signal}`)).join(" · ")}
@@ -134,12 +138,16 @@ export default function TripProposalCard({
         <Button
           className="mt-3"
           disabled={busy}
+          aria-describedby={hintId}
           onClick={() =>
             void act(() => tripSuggestionsApi.dismiss(s.id), false, t(`${NS}.messages.dismissed`))
           }
         >
           {t(`${W}.dismissProposal.${s.kind}`)}
         </Button>
+        <p id={hintId} className="t-caption mt-1">
+          {t(`${W}.dismissHint.${s.kind === "place_visit" ? "place_visit" : "trip"}`)}
+        </p>
       </fieldset>
     </div>
   );
