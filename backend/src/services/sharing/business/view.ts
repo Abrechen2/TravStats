@@ -6,7 +6,8 @@ import { BUSINESS_MODES, DEFAULT_BUSINESS_MODE, type BusinessMode } from "./gate
 /**
  * The author's inbox view of held business visits: ONE entry per trip that grows as visits are
  * held ("3 geschäftliche Besuche warten auf deine Freigabe"), with the visits to answer one by
- * one. The heading carries counts only; the visits are the author's own rows.
+ * one. The heading carries counts only; the visits are the author's own rows. Trips with a set
+ * choice and nothing waiting follow with `count: 0`.
  */
 export interface BusinessHoldEntry {
   id: string;
@@ -70,7 +71,26 @@ export async function listBusinessHolds(userId: string): Promise<BusinessHoldTri
     if (h.updatedAt.toISOString() > trip.updatedAt) trip.updatedAt = h.updatedAt.toISOString();
     byTrip.set(h.tripId, trip);
   }
-  return [...byTrip.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  // A trip whose choice was set keeps its line with nothing waiting, so the choice stays changeable.
+  const chosen = await prisma.trip.findMany({
+    where: {
+      userId,
+      shareGroupId: { not: null },
+      shareBusinessVisits: { not: null },
+      id: { notIn: [...byTrip.keys()] },
+    },
+    select: { id: true, name: true, shareBusinessVisits: true, updatedAt: true },
+  });
+  const settled = chosen.map((t): BusinessHoldTrip => ({
+    tripId: t.id,
+    tripName: t.name,
+    mode: asMode(t.shareBusinessVisits),
+    count: 0,
+    updatedAt: t.updatedAt.toISOString(),
+    entries: [],
+  }));
+  const waiting = [...byTrip.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return [...waiting, ...settled];
 }
 
 /** Trips with held business visits: each is one inbox entry. */

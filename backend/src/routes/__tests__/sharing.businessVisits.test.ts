@@ -6,6 +6,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { createDocument } from "../../services/documents/documentService";
 import { propagateWrite, shareSnapshot } from "../../services/sharing/propagate";
+import { resyncLinkedTrip } from "../../services/sharing/resyncMissing";
 import { shareTrip } from "../../services/sharing/shareTrip";
 import {
   linkWithConsent,
@@ -202,7 +203,13 @@ describe("sharing — business place visits ask their author first", () => {
     await request(app).put(url).set("Cookie", anna.cookie).send({ mode: "never" });
     await annasVisit(pair.full.trip.id, "business", "Kunde C");
     expect((await bensVisits()).length).toBe(2);
-    expect(await prisma.shareBusinessHold.count({ where: { userId: anna.id } })).toBe(0);
+    // Nothing is asked; the two the group already holds are kept private from now on.
+    expect(
+      await prisma.shareBusinessHold.count({ where: { userId: anna.id, state: "pending" } })
+    ).toBe(0);
+    expect(
+      await prisma.shareBusinessHold.count({ where: { userId: anna.id, state: "private" } })
+    ).toBe(2);
 
     // Another account's trip answers like one that does not exist.
     const foreign = await request(app).put(url).set("Cookie", ben.cookie).send({ mode: "share" });
@@ -246,5 +253,68 @@ describe("sharing — business place visits ask their author first", () => {
     const [after] = await bensVisits();
     expect(after.notes).toBe(`Lunch with ${CUSTOMER}`);
     expect(after.purpose).toBe("business");
+  });
+  it("keeps a 'Privat lassen' visit private after the mode turns to 'immer teilen' and after an edit", async () => {
+    const pair = await sharedPair(anna, ben);
+    const visit = await annasVisit(pair.full.trip.id, "business");
+    const hold = await prisma.shareBusinessHold.findUniqueOrThrow({
+      where: { placeVisitId: visit.id },
+    });
+    await request(app)
+      .post("/api/v1/sharing/business-holds/keep-private")
+      .set("Cookie", anna.cookie)
+      .send({ holdIds: [hold.id] });
+    await request(app)
+      .put(`/api/v1/sharing/trips/${pair.full.trip.id}/business-mode`)
+      .set("Cookie", anna.cookie)
+      .send({ mode: "share" });
+    const before = await shareSnapshot(prisma, "placeVisit", visit.id);
+    await prisma.placeVisit.update({ where: { id: visit.id }, data: { notes: "Edited" } });
+    await propagateWrite(prisma, anna.id, "placeVisit", visit.id, before);
+    await resyncLinkedTrip(anna.id, pair.full.trip.id);
+    expect(await bensVisits()).toEqual([]);
+    expect((await bensFootprint()).includes("Müller")).toBe(false);
+  });
+
+  it("holds a document filed on a shared visit whose turn to business waits, and releases it with the update", async () => {
+    const pair = await sharedPair(anna, ben);
+    const visit = await annasVisit(pair.full.trip.id, "private", "Café");
+    const before = await shareSnapshot(prisma, "placeVisit", visit.id);
+    await prisma.placeVisit.update({ where: { id: visit.id }, data: { purpose: "business" } });
+    await propagateWrite(prisma, anna.id, "placeVisit", visit.id, before);
+    await createDocument({
+      userId: anna.id,
+      buffer: Buffer.from(`%PDF-1.4\n% ${randomUUID()}\n%%EOF\n`),
+      originalName: "Angebot-Mueller.pdf",
+      declaredMime: "application/pdf",
+      entry: { type: "placeVisit", id: visit.id },
+    });
+    expect(await bensFootprint()).not.toContain("Angebot-Mueller");
+    const linkKey = () =>
+      prisma.documentLink.findFirstOrThrow({ where: { placeVisitId: visit.id } });
+    expect((await linkKey()).shareKey).toBeNull();
+
+    const hold = await prisma.shareBusinessHold.findUniqueOrThrow({
+      where: { placeVisitId: visit.id },
+    });
+    await request(app)
+      .post("/api/v1/sharing/business-holds/release")
+      .set("Cookie", anna.cookie)
+      .send({ holdIds: [hold.id] });
+    expect((await linkKey()).shareKey).not.toBeNull();
+  });
+
+  it("does not let a shared business visit sync unasked after 'nie teilen' and back to 'fragen'", async () => {
+    const pair = await sharedPair(anna, ben);
+    const url = `/api/v1/sharing/trips/${pair.full.trip.id}/business-mode`;
+    await request(app).put(url).set("Cookie", anna.cookie).send({ mode: "share" });
+    const visit = await annasVisit(pair.full.trip.id, "business", "Kunde A");
+    expect((await bensVisits()).length).toBe(1);
+    await request(app).put(url).set("Cookie", anna.cookie).send({ mode: "never" });
+    await request(app).put(url).set("Cookie", anna.cookie).send({ mode: "ask" });
+    const before = await shareSnapshot(prisma, "placeVisit", visit.id);
+    await prisma.placeVisit.update({ where: { id: visit.id }, data: { notes: CUSTOMER } });
+    await propagateWrite(prisma, anna.id, "placeVisit", visit.id, before);
+    expect((await bensFootprint()).includes("Müller")).toBe(false);
   });
 });

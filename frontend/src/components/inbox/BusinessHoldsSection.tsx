@@ -40,7 +40,7 @@ export default function BusinessHoldsSection({
       const list = await sharingApi.listBusinessHolds();
       setTrips(list);
       setLoadError(null);
-      onCount?.(list.length);
+      onCount?.(list.filter((trip) => trip.count > 0).length);
     } catch (error) {
       logger.error("Failed to load held business visits:", error);
       setLoadError(t(`${NS}.loadFailed`));
@@ -93,12 +93,15 @@ export default function BusinessHoldsSection({
   return (
     <section aria-label={t(`${NS}.title`)} className="space-y-3" data-testid="share-business">
       <h2 className="t-label-mono">{t(`${NS}.title`)}</h2>
+      {/* A trip with a set choice and nothing waiting keeps a line, so the choice stays changeable. */}
       {trips.map((trip) => {
         const off = busy === trip.tripId;
         return (
           <Card key={trip.tripId} data-testid="share-business-trip">
             <p className="mb-3 text-sm">
-              {t(`${NS}.head`, { count: trip.count, trip: trip.tripName })}{" "}
+              {trip.count > 0
+                ? t(`${NS}.head`, { count: trip.count, trip: trip.tripName })
+                : trip.tripName}{" "}
               <Link to={`/trips/${trip.tripId}`} className="text-sm">
                 {t("sharing:inbox.notices.open")}
               </Link>

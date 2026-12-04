@@ -54,7 +54,7 @@ registry.registerPath({
   path: "/sharing/business-holds",
   summary: "The caller's business visits held back from linked trips",
   description:
-    "One entry per trip, growing as visits are held. A held visit has no share key: no copy, notice, pending item or federation message names it until it is released. Only the author sees these; visits kept private are not listed.",
+    "One entry per trip, growing as visits are held; trips with a set choice and nothing waiting follow with `count: 0`. A held visit has no share key: no copy, notice, pending item or federation message names it until it is released. Only the author sees these; visits kept private are not listed.",
   tags,
   responses: { 200: ok("The trips", z.object({ trips: z.array(tripSchema) })) },
 });

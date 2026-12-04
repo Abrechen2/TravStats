@@ -6,12 +6,19 @@ type Where = Record<string, unknown>;
 /** A visit that is not business: purpose null counts as not business (never read as private). */
 const NOT_BUSINESS: Where = { OR: [{ purpose: null }, { purpose: { not: "business" } }] };
 
-/** A document link whose entry is no unkeyed business visit. */
+/** No hold of any state: a held or kept-private visit is never keyed in bulk. */
+const NOT_HELD: Where = { businessHold: { is: null } };
+
+/** A document link whose entry is no held, kept-private or unkeyed business visit. */
 const NOT_ON_HELD_VISIT: Where = {
   OR: [
     { placeVisitId: null },
-    { placeVisit: { shareKey: { not: null } } },
-    { placeVisit: NOT_BUSINESS },
+    {
+      placeVisit: {
+        ...NOT_HELD,
+        OR: [{ shareKey: { not: null } }, NOT_BUSINESS],
+      },
+    },
   ],
 };
 
@@ -29,7 +36,11 @@ export async function businessKeyFilter(
   if (entity === "document") return NOT_ON_HELD_VISIT;
   if (entity !== "placeVisit") return {};
   const mode = await businessMode(c, tripId);
-  if (mode === "share") return {};
+  if (mode === "share") {
+    // Waiting questions are answered by the mode; a visit kept private stays private.
+    await c.shareBusinessHold.deleteMany({ where: { tripId, state: "pending" } });
+    return { OR: [NOT_BUSINESS, NOT_HELD] };
+  }
   if (mode === "ask") await holdBusinessOnTrip(c, ownerId, tripId);
   return NOT_BUSINESS;
 }
@@ -39,7 +50,7 @@ async function holdBusinessOnTrip(c: DbTransaction, ownerId: string, tripId: str
   const trip = await c.trip.findUnique({ where: { id: tripId }, select: { shareGroupId: true } });
   if (!trip?.shareGroupId) return;
   const visits = await c.placeVisit.findMany({
-    where: { userId: ownerId, tripId, purpose: "business", shareKey: null, businessHold: null },
+    where: { userId: ownerId, tripId, purpose: "business", shareKey: null, ...NOT_HELD },
     select: { id: true },
   });
   if (visits.length === 0) return;

@@ -3,7 +3,8 @@ import { randomUUID } from "crypto";
 import { prisma, type DbTransaction } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
 import { ADAPTERS } from "../adapters";
-import { revivedRecord } from "../factValues";
+import type { Prisma } from "../../../prisma";
+import { revivedRecord, toJsonFact } from "../factValues";
 import type { Spread } from "../federation/outbound";
 import { SHARE_TX_TIMEOUT_MS, propagateWrites, spreadCreate, spreadUpdate } from "../propagate";
 import { BUSINESS_MODES, DEFAULT_BUSINESS_MODE, type BusinessMode } from "./gate";
@@ -89,6 +90,38 @@ export async function keepBusinessPrivate(
   return { kept: count };
 }
 
+/**
+ * `never`: every business visit of the trip the group already holds is kept private from now on,
+ * so neither its changes nor a document filed on it later reach the group.
+ */
+async function keepSharedPrivate(tx: DbTransaction, userId: string, tripId: string) {
+  const trip = await tx.trip.findUnique({ where: { id: tripId }, select: { shareGroupId: true } });
+  if (!trip?.shareGroupId) return;
+  const visits = await ADAPTERS.placeVisit.load(
+    tx,
+    (
+      await tx.placeVisit.findMany({
+        where: { userId, tripId, purpose: "business", shareKey: { not: null } },
+        select: { id: true },
+      })
+    ).map((v) => v.id)
+  );
+  for (const v of visits)
+    await tx.shareBusinessHold.upsert({
+      where: { placeVisitId: v.id },
+      create: {
+        userId,
+        groupId: trip.shareGroupId,
+        tripId,
+        placeVisitId: v.id,
+        kind: "update",
+        state: "private",
+        before: toJsonFact(v.facts) as Prisma.InputJsonValue,
+      },
+      update: { state: "private" },
+    });
+}
+
 const tripNotFound = () => new AppError("Trip not found", 404, "TRIP_NOT_FOUND", "tripId");
 
 export async function tripBusinessMode(
@@ -130,6 +163,7 @@ export async function setTripBusinessMode(
         for (const hold of pending) if (await release(tx, userId, hold)) released++;
       } else if (mode === "never") {
         await tx.shareBusinessHold.deleteMany({ where: { id: { in: pending.map((h) => h.id) } } });
+        await keepSharedPrivate(tx, userId, tripId);
       }
       return { mode, explicit: true as const, released };
     },

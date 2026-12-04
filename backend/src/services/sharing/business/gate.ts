@@ -62,9 +62,27 @@ async function hold(
   });
 }
 
+/** Remember a visit as kept back for good (Privat lassen, or a shared one under `never`). */
+async function keepPrivate(c: DbTransaction, row: SharedRow, groupId: string, before: FactRecord) {
+  const where = { placeVisitId: row.id };
+  const place = { userId: row.userId, groupId, tripId: row.tripId as string };
+  await c.shareBusinessHold.upsert({
+    where,
+    create: {
+      ...where,
+      ...place,
+      kind: "update",
+      state: "private",
+      before: toJsonFact(before) as Prisma.InputJsonValue,
+    },
+    update: { ...place, state: "private" },
+  });
+}
+
 /**
- * An unkeyed visit is about to be shared into `groupId`: whether it may go now. A business visit
- * under `ask` is held instead (or stays held / private); under `never` it stays here.
+ * An unkeyed visit is about to be shared into `groupId`: whether it may go now. A visit kept
+ * private stays so under every mode; a business visit under `ask` is held instead, under
+ * `never` it stays here.
  */
 export async function businessAllowsCreate(
   c: DbTransaction,
@@ -77,24 +95,27 @@ export async function businessAllowsCreate(
     await dropHold(c, row.id);
     return true;
   }
+  const existing = await holdOf(c, row.id);
+  if (existing?.state === "private") return false;
   const mode = await businessMode(c, row.tripId as string);
   if (mode === "share") {
-    await dropHold(c, row.id);
+    if (existing) await dropHold(c, row.id);
     return true;
   }
-  const existing = await holdOf(c, row.id);
   if (mode === "never") {
-    if (existing?.state === "pending") await dropHold(c, row.id);
+    if (existing) await dropHold(c, row.id);
     return false;
   }
-  if (existing?.state !== "private") await hold(c, row, groupId, "create", null);
+  await hold(c, row, groupId, "create", null);
   return false;
 }
 
 /**
  * A keyed visit changed: the facts to diff against for the update, or null when the update is
- * held. A shared visit that turns business under `ask` is held with the facts the group last got;
- * one that was shared as business before (approved, or before this gate existed) keeps syncing.
+ * held. A visit kept private stays so under every mode. A shared visit that turns business under
+ * `ask` is held with the facts the group last got; one shared as business before (released, or
+ * before this gate existed) keeps syncing. Under `never` a shared business visit is kept private
+ * from its first change on, so switching back to `ask` never lets it sync unasked.
  */
 export async function businessUpdateBase(
   c: DbTransaction,
@@ -107,21 +128,23 @@ export async function businessUpdateBase(
   const existing = await holdOf(c, row.id);
   const heldBase = existing?.kind === "update" && existing.before ? existing.before : null;
   const base = heldBase ? revivedRecord(heldBase) : before;
-  const mode = isBusinessFacts(row.facts)
-    ? await businessMode(c, row.tripId as string)
-    : ("share" as const);
-  if (mode === "share") {
+  if (!isBusinessFacts(row.facts)) {
     if (existing) await dropHold(c, row.id);
     return base;
   }
-  if (mode === "never") return null;
-  if (existing) return null;
+  if (existing?.state === "private") return null;
+  const mode = await businessMode(c, row.tripId as string);
+  if (existing) {
+    if (mode !== "share") return null;
+    await dropHold(c, row.id);
+    return base;
+  }
+  if (mode === "share") return before;
+  if (mode === "never") {
+    await keepPrivate(c, row, groupId, before);
+    return null;
+  }
   if (isBusinessFacts(before)) return before;
   await hold(c, row, groupId, "update", before);
   return null;
-}
-
-/** Holds still waiting on the author's trip `tripId`, for `share`/`never` switches. */
-export async function pendingHoldsOnTrip(c: DbTransaction, tripId: string) {
-  return c.shareBusinessHold.findMany({ where: { tripId, state: "pending" } });
 }
