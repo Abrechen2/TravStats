@@ -1,3 +1,4 @@
+import { withReauthThrottle } from "../account/reauthThrottle";
 import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
@@ -52,7 +53,14 @@ export async function issueReauthOptions(userId: string) {
 export const MIN_PASSKEY_AGE_MS = 24 * 60 * 60 * 1000;
 
 /** Resolves when the assertion proves a passkey of `userId`; throws 403 otherwise. */
-export async function verifyReauthAssertion(
+export function verifyReauthAssertion(
+  userId: string,
+  response: Record<string, unknown>
+): Promise<void> {
+  return withReauthThrottle(userId, () => checkReauthAssertion(userId, response));
+}
+
+async function checkReauthAssertion(
   userId: string,
   response: Record<string, unknown>
 ): Promise<void> {

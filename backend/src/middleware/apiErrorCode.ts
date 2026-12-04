@@ -176,6 +176,8 @@ export type ApiErrorCode =
   | "REAUTH_SECOND_FACTOR_INVALID"
   /** A step that needs a fresh re-authentication (the account export) carried none. */
   | "REAUTH_REQUIRED"
+  /** Too many failed re-authentications on this account; `retryAfterSeconds` says when to retry. */
+  | "REAUTH_THROTTLED"
   /** A passkey re-authentication was asked of an account without a passkey. */
   | "NO_PASSKEY"
   /** Passkeys cannot be used here (no secure origin configured). */

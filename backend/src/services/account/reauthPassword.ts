@@ -3,6 +3,7 @@ import { AppError } from "../../middleware/errorHandler";
 import { comparePassword } from "../../utils/password";
 import { decryptSecret, verifyCode } from "../twoFactor/totpService";
 import { consumeRecoveryCode } from "../twoFactor/recoveryCodeService";
+import { withReauthThrottle } from "./reauthThrottle";
 
 export interface PasswordReauthInput {
   password?: string;
@@ -17,11 +18,13 @@ export interface PasswordReauthInput {
  * otherwise become a way to delete the account).
  *
  * Refusals are 403, never 401: the client signs the user out on every 401.
+ * Failures are counted per account (`reauthThrottle`); a lockout is 429 `REAUTH_THROTTLED`.
  */
-export async function requirePasswordReauth(
-  userId: string,
-  input: PasswordReauthInput
-): Promise<void> {
+export function requirePasswordReauth(userId: string, input: PasswordReauthInput): Promise<void> {
+  return withReauthThrottle(userId, () => checkPasswordReauth(userId, input));
+}
+
+async function checkPasswordReauth(userId: string, input: PasswordReauthInput): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw new AppError("User not found", 404);
   if (!input.password || !(await comparePassword(input.password, user.passwordHash))) {

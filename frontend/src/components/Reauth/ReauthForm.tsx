@@ -19,6 +19,7 @@ const KNOWN_REFUSALS = [
   "REAUTH_PASSKEY_TOO_NEW",
   "PASSKEY_UNAVAILABLE",
   "RATE_LIMITED",
+  "REAUTH_THROTTLED",
 ] as const;
 type Refusal = (typeof KNOWN_REFUSALS)[number] | "passkeyCancelled" | "offline" | "other";
 

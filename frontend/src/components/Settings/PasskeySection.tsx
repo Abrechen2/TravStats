@@ -34,12 +34,14 @@ type AddFailure =
   | "REAUTH_PASSWORD_INCORRECT"
   | "REAUTH_SECOND_FACTOR_REQUIRED"
   | "REAUTH_SECOND_FACTOR_INVALID"
+  | "REAUTH_THROTTLED"
   | "failed";
 
 const REAUTH_CODES: readonly string[] = [
   "REAUTH_PASSWORD_INCORRECT",
   "REAUTH_SECOND_FACTOR_REQUIRED",
   "REAUTH_SECOND_FACTOR_INVALID",
+  "REAUTH_THROTTLED",
 ];
 
 export default function PasskeySection(): JSX.Element | null {

@@ -1172,7 +1172,8 @@
     "reauth": {
       "REAUTH_PASSWORD_INCORRECT": "The password is wrong. I haven't created a passkey.",
       "REAUTH_SECOND_FACTOR_REQUIRED": "Your account has a second step. I need the code before I create a passkey.",
-      "REAUTH_SECOND_FACTOR_INVALID": "The code is wrong. I haven't created a passkey."
+      "REAUTH_SECOND_FACTOR_INVALID": "The code is wrong. I haven't created a passkey.",
+      "REAUTH_THROTTLED": "Too many wrong confirmations. I haven't created a passkey. Wait a little, then try again."
     }
   },
   "countryCounting": {
@@ -2353,6 +2354,7 @@
         "REAUTH_PASSWORD_INCORRECT": "The password is not right.",
         "REAUTH_SECOND_FACTOR_REQUIRED": "Enter the code from your authenticator app as well.",
         "REAUTH_SECOND_FACTOR_INVALID": "The code is not right.",
+        "REAUTH_THROTTLED": "Too many wrong confirmations. Wait a little, then try again.",
         "DELETE_PASSKEY_INVALID": "The passkey could not be verified.",
         "REAUTH_PASSKEY_TOO_NEW": "This passkey is less than a day old. Confirm with your password.",
         "PASSKEY_UNAVAILABLE": "Passkeys are not set up on this server. Confirm with your password.",

@@ -1172,7 +1172,8 @@
     "reauth": {
       "REAUTH_PASSWORD_INCORRECT": "Das Passwort stimmt nicht. Ich habe keinen Passkey angelegt.",
       "REAUTH_SECOND_FACTOR_REQUIRED": "Dein Konto hat einen zweiten Faktor. Ich brauche den Code, bevor ich einen Passkey anlege.",
-      "REAUTH_SECOND_FACTOR_INVALID": "Der Code stimmt nicht. Ich habe keinen Passkey angelegt."
+      "REAUTH_SECOND_FACTOR_INVALID": "Der Code stimmt nicht. Ich habe keinen Passkey angelegt.",
+      "REAUTH_THROTTLED": "Zu viele falsche Bestätigungen. Ich habe keinen Passkey angelegt. Warte etwas und versuche es dann erneut."
     }
   },
   "countryCounting": {
@@ -2353,6 +2354,7 @@
         "REAUTH_PASSWORD_INCORRECT": "Das Passwort stimmt nicht.",
         "REAUTH_SECOND_FACTOR_REQUIRED": "Gib auch den Code aus deiner Authenticator-App ein.",
         "REAUTH_SECOND_FACTOR_INVALID": "Der Code stimmt nicht.",
+        "REAUTH_THROTTLED": "Zu viele falsche Bestätigungen. Warte etwas und versuche es dann erneut.",
         "DELETE_PASSKEY_INVALID": "Der Passkey ließ sich nicht prüfen.",
         "REAUTH_PASSKEY_TOO_NEW": "Dieser Passkey ist jünger als ein Tag. Bestätige mit deinem Passwort.",
         "PASSKEY_UNAVAILABLE": "Passkeys sind auf diesem Server nicht eingerichtet. Bestätige mit deinem Passwort.",
