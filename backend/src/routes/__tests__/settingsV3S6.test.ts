@@ -138,7 +138,12 @@ describe("settings v3 S6 — removed switches", () => {
       expect((await getWebDAVSettings()).enabled).toBe(false);
       await updateWebDAVSettings({ enabled: true });
       expect((await getWebDAVSettings()).enabled).toBe(true);
-      await updateWebDAVSettings({ url: "https://dav2.example.test/dav", enabled: false });
+      // A new address brings its password again (sources review M1).
+      await updateWebDAVSettings({
+        url: "https://dav2.example.test/dav",
+        password: "pw-0123456789",
+        enabled: false,
+      });
       expect((await getWebDAVSettings()).enabled).toBe(false);
     });
 

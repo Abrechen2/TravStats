@@ -15,6 +15,7 @@ const SMTP_CODES = [
   "SMTP_AUTH",
   "SMTP_TIMEOUT",
   "SMTP_PASSWORD_MISSING",
+  "CREDENTIALS_REENTRY_REQUIRED",
 ] as const;
 
 /** The stable code of a failed test, else "unknown": the transport's own text never reaches the page. */

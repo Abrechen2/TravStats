@@ -1123,6 +1123,7 @@
       "SMTP_AUTH": "I can't get in: user or password were rejected.",
       "SMTP_TIMEOUT": "No answer from the mail server after 8 seconds.",
       "SMTP_PASSWORD_MISSING": "I'm missing the password. Enter it and I'll check again.",
+      "CREDENTIALS_REENTRY_REQUIRED": "The mail server or user is new. Enter the password again.",
       "SMTP_UNKNOWN": "The mail server didn't accept that."
     },
     "dialogs": {

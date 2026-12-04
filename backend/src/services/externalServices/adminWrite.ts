@@ -19,6 +19,7 @@ import { clearAvailabilityCache } from "../parsers/config";
 import { clearLlmAvailabilityCache } from "../parsers/llmAvailability";
 import { CONNECTION_IDS, getService } from "./catalogue";
 import { collectWrites } from "./fields";
+import { assertInstanceSecretsFollowEndpoint } from "./credentialBinding";
 import { updatePolicy, withMember } from "./policy";
 import type { ExternalServicePolicy, ServiceDef } from "./types";
 
@@ -85,6 +86,8 @@ export async function applyAdminUpdate(id: string, body: AdminUpdateBody): Promi
   > | null;
 
   if (id === "fx") assertFxCustomSourcesHaveUrls(adminData, current);
+  // The instance's stored key was entered for one address (sources review M1, instance side).
+  assertInstanceSecretsFollowEndpoint("admin", writes.admin, current);
 
   if (body.allowAccountKeys !== undefined) {
     if (service.level !== "instanceAndAccount" || service.connection) {
@@ -204,6 +207,11 @@ function applyPushEnabled(
 /** Merge a partial SMTP patch into the stored row and validate the whole. */
 async function applySmtp(patch: Record<string, unknown>): Promise<void> {
   const stored = await prisma.smtpConfig.findUnique({ where: { id: SMTP_CONFIG_ID } });
+  assertInstanceSecretsFollowEndpoint(
+    "smtp",
+    patch,
+    stored as unknown as Record<string, unknown> | null
+  );
   // The password column holds ciphertext; the schema wants plain text, so it is
   // checked for presence only (a stand-in) and the ciphertext is stored as given.
   const { password, ...rest } = patch;

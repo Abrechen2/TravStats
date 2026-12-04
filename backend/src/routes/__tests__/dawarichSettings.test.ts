@@ -307,7 +307,12 @@ describe("GET /admin/dawarich", () => {
 
 describe("PUT /admin/dawarich", () => {
   it("ignores a masked key round-trip instead of storing the mask", async () => {
-    adminSettingsFindFirst.mockResolvedValue({ id: 1, globalDawarichApiKey: "enc:abcdefghijkl" });
+    // Same address as stored: a key may only stay with the server it was entered for.
+    adminSettingsFindFirst.mockResolvedValue({
+      id: 1,
+      globalDawarichBaseUrl: "https://dawarich.lan",
+      globalDawarichApiKey: "enc:abcdefghijkl",
+    });
 
     await request(makeApp(dawarichAdminRouter))
       .put("/dawarich")
@@ -351,9 +356,13 @@ describe("PUT /admin/dawarich", () => {
     );
   });
 
-  it("leaves the stored key untouched when apiKey is omitted", async () => {
+  it("leaves the stored key untouched when apiKey is omitted on the same address", async () => {
     adminSettingsFindFirst
-      .mockResolvedValueOnce({ id: 1, globalDawarichApiKey: "enc:existing-key" })
+      .mockResolvedValueOnce({
+        id: 1,
+        globalDawarichBaseUrl: "https://dawarich.lan",
+        globalDawarichApiKey: "enc:existing-key",
+      })
       .mockResolvedValueOnce({ id: 1, globalDawarichApiKey: "enc:existing-key" });
 
     await request(makeApp(dawarichAdminRouter))

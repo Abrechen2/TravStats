@@ -1,4 +1,5 @@
 import { Router, Response, NextFunction } from "express";
+import { assertInstanceSecretsFollowEndpoint } from "../../services/externalServices/credentialBinding";
 import { z } from "zod";
 import { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../db";
@@ -85,6 +86,13 @@ smtpRouter.put("/", async (req: AuthRequest, res: Response, next: NextFunction):
       enabled: sendsEnabled,
       ...(encryptedPassword ? { password: encryptedPassword } : {}),
     };
+    const stored = await prisma.smtpConfig.findUnique({ where: { id: SMTP_CONFIG_ID } });
+    // The stored password was entered for one server and login (sources review M1).
+    assertInstanceSecretsFollowEndpoint(
+      "smtp",
+      updateData,
+      stored as unknown as Record<string, unknown> | null
+    );
     const config = await prisma.smtpConfig.upsert({
       where: { id: SMTP_CONFIG_ID },
       create: {
@@ -157,6 +165,16 @@ smtpRouter.post(
       let password = data.password;
       if (!password) {
         const stored = await prisma.smtpConfig.findUnique({ where: { id: SMTP_CONFIG_ID } });
+        // The stored password is spent only on the server and login it was entered for.
+        if (
+          stored?.password &&
+          (stored.host !== data.host ||
+            stored.port !== data.port ||
+            stored.username !== data.username)
+        ) {
+          res.status(400).json({ success: false, code: "CREDENTIALS_REENTRY_REQUIRED" });
+          return;
+        }
         password = stored?.password ? (decryptApiKey(stored.password) ?? "") : "";
       }
       if (!password) {

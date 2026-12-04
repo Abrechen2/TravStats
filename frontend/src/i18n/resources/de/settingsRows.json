@@ -1123,6 +1123,7 @@
       "SMTP_AUTH": "Ich komme nicht hinein: Benutzer oder Passwort wurden abgelehnt.",
       "SMTP_TIMEOUT": "Nach 8 Sekunden kam keine Antwort vom Mail-Server.",
       "SMTP_PASSWORD_MISSING": "Mir fehlt das Passwort. Trag es ein, dann prüfe ich noch einmal.",
+      "CREDENTIALS_REENTRY_REQUIRED": "Der Mail-Server oder Benutzer ist neu. Trag das Passwort noch einmal ein.",
       "SMTP_UNKNOWN": "Das hat der Mail-Server nicht angenommen."
     },
     "dialogs": {

@@ -18,6 +18,7 @@ import {
 import { encryptApiKey, decryptApiKey } from "../utils/encryption";
 import logger from "../utils/logger";
 import { ensureAdminSettingsRow } from "./adminSettingsRow";
+import { assertInstanceSecretsFollowEndpoint } from "./externalServices/credentialBinding";
 import { deleteAllShareLinks } from "./shareLinks/deleteAll";
 
 // Public geocoder instances used when neither the DB column nor the
@@ -365,6 +366,8 @@ export async function updateWebDAVSettings(
     ...(patch.username !== undefined && { webdavUsername: patch.username || null }),
     ...(nextPasswordEncrypted !== undefined && { webdavPasswordEncrypted: nextPasswordEncrypted }),
   };
+  // The stored password was entered for one server and login (sources review M1).
+  assertInstanceSecretsFollowEndpoint("admin", columns, row as unknown as Record<string, unknown>);
   await prisma.adminSettings.update({
     where: { id: row.id },
     data: {
