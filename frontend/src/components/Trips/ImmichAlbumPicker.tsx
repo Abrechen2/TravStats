@@ -1,4 +1,5 @@
 import Dialog from "../ui/Dialog";
+import NoPhotoLibraryNote from "../common/NoPhotoLibraryNote";
 import { useEffect, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { failureKey, immichApi, immichFailureKind } from "../../lib/api/immich";
@@ -109,13 +110,9 @@ export default function ImmichAlbumPicker({ tripId, onClose, onLinked }: Props):
   const active: PhotoSourceKind = source ?? connected[0] ?? "immich";
   const activeState = sources[active];
   const albums = activeState.status === "ok" ? activeState.albums : [];
-  const failure =
-    linkFailure ??
-    (activeState.status === "failed"
-      ? activeState.failure
-      : !loading && connected.length === 0
-        ? failureKey("notConfigured")
-        : null);
+  // No library at all is a state, not a failure (sources review M4): said calmly below.
+  const noLibrary = !loading && connected.length === 0;
+  const failure = linkFailure ?? (activeState.status === "failed" ? activeState.failure : null);
 
   // Only "copy" costs disk, so only "copy" pays for an estimate round-trip —
   // whether the album landed in import mode via the user's configured
@@ -356,7 +353,8 @@ export default function ImmichAlbumPicker({ tripId, onClose, onLinked }: Props):
           </p>
         )}
         {failure && <InlineError>{t(failure)}</InlineError>}
-        {!loading && !failure && albums.length === 0 && (
+        {noLibrary && !failure && <NoPhotoLibraryNote />}
+        {!loading && !failure && !noLibrary && albums.length === 0 && (
           <p className="text-sm" style={{ color: "var(--ts-muted)" }}>
             {t(active === "photoprism" ? "albums.emptyPhotoprism" : "albums.empty")}
           </p>

@@ -17,13 +17,18 @@ export function SwitchControl({
   checked,
   onChange,
   label,
+  id: ownId,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   /** The accessible name when the row's title is not enough. */
   label?: string;
+  /** For a row that holds several switches (one per list item): each needs its own id. */
+  id?: string;
 }): JSX.Element {
-  const { id, locked, describedBy } = useSettingItem();
+  const item = useSettingItem();
+  const { locked, describedBy } = item;
+  const id = ownId ?? item.id;
   const coarse = useCoarsePointer();
   const track = coarse
     ? { w: 52, h: 32, knob: 26, off: 2, on: 22 }

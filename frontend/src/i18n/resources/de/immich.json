@@ -267,5 +267,9 @@
     "hint": "Zeigt auf Reisen ohne Album die Fotos ihres Zeitraums (PhotoPrism, sonst Immich). Nur Verweise, keine Kopien.",
     "loadFailed": "Die Einstellung konnte nicht geladen werden.",
     "saveFailed": "Die Einstellung konnte nicht gespeichert werden."
+  },
+  "noLibrary": {
+    "text": "Keine Foto-Bibliothek verbunden.",
+    "link": "Eigene Verbindung einrichten"
   }
 }

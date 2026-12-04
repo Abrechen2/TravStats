@@ -1388,7 +1388,8 @@
       "loadInvitations": "I couldn't load the invitations.",
       "create": "I couldn't create the invitation.",
       "resend": "I couldn't send the e-mail.",
-      "revoke": "I couldn't revoke the invitation."
+      "revoke": "I couldn't revoke the invitation.",
+      "photoLibrary": "I could not change the photo sharing."
     },
     "done": {
       "delete": "{{name}} deleted",
@@ -1416,6 +1417,11 @@
       "inactive": "Account disabled",
       "activeHint": "The account is active and can sign in.",
       "inactiveHint": "The account is disabled and cannot sign in. Its data is kept."
+    },
+    "photoLibrary": {
+      "label": "Instance photos",
+      "aria": "Share the instance photo library with {{name}}",
+      "hint": "Lets this account use the instance's Immich/PhotoPrism connection, so it sees your photos."
     }
   },
   "backups": {

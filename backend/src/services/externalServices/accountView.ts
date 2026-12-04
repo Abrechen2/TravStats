@@ -3,6 +3,10 @@
  * what THIS account may connect or bring, where each request would be served
  * from, and which cloud AI providers it has consented to. Nothing here calls out.
  */
+import {
+  GLOBAL_PHOTO_LIBRARY_SERVICE_IDS,
+  mayUseGlobalPhotoLibrary,
+} from "../photoSource/globalLibraryGrant";
 import { prisma } from "../../db";
 import { resolveRouting, type RoutingResolution } from "../tour/routing/resolveProvider";
 import { isLocalLlmHost } from "../llm/llmEndpoint";
@@ -60,7 +64,9 @@ export function effectiveSourceFor(
   service: ServiceDef,
   state: AdminState,
   prefs: ReturnType<typeof parsePrefs>,
-  accountHas: boolean
+  accountHas: boolean,
+  /** False when the instance tier is not this account's to use (the admin's photo library, M4). */
+  instanceAllowed = true
 ): EffectiveSource {
   if (state.policy.disabled.includes(service.id) || prefs.disabled.includes(service.id)) {
     return "off";
@@ -69,7 +75,9 @@ export function effectiveSourceFor(
     ? !state.policy.connectionsForbidden.includes(service.id)
     : !state.policy.accountKeysForbidden.includes(service.id);
   if (accountHas && accountMayBring) return "account";
-  if (instanceHas(service, { admin: state.admin, smtp: state.smtp })) return "instance";
+  if (instanceAllowed && instanceHas(service, { admin: state.admin, smtp: state.smtp })) {
+    return "instance";
+  }
   return "none";
 }
 
@@ -139,6 +147,7 @@ export async function buildAccountView(userId: string): Promise<{
   > | null;
   const prefs = parsePrefs(userRow?.externalServicePrefs);
   const tests = await loadAllTests(userId);
+  const photoLibraryLent = await mayUseGlobalPhotoLibrary(userId);
 
   const view = async (service: ServiceDef): Promise<AccountServiceView> => {
     const has = await accountHasCredential(service, userRow, userId);
@@ -146,7 +155,13 @@ export async function buildAccountView(userId: string): Promise<{
       id: service.id,
       recommended: service.recommended,
       getKeyUrl: service.getKeyUrl,
-      effectiveSource: effectiveSourceFor(service, state, prefs, has),
+      effectiveSource: effectiveSourceFor(
+        service,
+        state,
+        prefs,
+        has,
+        photoLibraryLent || !GLOBAL_PHOTO_LIBRARY_SERVICE_IDS.includes(service.id)
+      ),
       accountDisabled: prefs.disabled.includes(service.id),
       configured: has,
       lastTest: tests.get(service.id) ?? null,

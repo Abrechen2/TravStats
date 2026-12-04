@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
 import { adminApi } from "../../lib/api";
+import { setUserPhotoLibrary } from "../../lib/api/adminPhotoLibrary";
 import { formatIsoDate } from "../../lib/dateUtils";
 import { logger } from "../../lib/logger";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -12,7 +13,7 @@ import AdminPasswordResetModal from "../Admin/AdminPasswordResetModal";
 import { useDialogCopy, useRowCopy } from "../Settings/rowCopy";
 import Button from "../ui/Button";
 import Toggletip from "../ui/Toggletip";
-import { ConfirmDialog, ErrorLine, SettingItem } from "../ui/settings";
+import { ConfirmDialog, ErrorLine, SettingItem, SwitchControl } from "../ui/settings";
 import { MenuItem, RowMenu } from "./RowMenu";
 import type { AdminUser } from "./types";
 import { AVAILABLE_DOMAINS, DOMAINS } from "../../shared/domains";
@@ -67,6 +68,12 @@ export default function UsersAccounts(): JSX.Element {
   const toggleActive = (user: AdminUser): Promise<boolean> =>
     action.run("lock", async () => {
       await adminApi.toggleUserActive(user.id);
+      await load();
+    });
+
+  const setPhotoLibrary = (user: AdminUser, allowed: boolean): Promise<boolean> =>
+    action.run("photoLibrary", async () => {
+      await setUserPhotoLibrary(user.id, allowed);
       await load();
     });
 
@@ -199,6 +206,23 @@ export default function UsersAccounts(): JSX.Element {
                   : t("settingsRows:users.pills.inactive")}
               </Toggletip>
             </span>
+            {/* An admin always sees the instance library, so only ordinary accounts get the switch. */}
+            {!user.isAdmin ? (
+              <span className="flex items-center" style={{ gap: "var(--ts-space-sm)" }}>
+                <SwitchControl
+                  id={`photo-library-${user.id}`}
+                  checked={user.allowGlobalPhotoLibrary === true}
+                  label={t("settingsRows:users.photoLibrary.aria", { name: user.username })}
+                  onChange={(next) => void setPhotoLibrary(user, next)}
+                />
+                <Toggletip
+                  content={t("settingsRows:users.photoLibrary.hint")}
+                  data-testid={`photo-library-hint-${user.id}`}
+                >
+                  {t("settingsRows:users.photoLibrary.label")}
+                </Toggletip>
+              </span>
+            ) : null}
             <RowMenu label={t("settingsRows:users.menu", { name: user.username })}>
               {(close) => (
                 <>

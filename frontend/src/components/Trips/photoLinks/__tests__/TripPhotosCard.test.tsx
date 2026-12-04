@@ -137,6 +137,25 @@ describe("TripPhotosCard", () => {
     expect(alert.textContent).toContain("immich:errors.photoprism.unreachable");
   });
 
+  it("says calmly that no photo library is connected for a source the account lost, not as an error (M4)", async () => {
+    api.photos.mockResolvedValue(
+      page({
+        failures: [
+          { sourceId: "p1", sourceKind: "period", provider: "photoprism", kind: "notConfigured" },
+        ],
+      })
+    );
+    renderCard();
+    const note = await screen.findByTestId("no-photo-library");
+    expect(note).toHaveTextContent("immich:noLibrary.text");
+    expect(note).not.toHaveAttribute("role", "alert");
+    expect(screen.queryByText(/trips:photoLinks\.sourceFailed/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "immich:noLibrary.link" })).toHaveAttribute(
+      "href",
+      "/settings/dienstek?service=immich"
+    );
+  });
+
   it("shows a load failure with a retry", async () => {
     api.photos.mockRejectedValueOnce(new Error("network"));
     renderCard();

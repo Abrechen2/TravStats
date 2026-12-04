@@ -16,7 +16,12 @@ const findFirstAdminSettings =
  * user configured; `callerRow` says who they are — an ordinary account unless
  * a case says otherwise.
  */
-let callerRow: { isDemo: boolean; username: string; isAdmin?: boolean } | null;
+let callerRow: {
+  isDemo: boolean;
+  username: string;
+  isAdmin?: boolean;
+  allowGlobalPhotoLibrary?: boolean;
+} | null;
 const findUniqueUser = jest.fn(async () =>
   callerRow ? { ...callerRow, settings: await userSettingsRow() } : null
 );
@@ -77,6 +82,7 @@ describe("getImmichConnection priority", () => {
   });
 
   it("falls through to global when the user tier has a URL but no key", async () => {
+    callerRow = { isDemo: false, username: "someone", allowGlobalPhotoLibrary: true };
     userSettingsRow.mockResolvedValue({
       immichBaseUrl: "https://user.lan",
       immichApiKey: null,
@@ -173,14 +179,48 @@ describe("getImmichConnection priority", () => {
     expectGlobalTierUntouched();
   });
 
-  it("falls through to the global tier for an unknown user id", async () => {
+  it("resolves nothing for an unknown user id: nobody granted it the admin's library", async () => {
     callerRow = null;
     findFirstAdminSettings.mockResolvedValue({
       globalImmichBaseUrl: "https://global.lan",
       globalImmichApiKey: "enc:global-key",
     });
 
-    await expect(getImmichConnection("gone")).resolves.toMatchObject({ source: "global" });
+    await expect(getImmichConnection("gone")).resolves.toBeNull();
+  });
+});
+
+describe("the admin's photo library is lent per account (sources review M4)", () => {
+  beforeEach(() => {
+    findFirstAdminSettings.mockResolvedValue({
+      globalImmichBaseUrl: "https://global.lan",
+      globalImmichApiKey: "enc:global-key",
+    });
+  });
+
+  it("gives an ordinary account without the grant no connection, not the admin's library", async () => {
+    callerRow = { isDemo: false, username: "stranger", allowGlobalPhotoLibrary: false };
+    await expect(getImmichConnection("u1")).resolves.toBeNull();
+    expectGlobalTierUntouched();
+  });
+
+  it("gives an ordinary account the admin's library once the admin granted it", async () => {
+    callerRow = { isDemo: false, username: "family", allowGlobalPhotoLibrary: true };
+    await expect(getImmichConnection("u1")).resolves.toMatchObject({ source: "global" });
+  });
+
+  it("always gives an admin account the instance library", async () => {
+    callerRow = { isDemo: false, username: "boss", isAdmin: true, allowGlobalPhotoLibrary: false };
+    await expect(getImmichConnection("u1")).resolves.toMatchObject({ source: "global" });
+  });
+
+  it("leaves an account's own connection alone without the grant", async () => {
+    callerRow = { isDemo: false, username: "own", allowGlobalPhotoLibrary: false };
+    userSettingsRow.mockResolvedValue({
+      immichBaseUrl: "https://mine.example",
+      immichApiKey: "enc:mine",
+    });
+    await expect(getImmichConnection("u1")).resolves.toMatchObject({ source: "user" });
   });
 });
 
