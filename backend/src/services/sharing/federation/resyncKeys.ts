@@ -165,7 +165,9 @@ export async function queueResend(
       withheld += ids.length;
       continue;
     }
-    const rows = (await ADAPTERS[entity].load(tx, ids)).filter((r) => r.shareKey && !r.excluded);
+    const rows = (await ADAPTERS[entity].load(tx, ids)).filter(
+      (r) => r.shareKey && !r.excluded && !r.withheld
+    );
     withheld += ids.length - rows.length;
     for (const row of rows) {
       const author = await resendAuthor(tx, group, personId, member, row.shareKey as string);

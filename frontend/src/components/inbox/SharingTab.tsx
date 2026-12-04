@@ -16,6 +16,7 @@ import { isNoticeOpen } from "./noticeDone";
 import ReceivedRemoteOffers from "../sharing/ReceivedRemoteOffers";
 import ReceivedLinkProposals from "../sharing/ReceivedLinkProposals";
 import PendingChangesSection from "./PendingChangesSection";
+import BusinessHoldsSection from "./BusinessHoldsSection";
 import { reportPageError } from "../../store/pageErrorStore";
 
 const NS = "sharing:inbox";
@@ -48,11 +49,13 @@ export default function SharingTab({
   const [proposalCount, setProposalCount] = useState(0);
   // Held changes of linked trips (owner, 2026-11-28): one per trip and sender, at the top.
   const [pendingCount, setPendingCount] = useState(0);
+  // Business visits held back for the reader's release (2026-12-04): one per trip.
+  const [businessCount, setBusinessCount] = useState(0);
 
   const loaded = requests !== null;
   useEffect(() => {
-    if (loaded) onCount?.(localCount + offerCount + proposalCount + pendingCount);
-  }, [onCount, loaded, localCount, offerCount, proposalCount, pendingCount]);
+    if (loaded) onCount?.(localCount + offerCount + proposalCount + pendingCount + businessCount);
+  }, [onCount, loaded, localCount, offerCount, proposalCount, pendingCount, businessCount]);
 
   useEffect(() => {
     let cancelled = false;
@@ -229,6 +232,7 @@ export default function SharingTab({
 
   const offers = (
     <>
+      <BusinessHoldsSection onCount={setBusinessCount} />
       <PendingChangesSection onCount={setPendingCount} />
       <ReceivedLinkProposals onCount={setProposalCount} />
       {remoteOn && <ReceivedRemoteOffers onCount={setOfferCount} />}

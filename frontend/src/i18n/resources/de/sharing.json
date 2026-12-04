@@ -128,6 +128,27 @@
       "doneTitle": "Erledigt · {{count}}",
       "doneLine": "{{applied}} übernommen · {{rejected}} abgelehnt",
       "doneNothing": "Nur kleine Abweichungen ohne Auswirkung"
+    },
+    "business": {
+      "title": "Geschäftliche Besuche",
+      "head_one": "{{count}} geschäftlicher Besuch in „{{trip}}“ wartet, bis du ihn teilst.",
+      "head_other": "{{count}} geschäftliche Besuche in „{{trip}}“ warten, bis du sie teilst.",
+      "release": "Teilen",
+      "keepPrivate": "Privat lassen",
+      "changed": "Geändert",
+      "released_one": "{{count}} Besuch geteilt.",
+      "released_other": "{{count}} Besuche geteilt.",
+      "kept_one": "{{count}} Besuch bleibt privat.",
+      "kept_other": "{{count}} Besuche bleiben privat.",
+      "modeLabel": "Geschäftliche Besuche:",
+      "mode": {
+        "ask": "fragen",
+        "share": "immer teilen",
+        "never": "nie teilen"
+      },
+      "modeSaved": "Gespeichert.",
+      "loadFailed": "Geschäftliche Besuche konnten nicht geladen werden.",
+      "decideFailed": "Das hat nicht geklappt. Der Besuch bleibt zurückgehalten."
     }
   },
   "settings": {

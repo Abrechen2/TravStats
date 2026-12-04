@@ -50,7 +50,7 @@ export async function findTwin(
   const ids = await shareableIdsOnTrip(tx, entity, recipient.userId, recipient.id);
   if (ids.length === 0) return null;
   const rows = (await ADAPTERS[entity].load(tx, ids)).filter(
-    (r) => !r.excluded && r.shareKey !== source.shareKey
+    (r) => !r.excluded && !r.withheld && r.shareKey !== source.shareKey
   );
   const same = rows.find((r) => isSameEntry(entity, source.facts, r.facts));
   if (same) return same;

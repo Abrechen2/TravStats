@@ -217,6 +217,7 @@ model User {
   shareNotices                    ShareNotice[]                @relation("ShareNoticeRecipient")
   shareNoticesActed               ShareNotice[]                @relation("ShareNoticeActor")
   sharePendingItems               SharePendingItem[]
+  shareBusinessHolds              ShareBusinessHold[]
   photoJourneys                   PhotoJourney[]
   tripSuggestionAnswers           TripSuggestionDecision[]
   documentLinkSuggestions         DocumentLinkSuggestion[]
@@ -2310,6 +2311,9 @@ model Trip {
   /// Null = not shared. Each member owns a complete copy; the group only
   /// joins them.
   shareGroupId       String?   @map("share_group_id")
+  /// What happens to this account's business place visits in the trip's share group (owner,
+  /// 2026-12-04): `share` | `never` | `ask`; NULL reads as `ask` — CHECK trips_share_business_visits_check.
+  shareBusinessVisits String?  @map("share_business_visits")
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -2341,6 +2345,7 @@ model Trip {
   photos                  TripPhoto[]
   lodgingStays            LodgingStay[]
   placeVisits             PlaceVisit[]
+  businessHolds           ShareBusinessHold[]
   immichAlbums            TripImmichAlbum[]
   photoPeriods            TripPhotoPeriod[]
   photoProposalDismissals TripPhotoProposalDismissal[]
@@ -4173,6 +4178,9 @@ model PlaceVisit {
   /// Public single-entry links to this record (forgejo#405).
   publicShareLinks PublicShareLink[]
 
+  /// Held back from the trip's share group because it is business (2026-12-04).
+  businessHold ShareBusinessHold?
+
   @@index([placeId])
   @@index([tripId])
   @@index([userId, visitedAt])
@@ -5997,6 +6005,7 @@ model TripShareGroup {
   rosterConsent TripShareRosterConsent[]
   entryAuthors  TripShareEntryAuthor[]
   withheld      TripShareWithheld[]
+  businessHolds ShareBusinessHold[]
 
   @@unique([federatedRef], map: "trip_share_groups_home_ref_key", where: raw("home_origin IS NULL"))
   @@unique([homeOrigin, federatedRef])
@@ -6247,6 +6256,35 @@ model SharePendingItem {
   @@index([userId, handledAt])
   @@index([groupId])
   @@map("share_pending_items")
+}
+
+/// A business place visit of this account held back from its trip's share group (owner,
+/// 2026-12-04): it waits for "Freigeben" (`pending`) or was kept private (`private`, never asked
+/// again). `kind`: `create` (the group never had it) or `update` (a shared visit turned business;
+/// `before` holds the facts the group last got). The other members never see a row of this table.
+model ShareBusinessHold {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  groupId      String   @map("group_id")
+  tripId       String   @map("trip_id")
+  placeVisitId String   @unique @map("place_visit_id")
+  /// pending | private — CHECK share_business_holds_state_check
+  state        String   @default("pending")
+  /// create | update — CHECK share_business_holds_kind_check
+  kind         String   @default("create")
+  before       Json?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group      TripShareGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  trip       Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  placeVisit PlaceVisit     @relation(fields: [placeVisitId], references: [id], onDelete: Cascade)
+
+  @@index([userId, state])
+  @@index([groupId])
+  @@index([tripId])
+  @@map("share_business_holds")
 }
 
 /// One entry's pending change inside an item: `update` (facts not yet written onto the

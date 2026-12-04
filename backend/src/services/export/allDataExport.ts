@@ -304,6 +304,8 @@ export const EXPORT_EXCLUDED_USER_RELATIONS: Record<string, string> = {
     "other members' changes to a shared trip held for this account's confirmation, bound to that group; the entries themselves are exported",
   shareTypePrefs:
     "per-person switches for sharing places and documents, each naming another account or server; set again on the next share",
+  shareBusinessHolds:
+    "business visits held back from a shared trip's group or kept private there, bound to that group; the visits themselves are exported",
   shareTypePrefsAbout:
     "another account's sharing switches about this person; theirs, not this account's",
   tripShareWithheld:

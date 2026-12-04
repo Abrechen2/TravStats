@@ -21,6 +21,14 @@ import { countPlanInvites } from "../services/sharing/federation/plans/memberSer
 import { inboxCount, listNoticePage, markNoticeRead } from "../services/sharing/notices";
 import { listPendingItems, pendingItemCount } from "../services/sharing/pending/view";
 import { decidePending } from "../services/sharing/pending/decide";
+import { businessHoldTripCount, listBusinessHolds } from "../services/sharing/business/view";
+import {
+  keepBusinessPrivate,
+  releaseBusinessHolds,
+  setTripBusinessMode,
+  tripBusinessMode,
+} from "../services/sharing/business/decide";
+import { BUSINESS_MODES, type BusinessMode } from "../services/sharing/business/gate";
 import {
   SHARE_CHANGES_MODES,
   setShareChangesMode,
@@ -107,6 +115,13 @@ export const pendingDecideSchema = z
   .strict();
 export const shareChangesModeSchema = z
   .object({ mode: z.enum(SHARE_CHANGES_MODES as [ShareChangesMode, ...ShareChangesMode[]]) })
+  .strict();
+
+export const businessHoldIdsSchema = z
+  .object({ holdIds: z.array(z.string().uuid()).min(1).max(500) })
+  .strict();
+export const businessModeSchema = z
+  .object({ mode: z.enum(BUSINESS_MODES as [BusinessMode, ...BusinessMode[]]) })
   .strict();
 
 export const resolveConflictSchema = z.object({ choice: z.enum(["mine", "theirs"]) }).strict();
@@ -561,24 +576,73 @@ router.post(
   })
 );
 
+/**
+ * Business place visits held back from a linked trip (owner, 2026-12-04): one entry per trip, the
+ * author answers each visit — "Freigeben" shares exactly it, "Privat lassen" is remembered.
+ */
+router.get(
+  "/business-holds",
+  handle(async (req, res) => {
+    res.json({ success: true, data: { trips: await listBusinessHolds(req.userId!) } });
+  })
+);
+
+router.post(
+  "/business-holds/release",
+  handle(async (req, res) => {
+    const { holdIds } = businessHoldIdsSchema.parse(req.body ?? {});
+    res.json({ success: true, data: await releaseBusinessHolds(req.userId!, holdIds) });
+  })
+);
+
+router.post(
+  "/business-holds/keep-private",
+  handle(async (req, res) => {
+    const { holdIds } = businessHoldIdsSchema.parse(req.body ?? {});
+    res.json({ success: true, data: await keepBusinessPrivate(req.userId!, holdIds) });
+  })
+);
+
+/** "Geschäftliche Besuche: immer teilen / nie teilen / fragen" for the caller's trip's group. */
+router.get(
+  "/trips/:tripId/business-mode",
+  handle(async (req, res) => {
+    const tripId = idSchema.parse(req.params.tripId);
+    res.json({ success: true, data: await tripBusinessMode(req.userId!, tripId) });
+  })
+);
+
+router.put(
+  "/trips/:tripId/business-mode",
+  handle(async (req, res) => {
+    const tripId = idSchema.parse(req.params.tripId);
+    const { mode } = businessModeSchema.parse(req.body ?? {});
+    res.json({ success: true, data: await setTripBusinessMode(req.userId!, tripId, mode) });
+  })
+);
+
 /** The inbox badge's share. Unlimited: the navigation polls it; two counts. */
 router.get(
   "/inbox/count",
   handle(async (req, res) => {
     // `remoteOffers` is already inside `count`; it is named so a client that counted them itself
     // can stop (its presence is the signal).
-    const [local, pendingItems, remoteOffers, connectionRequests, planInvites] = await Promise.all([
-      inboxCount(req.userId!),
-      pendingItemCount(req.userId!),
-      countReceivedOffers(req.userId!),
-      countConnectionRequests(req.userId!),
-      countPlanInvites(req.userId!),
-    ]);
+    const [local, pendingItems, remoteOffers, connectionRequests, planInvites, businessHolds] =
+      await Promise.all([
+        inboxCount(req.userId!),
+        pendingItemCount(req.userId!),
+        countReceivedOffers(req.userId!),
+        countConnectionRequests(req.userId!),
+        countPlanInvites(req.userId!),
+        businessHoldTripCount(req.userId!),
+      ]);
     res.json({
       success: true,
       data: {
-        count: local + pendingItems + remoteOffers + connectionRequests + planInvites,
+        count:
+          local + pendingItems + remoteOffers + connectionRequests + planInvites + businessHolds,
         pendingItems,
+        businessHolds,
         remoteOffers,
         connectionRequests,
         planInvites,

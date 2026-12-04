@@ -11,6 +11,7 @@ import type {
   TripSharing,
 } from "../../types/sharing";
 import type { PendingDecision, PendingItem, ShareChangesMode } from "../../types/sharingPending";
+import type { BusinessHoldTrip, BusinessMode } from "../../types/sharingBusiness";
 
 /**
  * Shared trips (`/api/v1/sharing`). Enveloped (`{success, data}`), per
@@ -214,6 +215,29 @@ export const sharingApi = {
 
   setChangesMode: async (mode: ShareChangesMode): Promise<void> => {
     await api.put("/sharing/pending/settings", { mode });
+  },
+
+  /** Business visits held back from linked trips: one entry per trip. */
+  listBusinessHolds: async (): Promise<BusinessHoldTrip[]> => {
+    const { data } =
+      await api.get<Envelope<{ trips: BusinessHoldTrip[] }>>("/sharing/business-holds");
+    return data.data.trips;
+  },
+
+  /** "Freigeben" (`release`) or "Privat lassen" (`keep-private`) for these holds. */
+  decideBusinessHolds: async (
+    holdIds: string[],
+    how: "release" | "keep-private"
+  ): Promise<number> => {
+    const { data } = await api.post<Envelope<{ released?: number; kept?: number }>>(
+      `/sharing/business-holds/${how}`,
+      { holdIds }
+    );
+    return data.data.released ?? data.data.kept ?? 0;
+  },
+
+  setBusinessMode: async (tripId: string, mode: BusinessMode): Promise<void> => {
+    await api.put(`/sharing/trips/${enc(tripId)}/business-mode`, { mode });
   },
 
   inboxCount: async (): Promise<number> => {

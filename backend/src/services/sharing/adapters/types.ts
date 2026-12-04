@@ -32,6 +32,12 @@ export interface SharedRow {
    * still kept in step.
    */
   excluded?: boolean;
+  /**
+   * Held back with a business place visit (business/gate.ts): the visit itself while a hold
+   * exists, a document or timeline stop filed on a held or unshared business visit. Never
+   * created, kept in step, paired, resent or sent across servers while it waits.
+   */
+  withheld?: boolean;
 }
 
 /**

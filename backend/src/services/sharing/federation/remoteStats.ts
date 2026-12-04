@@ -152,9 +152,9 @@ export async function endShowing(tx: DbTransaction, pairingId: string): Promise<
 
 /** What a page of an owner's rows needs of a Prisma delegate (they all take this shape). */
 interface Listing {
-  count(args: { where: { userId: string } }): Promise<number>;
+  count(args: { where: Record<string, unknown> }): Promise<number>;
   findMany(args: {
-    where: { userId: string };
+    where: Record<string, unknown>;
     select: { id: true };
     orderBy: { id: "asc" };
     skip: number;
@@ -162,14 +162,27 @@ interface Listing {
   }): Promise<{ id: string }[]>;
 }
 
-/** One page of the owner's entries of one type, as the trip-share wire carries them. */
-async function entriesPage(
+const NOT_BUSINESS = { OR: [{ purpose: null }, { purpose: { not: "business" } }] };
+
+/**
+ * A business place visit names customers (owner, 2026-12-04): a statistics viewer is in no share
+ * group, so no such visit — nor a document filed on one — is ever on this wire, not even as a
+ * count (the totals left out are left out of `total` too, so paging stays exact).
+ */
+function notBusinessForViewer(entity: ShareEntity): Record<string, unknown> {
+  if (entity === "placeVisit") return NOT_BUSINESS;
+  if (entity === "document") return { OR: [{ placeVisitId: null }, { placeVisit: NOT_BUSINESS }] };
+  return {};
+}
+
+/** One page of the owner's entries of one type, as the trip-share wire carries them (exported for its test). */
+export async function entriesPage(
   userId: string,
   entity: ShareEntity,
   offset: number
 ): Promise<{ total: number; entries: WireEntry[] }> {
   const delegate = (prisma as unknown as Record<string, Listing>)[SHARE_TYPES[entity].delegate];
-  const where = { userId };
+  const where = { userId, ...notBusinessForViewer(entity) };
   const [total, rows] = await Promise.all([
     delegate.count({ where }),
     delegate.findMany({

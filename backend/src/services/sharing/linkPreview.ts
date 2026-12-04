@@ -223,7 +223,7 @@ export function describePlan(
   thereRows: readonly LinkRow[]
 ): LinkPreview {
   const count = (rows: readonly LinkRow[], e: ShareEntity) =>
-    rows.filter((r) => r.entity === e && !r.row.excluded).length;
+    rows.filter((r) => r.entity === e && !r.row.excluded && !r.row.withheld).length;
   const matched = plan.pairs.map(matchView);
   const needsReview = matched.filter((m) => !m.automatic).length;
   return {

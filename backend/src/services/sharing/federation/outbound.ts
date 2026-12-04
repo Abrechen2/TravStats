@@ -197,7 +197,7 @@ export async function queueEntryCreate(
   entity: ShareEntity,
   row: SharedRow
 ): Promise<void> {
-  if (!row.shareKey || row.excluded) return;
+  if (!row.shareKey || row.excluded || row.withheld) return;
   await queue(
     c,
     spread,

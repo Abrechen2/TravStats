@@ -44,9 +44,29 @@ export async function resolveRef(
 
 type StopWithTrip = TripStop & { trip: { userId: string } | null };
 
+/**
+ * Ids among `ids` of business visits that are held, kept private or not shared (yet): a stop
+ * wrapping one carries its title and notes, so it waits with the visit (business/gate.ts).
+ */
+async function heldVisitIds(c: DbTransaction, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await c.placeVisit.findMany({
+    where: {
+      id: { in: ids },
+      OR: [{ businessHold: { isNot: null } }, { purpose: "business", shareKey: null }],
+    },
+    select: { id: true },
+  });
+  return new Set(rows.map((r) => r.id));
+}
+
 async function stopRows(c: DbTransaction, rows: StopWithTrip[]): Promise<SharedRow[]> {
   const refIds = rows.flatMap((r) => [r.sourceId, r.lodgingStayId]).filter(Boolean) as string[];
   const refs = await refsOf(c, refIds);
+  const held = await heldVisitIds(
+    c,
+    rows.flatMap((r) => (r.sourceId ? [r.sourceId] : []))
+  );
   return rows.flatMap((row) =>
     row.trip
       ? [
@@ -63,6 +83,7 @@ async function stopRows(c: DbTransaction, rows: StopWithTrip[]): Promise<SharedR
             label: row.title,
             zones: { startUtc: row.stopZone, endUtc: row.stopZone },
             excluded: row.routeId !== null || row.viaPoint,
+            withheld: !!row.sourceId && held.has(row.sourceId),
           },
         ]
       : []

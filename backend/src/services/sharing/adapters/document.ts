@@ -64,7 +64,10 @@ const INCLUDE = {
   flight: ENTRY_SELECT,
   cruise: ENTRY_SELECT,
   lodgingStay: ENTRY_SELECT,
-  placeVisit: ENTRY_SELECT,
+  // `purpose`: a document on a held business visit waits with it (business/gate.ts).
+  placeVisit: {
+    select: { tripId: true, shareKey: true, purpose: true, businessHold: { select: { id: true } } },
+  },
   railJourney: ENTRY_SELECT,
   rentalBooking: ENTRY_SELECT,
   busJourney: ENTRY_SELECT,
@@ -93,6 +96,12 @@ export function documentLabel(facts: Pick<Document, "originalName" | "format">):
   return joinLabel(facts.originalName ?? null) || `${facts.format.toUpperCase()}`;
 }
 
+/** Filed on a business visit that is held, kept private or not shared (yet). */
+const onHeldVisit = (row: LinkRow): boolean =>
+  row.placeVisit !== null &&
+  (row.placeVisit.businessHold !== null ||
+    (row.placeVisit.purpose === "business" && row.placeVisit.shareKey === null));
+
 function linkRow(row: LinkRow): SharedRow {
   const at = placeOf(row);
   return {
@@ -103,8 +112,10 @@ function linkRow(row: LinkRow): SharedRow {
     facts: { ...documentFacts(row.document), entryRef: at.ref },
     label: documentLabel(row.document),
     zones: {},
-    // An expense's receipt stays private: expenses are not shared.
-    excluded: row.tripExpenseId !== null,
+    // An expense's receipt stays private: expenses are not shared. A document on a business visit
+    // that is held, kept private or not shared (yet) stays with it (business/gate.ts).
+    excluded: row.tripExpenseId !== null || onHeldVisit(row),
+    withheld: onHeldVisit(row),
   };
 }
 

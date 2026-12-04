@@ -323,7 +323,9 @@ export function planLink(here: readonly LinkRow[], there: readonly LinkRow[]): L
   const entities = [...new Set([...here, ...there].map((r) => r.entity))];
   for (const entity of entities) {
     const rows = (list: readonly LinkRow[]) =>
-      list.filter((r) => r.entity === entity && !r.row.excluded).map((r) => r.row);
+      list
+        .filter((r) => r.entity === entity && !r.row.excluded && !r.row.withheld)
+        .map((r) => r.row);
     const part = pairType(entity, rows(here), rows(there));
     out.pairs.push(...part.pairs);
     out.onlyHere.push(...part.onlyHere);

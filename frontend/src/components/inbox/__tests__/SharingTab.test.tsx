@@ -18,6 +18,7 @@ vi.mock("../../../lib/api/sharing", () => ({
     listConsents: vi.fn(),
     listNotices: vi.fn(),
     listPending: vi.fn(async () => []),
+    listBusinessHolds: vi.fn(async () => []),
     answerConsent: vi.fn(),
     markNoticeRead: vi.fn(),
   },

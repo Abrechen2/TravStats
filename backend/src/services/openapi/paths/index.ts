@@ -108,6 +108,7 @@ import "./sharing";
 import "./sharingCompanions";
 import "./sharingLink";
 import "./sharingPending";
+import "./sharingBusiness";
 import "./comparison";
 import "./comparisonInviteLinks";
 import "./shareLinks";

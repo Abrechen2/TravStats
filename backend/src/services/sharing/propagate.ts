@@ -30,6 +30,7 @@ import {
   patchPendingCreate,
 } from "./pending/record";
 import { heldKeys } from "./keyOps";
+import { businessAllowsCreate, businessUpdateBase } from "./business/gate";
 
 /**
  * Propagation (design 2026-10-09, decision 3, phase S2): after a member's
@@ -540,19 +541,28 @@ async function reconcile(
   groupId: string | null,
   before: ShareSnapshot | null | undefined
 ): Promise<void> {
+  // What waits with a business visit stays put (business/gate.ts, 2026-12-04); the visit itself
+  // goes through the gate, which also lets it go again once it is no longer business.
+  if (row.withheld && groupId && adapter.entity !== "placeVisit") return;
+  // A business visit may wait for its author's "Freigeben" (business/gate.ts, 2026-12-04).
+  const mayCreate = async (gid: string) =>
+    !row.excluded && (await businessAllowsCreate(c, adapter.entity, row, gid));
   if (!row.shareKey) {
-    if (groupId && !row.excluded) await createCopies(c, adapter, actorId, row, groupId);
+    if (groupId && (await mayCreate(groupId)))
+      await createCopies(c, adapter, actorId, row, groupId);
     return;
   }
   const oldGroup = before ? before.groupId : await groupOfCopies(c, adapter, row);
   const moved = before ? before.tripId !== row.tripId : oldGroup !== groupId;
   if (groupId && !moved) {
-    if (before) await updateCopies(c, adapter, actorId, row, before, groupId);
+    if (!before) return;
+    const base = await businessUpdateBase(c, adapter.entity, row, before.facts, groupId);
+    if (base) await updateCopies(c, adapter, actorId, row, { ...before, facts: base }, groupId);
     return;
   }
   if (oldGroup) await noticeRemoval(c, adapter, actorId, row, oldGroup, "movedOut");
   await adapter.setKey(c, row.id, null);
-  if (groupId && !row.excluded) {
+  if (groupId && (await mayCreate(groupId))) {
     await createCopies(c, adapter, actorId, { ...row, shareKey: null }, groupId);
   }
 }

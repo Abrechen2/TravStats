@@ -1,3 +1,4 @@
+import { businessPairHeld } from "./business/gate";
 import type { DbTransaction } from "../../db";
 import { ADAPTERS } from "./adapters";
 import { DERIVE } from "./deriveCopy";
@@ -34,8 +35,15 @@ export async function settlePair(
   choices: LinkChoices | undefined,
   options: { spreadTheirs: boolean }
 ): Promise<boolean> {
-  if (pair.conflicts.length === 0) return false;
   const { entity, here, there } = pair;
+  // A business visit not cleared for the group lends no text and takes none (business/gate.ts):
+  // it waits for its author's "Teilen", held against what the other side holds.
+  const held = [
+    await businessPairHeld(tx, entity, here, there.facts, groupId),
+    await businessPairHeld(tx, entity, there, here.facts, groupId),
+  ];
+  if (held.some(Boolean)) return false;
+  if (pair.conflicts.length === 0) return false;
   const plan = settlePlan(
     entity,
     pair.conflicts,

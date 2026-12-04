@@ -16,8 +16,8 @@ import { joinLabel, plainData, type EntityAdapter, type SharedRow } from "./type
  * renames a place the receiver already has. Companions, rating and photos stay with the visitor.
  */
 
-type VisitWithPlace = PlaceVisit & { place: Place };
-const INCLUDE = { place: true } as const;
+type VisitWithPlace = PlaceVisit & { place: Place; businessHold?: { id: string } | null };
+const INCLUDE = { place: true, businessHold: { select: { id: true } } } as const;
 
 function visitRow(row: VisitWithPlace): SharedRow {
   return {
@@ -31,6 +31,7 @@ function visitRow(row: VisitWithPlace): SharedRow {
     },
     label: joinLabel(row.place.name),
     zones: { visitedAtUtc: row.visitedZone },
+    withheld: !!row.businessHold,
   };
 }
 
