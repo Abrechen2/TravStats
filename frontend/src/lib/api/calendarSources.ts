@@ -129,6 +129,8 @@ export interface CalendarRule {
   token: string | null;
   matchMode: "contains" | "startsWith";
   purpose: "private" | "business" | null;
+  /** A purpose of the account's catalogue (`builtin:*` | `custom:*`); null: the kind alone. */
+  purposeKey?: string | null;
   nameTemplate: string | null;
   placeId: string | null;
 }

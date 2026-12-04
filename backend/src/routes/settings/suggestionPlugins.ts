@@ -67,7 +67,8 @@ const probeLimiter = rateLimit({
 
 /**
  * The synthetic stop of the test button: a public square (Marienplatz,
- * Munich), a fixed hour — no account data at all.
+ * Munich), a fixed hour — no account data at all. Its `placeName` reaches only a plugin that
+ * declared the capability, so an author can see the field arrive.
  */
 export const TEST_STOP = {
   fromMs: Date.UTC(2026, 0, 15, 10, 0),
@@ -75,6 +76,7 @@ export const TEST_STOP = {
   lat: 48.13743,
   lon: 11.57549,
   zone: "Europe/Berlin",
+  placeName: "Marienplatz",
 };
 
 /** Maintenance writes reach an outside server and change its data: bounded per account. */

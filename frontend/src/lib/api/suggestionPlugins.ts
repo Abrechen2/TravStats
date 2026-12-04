@@ -12,6 +12,9 @@ export interface SuggestionPlugin {
   precision: PluginPrecision;
   enabled: boolean;
   backfillAllowed: boolean;
+  /** The account's purpose for the plugin's answers (kind + catalogue key); null: the plugin's own. */
+  purpose?: "private" | "business" | null;
+  purposeKey?: string | null;
   secretSet: boolean;
   lastVersion: number | null;
   lastOutcome: string | null;
@@ -219,7 +222,10 @@ export const suggestionPluginsApi = {
   async update(
     id: string,
     patch: Partial<
-      Pick<SuggestionPlugin, "name" | "url" | "precision" | "enabled" | "backfillAllowed">
+      Pick<
+        SuggestionPlugin,
+        "name" | "url" | "precision" | "enabled" | "backfillAllowed" | "purposeKey"
+      >
     >
   ): Promise<SuggestionPlugin> {
     const { data } = await api.patch(`/settings/suggestion-plugins/${id}`, patch);

@@ -166,6 +166,10 @@
     "lastAnswer": "Letzte Antwort: Version {{version}} · {{at}}",
     "lastError": "Letzter Fehler",
     "retryAt": "wieder ab {{at}}",
+    "purpose": {
+      "label": "Zweck der Treffer",
+      "unset": "Wie vom Plugin gemeldet"
+    },
     "backfillAllowed": "Vergangene Tage abfragen erlauben",
     "blocked": {
       "internet_off": "Der Internetzugang des Servers ist ausgeschaltet. Kein Plugin wird gefragt.",

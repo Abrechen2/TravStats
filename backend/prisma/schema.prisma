@@ -8838,8 +8838,12 @@ model CalendarRule {
   token        String?
   /// keyword: "contains" | "startsWith".
   matchMode    String   @default("contains") @map("match_mode")
-  /// "private" | "business" | null (the rule names no purpose).
+  /// "private" | "business" | null (the rule names no purpose). The KIND: what the evidence and
+  /// the business gate read; a custom purpose's kind is copied here (and follows a re-kind).
   purpose      String?
+  /// The detailed catalogue purpose (`builtin:<key>` | `custom:<uuid>`) beside the kind; null: the
+  /// kind alone (every rule before 2026-12-04).
+  purposeKey   String?  @map("purpose_key")
   /// `{title}`, `{location}`, `{titleAfterToken}`; null proposes the title.
   nameTemplate String?  @map("name_template")
   /// keyword: an own place the event names when it carries no location.
@@ -8884,6 +8888,10 @@ model SuggestionPlugin {
   failures        Int       @default(0)
   /// "Orte dieses Plugins als Liste führen": null = not chosen yet (on when the hello announces `list`).
   listEnabled     Boolean?  @map("list_enabled")
+  /// The account's purpose for this plugin's answers (2026-12-04): null = each answer's own
+  /// purpose. The KIND ("private" | "business") beside the catalogue key, like an entry's.
+  purpose         String?
+  purposeKey      String?   @map("purpose_key")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 

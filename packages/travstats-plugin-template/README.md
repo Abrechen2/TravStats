@@ -18,6 +18,12 @@ places; replace `lookup` in `src/server.js` with your own source.
   TravStats keep one place list per registration; accepted suggestions join it,
   and `externalRef: {id, label, fields}` fills the announced columns. A plugin
   that keeps its own copy of the contract must vendor this exact file.
+- **Place name (optional):** a hello with `capabilities: ["placeName"]` makes
+  TravStats add `stop.placeName` — the account's own name for the stop's place
+  (an own place, the name chosen on accept) — when it knows one and the
+  precision is finer than 1 km. Match your records by it when coordinates miss;
+  the template accepts an exact name up to 2 km away. It names a place, not a
+  person, and plugins without the capability never receive it.
 
 A plugin only ever answers. It never writes into TravStats, and it should not
 keep the coordinates it is asked about longer than it needs them.

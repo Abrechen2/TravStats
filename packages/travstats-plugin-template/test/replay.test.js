@@ -8,7 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const crypto = require("node:crypto");
 const { sign } = require("../src/verify");
-const { createServer } = require("../src/server");
+const { createServer, lookup } = require("../src/server");
 
 const SECRET = "test-secret-0123456789abcdef0123456789";
 const places = require("../data/places.example.json");
@@ -116,6 +116,7 @@ test("a signed stop is answered; refusals are 401", async (t) => {
       name: "Template plugin",
       version: 1,
       kinds: ["stop"],
+      capabilities: ["placeName"],
       list: undefined,
     }
   );
@@ -124,6 +125,17 @@ test("a signed stop is answered; refusals are 401", async (t) => {
     ["ref", "group"],
     "the hello announces the list columns"
   );
+});
+
+test("a place named like the stop's placeName is found further away than the distance radius", () => {
+  // Marienplatz lies about 1.1 km from this point: too far for the 300 m radius.
+  const stop = { lat: 48.1474, lon: 11.5755, precisionMeters: 1 };
+  assert.strictEqual(lookup(places, stop).length, 0, "coordinates alone miss it");
+  const byName = lookup(places, { ...stop, placeName: "  marienplatz " });
+  assert.strictEqual(byName.length, 1);
+  assert.strictEqual(byName[0].name, "Marienplatz");
+  assert.strictEqual(byName[0].reason, "name");
+  assert.ok(byName[0].distanceMeters > 300 && byName[0].distanceMeters < 2000);
 });
 
 // rc.45 review: a full cache evicted the oldest id even while it was still inside its window,

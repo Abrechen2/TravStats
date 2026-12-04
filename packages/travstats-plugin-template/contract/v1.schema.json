@@ -125,6 +125,10 @@
               "maxLength": 64
             }
           }
+        },
+        "placeName": {
+          "type": "string",
+          "maxLength": 200
         }
       },
       "required": [

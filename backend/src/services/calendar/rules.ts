@@ -9,6 +9,8 @@ import type { CalendarRule } from "../../prisma";
 import { AppError } from "../../middleware/errorHandler";
 import { z } from "../../schemas/zod";
 import type { CalendarEvent } from "./icsParse";
+import { resolvePurposePair } from "../purpose/accountPurpose";
+import { reconcileCustomPurposeKey } from "../purpose/customPurposes";
 
 export const MAX_CALENDAR_RULES = 50;
 const NAME_CAP = 200;
@@ -22,6 +24,12 @@ export const calendarRuleInputSchema = z
     token: z.string().trim().min(1).max(80).nullable().optional(),
     matchMode: z.enum(["contains", "startsWith"]).default("contains"),
     purpose: z.enum(["private", "business"]).nullable().optional(),
+    /**
+     * Additive (2026-12-04): a purpose of the account's catalogue (`builtin:<key>` |
+     * `custom:<uuid>`). It decides the kind, so `purpose` may be left out; beside it, `purpose`
+     * must name the same kind.
+     */
+    purposeKey: z.string().trim().min(1).max(80).nullable().optional(),
     nameTemplate: z.string().trim().min(1).max(200).nullable().optional(),
     placeId: z.string().uuid().nullable().optional(),
   })
@@ -47,12 +55,15 @@ export const calendarRuleViewSchema = z.object({
   token: z.string().nullable(),
   matchMode: z.enum(["contains", "startsWith"]),
   purpose: z.enum(["private", "business"]).nullable(),
+  /** The catalogue purpose beside the kind; null: the kind alone. */
+  purposeKey: z.string().nullable(),
   nameTemplate: z.string().nullable(),
   placeId: z.string().nullable(),
 });
 export type CalendarRuleView = z.infer<typeof calendarRuleViewSchema>;
 
 export function ruleView(r: CalendarRule): CalendarRuleView {
+  const purpose = r.purpose === "private" || r.purpose === "business" ? r.purpose : null;
   return {
     id: r.id,
     position: r.position,
@@ -61,7 +72,8 @@ export function ruleView(r: CalendarRule): CalendarRuleView {
     collection: r.collection,
     token: r.token,
     matchMode: r.matchMode === "startsWith" ? "startsWith" : "contains",
-    purpose: r.purpose === "private" || r.purpose === "business" ? r.purpose : null,
+    purpose,
+    purposeKey: purpose ? r.purposeKey : null,
     nameTemplate: r.nameTemplate,
     placeId: r.placeId,
   };
@@ -90,10 +102,15 @@ export async function replaceRules(
   // Another account's calendar or place is "not found", never linked.
   if (sources !== sourceIds.length) throw new AppError("Calendar source not found", 404);
   if (places !== placeIds.length) throw new AppError("Place not found", 404);
+  // A custom purpose must be the account's own; its declared kind is what the evidence reads.
+  const purposes = await Promise.all(
+    rules.map((r) => resolvePurposePair(userId, r.purpose, r.purposeKey))
+  );
   await prisma.$transaction([
     prisma.calendarRule.deleteMany({ where: { userId } }),
     prisma.calendarRule.createMany({
       data: rules.map((r, position) => ({
+        ...(purposes[position] ?? { purpose: null, purposeKey: null }),
         userId,
         position,
         kind: r.kind,
@@ -101,12 +118,16 @@ export async function replaceRules(
         collection: r.kind === "calendar" ? (r.collection ?? null) : null,
         token: r.kind === "keyword" ? (r.token ?? null) : null,
         matchMode: r.matchMode,
-        purpose: r.purpose ?? null,
         nameTemplate: r.nameTemplate ?? null,
         placeId: r.kind === "keyword" ? (r.placeId ?? null) : null,
       })),
     }),
   ]);
+  // A custom purpose deleted or re-kinded between the read above and this write is settled now.
+  const customKeys = new Set(
+    purposes.flatMap((p) => (p?.purposeKey?.startsWith("custom:") ? [p.purposeKey] : []))
+  );
+  for (const key of customKeys) await reconcileCustomPurposeKey(key);
   return listRules(userId);
 }
 
@@ -124,6 +145,8 @@ export interface RuleOutcome {
   ruleId: string | null;
   kind: "calendar" | "keyword" | null;
   purpose: "private" | "business" | null;
+  /** The rule's catalogue purpose beside its kind (`builtin:*` | `custom:*`), if it names one. */
+  purposeKey: string | null;
   name: string;
   placeId: string | null;
   /**
@@ -177,6 +200,7 @@ export function applyRules(
       ruleId: rule.id,
       kind: rule.kind,
       purpose: rule.purpose,
+      purposeKey: rule.purpose ? (rule.purposeKey ?? null) : null,
       name: name.slice(0, NAME_CAP),
       placeId: rule.placeId,
       ...(rule.kind === "keyword" && rule.token?.trim()
@@ -188,6 +212,7 @@ export function applyRules(
     ruleId: null,
     kind: null,
     purpose: null,
+    purposeKey: null,
     name: event.title.slice(0, NAME_CAP),
     placeId: null,
   };

@@ -19,6 +19,8 @@ import {
 } from "../egress/privateTargets";
 import { newSecret } from "./signing";
 import type { PluginTarget } from "./client";
+import { resolveAccountPurpose } from "../purpose/accountPurpose";
+import { reconcileCustomPurposeKey } from "../purpose/customPurposes";
 
 export const MAX_PLUGINS = 5;
 export const PLUGIN_SERVICE_ID = "suggestionPlugins";
@@ -41,6 +43,11 @@ export const pluginUpdateSchema = z
     precision: z.enum(PRECISIONS).optional(),
     enabled: z.boolean().optional(),
     backfillAllowed: z.boolean().optional(),
+    /**
+     * Additive (2026-12-04): the account's purpose for this plugin's answers — a catalogue key
+     * (`builtin:<key>` | `custom:<uuid>`) or a bare kind; null: each answer's own purpose.
+     */
+    purposeKey: z.string().trim().min(1).max(80).nullable().optional(),
   })
   .strict();
 
@@ -51,6 +58,9 @@ export const pluginViewSchema = z.object({
   precision: z.enum(PRECISIONS),
   enabled: z.boolean(),
   backfillAllowed: z.boolean(),
+  /** The account's purpose for the answers: its kind and catalogue key; null: the plugin's own. */
+  purpose: z.enum(["private", "business"]).nullable(),
+  purposeKey: z.string().nullable(),
   secretSet: z.boolean(),
   lastVersion: z.number().int().nullable(),
   lastOutcome: z.string().nullable(),
@@ -70,6 +80,8 @@ export function pluginView(p: SuggestionPlugin): PluginView {
       : "100m",
     enabled: p.enabled,
     backfillAllowed: p.backfillAllowed,
+    purpose: p.purpose === "private" || p.purpose === "business" ? p.purpose : null,
+    purposeKey: p.purpose === "private" || p.purpose === "business" ? p.purposeKey : null,
     secretSet: Boolean(p.secretEncrypted),
     lastVersion: p.lastVersion,
     lastOutcome: p.lastOutcome,
@@ -146,13 +158,26 @@ export async function updatePlugin(
   input: z.infer<typeof pluginUpdateSchema>
 ): Promise<SuggestionPlugin> {
   const p = await ownPlugin(userId, id);
-  const data: Record<string, unknown> = { ...input };
+  const { purposeKey, ...rest } = input;
+  const data: Record<string, unknown> = { ...rest };
+  if (purposeKey !== undefined)
+    Object.assign(data, await resolveAccountPurpose(userId, purposeKey));
   if (input.url !== undefined) {
     data.url = normalisePluginUrl(input.url, await pluginPolicy(userId));
     // A new address is a new plugin as far as its record goes.
-    Object.assign(data, { lastVersion: null, lastOutcome: null, retryAt: null, failures: 0 });
+    // Its announcement too: a capability like `placeName` must be declared by the new endpoint.
+    Object.assign(data, {
+      lastVersion: null,
+      lastOutcome: null,
+      retryAt: null,
+      failures: 0,
+      announced: null,
+    });
   }
-  return prisma.suggestionPlugin.update({ where: { id: p.id }, data });
+  const updated = await prisma.suggestionPlugin.update({ where: { id: p.id }, data });
+  // A custom purpose deleted or re-kinded between the read and this write is settled now.
+  if (typeof data.purposeKey === "string") await reconcileCustomPurposeKey(data.purposeKey);
+  return data.purposeKey === undefined ? updated : ownPlugin(userId, id);
 }
 
 export async function rotateSecret(userId: string, id: string): Promise<string> {
@@ -184,7 +209,7 @@ export async function deletePlugin(userId: string, id: string): Promise<void> {
     // keep owing an answer from a plugin that no longer exists (review, rc.45).
     await tx.$executeRaw`
       UPDATE dawarich_stays
-         SET evidence = evidence - ARRAY['suggestedPurpose', 'suggestedPurposeFrom']
+         SET evidence = evidence - ARRAY['suggestedPurpose', 'suggestedPurposeFrom', 'suggestedPurposeKey']
        WHERE user_id = ${userId} AND status = 'pending'
          AND evidence->>'suggestedPurposeFrom' = ${`plugin:${p.id}`}`;
     await tx.$executeRaw`

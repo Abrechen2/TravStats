@@ -75,8 +75,12 @@ export async function enrichStop(
   if (!ctx.plugins)
     return { calendar: cal.match, plugins: [], calendarFailed: cal.failed, pluginsPending: null };
   const country = address ? await countryFromCoordinates(stop.lat, stop.lon) : null;
+  // The account's own name for the place: the owner's stop name, else an own place at the stop.
+  const owner = await ownerStopName(ctx.userId, stop);
+  const placeName = owner?.name ?? (venue?.own ? venue.name : undefined);
   const forPlugins: StopForPlugins = {
     ...stop,
+    ...(placeName ? { placeName } : {}),
     ...(venue && venue.own
       ? { nearestPlace: { name: venue.name, distanceMeters: venue.distanceM } }
       : {}),
@@ -154,6 +158,7 @@ export function withPlugins(
   if (top?.suggestion.purpose && !next.suggestedPurpose) {
     next.suggestedPurpose = top.suggestion.purpose;
     next.suggestedPurposeFrom = `plugin:${top.pluginId}`;
+    if (top.suggestion.purposeKey) next.suggestedPurposeKey = top.suggestion.purposeKey;
   }
   return next;
 }
@@ -252,16 +257,16 @@ type CatchUpRow = {
 async function stopName(
   userId: string,
   r: CatchUpRow
-): Promise<Pick<StopForPlugins, "venue" | "nearestPlace">> {
+): Promise<Pick<StopForPlugins, "venue" | "nearestPlace" | "placeName">> {
   // The owner's own name for the stop first: it wins over the finding's guess.
   const owner = await ownerStopName(userId, {
     fromMs: r.source_start_at.getTime(),
     untilMs: r.source_end_at.getTime(),
   });
-  if (owner) return { venue: { name: owner.name } };
+  if (owner) return { venue: { name: owner.name }, placeName: owner.name };
   if (!r.name) return {};
   return r.place_id
-    ? { nearestPlace: { name: r.name, distanceMeters: 0 } }
+    ? { nearestPlace: { name: r.name, distanceMeters: 0 }, placeName: r.name }
     : { venue: { name: r.name } };
 }
 

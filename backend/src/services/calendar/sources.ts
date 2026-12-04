@@ -267,7 +267,7 @@ export async function deleteSource(userId: string, id: string): Promise<void> {
       UPDATE dawarich_stays
          SET evidence = (evidence - 'calendar') -
              (CASE WHEN evidence->>'suggestedPurposeFrom' = 'calendar'
-                   THEN ARRAY['suggestedPurpose', 'suggestedPurposeFrom']
+                   THEN ARRAY['suggestedPurpose', 'suggestedPurposeFrom', 'suggestedPurposeKey']
                    ELSE ARRAY[]::text[] END)
        WHERE user_id = ${userId} AND status = 'pending'
          AND evidence->'calendar'->>'sourceId' = ${row.id}`;

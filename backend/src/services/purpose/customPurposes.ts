@@ -22,6 +22,13 @@ const DELEGATES = [
   "tripRoute",
 ] as const;
 
+/**
+ * Configuration that names a purpose (2026-12-04): a calendar rule, a plugin's answers. Not an
+ * entry — it neither counts as usage nor blocks a delete — but it follows a re-kind, and a delete
+ * clears its key (the kind it carried stays, so the rule keeps counting as before).
+ */
+const CONFIG_DELEGATES = ["calendarRule", "suggestionPlugin"] as const;
+
 type Delegate = {
   count(args: { where: Record<string, unknown> }): Promise<number>;
   updateMany(args: {
@@ -147,7 +154,13 @@ export async function updateCustomPurpose(
         },
       });
       if (fields.kind && fields.kind !== existing.kind) {
-        for (const name of DELEGATES) {
+        // A finding a rule or plugin marked with this purpose is evidence by its kind (any
+        // status counts, purposeEvidence.ts): it follows the re-kind too.
+        await tx.$executeRaw`
+          UPDATE dawarich_stays
+             SET evidence = jsonb_set(evidence, '{suggestedPurpose}', to_jsonb(${fields.kind}::text))
+           WHERE user_id = ${userId} AND evidence->>'suggestedPurposeKey' = ${key}`;
+        for (const name of [...DELEGATES, ...CONFIG_DELEGATES]) {
           // Purpose is the member's own view, never a share fact: nothing to propagate.
           await delegate(tx, name).updateMany({
             where: { userId, purposeKey: key },
@@ -179,6 +192,11 @@ export async function deleteCustomPurpose(
         DELEGATES.map((n) => delegate(tx, n).count({ where: { userId, purposeKey: key } }))
       );
       if (counts.some((c) => c > 0)) return "in-use" as const;
+      for (const name of CONFIG_DELEGATES)
+        await delegate(tx, name).updateMany({
+          where: { userId, purposeKey: key },
+          data: { purposeKey: null },
+        });
       await tx.customPurpose.delete({ where: { id } });
       return "deleted" as const;
     })
@@ -206,7 +224,7 @@ export async function reconcileCustomPurposeKey(key: string): Promise<void> {
       const rows = await tx.$queryRaw<{ kind: string }[]>`
         SELECT kind FROM custom_purposes WHERE id = ${id} FOR SHARE`;
       const kind = rows[0]?.kind ?? null;
-      for (const name of DELEGATES) {
+      for (const name of [...DELEGATES, ...CONFIG_DELEGATES]) {
         // Purpose is the member's own view, never a share fact: nothing to propagate.
         if (kind === null)
           await delegate(tx, name).updateMany({

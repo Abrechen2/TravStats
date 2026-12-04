@@ -28,12 +28,36 @@ import { recheckFinding } from "../../locationEvidence/recheck";
 import { scheduleVisitAutoLink } from "../../places/visitPhotoAutoLink";
 import { applyBrandMatches } from "../../places/brandRules";
 import { propagateWrite } from "../../sharing/propagate";
+import { parsePurposeKey } from "../../../shared/purposeCatalogue";
 
-/** The purpose the accept writes: the dialog's choice, else what the finding suggested. */
-function purposeOf(input: StayReview, evidence: unknown): "private" | "business" | null {
-  if (input.purpose !== undefined) return input.purpose;
-  const suggested = (evidence as { suggestedPurpose?: unknown } | null)?.suggestedPurpose;
-  return suggested === "private" || suggested === "business" ? suggested : null;
+/**
+ * The purpose the accept writes: the dialog's choice, else what the finding suggested. A suggested
+ * catalogue key (a rule's or a plugin's purpose, 2026-12-04) is written in place of its kind when
+ * the choice is that same kind, so the visit keeps "Messe & Konferenz" or the account's own
+ * purpose; the write hook splits it into kind and detail. A custom key the account no longer has
+ * falls back to the kind instead of refusing the accept.
+ */
+async function purposeOf(
+  tx: DbTransaction,
+  userId: string,
+  input: StayReview,
+  evidence: unknown
+): Promise<string | null> {
+  const e = (evidence ?? {}) as { suggestedPurpose?: unknown; suggestedPurposeKey?: unknown };
+  const suggested =
+    e.suggestedPurpose === "private" || e.suggestedPurpose === "business"
+      ? e.suggestedPurpose
+      : null;
+  const kind = input.purpose !== undefined ? input.purpose : suggested;
+  if (!kind || kind !== suggested || typeof e.suggestedPurposeKey !== "string") return kind;
+  const parsed = parsePurposeKey(e.suggestedPurposeKey);
+  if (parsed?.type === "builtin") return parsed.kind === kind ? parsed.key : kind;
+  if (parsed?.type !== "custom") return kind;
+  const own = await tx.customPurpose.findFirst({
+    where: { id: parsed.id, userId, kind },
+    select: { id: true },
+  });
+  return own ? parsed.key : kind;
 }
 
 async function acceptStayOnce(userId: string, id: string, input: StayReview) {
@@ -232,6 +256,7 @@ export async function applyStayAcceptance(
       409,
       "DAWARICH_VISIT_TRIP_CONFLICT"
     );
+  const purpose = await purposeOf(tx, userId, input, row.evidence);
   const visit =
     existing ??
     (await tx.placeVisit.create({
@@ -241,7 +266,7 @@ export async function applyStayAcceptance(
         tripId: input.tripId,
         ...start,
         writtenVia: "suggestion",
-        ...(purposeOf(input, row.evidence) ? { purpose: purposeOf(input, row.evidence) } : {}),
+        ...(purpose ? { purpose } : {}),
         ...(extra.createdBy ? { createdBy: extra.createdBy } : {}),
         // The finding that made it (TravTrack plan E4): never its own cover.
         ...(extra.suggestionRef ? { suggestionRef: extra.suggestionRef } : {}),
@@ -250,7 +275,6 @@ export async function applyStayAcceptance(
   if (existing && !existing.tripId && input.tripId)
     await tx.placeVisit.update({ where: { id: existing.id }, data: { tripId: input.tripId } });
   // A visit already there keeps the purpose its owner set; an explicit choice in the dialog wins.
-  const purpose = purposeOf(input, row.evidence);
   // An explicit choice (null included: "deliberately unknown") is written as chosen.
   if (existing && (input.purpose !== undefined || (purpose && existing.purpose === null)))
     await tx.placeVisit.update({ where: { id: existing.id }, data: { purpose } });

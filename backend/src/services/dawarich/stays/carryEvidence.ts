@@ -31,7 +31,15 @@ export function carriedEvidence(rows: readonly Carrier[]): Record<string, unknow
       for (const id of e.pluginsPending) if (typeof id === "string") pending.add(id);
     if (Array.isArray(e.pluginsAsked))
       for (const id of e.pluginsAsked) if (typeof id === "string") asked.add(id);
-    for (const key of ["suggestedPurpose", "suggestedPurposeFrom", "calendar", "visit"] as const)
+    // A suggested purpose travels with its source and its catalogue key, never mixed across rows.
+    if (e.suggestedPurpose !== undefined && out.suggestedPurpose === undefined)
+      for (const key of [
+        "suggestedPurpose",
+        "suggestedPurposeFrom",
+        "suggestedPurposeKey",
+      ] as const)
+        if (e[key] !== undefined) out[key] = e[key];
+    for (const key of ["calendar", "visit"] as const)
       if (e[key] !== undefined && out[key] === undefined) out[key] = e[key];
   }
   if (plugins.length) out.plugins = plugins;

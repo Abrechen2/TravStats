@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 vi.mock("../../../../hooks/useTranslation", () => ({
   useTranslation: () => ({
     t: (k: string, o?: Record<string, unknown>) => (o ? `${k}${JSON.stringify(o)}` : k),
+    i18n: { language: "de" },
   }),
 }));
 vi.mock("../../../../hooks/useIsDemoAccount", () => ({ useIsDemoAccount: () => false }));
@@ -53,6 +54,22 @@ afterEach(() => {
 });
 
 describe("PluginsSection", () => {
+  it("gives the plugin's answers a purpose of the account's catalogue", async () => {
+    api.update.mockResolvedValue({
+      ...PLUGIN,
+      purpose: "business",
+      purposeKey: "builtin:trade_fair",
+    });
+    render(<PluginsSection />);
+    await userEvent.selectOptions(
+      await screen.findByLabelText("suggestionSources:plugins.purpose.label"),
+      "builtin:trade_fair"
+    );
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith("p1", { purposeKey: "builtin:trade_fair" })
+    );
+  });
+
   it("shows the last error by its reason", async () => {
     render(<PluginsSection />);
     expect(await screen.findByText(/plugins\.failure\.reason\.auth/)).toBeTruthy();
