@@ -435,6 +435,20 @@ export const recoveryKeyLimiter = rateLimit({
 });
 
 /**
+ * The account export's re-authentication (sources review L3). Counts every
+ * attempt, refused proofs included: the archive limiter skips failed requests,
+ * which would let a stolen session guess the password without end.
+ */
+export const accountExportReauthLimiter = rateLimit({
+  windowMs: RATE_LIMITS.ACCOUNT_EXPORT_REAUTH_WINDOW_MS,
+  max: RATE_LIMITS.ACCOUNT_EXPORT_REAUTH_MAX,
+  handler: humanRateLimitHandler("Too many account export attempts, please try again later"),
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: userOrIpKey,
+});
+
+/**
  * Rate limiter for authentication endpoints (login, register)
  * Protects against brute-force attacks and mass registration
  * Allows 10 attempts per 15 minutes per IP

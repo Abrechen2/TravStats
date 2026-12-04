@@ -23,6 +23,7 @@ import {
 import { rejectDemo } from "../middleware/demoGuard";
 import { AppError } from "../middleware/errorHandler";
 import { accountArchiveLimiter } from "../middleware/meExportLimiter";
+import { accountExportReauthLimiter } from "../middleware/rateLimit";
 import { prisma } from "../db";
 import { requirePasswordReauth } from "../services/account/reauthPassword";
 import { verifyReauthAssertion } from "../services/webauthn/reauth";
@@ -87,6 +88,7 @@ router.post(
   // The whole account in one file (location history, kept mails): a signed-in browser only,
   // the same gate as the import — a leaked API token cannot carry it off.
   requireBrowserSession,
+  accountExportReauthLimiter,
   accountArchiveLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {

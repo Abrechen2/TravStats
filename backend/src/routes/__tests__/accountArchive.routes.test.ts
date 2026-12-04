@@ -80,6 +80,23 @@ describe("account archive routes", () => {
     expect(status.body.data.busy).toBe(false);
   });
 
+  it("counts refused passwords against a limit, so a stolen session cannot guess without end", async () => {
+    const a = await makeUser("guess");
+    for (let i = 0; i < 10; i += 1) {
+      const res = await request(app)
+        .post("/api/v1/me/account-archive/export")
+        .set("Cookie", a.cookie)
+        .send({ password: `guess-${i}` });
+      expect(res.status).toBe(403);
+    }
+    const blocked = await request(app)
+      .post("/api/v1/me/account-archive/export")
+      .set("Cookie", a.cookie)
+      .send({ password: PASSWORD });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.code).toBe("RATE_LIMITED");
+  });
+
   it("exports as a job and lets only the owner download the ZIP", async () => {
     const a = await makeUser("a");
     const b = await makeUser("b");

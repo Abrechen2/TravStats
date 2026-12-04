@@ -104,6 +104,8 @@ export const RATE_LIMITS = {
   BACKUP_RESTORE_MAX: 3, // 3 restores per hour
   RECOVERY_KEY_WINDOW_MS: 15 * 60 * 1000, // 15 minutes
   RECOVERY_KEY_MAX: 10, // reveal + confirm attempts per account
+  ACCOUNT_EXPORT_REAUTH_WINDOW_MS: 15 * 60 * 1000, // 15 minutes
+  ACCOUNT_EXPORT_REAUTH_MAX: 10, // export starts per account, refused proofs included
 
   // Boarding pass parse rate limits
   BOARDING_PASS_PARSE_WINDOW_MS: 15 * 60 * 1000, // 15 minutes
