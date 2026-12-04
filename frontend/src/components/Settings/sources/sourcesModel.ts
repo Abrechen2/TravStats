@@ -21,7 +21,6 @@ import {
  * reason code into its copy and lights the arrows of the dependency table.
  */
 
-
 export type ColumnId = SourceColumnId;
 export { SOURCE_COLUMNS as COLUMNS } from "../../../shared/sourcesBoard";
 export type CardId = SourceCardId;
