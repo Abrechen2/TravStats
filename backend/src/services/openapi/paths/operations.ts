@@ -102,8 +102,15 @@ registry.registerPath({
     "Runs as a background job (202, poll GET /jobs/{id}): reading, checking and " +
     "replaying the archive take minutes. The archive is checked before anything is " +
     "written: a missing or unreadable part fails the job with RESTORE_ARCHIVE_INCOMPLETE " +
-    "or RESTORE_ARCHIVE_UNREADABLE (status 400) and nothing restored, and an archive " +
-    "whose encrypted values were written with another instance's key fails it with " +
+    "or RESTORE_ARCHIVE_UNREADABLE (status 400) and nothing restored. An encrypted archive " +
+    "(every backup written by this version, AES-256-GCM under a key derived from the instance key) that fails " +
+    "authentication fails it with RESTORE_ARCHIVE_DECRYPT_FAILED (400); one written under another " +
+    "instance key needs `recoveryKey` and otherwise fails with RESTORE_ARCHIVE_KEY_REQUIRED (409). " +
+    "An unencrypted archive whose row this instance wrote encrypted is refused " +
+    "(RESTORE_ARCHIVE_DECRYPT_FAILED); one imported from the WebDAV share fails with " +
+    "RESTORE_ARCHIVE_UNENCRYPTED (409) until the caller repeats the request with " +
+    "acceptUnencryptedArchive. For an older, unencrypted archive " +
+    "whose encrypted values were written with another instance's key, the job fails with " +
     "RESTORE_ENCRYPTION_KEY_MISMATCH (409) until the caller repeats the request with " +
     "acceptEncryptionKeyChange, or with `recoveryKey` — the recovery key of the instance that " +
     "wrote the archive, which is checked against the archive's fingerprint (RESTORE_RECOVERY_KEY_WRONG, " +

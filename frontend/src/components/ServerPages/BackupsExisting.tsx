@@ -67,6 +67,10 @@ export default function BackupsExisting(): JSX.Element {
   const [rowError, setRowError] = useState<string | null>(null);
   const [restore, setRestore] = useState<{ backup: Backup; scope: Scope } | null>(null);
   const [acceptKey, setAcceptKey] = useState(false);
+  // An encrypted archive of another server: only its recovery key opens it.
+  const [keyRequired, setKeyRequired] = useState(false);
+  // An unencrypted archive from the share: restored only once the admin confirms it.
+  const [confirmPlain, setConfirmPlain] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [restoreFailed, setRestoreFailed] = useState<RestoreOutcome | null>(null);
@@ -180,7 +184,8 @@ export default function BackupsExisting(): JSX.Element {
 
   const runRestore = async (
     accept: boolean,
-    withKey?: { recoveryKey: string; reauth: RestoreReauth }
+    withKey?: { recoveryKey: string; reauth: RestoreReauth },
+    acceptPlain = false
   ): Promise<void> => {
     if (!restore) return;
     setRestoring(true);
@@ -191,20 +196,26 @@ export default function BackupsExisting(): JSX.Element {
         scope: restore.scope,
         createBackupBefore: true,
         acceptEncryptionKeyChange: accept,
+        ...(acceptPlain ? { acceptUnencryptedArchive: true } : {}),
         ...(withKey ? { recoveryKey: withKey.recoveryKey, ...withKey.reauth } : {}),
       });
       await waitForJob(jobId);
       addToast("success", t("settingsRows:backups.restored"));
       setRestore(null);
       setAcceptKey(false);
+      setKeyRequired(false);
+      setConfirmPlain(false);
     } catch (error) {
       logger.error("Failed to restore backup:", error);
       const outcome = restoreOutcome(error);
       // The key refusal is a question, not an error: nothing was written, and the
       // admin decides whether to paste the recovery key or go on without the
       // services' credentials. A refused pasted key keeps that question open.
-      if (outcome === "keyMismatch") setAcceptKey(true);
-      else if (RECOVERY_KEY_OUTCOMES.has(outcome)) {
+      if (outcome === "unencrypted") setConfirmPlain(true);
+      else if (outcome === "keyMismatch" || outcome === "keyRequired") {
+        setAcceptKey(true);
+        setKeyRequired(outcome === "keyRequired");
+      } else if (RECOVERY_KEY_OUTCOMES.has(outcome)) {
         setKeyError(t(`settingsRows:backups.restoreFailure.${outcome}`));
       } else {
         setRestore(null);
@@ -403,7 +414,20 @@ export default function BackupsExisting(): JSX.Element {
       {restoreFailed ? (
         <ErrorLine>{t(`settingsRows:backups.restoreFailure.${restoreFailed}`)}</ErrorLine>
       ) : null}
-      {restore && !acceptKey ? (
+      {restore && confirmPlain ? (
+        <ConfirmDialog
+          open
+          {...dialog("restoreplain", { date: when(restore.backup.completedAt) })}
+          amount={scopeAmount(restore.scope)}
+          busy={restoring}
+          onCancel={() => {
+            setRestore(null);
+            setConfirmPlain(false);
+          }}
+          onConfirm={() => void runRestore(false, undefined, true)}
+        />
+      ) : null}
+      {restore && !acceptKey && !confirmPlain ? (
         <ConfirmDialog
           open
           {...dialog("restore", { date: when(restore.backup.completedAt) })}
@@ -415,12 +439,16 @@ export default function BackupsExisting(): JSX.Element {
       ) : null}
       {restore && acceptKey ? (
         <RestoreKeyMismatchDialog
-          copy={dialog("restorekey", { date: when(restore.backup.completedAt) })}
+          copy={dialog(keyRequired ? "restorekeyreq" : "restorekey", {
+            date: when(restore.backup.completedAt),
+          })}
+          keyRequired={keyRequired}
           busy={restoring}
           error={keyError}
           onCancel={() => {
             setRestore(null);
             setAcceptKey(false);
+            setKeyRequired(false);
             setKeyError(null);
           }}
           onRestoreWithKey={(recoveryKey, reauth) =>

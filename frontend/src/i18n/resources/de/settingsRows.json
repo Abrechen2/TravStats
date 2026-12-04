@@ -444,6 +444,20 @@
       "after": "Die Sicherung nutzt einen anderen Schlüssel; ich kann diese Zugangsdaten nicht entschlüsseln und du trägst sie danach neu ein. Oder du legst den ursprünglichen Schlüssel (ENCRYPTION_KEY) zurück und versuchst es noch einmal.",
       "confirm": "Trotzdem zurückspielen"
     },
+    "restorekeyreq": {
+      "title": "Wiederherstellungsschlüssel nötig",
+      "affects": "Sicherung vom {{date}}",
+      "amount": "Die ganze Sicherung",
+      "after": "Die Sicherung ist mit dem Wiederherstellungsschlüssel des Servers verschlüsselt, der sie schrieb. Ohne ihn lässt sie sich nicht lesen.",
+      "confirm": "Mit Schlüssel zurückspielen"
+    },
+    "restoreplain": {
+      "title": "Unverschlüsselte Sicherung zurückspielen?",
+      "affects": "Sicherung vom {{date}}",
+      "amount": "Alle Konten",
+      "after": "Diese Sicherung vom WebDAV-Server ist nicht verschlüsselt. Ob sie von diesem Server stammt, lässt sich nicht prüfen. Spiel sie nur zurück, wenn du sicher bist, dass es eine alte Sicherung von dir ist.",
+      "confirm": "Trotzdem zurückspielen"
+    },
     "bakdel": {
       "title": "Sicherung löschen?",
       "affects": "Sicherung vom {{date}}",
@@ -1495,6 +1509,9 @@
     },
     "restoreFailure": {
       "keyMismatch": "Die Sicherung nutzt einen anderen Schlüssel.",
+      "keyRequired": "Diese Sicherung ist mit dem Wiederherstellungsschlüssel des Servers verschlüsselt, der sie schrieb. Ohne ihn spiele ich nichts zurück.",
+      "decryptFailed": "Die Sicherung ist beschädigt oder wurde verändert; ich kann sie nicht entschlüsseln. Ich habe nichts zurückgespielt.",
+      "unencrypted": "Diese Sicherung vom WebDAV-Server ist nicht verschlüsselt. Bestätige sie als alte Sicherung, dann spiele ich sie zurück.",
       "unknown": "Ich weiß nicht, ob das Zurückspielen fertig wurde: Der Server hat zwischendurch neu gestartet. Sieh bei den Sicherungen und deinen Daten nach.",
       "incomplete": "Dem Archiv fehlt der gewählte Teil. Ich habe nichts zurückgespielt.",
       "unreadable": "Ich kann den Dateiteil des Archivs nicht lesen. Ich habe nichts zurückgespielt.",

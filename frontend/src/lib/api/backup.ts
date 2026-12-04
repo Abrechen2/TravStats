@@ -103,6 +103,11 @@ export const backupApi = {
        * archive and installs it before the restore, so the credentials stay readable.
        */
       recoveryKey?: string;
+      /**
+       * Sent only on the second attempt, after `RESTORE_ARCHIVE_UNENCRYPTED`:
+       * the admin confirmed this unencrypted archive from the share as a legacy restore.
+       */
+      acceptUnencryptedArchive?: boolean;
       /** The fresh re-authentication a restore with `recoveryKey` needs. */
       password?: string;
       code?: string;

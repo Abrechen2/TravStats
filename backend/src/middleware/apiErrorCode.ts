@@ -194,6 +194,16 @@ export type ApiErrorCode =
   /** The archive carries the part but it cannot be read. Caught BEFORE the
    *  restore writes anything, because half a restore is neither state. */
   | "RESTORE_ARCHIVE_UNREADABLE"
+  /** An encrypted archive (`backup/archiveCrypto.ts`) failed authentication:
+   *  damaged, cut short, reordered, changed or of an unknown format version.
+   *  Caught while unpacking into the temp directory, before anything is written. */
+  | "RESTORE_ARCHIVE_DECRYPT_FAILED"
+  /** An encrypted archive written under another instance key, restored without
+   *  that instance's recovery key: nothing in it can be read without it. */
+  | "RESTORE_ARCHIVE_KEY_REQUIRED"
+  /** An unencrypted archive imported from the share, restored without the
+   *  admin's explicit `acceptUnencryptedArchive` for that one archive. */
+  | "RESTORE_ARCHIVE_UNENCRYPTED"
   /** The archive's encrypted values belong to another instance key. The
    *  restore dialog turns this into the acknowledgement it needs. */
   | "RESTORE_ENCRYPTION_KEY_MISMATCH"
@@ -490,6 +500,9 @@ export type ApiErrorCode =
   | "BACKUP_DB_UNREACHABLE"
   /** pg_dump is older than the database server it dumps. */
   | "BACKUP_TOOL_VERSION_MISMATCH"
+  /** The instance (recovery) key could not be read, so the archive could not be
+   *  encrypted; the backup fails rather than fall back to plaintext. */
+  | "BACKUP_ENCRYPTION_KEY_MISSING"
   /** A backup failed for a cause not recognised above; detail in the log. */
   | "BACKUP_FAILED"
   | "BACKUP_RUNNING"

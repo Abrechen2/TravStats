@@ -19,7 +19,9 @@ describe("the final backup archive", () => {
       const sql = path.join(dir, "database.sql");
       fs.writeFileSync(sql, "select 1;");
       try {
-        await expect(writeFinalArchive("/dev/full", sql, sql, {})).rejects.toThrow(/ENOSPC/);
+        await expect(writeFinalArchive("/dev/full", sql, sql, {}, "ab".repeat(32))).rejects.toThrow(
+          /ENOSPC/
+        );
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }

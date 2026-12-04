@@ -561,6 +561,7 @@
       "BACKUP_PERMISSION_DENIED": "Der Server darf das Backup-Verzeichnis nicht lesen oder beschreiben. Bitte die Rechte des Daten-Volumes prüfen.",
       "BACKUP_DB_UNREACHABLE": "Das Backup-Werkzeug erreicht die Datenbank nicht. Bitte prüfen, ob die Datenbank läuft und die Verbindungsdaten stimmen.",
       "BACKUP_TOOL_VERSION_MISMATCH": "pg_dump ist älter als der Datenbankserver. Bitte die PostgreSQL-Client-Werkzeuge auf die Version des Servers aktualisieren.",
+      "BACKUP_ENCRYPTION_KEY_MISSING": "Der Wiederherstellungsschlüssel ist nicht lesbar, deshalb kann ich die Sicherung nicht verschlüsseln. Ich habe keine Sicherung geschrieben. Prüfe den Ordner für Geheimnisse (encryption.key) oder ENCRYPTION_KEY.",
       "BACKUP_FAILED": "Das Backup ist fehlgeschlagen. Die Ursache steht im Server-Log.",
       "RESTORE_FAILED": "Die Wiederherstellung ist fehlgeschlagen. Die Ursache steht im Server-Log.",
       "BACKUP_INTERRUPTED": "Das Backup wurde abgebrochen, weil der Server neu gestartet oder eine Wiederherstellung eingespielt wurde. Einfach neu starten."

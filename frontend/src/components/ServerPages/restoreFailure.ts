@@ -4,6 +4,9 @@ import { JobLostError, jobErrorCode } from "../../lib/api/jobs";
 /** Why a restore did not happen, as the one thing the page tells the admin. */
 export type RestoreOutcome =
   | "keyMismatch"
+  | "keyRequired"
+  | "decryptFailed"
+  | "unencrypted"
   | "recoveryKeyInvalid"
   | "recoveryKeyWrong"
   | "recoveryKeyEnvPinned"
@@ -27,6 +30,9 @@ export type RestoreOutcome =
 
 const BY_CODE: Record<string, RestoreOutcome> = {
   RESTORE_ENCRYPTION_KEY_MISMATCH: "keyMismatch",
+  RESTORE_ARCHIVE_KEY_REQUIRED: "keyRequired",
+  RESTORE_ARCHIVE_DECRYPT_FAILED: "decryptFailed",
+  RESTORE_ARCHIVE_UNENCRYPTED: "unencrypted",
   RESTORE_RECOVERY_KEY_INVALID: "recoveryKeyInvalid",
   RESTORE_RECOVERY_KEY_WRONG: "recoveryKeyWrong",
   RESTORE_RECOVERY_KEY_ENV_PINNED: "recoveryKeyEnvPinned",

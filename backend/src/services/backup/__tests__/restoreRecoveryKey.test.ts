@@ -196,8 +196,10 @@ describeWithTools("a restore handed the archive's recovery key", () => {
       ...(recoveryKey !== undefined ? { recoveryKey } : {}),
     });
 
-  it("without a key the mismatch is still refused, as before", async () => {
-    await expect(restore()).rejects.toMatchObject({ code: "RESTORE_ENCRYPTION_KEY_MISMATCH" });
+  it("without a key the encrypted archive is refused: it needs the key that wrote it", async () => {
+    // Since the archive itself is encrypted (archiveCrypto.ts), "restore without
+    // the key and re-enter the credentials" is no longer an option for it.
+    await expect(restore()).rejects.toMatchObject({ code: "RESTORE_ARCHIVE_KEY_REQUIRED" });
   });
 
   it("a key that did not write the archive is refused and changes nothing", async () => {

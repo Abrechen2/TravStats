@@ -1,12 +1,14 @@
 import * as fs from "fs";
 import * as path from "path";
 import archiver from "archiver";
+import { pipeline } from "stream/promises";
 import { prisma } from "../../db";
 import { getInstanceSettings } from "../instanceSettingsService";
 import { BACKED_UP_UPLOAD_DIRS } from "../../config/uploadDirs";
 import { encryptionKeyFingerprint } from "../../utils/encryption";
 import logger from "../../utils/logger";
 import { ENCRYPTION_FINGERPRINT_KEY } from "./backupConfig";
+import { createArchiveEncryptor } from "./archiveCrypto";
 
 /**
  * Archive upload directories
@@ -77,31 +79,31 @@ export async function archiveUploads(outputPath: string): Promise<number> {
   });
 }
 
-/** Bundles the dump, the uploads archive and the metadata into the final backup archive. */
-export function writeFinalArchive(
+/**
+ * Bundles the dump, the uploads archive and the metadata into the final backup
+ * archive, encrypted under `keyHex` (the instance key) as it streams to disk
+ * (`archiveCrypto.ts`): the tar.gz never exists in clear outside the temp
+ * parts it is built from, and only one chunk is held in memory.
+ */
+export async function writeFinalArchive(
   finalArchivePath: string,
   dbBackupPath: string,
   filesBackupPath: string,
-  metadata: Record<string, string | number>
+  metadata: Record<string, string | number>,
+  keyHex: string
 ): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const archive = archiver("tar", { gzip: true });
-    const output = fs.createWriteStream(finalArchivePath);
-
-    archive.pipe(output);
-    archive.file(dbBackupPath, { name: "database.sql" });
-    archive.file(filesBackupPath, { name: "uploads.tar.gz" });
-    archive.append(JSON.stringify(metadata, null, 2), { name: "metadata.json" });
-
-    archive.on("error", reject);
-    // ENOSPC lands here; without it the process dies instead of the backup failing.
-    output.on("error", (err) => {
-      archive.abort(); // stop reading the inputs; nothing consumes the archive any more
-      reject(err);
-    });
-    output.on("close", resolve);
-    archive.finalize();
-  });
+  const archive = archiver("tar", { gzip: true });
+  archive.file(dbBackupPath, { name: "database.sql" });
+  archive.file(filesBackupPath, { name: "uploads.tar.gz" });
+  archive.append(JSON.stringify(metadata, null, 2), { name: "metadata.json" });
+  const output = fs.createWriteStream(finalArchivePath);
+  // pipeline carries an ENOSPC on the file, an archiver error and an encryption
+  // error alike into the rejection and tears the other streams down; an
+  // unhandled stream error would exit the server instead of failing the backup.
+  const done = pipeline(archive, createArchiveEncryptor({ keyHex }), output);
+  void archive.finalize().catch(() => undefined); // its failure surfaces through pipeline
+  // A partial file is removed with the backup directory by createBackup's cleanup.
+  await done;
 }
 
 /**
