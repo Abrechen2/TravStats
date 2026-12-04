@@ -53,14 +53,23 @@ const phoneUnpaired = (facts: SourcesFacts): boolean =>
 
 function missingSteps(choices: ReadonlySet<SetupChoice>, facts: SourcesFacts): SetupStep[] {
   const steps: SetupStep[] = [];
-  const calendarSources = facts.calendar.ok ? facts.calendar.value.sources.length : 0;
+  // Only an active source helps: a paused one is as missing as none.
+  const calendarSources = facts.calendar.ok
+    ? facts.calendar.value.sources.filter((s) => s.enabled).length
+    : 0;
   const businessRule = facts.trips.ok && facts.trips.value.workSetup?.calendarBusinessRule === true;
   const mail = facts.mail.ok ? facts.mail.value : null;
-  const plugins = facts.plugins.ok ? facts.plugins.value.plugins.length : 0;
+  const plugins = facts.plugins.ok
+    ? facts.plugins.value.plugins.filter((p) => p.enabled).length
+    : 0;
   const photos =
     facts.services.ok &&
     facts.services.value.connections.some(
-      (c) => (c.id === "immich" || c.id === "photoprism") && c.configured
+      (c) =>
+        (c.id === "immich" || c.id === "photoprism") &&
+        c.configured &&
+        !c.accountDisabled &&
+        c.effectiveSource !== "off"
     );
 
   if (choices.has("calendar")) {

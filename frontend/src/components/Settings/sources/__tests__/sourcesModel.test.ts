@@ -185,6 +185,33 @@ describe("Quellen & Automatik — every card has a state and says why", () => {
     });
   });
 
+  it("an unread readiness answer makes TravTrack and place visits unknown, not active", () => {
+    const unread = withFacts((f) => ({ ...f, readiness: { ok: false } }));
+    expect(cardOf(unread, "travtrack").state).toBe("unknown");
+    expect(cardOf(unread, "placeVisits").state).toBe("unknown");
+  });
+
+  it("documents are not reported attached from a paused, failing or switched-off mailbox", () => {
+    const paused = withFacts((f) => ({
+      ...f,
+      mail: { ok: true, value: mailStatus({ source: mailSource({ enabled: false }) }) },
+    }));
+    expect(cardOf(paused, "documents")).toMatchObject({
+      state: "idle",
+      line: { key: "sources:reason.paused" },
+    });
+    const failing = withFacts((f) => ({
+      ...f,
+      mail: { ok: true, value: mailStatus({ source: mailSource({ lastError: "auth_failed" }) }) },
+    }));
+    expect(cardOf(failing, "documents").state).toBe("error");
+    const off = withFacts((f) => ({
+      ...f,
+      mail: { ok: true, value: mailStatus({ off: "admin" }) },
+    }));
+    expect(cardOf(off, "documents")).toMatchObject({ state: "idle", fix: null });
+  });
+
   describe("photos", () => {
     it("error: a connected library that failed its last test", () => {
       const failed = withFacts((f) => ({

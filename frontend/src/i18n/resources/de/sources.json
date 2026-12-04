@@ -6,6 +6,7 @@
   "privacyLabel": "Datenschutz:",
   "open": "Öffnen",
   "fix": "Einrichten",
+  "refresh": "Neu lesen",
   "column": {
     "sources": "Quellen",
     "rules": "Regeln & Belege",
@@ -19,20 +20,48 @@
     "info": "Hinweis"
   },
   "card": {
-    "calendar": { "title": "Kalender-Quelle (eingehend)" },
-    "mail": { "title": "Mail" },
-    "plugins": { "title": "Plugins" },
-    "travtrack": { "title": "TravTrack" },
-    "photos": { "title": "Fotos" },
-    "chains": { "title": "Ketten" },
-    "calendarRules": { "title": "Kalenderregeln" },
-    "purposes": { "title": "Zwecke" },
-    "pluginEvidence": { "title": "Plugin-Belege" },
-    "mailClasses": { "title": "Mail-Klassen" },
-    "tripSuggestions": { "title": "Reisevorschläge" },
-    "placeVisits": { "title": "Ortsbesuche" },
-    "documents": { "title": "Dokumente an Einträgen" },
-    "journeys": { "title": "Fahrten-Fragen" }
+    "calendar": {
+      "title": "Kalender-Quelle (eingehend)"
+    },
+    "mail": {
+      "title": "Mail"
+    },
+    "plugins": {
+      "title": "Plugins"
+    },
+    "travtrack": {
+      "title": "TravTrack"
+    },
+    "photos": {
+      "title": "Fotos"
+    },
+    "chains": {
+      "title": "Ketten"
+    },
+    "calendarRules": {
+      "title": "Kalenderregeln"
+    },
+    "purposes": {
+      "title": "Zwecke"
+    },
+    "pluginEvidence": {
+      "title": "Plugin-Belege"
+    },
+    "mailClasses": {
+      "title": "Mail-Klassen"
+    },
+    "tripSuggestions": {
+      "title": "Reisevorschläge"
+    },
+    "placeVisits": {
+      "title": "Ortsbesuche"
+    },
+    "documents": {
+      "title": "Dokumente an Einträgen"
+    },
+    "journeys": {
+      "title": "Fahrten-Fragen"
+    }
   },
   "reason": {
     "unreadable": "Zustand nicht lesbar. Bitte später erneut öffnen.",
@@ -40,18 +69,28 @@
     "serviceOff": "Vom Server abgeschaltet.",
     "paused": "Eingerichtet, aber pausiert.",
     "switchedOff": "Ausgeschaltet.",
-    "calendar": { "none": "Keine Kalender-Quelle eingerichtet." },
+    "calendar": {
+      "none": "Keine Kalender-Quelle eingerichtet."
+    },
     "mail": {
       "admin": "Vom Server abgeschaltet.",
       "forbidden": "Für dein Konto nicht freigegeben.",
       "off": "Für dein Konto ausgeschaltet.",
       "none": "Kein Postfach und keine Weiterleitung eingerichtet."
     },
-    "plugins": { "none": "Kein Plugin eingerichtet." },
-    "travtrack": { "notOffered": "Dieser Server bietet TravTrack nicht an." },
-    "photos": { "none": "Keine Fotobibliothek verbunden." },
+    "plugins": {
+      "none": "Kein Plugin eingerichtet."
+    },
+    "travtrack": {
+      "notOffered": "Dieser Server bietet TravTrack nicht an."
+    },
+    "photos": {
+      "none": "Keine Fotobibliothek verbunden."
+    },
     "needsCalendar": "Braucht eine Kalender-Quelle.",
-    "rules": { "none": "Keine Regel: Termine bleiben ohne Zweck." },
+    "rules": {
+      "none": "Keine Regel: Termine bleiben ohne Zweck."
+    },
     "needsPlugin": "Braucht ein aktives Plugin.",
     "needsMail": "Braucht ein Postfach oder eine Weiterleitung.",
     "trips": {
@@ -60,7 +99,9 @@
     },
     "needsLocation": "Braucht TravTrack oder Dawarich.",
     "needsMailbox": "Braucht ein eigenes Postfach.",
-    "documents": { "noAuthserv": "Keine authserv-id: Originale werden nicht angehängt." },
+    "documents": {
+      "noAuthserv": "Keine authserv-id: Originale werden nicht angehängt."
+    },
     "needsTravtrack": "Braucht TravTrack."
   },
   "ready": {
@@ -126,15 +167,15 @@
     "consentNote": "Verbindungen zu Kalender, Postfach, Fotos und Plugins richtest du selbst ein, mit Bestätigung.",
     "stepsTitle": "Noch offen",
     "step": {
-      "calendarSource": "Kalender-Quelle hinzufügen",
+      "calendarSource": "Kalender-Quelle hinzufügen oder einschalten",
       "calendarBusinessRule": "Kalenderregel mit Zweck Geschäftlich anlegen",
       "mailbox": "Postfach verbinden oder Weiterleitungsadresse anlegen",
       "authserv": "authserv-id eintragen, damit Originale angehängt werden",
-      "photoLibrary": "Immich oder PhotoPrism verbinden",
+      "photoLibrary": "Immich oder PhotoPrism verbinden oder einschalten",
       "travtrackOffer": "TravTrack ist auf diesem Server aus (Admin fragen)",
       "phone": "Telefon koppeln",
       "journeys": "Fahrten abfragen einschalten (optional)",
-      "plugin": "Plugin hinzufügen"
+      "plugin": "Plugin hinzufügen oder einschalten"
     },
     "failed": "Nicht gespeichert. Bitte erneut versuchen.",
     "done": "Eingeschaltet."

@@ -6,6 +6,7 @@
   "privacyLabel": "Privacy:",
   "open": "Open",
   "fix": "Set up",
+  "refresh": "Read again",
   "column": {
     "sources": "Sources",
     "rules": "Rules & evidence",
@@ -19,20 +20,48 @@
     "info": "Note"
   },
   "card": {
-    "calendar": { "title": "Calendar source (incoming)" },
-    "mail": { "title": "Mail" },
-    "plugins": { "title": "Plugins" },
-    "travtrack": { "title": "TravTrack" },
-    "photos": { "title": "Photos" },
-    "chains": { "title": "Chains" },
-    "calendarRules": { "title": "Calendar rules" },
-    "purposes": { "title": "Purposes" },
-    "pluginEvidence": { "title": "Plugin evidence" },
-    "mailClasses": { "title": "Mail classes" },
-    "tripSuggestions": { "title": "Trip suggestions" },
-    "placeVisits": { "title": "Place visits" },
-    "documents": { "title": "Documents at entries" },
-    "journeys": { "title": "Journey questions" }
+    "calendar": {
+      "title": "Calendar source (incoming)"
+    },
+    "mail": {
+      "title": "Mail"
+    },
+    "plugins": {
+      "title": "Plugins"
+    },
+    "travtrack": {
+      "title": "TravTrack"
+    },
+    "photos": {
+      "title": "Photos"
+    },
+    "chains": {
+      "title": "Chains"
+    },
+    "calendarRules": {
+      "title": "Calendar rules"
+    },
+    "purposes": {
+      "title": "Purposes"
+    },
+    "pluginEvidence": {
+      "title": "Plugin evidence"
+    },
+    "mailClasses": {
+      "title": "Mail classes"
+    },
+    "tripSuggestions": {
+      "title": "Trip suggestions"
+    },
+    "placeVisits": {
+      "title": "Place visits"
+    },
+    "documents": {
+      "title": "Documents at entries"
+    },
+    "journeys": {
+      "title": "Journey questions"
+    }
   },
   "reason": {
     "unreadable": "State could not be read. Please open again later.",
@@ -40,18 +69,28 @@
     "serviceOff": "Switched off by the server.",
     "paused": "Set up, but paused.",
     "switchedOff": "Switched off.",
-    "calendar": { "none": "No calendar source set up." },
+    "calendar": {
+      "none": "No calendar source set up."
+    },
     "mail": {
       "admin": "Switched off by the server.",
       "forbidden": "Not allowed for your account.",
       "off": "Switched off for your account.",
       "none": "No mailbox and no forwarding set up."
     },
-    "plugins": { "none": "No plugin set up." },
-    "travtrack": { "notOffered": "This server does not offer TravTrack." },
-    "photos": { "none": "No photo library connected." },
+    "plugins": {
+      "none": "No plugin set up."
+    },
+    "travtrack": {
+      "notOffered": "This server does not offer TravTrack."
+    },
+    "photos": {
+      "none": "No photo library connected."
+    },
     "needsCalendar": "Needs a calendar source.",
-    "rules": { "none": "No rule: appointments stay without a purpose." },
+    "rules": {
+      "none": "No rule: appointments stay without a purpose."
+    },
     "needsPlugin": "Needs an active plugin.",
     "needsMail": "Needs a mailbox or forwarding.",
     "trips": {
@@ -60,7 +99,9 @@
     },
     "needsLocation": "Needs TravTrack or Dawarich.",
     "needsMailbox": "Needs a mailbox of your own.",
-    "documents": { "noAuthserv": "No authserv-id: originals are not attached." },
+    "documents": {
+      "noAuthserv": "No authserv-id: originals are not attached."
+    },
     "needsTravtrack": "Needs TravTrack."
   },
   "ready": {
@@ -126,15 +167,15 @@
     "consentNote": "You set up connections to calendar, mailbox, photos and plugins yourself, with confirmation.",
     "stepsTitle": "Still open",
     "step": {
-      "calendarSource": "Add a calendar source",
+      "calendarSource": "Add or switch on a calendar source",
       "calendarBusinessRule": "Add a calendar rule with purpose Business",
       "mailbox": "Connect a mailbox or create a forwarding address",
       "authserv": "Enter the authserv-id so originals are attached",
-      "photoLibrary": "Connect Immich or PhotoPrism",
+      "photoLibrary": "Connect or switch on Immich or PhotoPrism",
       "travtrackOffer": "TravTrack is off on this server (ask the admin)",
       "phone": "Pair a phone",
       "journeys": "Switch on journey questions (optional)",
-      "plugin": "Add a plugin"
+      "plugin": "Add or switch on a plugin"
     },
     "failed": "Not saved. Please try again.",
     "done": "Switched on."

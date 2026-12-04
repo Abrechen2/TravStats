@@ -156,6 +156,12 @@ function calendarCard(facts: SourcesFacts): SourceCard {
   );
 }
 
+/** The mail source's stored error in the mail card's own words. */
+function mailErrorLine(error: string): Line {
+  const known = (MAIL_SOURCE_ERRORS as readonly string[]).includes(error);
+  return { key: known ? `mailIntake:errors.${error}` : "mailIntake:errors.protocol_error" };
+}
+
 function mailCard(facts: SourcesFacts): SourceCard {
   if (!facts.mail.ok) return unreadable("mail", "sources", FIX.mail);
   const { off, source, address } = facts.mail.value;
@@ -214,6 +220,8 @@ function travTrackCard(facts: SourcesFacts): SourceCard {
       line("reason.travtrack.notOffered"),
       facts.isAdmin ? FIX.travtrackOffer : null
     );
+  // The readiness checks are this card's evidence: unread, its state is unknown.
+  if (!facts.readiness.ok) return unreadable("travtrack", "sources", FIX.travtrack);
   const open = openCheck(facts, ["user.travtrackSilent", "user.firstPosition"]);
   if (open) return card("travtrack", "sources", "idle", checkLine(open), open.action);
   return card("travtrack", "sources", "ready", line("ready.travtrack"), FIX.travtrack);
@@ -335,6 +343,7 @@ function placeVisitsCard(facts: SourcesFacts): SourceCard {
     return card(id, "outcomes", "idle", line("reason.switchedOff"), FIX.placeVisits);
   if (!facts.locationSourceHeld)
     return card(id, "outcomes", "idle", line("reason.needsLocation"), FIX.travtrack);
+  if (!facts.readiness.ok) return unreadable(id, "outcomes", FIX.placeVisits);
   const open = openCheck(facts, ["user.visitScanBacklog"]);
   if (open) return card(id, "outcomes", "idle", checkLine(open), open.action);
   return card(id, "outcomes", "ready", line("ready.placeVisits"), FIX.placeVisits);
@@ -343,8 +352,15 @@ function placeVisitsCard(facts: SourcesFacts): SourceCard {
 function documentsCard(facts: SourcesFacts): SourceCard {
   const id = "documents";
   if (!facts.mail.ok) return unreadable(id, "outcomes", FIX.mail);
-  const { source } = facts.mail.value;
+  const { source, off } = facts.mail.value;
+  if (off === "admin" || off === "forbidden")
+    return card(id, "outcomes", "idle", line(`reason.mail.${off}`), null);
   if (!source) return card(id, "outcomes", "idle", line("reason.needsMailbox"), FIX.mail);
+  // Nothing is attached while the mailbox is not being read.
+  if (source.lastError)
+    return card(id, "outcomes", "error", mailErrorLine(source.lastError), FIX.mail);
+  if (!source.enabled || off === "account")
+    return card(id, "outcomes", "idle", line("reason.paused"), FIX.mail);
   if (!source.authservId)
     return card(id, "outcomes", "idle", line("reason.documents.noAuthserv"), FIX.mail);
   return card(id, "outcomes", "ready", line("ready.documents"), FIX.mail);

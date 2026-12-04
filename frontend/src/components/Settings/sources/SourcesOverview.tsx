@@ -10,9 +10,12 @@ import { useSourcesFacts } from "./useSourcesFacts";
 export function SourcesBoard({
   facts,
   onSetup,
+  onRefresh,
 }: {
   facts: SourcesFacts;
   onSetup: () => void;
+  /** Reads every status again — after a change in the calendar or plugin cards below. */
+  onRefresh?: () => void;
 }): JSX.Element {
   const { t } = useTranslation(["sources"]);
   const cards = buildSourceCards(facts);
@@ -22,6 +25,7 @@ export function SourcesBoard({
         <p className="t-body min-w-0 flex-1" style={{ margin: 0 }}>
           {t("sources:intro")}
         </p>
+        {onRefresh && <Button onClick={onRefresh}>{t("sources:refresh")}</Button>}
         <Button onClick={onSetup}>{t("sources:setup.open")}</Button>
       </div>
       <div
@@ -68,7 +72,7 @@ export default function SourcesOverview(): JSX.Element {
     );
   return (
     <>
-      <SourcesBoard facts={facts} onSetup={() => setSetupOpen(true)} />
+      <SourcesBoard facts={facts} onSetup={() => setSetupOpen(true)} onRefresh={reload} />
       <SetupStepper
         open={setupOpen}
         facts={facts}

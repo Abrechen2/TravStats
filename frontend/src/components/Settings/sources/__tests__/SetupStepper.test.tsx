@@ -12,7 +12,7 @@ import { useSuggestionSwitchesStore } from "../../../../store/suggestionSwitches
 import SetupStepper from "../SetupStepper";
 import { planSetup } from "../setupPlan";
 import type { SourcesFacts } from "../sourcesModel";
-import { readyFacts } from "./sourcesFixtures";
+import { calendarSource, plugin, readyFacts, service } from "./sourcesFixtures";
 
 /** A new account: nothing connected, trip suggestions on but no kind chosen (spec G14). */
 function newAccount(): SourcesFacts {
@@ -74,6 +74,33 @@ describe("planSetup", () => {
       mail: { ok: true, value: { ...mail!, source: { ...mail!.source!, authservId: null } } },
     });
     expect(plan.steps.map((s) => s.id)).toEqual(["authserv"]);
+  });
+
+  it("a paused calendar, a paused plugin and a switched-off library still count as missing", () => {
+    const f = readyFacts();
+    const plan = planSetup(new Set(["calendar", "plugins", "photos"]), {
+      ...f,
+      calendar: {
+        ok: true,
+        value: {
+          sources: [calendarSource({ enabled: false })],
+          blocked: null,
+          geocodeLocations: false,
+        },
+      },
+      plugins: { ok: true, value: { plugins: [plugin({ enabled: false })], blocked: null } },
+      services: {
+        ok: true,
+        value: {
+          connections: [service("immich", { accountDisabled: true })],
+          ownKeys: [],
+          aiConsents: [],
+          instanceProvided: [],
+          blocked: [],
+        },
+      },
+    });
+    expect(plan.steps.map((s) => s.id)).toEqual(["calendarSource", "photoLibrary", "plugin"]);
   });
 
   it("nothing chosen changes nothing", () => {
