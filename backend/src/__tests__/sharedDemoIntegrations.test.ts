@@ -38,11 +38,13 @@ describe("the shared demo account resolves no integration", () => {
     });
     const user = await prisma.user.create({
       // Flagged as sample data but NOT the shared login — it keeps the
-      // instance connection, exactly like the preview's `admin`/`alex`.
+      // instance connection, exactly like the preview's `admin`/`alex` — once
+      // the admin lent it the photo library (sources review M4).
       data: {
         username: "integrationUser",
         passwordHash: await hashPassword("password123"),
         isDemo: true,
+        allowGlobalPhotoLibrary: true,
       },
     });
     demoId = demo.id;

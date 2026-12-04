@@ -4,6 +4,10 @@ import http from "http";
 import { z } from "zod";
 import { AuthRequest } from "../../middleware/auth";
 import { consentWithdrawalsForAddressChange } from "../../services/externalServices/adminWrite";
+import {
+  assertInstanceSecretsFollowEndpoint,
+  credentialsReentryRequired,
+} from "../../services/externalServices/credentialBinding";
 import { prisma } from "../../db";
 import { ensureAdminSettingsRow } from "../../services/adminSettingsRow";
 import { AppError } from "../../middleware/errorHandler";
@@ -306,6 +310,8 @@ router.put("/parser-settings", async (req: AuthRequest, res: Response, next: Nex
     const before = (await prisma.adminSettings.findUnique({
       where: { id: settingsId },
     })) as Record<string, unknown> | null;
+    // The custom endpoint's stored key was entered for one address (sources review M1).
+    assertInstanceSecretsFollowEndpoint("admin", updateData as Record<string, unknown>, before);
     // A new Ollama / custom address is a new destination: accounts' consent for
     // the old one is withdrawn in the same transaction as the write (forgejo#392).
     const [updated] = await prisma.$transaction([
@@ -371,7 +377,17 @@ router.post("/test-llm-provider", async (req: AuthRequest, res: Response, next: 
 
     let key = apiKey ?? null;
     if (looksMasked(key)) {
-      key = decryptApiKey(await storedKeyFor(kind, await ensureAdminSettingsRow()));
+      const settingsId = await ensureAdminSettingsRow();
+      const stored = await storedKeyFor(kind, settingsId);
+      if (kind === "custom" && stored) {
+        // The stored key is spent only on the endpoint it was entered for.
+        const row = await prisma.adminSettings.findUnique({
+          where: { id: settingsId },
+          select: { openaiCompatBaseUrl: true },
+        });
+        if (row?.openaiCompatBaseUrl !== url) throw credentialsReentryRequired();
+      }
+      key = decryptApiKey(stored);
     }
 
     const probe = await llmProbe({

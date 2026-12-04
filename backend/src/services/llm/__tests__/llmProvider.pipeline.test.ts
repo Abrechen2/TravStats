@@ -285,7 +285,11 @@ describe("admin settings for the provider", () => {
     await request(app)
       .put("/api/v1/admin/parser-settings")
       .set("Cookie", adminCookie)
-      .send({ openaiCompatBaseUrl: "https://api.provider.example/v1/" })
+      // A new address brings its key again (sources review M1).
+      .send({
+        openaiCompatBaseUrl: "https://api.provider.example/v1/",
+        openaiCompatApiKey: "sk-cloud-000000000000",
+      })
       .expect(200);
     const get = await request(app).get("/api/v1/admin/parser-settings").set("Cookie", adminCookie);
     expect(get.body.openaiCompatBaseUrl).toBe("https://api.provider.example/v1");

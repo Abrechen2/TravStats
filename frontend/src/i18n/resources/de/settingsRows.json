@@ -1123,6 +1123,7 @@
       "SMTP_AUTH": "Ich komme nicht hinein: Benutzer oder Passwort wurden abgelehnt.",
       "SMTP_TIMEOUT": "Nach 8 Sekunden kam keine Antwort vom Mail-Server.",
       "SMTP_PASSWORD_MISSING": "Mir fehlt das Passwort. Trag es ein, dann prüfe ich noch einmal.",
+      "CREDENTIALS_REENTRY_REQUIRED": "Der Mail-Server oder Benutzer ist neu. Trag das Passwort noch einmal ein.",
       "SMTP_UNKNOWN": "Das hat der Mail-Server nicht angenommen."
     },
     "dialogs": {
@@ -1387,7 +1388,8 @@
       "loadInvitations": "Ich konnte die Einladungen nicht laden.",
       "create": "Ich konnte die Einladung nicht anlegen.",
       "resend": "Ich konnte die Mail nicht verschicken.",
-      "revoke": "Ich konnte die Einladung nicht zurückziehen."
+      "revoke": "Ich konnte die Einladung nicht zurückziehen.",
+      "photoLibrary": "Ich konnte die Foto-Freigabe nicht ändern."
     },
     "done": {
       "delete": "{{name}} gelöscht",
@@ -1415,6 +1417,11 @@
       "inactive": "Konto deaktiviert",
       "activeHint": "Das Konto ist aktiv und kann sich anmelden.",
       "inactiveHint": "Das Konto ist deaktiviert und kann sich nicht anmelden. Seine Daten bleiben erhalten."
+    },
+    "photoLibrary": {
+      "label": "Fotos der Instanz",
+      "aria": "Foto-Bibliothek der Instanz für {{name}} freigeben",
+      "hint": "Erlaubt diesem Konto, die Immich-/PhotoPrism-Verbindung der Instanz zu nutzen – es sieht dann deine Fotos."
     }
   },
   "backups": {

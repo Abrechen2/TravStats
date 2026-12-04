@@ -267,5 +267,9 @@
     "hint": "Shows the photos of its period on trips without an album (PhotoPrism, else Immich). Only references, no copies.",
     "loadFailed": "The setting could not be loaded.",
     "saveFailed": "The setting could not be saved."
+  },
+  "noLibrary": {
+    "text": "No photo library connected.",
+    "link": "Set up your own connection"
   }
 }

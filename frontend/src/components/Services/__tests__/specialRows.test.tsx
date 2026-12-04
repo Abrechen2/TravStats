@@ -147,6 +147,12 @@ describe("SmtpRows", () => {
     expect(smtpTestCode(new Error("boom"))).toBe("SMTP_UNKNOWN");
   });
 
+  it("names a test refused because the server or user changed without the password (M1)", () => {
+    expect(
+      smtpTestCode({ response: { data: { success: false, code: "CREDENTIALS_REENTRY_REQUIRED" } } })
+    ).toBe("CREDENTIALS_REENTRY_REQUIRED");
+  });
+
   it("tests with the stored password when none is typed: the request carries no password", async () => {
     mocks.testSmtp.mockResolvedValue({ success: true });
     await show(<SmtpRows service={smtp} />);
@@ -376,6 +382,28 @@ describe("DawarichServerRows", () => {
     await userEvent.click(screen.getByRole("button", { name: "settingsRows:services.ui.save" }));
     await waitFor(() => expect(mocks.dawUpdate).toHaveBeenCalled(), WAIT);
     expect(mocks.dawUpdate.mock.calls[0][0]).toEqual({ baseUrl: "https://dawarich.example" });
+  });
+
+  it("says that a new address needs the key again instead of 'save failed' (M1)", async () => {
+    mocks.dawGet.mockResolvedValue({ baseUrl: "https://dawarich.lan", apiKey: "••••" });
+    mocks.dawUpdate.mockRejectedValue({
+      response: {
+        status: 400,
+        data: { error: "keyRequired", code: "CREDENTIALS_REENTRY_REQUIRED" },
+      },
+    });
+    await show(<DawarichServerRows />);
+    const url = await screen.findByDisplayValue("https://dawarich.lan");
+    await userEvent.clear(url);
+    await userEvent.type(url, "https://dawarich.example");
+    await userEvent.click(screen.getByRole("button", { name: "settingsRows:services.ui.save" }));
+    expect(
+      await screen.findByText(
+        "externalServices:errors.CREDENTIALS_REENTRY_REQUIRED",
+        undefined,
+        WAIT
+      )
+    ).toBeInTheDocument();
   });
 
   it("says an unreachable server in words and does not pass the test", async () => {

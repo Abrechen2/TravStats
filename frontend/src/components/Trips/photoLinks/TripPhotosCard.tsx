@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 
+import NoPhotoLibraryNote from "../../common/NoPhotoLibraryNote";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { formatLocalDate } from "../../../lib/format";
 import { failureKey } from "../../../lib/api/immich";
@@ -148,14 +149,19 @@ export default function TripPhotosCard({ tripId }: { tripId: string }): JSX.Elem
       )}
       {page === null && !loadFailed && <p className="t-caption">{t("trips:photoLinks.loading")}</p>}
 
-      {page?.failures.map((f: LinkedPhotoFailure) => (
-        <InlineError key={f.sourceId}>
-          {t("trips:photoLinks.sourceFailed", {
-            source: sourceLabel(f),
-            reason: failureText(f.provider, f.kind),
-          })}
-        </InlineError>
-      ))}
+      {/* A stored link whose library the account no longer has (its own connection gone, or
+          the admin stopped lending the instance library, M4) is a state, not a failure. */}
+      {page?.failures.some((f) => f.kind === "notConfigured") && <NoPhotoLibraryNote />}
+      {page?.failures
+        .filter((f) => f.kind !== "notConfigured")
+        .map((f: LinkedPhotoFailure) => (
+          <InlineError key={f.sourceId}>
+            {t("trips:photoLinks.sourceFailed", {
+              source: sourceLabel(f),
+              reason: failureText(f.provider, f.kind),
+            })}
+          </InlineError>
+        ))}
       {page?.truncated && <p className="t-caption">{t("trips:photoLinks.truncated")}</p>}
 
       {page !== null && page.totalAll === 0 && (

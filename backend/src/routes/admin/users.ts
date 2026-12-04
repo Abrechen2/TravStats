@@ -1,4 +1,5 @@
 import { Router, Response, NextFunction } from "express";
+import { z } from "zod";
 import { initialLocationProvider } from "../../services/locationProvider/initialProvider";
 import crypto from "crypto";
 import { AuthRequest } from "../../middleware/auth";
@@ -94,6 +95,7 @@ router.get("/users", async (req: AuthRequest, res: Response, next: NextFunction)
         username: true,
         isAdmin: true,
         isActive: true,
+        allowGlobalPhotoLibrary: true,
         invitedBy: true,
         createdAt: true,
         // The timestamp, not a boolean: the UI only needs "is it on", but the
@@ -160,6 +162,41 @@ router.patch(
       });
 
       res.json({ user: updatedUser });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+const photoLibraryGrantSchema = z.object({ allowed: z.boolean() }).strict();
+
+/**
+ * Lend (or stop lending) the instance-wide Immich/PhotoPrism connection to one
+ * account (sources review M4). An admin account always has it, so the flag is
+ * stored but has no effect there. Taking it away cuts the account off on its
+ * next request: every resolver reads the flag per call, and links already
+ * stored stay as rows but stream nothing (the asset proxy answers notConfigured).
+ */
+router.put(
+  "/users/:id/photo-library",
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+    try {
+      const { allowed } = photoLibraryGrantSchema.parse(req.body);
+      const id = String(req.params.id);
+      const exists = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+      if (!exists) throw new AppError("User not found", 404);
+      const user = await prisma.user.update({
+        where: { id },
+        data: { allowGlobalPhotoLibrary: allowed },
+        select: { id: true, username: true, isAdmin: true, allowGlobalPhotoLibrary: true },
+      });
+      logger.info({
+        operation: "global_photo_library_grant_changed",
+        userId: req.userId,
+        targetUserId: id,
+        allowed,
+      });
+      res.json({ user });
     } catch (error) {
       next(error);
     }

@@ -8,6 +8,10 @@
  * consent: its probe carries a key and no document, and an admin needs it
  * before deciding (same rule the old per-slot test followed).
  */
+import {
+  GLOBAL_PHOTO_LIBRARY_SERVICE_IDS,
+  mayUseGlobalPhotoLibrary,
+} from "../photoSource/globalLibraryGrant";
 import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import { decryptApiKey } from "../../utils/encryption";
@@ -339,9 +343,16 @@ async function isAdminUser(userId: string): Promise<boolean> {
 async function instanceGate(
   service: ServiceDef,
   state: Awaited<ReturnType<typeof loadAdminState>>,
-  prefs: ReturnType<typeof parsePrefs>
+  prefs: ReturnType<typeof parsePrefs>,
+  userId: string
 ): Promise<TestReason | null> {
-  if (effectiveSourceFor(service, state, prefs, false) !== "instance") return "disabled";
+  // The admin's photo library is not an ungranted account's to test either (M4).
+  const instanceAllowed =
+    !GLOBAL_PHOTO_LIBRARY_SERVICE_IDS.includes(service.id) ||
+    (await mayUseGlobalPhotoLibrary(userId));
+  if (effectiveSourceFor(service, state, prefs, false, instanceAllowed) !== "instance") {
+    return "disabled";
+  }
   if (!isEnabled(service, state)) return "disabled";
   if (service.ai && isCloudAi(service, state)) {
     if (!isEnabledForConsent(service, state, false)) return "disabled";
@@ -380,7 +391,7 @@ export async function testAccountService(id: string, userId: string): Promise<Te
     return { ...outcome, usedQuota: metered, source: "account", lastTest };
   }
   if (instanceHasCredential(service, state.admin)) {
-    const gate = await instanceGate(service, state, parsePrefs(row?.externalServicePrefs));
+    const gate = await instanceGate(service, state, parsePrefs(row?.externalServicePrefs), userId);
     if (gate) return { ok: false, reason: gate, usedQuota: false, source: "none", lastTest: null };
     // A metered instance key is the admin's quota: an ordinary account reads the admin's
     // last verdict instead of spending it.

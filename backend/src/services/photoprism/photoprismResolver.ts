@@ -12,6 +12,7 @@
 import { prisma } from "../../db";
 import { decryptApiKey } from "../../utils/encryption";
 import { isSharedDemoAccount } from "../../utils/sharedDemo";
+import { callerMayUseGlobalPhotoLibrary } from "../photoSource/globalLibraryGrant";
 import logger from "../../utils/logger";
 import { connectionGate } from "../externalServices/policy";
 import {
@@ -58,6 +59,7 @@ export async function getPhotoprismConnection(userId?: string): Promise<ImmichCo
         select: {
           isDemo: true,
           isAdmin: true,
+          allowGlobalPhotoLibrary: true,
           username: true,
           settings: { select: { photoprismBaseUrl: true, photoprismToken: true } },
         },
@@ -70,6 +72,8 @@ export async function getPhotoprismConnection(userId?: string): Promise<ImmichCo
         caller?.isAdmin === true
       );
       if (own && gate.accountMayConnect) return own;
+      // The admin's library only for an account the admin granted it (sources review M4).
+      if (!callerMayUseGlobalPhotoLibrary(caller)) return null;
     }
     const admin = await prisma.adminSettings.findFirst({ orderBy: { id: "asc" } });
     return buildConnection(

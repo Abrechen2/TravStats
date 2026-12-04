@@ -1,4 +1,5 @@
 import fs from "fs";
+import { hashPassword } from "../../utils/password";
 import os from "os";
 import path from "path";
 import request from "supertest";
@@ -25,11 +26,18 @@ const made: string[] = [];
 const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "az-routes-"));
 process.env.ACCOUNT_ARCHIVE_DIR = workDir;
 
+const PASSWORD = "archive-owner-pw";
+let cachedHash: string | null = null;
+async function passwordHashOnce(): Promise<string> {
+  cachedHash ??= await hashPassword(PASSWORD);
+  return cachedHash;
+}
+
 async function makeUser(label: string) {
   const user = await prisma.user.create({
     data: {
       username: `az-route-${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      passwordHash: "x",
+      passwordHash: await passwordHashOnce(),
     },
   });
   made.push(user.id);
@@ -55,6 +63,40 @@ describe("account archive routes", () => {
     expect((await request(app).get("/api/v1/me/account-archive")).status).toBe(401);
   });
 
+  it("asks for the password or a passkey before an export (REAUTH_REQUIRED), and starts nothing", async () => {
+    const a = await makeUser("reauth");
+    const bare = await request(app)
+      .post("/api/v1/me/account-archive/export")
+      .set("Cookie", a.cookie);
+    expect(bare.status).toBe(403);
+    expect(bare.body.code).toBe("REAUTH_REQUIRED");
+    const wrong = await request(app)
+      .post("/api/v1/me/account-archive/export")
+      .set("Cookie", a.cookie)
+      .send({ password: "not-the-password" });
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.code).toBe("REAUTH_PASSWORD_INCORRECT");
+    const status = await request(app).get("/api/v1/me/account-archive").set("Cookie", a.cookie);
+    expect(status.body.data.busy).toBe(false);
+  });
+
+  it("counts refused passwords against a limit, so a stolen session cannot guess without end", async () => {
+    const a = await makeUser("guess");
+    for (let i = 0; i < 10; i += 1) {
+      const res = await request(app)
+        .post("/api/v1/me/account-archive/export")
+        .set("Cookie", a.cookie)
+        .send({ password: `guess-${i}` });
+      expect(res.status).toBe(403);
+    }
+    const blocked = await request(app)
+      .post("/api/v1/me/account-archive/export")
+      .set("Cookie", a.cookie)
+      .send({ password: PASSWORD });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.code).toBe("RATE_LIMITED");
+  });
+
   it("exports as a job and lets only the owner download the ZIP", async () => {
     const a = await makeUser("a");
     const b = await makeUser("b");
@@ -64,7 +106,8 @@ describe("account archive routes", () => {
 
     const started = await request(app)
       .post("/api/v1/me/account-archive/export")
-      .set("Cookie", a.cookie);
+      .set("Cookie", a.cookie)
+      .send({ password: PASSWORD });
     expect(started.status).toBe(202);
     const job = await jobOf(a.cookie, started.body.data.jobId);
     expect(job.status).toBe("succeeded");
@@ -175,7 +218,8 @@ describe("account archive routes", () => {
     const a = await makeUser("gone");
     const started = await request(app)
       .post("/api/v1/me/account-archive/export")
-      .set("Cookie", a.cookie);
+      .set("Cookie", a.cookie)
+      .send({ password: PASSWORD });
     const job = await jobOf(a.cookie, started.body.data.jobId);
     expect(job.status).toBe("succeeded");
     const zip = path.join(workDir, `${job.result.exportId}.zip`);

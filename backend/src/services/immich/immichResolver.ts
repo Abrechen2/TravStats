@@ -10,6 +10,7 @@ import { connectionGate } from "../externalServices/policy";
 import { prisma } from "../../db";
 import { decryptApiKey } from "../../utils/encryption";
 import { isSharedDemoAccount } from "../../utils/sharedDemo";
+import { callerMayUseGlobalPhotoLibrary } from "../photoSource/globalLibraryGrant";
 import logger from "../../utils/logger";
 import {
   ImmichConnection,
@@ -87,6 +88,7 @@ export async function getImmichConnection(userId?: string): Promise<ImmichConnec
         select: {
           isDemo: true,
           isAdmin: true,
+          allowGlobalPhotoLibrary: true,
           username: true,
           settings: { select: { immichBaseUrl: true, immichApiKey: true } },
         },
@@ -103,6 +105,11 @@ export async function getImmichConnection(userId?: string): Promise<ImmichConnec
       );
       // The admin may forbid accounts to bring their own connection (forgejo#392).
       if (user && gate.accountMayConnect) return user;
+      // The global tier is the admin's own library: an ordinary account reaches it
+      // only when the admin granted it (sources review M4). Same `null` as "nothing
+      // configured", so every caller (albums, asset proxy, date search, auto-link)
+      // takes its existing notConfigured path.
+      if (!callerMayUseGlobalPhotoLibrary(caller)) return null;
     }
 
     const admin = await prisma.adminSettings.findFirst({ orderBy: { id: "asc" } });

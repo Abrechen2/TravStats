@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   toggleUserActive: vi.fn(),
   deleteUser: vi.fn(),
   disableUserTwoFactor: vi.fn(),
+  setUserPhotoLibrary: vi.fn(),
   getInvitations: vi.fn(),
   getSmtpConfig: vi.fn(),
   revokeInvitation: vi.fn(),
@@ -22,6 +23,9 @@ const api = vi.hoisted(() => ({
   createLinkInvitation: vi.fn(),
 }));
 vi.mock("../../../lib/api", () => ({ adminApi: api }));
+vi.mock("../../../lib/api/adminPhotoLibrary", () => ({
+  setUserPhotoLibrary: (...a: unknown[]) => api.setUserPhotoLibrary(...a),
+}));
 vi.mock("../../../store/authStore", () => ({
   useAuthStore: (sel: (s: { user: { id: string } }) => unknown) => sel({ user: { id: "me" } }),
 }));
@@ -324,5 +328,44 @@ describe("account rows (admin user list)", () => {
     const jonas = within(rowOf("jonas"));
     expect(jonas.getByText("settingsRows:users.pills.twoFactorOn")).toBeInTheDocument();
     expect(jonas.getByText("settingsRows:users.pills.inactive")).toBeInTheDocument();
+  });
+});
+
+describe("Users › Konten — the instance photo library per account (M4)", () => {
+  const renderAccounts = () =>
+    render(
+      <MemoryRouter>
+        <UsersAccounts />
+      </MemoryRouter>
+    );
+
+  it("shows a switch per ordinary account, none for an admin, and lends the library on a click", async () => {
+    api.getUsers.mockResolvedValue({
+      users: [user("me", { isAdmin: true }), user("jonas", { allowGlobalPhotoLibrary: false })],
+    });
+    api.setUserPhotoLibrary.mockResolvedValue({ user: { id: "jonas" } });
+    renderAccounts();
+    await screen.findByText("jonas");
+    expect(within(rowOf("me")).queryByRole("switch")).not.toBeInTheDocument();
+    const toggle = within(rowOf("jonas")).getByRole("switch", {
+      name: "settingsRows:users.photoLibrary.aria",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(within(rowOf("jonas")).getByTestId("photo-library-hint-jonas")).toBeInTheDocument();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(api.setUserPhotoLibrary).toHaveBeenCalledWith("jonas", true));
+    await waitFor(() => expect(api.getUsers).toHaveBeenCalledTimes(2));
+  });
+
+  it("says under the list when the switch could not be saved", async () => {
+    api.getUsers.mockResolvedValue({
+      users: [user("jonas", { allowGlobalPhotoLibrary: true })],
+    });
+    api.setUserPhotoLibrary.mockRejectedValue(httpError(500));
+    renderAccounts();
+    await screen.findByText("jonas");
+    await userEvent.click(within(rowOf("jonas")).getByRole("switch"));
+    expect(await screen.findByText("settingsRows:users.errors.photoLibrary")).toBeInTheDocument();
+    expect(api.setUserPhotoLibrary).toHaveBeenCalledWith("jonas", false);
   });
 });

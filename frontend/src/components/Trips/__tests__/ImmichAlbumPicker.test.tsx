@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { MemoryRouter } from "react-router-dom";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
@@ -206,10 +207,20 @@ describe("ImmichAlbumPicker", () => {
     expect(linkAlbums).not.toHaveBeenCalled();
   });
 
-  it("shows a degraded panel when Immich is unconfigured", async () => {
+  it("says calmly that no photo library is connected, with the way to one's own, not an error (M4)", async () => {
     listAlbums.mockRejectedValue({ response: { data: { error: "notConfigured" } } });
-    renderPicker();
-    await waitFor(() => expect(screen.getByText("errors.notConfigured")).toBeInTheDocument());
+    render(
+      <MemoryRouter>
+        <ImmichAlbumPicker tripId="trip-1" onClose={vi.fn()} onLinked={vi.fn()} />
+      </MemoryRouter>
+    );
+    const note = await screen.findByTestId("no-photo-library");
+    expect(note).toHaveTextContent("immich:noLibrary.text");
+    expect(screen.getByRole("link", { name: "immich:noLibrary.link" })).toHaveAttribute(
+      "href",
+      "/settings/dienstek?service=immich"
+    );
+    expect(screen.queryByText("errors.notConfigured")).not.toBeInTheDocument();
   });
 
   // An unrecognised backend failure kind must degrade to the neutral

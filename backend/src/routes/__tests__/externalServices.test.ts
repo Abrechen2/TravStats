@@ -221,6 +221,9 @@ describe("external services (forgejo#392)", () => {
           globalImmichApiKey: encryptApiKey("instance-immich-key-1234"),
         },
       });
+      // Not lent to this ordinary account yet (sources review M4), then lent.
+      expect(await getImmichConnection(userA)).toBeNull();
+      await prisma.user.update({ where: { id: userA }, data: { allowGlobalPhotoLibrary: true } });
       expect((await getImmichConnection(userA))?.source).toBe("global");
 
       await prisma.userSettings.update({
@@ -244,6 +247,7 @@ describe("external services (forgejo#392)", () => {
         where: { id: rowId },
         data: { globalImmichBaseUrl: null, globalImmichApiKey: null },
       });
+      await prisma.user.update({ where: { id: userA }, data: { allowGlobalPhotoLibrary: false } });
     });
 
     it("the shared demo account still resolves nothing when account connections are forbidden", async () => {

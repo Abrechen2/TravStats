@@ -4,6 +4,7 @@ let callerRow: {
   isDemo: boolean;
   username: string;
   isAdmin?: boolean;
+  allowGlobalPhotoLibrary?: boolean;
   settings: { photoprismBaseUrl?: string | null; photoprismToken?: string | null } | null;
 } | null;
 const findFirstAdminSettings = jest.fn<() => Promise<Record<string, string | null> | null>>();
@@ -64,6 +65,7 @@ describe("getPhotoprismConnection", () => {
   it("falls through to the admin-global tier (which keeps LAN access) when the account has none", async () => {
     callerRow = {
       ...callerRow!,
+      allowGlobalPhotoLibrary: true,
       settings: { photoprismBaseUrl: "https://own.example.com", photoprismToken: null },
     };
     expect(await getPhotoprismConnection("u1")).toEqual({
@@ -76,6 +78,22 @@ describe("getPhotoprismConnection", () => {
 
   it("ignores the account's own connection when the admin forbade accounts to connect", async () => {
     connectionGate.mockResolvedValue({ off: null, accountMayConnect: false });
+    callerRow = { ...callerRow!, allowGlobalPhotoLibrary: true };
+    expect(await getPhotoprismConnection("u1")).toMatchObject({ source: "global" });
+  });
+
+  it("gives an ordinary account without the admin's grant no connection, not the admin's library (M4)", async () => {
+    callerRow = { ...callerRow!, allowGlobalPhotoLibrary: false, settings: null };
+    expect(await getPhotoprismConnection("u1")).toBeNull();
+  });
+
+  it("refuses the admin's library to an ungranted account whose own connection is forbidden (M4)", async () => {
+    connectionGate.mockResolvedValue({ off: null, accountMayConnect: false });
+    expect(await getPhotoprismConnection("u1")).toBeNull();
+  });
+
+  it("always gives an admin account the instance library (M4)", async () => {
+    callerRow = { ...callerRow!, isAdmin: true, allowGlobalPhotoLibrary: false, settings: null };
     expect(await getPhotoprismConnection("u1")).toMatchObject({ source: "global" });
   });
 

@@ -49,6 +49,16 @@ function maskKey(encrypted: string | null | undefined): string | null {
  * skipped entirely for one, so it is a no-op, not a wipe. Only an explicit
  * `null` clears the stored field.
  */
+/** Both sides normalized, so a trailing slash is not mistaken for another server. */
+function sameTarget(requested: string, stored: string | null | undefined): boolean {
+  if (!stored) return false;
+  try {
+    return normalizeDawarichBaseUrl(requested, { allowPrivate: true }) === stored;
+  } catch {
+    return false;
+  }
+}
+
 function looksMasked(value: string | null | undefined): boolean {
   return !value || value.includes("****");
 }
@@ -91,6 +101,17 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
       data.globalDawarichApiKey = null;
     }
 
+    // The stored key was entered for one server: a new address gets it only typed again.
+    if (data.globalDawarichBaseUrl && data.globalDawarichApiKey === undefined) {
+      const current = await prisma.adminSettings.findFirst({ orderBy: { id: "asc" } });
+      if (
+        current?.globalDawarichApiKey &&
+        current.globalDawarichBaseUrl !== data.globalDawarichBaseUrl
+      ) {
+        // `keyRequired` is the kind the admin card already words for exactly this case.
+        throw new AppError("keyRequired", 400, "CREDENTIALS_REENTRY_REQUIRED");
+      }
+    }
     await prisma.adminSettings.update({ where: { id: await ensureAdminSettingsRow() }, data });
 
     logger.info({
@@ -113,11 +134,18 @@ router.post("/test", async (req: AuthRequest, res: Response, next: NextFunction)
     const body = dawarichTestSchema.parse(req.body);
     const admin = await prisma.adminSettings.findFirst({ orderBy: { id: "asc" } });
 
+    const ownKey = body.apiKey && !looksMasked(body.apiKey) ? body.apiKey : null;
     const baseUrl = body.baseUrl ?? admin?.globalDawarichBaseUrl ?? null;
-    const apiKey =
-      body.apiKey && !looksMasked(body.apiKey)
-        ? body.apiKey
-        : decryptApiKey(admin?.globalDawarichApiKey);
+    const apiKey = ownKey ?? decryptApiKey(admin?.globalDawarichApiKey);
+    // The stored key is spent only on the server it was entered for.
+    if (
+      !ownKey &&
+      body.baseUrl &&
+      admin?.globalDawarichApiKey &&
+      !sameTarget(body.baseUrl, admin.globalDawarichBaseUrl)
+    ) {
+      throw new AppError("keyRequired", 400, "CREDENTIALS_REENTRY_REQUIRED");
+    }
 
     // Machine-readable failure kind, consistent with the Immich routes.
     if (!baseUrl || !apiKey) throw new AppError("notConfigured", 400);

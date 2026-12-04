@@ -74,6 +74,10 @@ model User {
   /// Opt-in to being found by users of connected servers (simplified setup 2026-11-02, forgejo#301).
   /// Default off: nobody appears in another server's lookup without saying yes.
   federationFindable              Boolean                      @default(false) @map("federation_findable")
+  /// The admin lends the instance-wide Immich/PhotoPrism connection to this account
+  /// (sources review M4, 2026-12-04). Default off: an ordinary account does not see
+  /// the admin's photo library unless the admin says so. Admin accounts always do.
+  allowGlobalPhotoLibrary         Boolean                      @default(false) @map("allow_global_photo_library")
   invitedBy                       String?                      @map("invited_by")
   /// The last release whose readiness update notes this account has been shown
   /// (setup & readiness, spec 2026-11-14 §9). Existing accounts start at 2.7.0, the

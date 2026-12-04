@@ -28,7 +28,7 @@ const REASON_OF_KIND: Record<string, string> = {
  * the location source and the stay scan read only an account's own.
  */
 export default function DawarichServerRows(): JSX.Element | null {
-  const { t } = useTranslation(["settingsRows"]);
+  const { t } = useTranslation(["settingsRows", "externalServices"]);
   const demo = useDemoLock();
   const { data, setData, failed, reload } = useLoaded(() => dawarichAdminApi.getSettings());
   const [sweeping, setSweeping] = useState(false);
@@ -95,7 +95,14 @@ export default function DawarichServerRows(): JSX.Element | null {
               })
             );
           } catch (err) {
-            setSaveError(t("settingsRows:services.ui.saveFailed"));
+            // A new address without the key again is refused: say so, not "save failed".
+            const code = (err as { response?: { data?: { code?: unknown } } } | null)?.response
+              ?.data?.code;
+            setSaveError(
+              code === "CREDENTIALS_REENTRY_REQUIRED"
+                ? t("externalServices:errors.CREDENTIALS_REENTRY_REQUIRED")
+                : t("settingsRows:services.ui.saveFailed")
+            );
             throw err;
           }
         }}

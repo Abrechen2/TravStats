@@ -10,6 +10,8 @@ export interface AdminUser {
   createdAt: string;
   /** When the user switched TOTP on; null = off. Drives the reset-2FA action. */
   twoFactorEnabledAt: string | null;
+  /** The admin lends the instance photo library (Immich/PhotoPrism) to this account (M4). */
+  allowGlobalPhotoLibrary?: boolean;
   _count: {
     flights: number;
     userAchievements: number;
