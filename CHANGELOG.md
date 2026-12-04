@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.65.** One new migration, additive: whether a stored track carries real times. If you change the mail server, the calendar address or the address of a photo library, you are asked for the password or key again.
+
+### Changed
+
+- **Rides without times can be imported.** A GPX file with no timestamps (planned routes and many motorcycle apps) is accepted in the track import, single or as a ZIP. You give the date of the ride, pre-filled from the file; no duration is made up. The vehicle is chosen per file or for the batch, with Motorrad preselected for files from Kurviger, Calimoto, REVER, MyRoute or a Garmin zūmo. Duplicates are recognised without times.
+- **Changing a connection asks for the secret again.** A new mail server, login or encryption mode, a new calendar address, or a new Immich, PhotoPrism or Dawarich address no longer reuses the stored password or key.
+
+### Fixed
+
+- **The mail signature check is stricter.** The automatic attach reads the receiving server's verdict with a strict parser; an ambiguous or unreadable header counts as unverified.
+- **Error logs carry no content.** A failed database query logs the model, the action and the code, no longer its arguments.
+- **Private addresses are blocked more completely**, and the account export needs a browser session.
+
 **Upgrading to 2.8.0-rc.64.** One new migration, additive: the switch for journey questions. After the update the server stops asking what each day segment was; questions that are still open are hidden, not deleted.
 
 ### Changed
