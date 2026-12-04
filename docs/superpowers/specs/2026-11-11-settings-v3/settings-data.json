@@ -4780,6 +4780,27 @@
               "x": 1
             },
             {
+              "id": "bakdump",
+              "t": "input",
+              "sc": "i",
+              "ad": 1,
+              "v": "2",
+              "ve": "2",
+              "inv": "Pre-upgrade dump retention",
+              "de": [
+                "Upgrade-Dumps behalten",
+                "RC/Beta, 0 = alle",
+                "Entfernt ältere RC-/Beta-Dumps vor Upgrades; Dumps finaler Versionen bleiben."
+              ],
+              "en": [
+                "Keep upgrade dumps",
+                "RC/beta, 0 = all",
+                "Removes older RC/beta pre-upgrade dumps; dumps of final versions stay."
+              ],
+              "m": "automatic",
+              "x": 1
+            },
+            {
               "id": "bakwddel",
               "t": "toggle",
               "sc": "i",

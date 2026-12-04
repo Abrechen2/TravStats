@@ -1448,6 +1448,11 @@
       "s": "1–365 days",
       "h": "The last full backup always stays."
     },
+    "bakdump": {
+      "t": "Keep upgrade dumps",
+      "s": "RC/beta, 0 = all",
+      "h": "Removes older RC/beta pre-upgrade dumps; dumps of final versions stay."
+    },
     "bakzone": {
       "t": "Time zone for 02:00"
     },

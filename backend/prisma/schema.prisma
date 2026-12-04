@@ -1620,6 +1620,8 @@ model AdminSettings {
   backupInterval       String    @default("weekly") @map("backup_interval")
   backupRetentionDays  Int       @default(30) @map("backup_retention_days")
   backupCloudRetention Boolean   @default(false) @map("backup_cloud_retention")
+  /// How many rc/beta pre-upgrade dumps to keep (0 = keep all). Finals are never pruned.
+  preUpgradeDumpKeep   Int       @default(2) @map("pre_upgrade_dump_keep")
   /// IANA zone the backup cron expression is read in (owner decision
   /// 2026-09-26). Null = the host zone the process booted with, which is what
   /// every instance ran in before the setting existed — so an upgrade keeps

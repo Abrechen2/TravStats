@@ -49,6 +49,7 @@ export const ADMIN_SETTINGS_ALLOWLIST: Readonly<Record<string, Rule>> = {
   maxUsers: num,
   aviationstackDailyBudget: num,
   backupRetentionDays: num,
+  preUpgradeDumpKeep: num,
   logRetentionDays: num,
   logLevel: oneOf(LOG_LEVELS),
   parserOrder: oneOf(["template_first", "llm_first"]),

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AuthRequest } from "../../middleware/auth";
 import { prisma } from "../../db";
 import { updateSchedule } from "../../services/backupScheduler";
+import { DEFAULT_PRE_UPGRADE_DUMP_KEEP } from "../../services/backup/preUpgradeDumpRetention";
 import logger from "../../utils/logger";
 import { ensureAdminSettingsRow } from "../../services/adminSettingsRow";
 import { backupZone, hostBackupZone } from "../../shared/time/schedulerZone";
@@ -20,6 +21,7 @@ const backupSettingsSchema = z.object({
   backupCloudRetention: z.boolean().optional(),
   backupInterval: z.enum(["daily", "weekly", "monthly"]).optional(),
   backupRetentionDays: z.number().int().min(1).max(365).optional(),
+  preUpgradeDumpKeep: z.number().int().min(0).max(50).optional(),
   /**
    * IANA zone the backup hour is read in; null = the host's zone, which is
    * what every instance ran in before this setting existed (ADR 0002).
@@ -53,6 +55,7 @@ router.get("/backup-settings", async (req: AuthRequest, res: Response, next: Nex
       backupEnabled: AUTO_BACKUP_ALWAYS_ON,
       backupInterval: adminSettings?.backupInterval ?? "weekly",
       backupRetentionDays: adminSettings?.backupRetentionDays ?? 30,
+      preUpgradeDumpKeep: adminSettings?.preUpgradeDumpKeep ?? DEFAULT_PRE_UPGRADE_DUMP_KEEP,
       backupCloudRetention: adminSettings?.backupCloudRetention ?? false,
       ...zoneFields(adminSettings?.backupZone),
     });
@@ -66,6 +69,7 @@ router.put("/backup-settings", async (req: AuthRequest, res: Response, next: Nex
     const {
       backupInterval,
       backupRetentionDays,
+      preUpgradeDumpKeep,
       backupCloudRetention,
       backupZone: zone,
     } = backupSettingsSchema.parse(req.body);
@@ -75,6 +79,7 @@ router.put("/backup-settings", async (req: AuthRequest, res: Response, next: Nex
     const updateData: {
       backupInterval?: string;
       backupRetentionDays?: number;
+      preUpgradeDumpKeep?: number;
       backupCloudRetention?: boolean;
       backupZone?: string | null;
     } = {};
@@ -82,6 +87,7 @@ router.put("/backup-settings", async (req: AuthRequest, res: Response, next: Nex
     if (backupInterval !== undefined) updateData.backupInterval = backupInterval;
     if (backupCloudRetention !== undefined) updateData.backupCloudRetention = backupCloudRetention;
     if (backupRetentionDays !== undefined) updateData.backupRetentionDays = backupRetentionDays;
+    if (preUpgradeDumpKeep !== undefined) updateData.preUpgradeDumpKeep = preUpgradeDumpKeep;
     if (zone !== undefined) updateData.backupZone = zone;
 
     adminSettings = await prisma.adminSettings.update({
@@ -100,6 +106,7 @@ router.put("/backup-settings", async (req: AuthRequest, res: Response, next: Nex
       backupEnabled: AUTO_BACKUP_ALWAYS_ON,
       backupInterval: adminSettings.backupInterval,
       backupRetentionDays: adminSettings.backupRetentionDays,
+      preUpgradeDumpKeep: adminSettings.preUpgradeDumpKeep,
       backupCloudRetention: adminSettings.backupCloudRetention,
       ...zoneFields(adminSettings.backupZone),
     });

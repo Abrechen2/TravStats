@@ -1448,6 +1448,11 @@
       "s": "1–365 Tage",
       "h": "Die letzte vollständige Sicherung bleibt immer."
     },
+    "bakdump": {
+      "t": "Upgrade-Dumps behalten",
+      "s": "RC/Beta, 0 = alle",
+      "h": "Entfernt ältere RC-/Beta-Dumps vor Upgrades; Dumps finaler Versionen bleiben."
+    },
     "bakzone": {
       "t": "Zeitzone für 02:00"
     },

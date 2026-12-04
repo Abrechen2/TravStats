@@ -4,6 +4,10 @@ import { createPrismaClient } from "../prismaClient";
 import logger from "./logger";
 import { createDatabaseDump } from "../services/backup/backupDatabase";
 import { detectPgDumpSkew } from "./pgDumpSkew";
+import {
+  readPreUpgradeDumpKeep,
+  runPreUpgradeDumpRetention,
+} from "../services/backup/preUpgradeDumpRetention";
 
 const VERSION_FILE = path.join(__dirname, "..", "..", "VERSION");
 const BACKUP_PATH = process.env.BACKUP_PATH || "/app/data/backups";
@@ -267,6 +271,21 @@ export function shouldBackupBeforeMigrating(input: {
   };
 }
 
+/**
+ * Retention runs only after a dump was written, never before and never when
+ * the dump failed. It is best effort: a failure here is logged by the module
+ * and must not turn a good backup into a refused boot.
+ */
+async function pruneAfterSuccessfulDump(currentVersion: string): Promise<void> {
+  const prisma = createPrismaClient();
+  try {
+    const keep = await readPreUpgradeDumpKeep(prisma);
+    runPreUpgradeDumpRetention({ dir: BACKUP_PATH, keep, runningVersion: currentVersion });
+  } finally {
+    await prisma.$disconnect().catch(() => undefined);
+  }
+}
+
 export async function maybeRunPreMigrationBackup(): Promise<UpgradeBackupContext> {
   const currentVersion = getCurrentVersion();
   const previousVersion = getLastDeployedVersion();
@@ -339,6 +358,7 @@ export async function maybeRunPreMigrationBackup(): Promise<UpgradeBackupContext
       message: "Pre-migration backup created",
       outputPath,
     });
+    await pruneAfterSuccessfulDump(currentVersion);
   } catch (error) {
     ctx.backupError = error instanceof Error ? error.message : "Unknown error";
     logger.error({

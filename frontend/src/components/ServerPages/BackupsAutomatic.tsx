@@ -23,6 +23,7 @@ type Interval = BackupScheduleSettings["backupInterval"];
 interface Draft extends Record<string, unknown> {
   interval: Interval;
   retentionDays: string;
+  dumpKeep: string;
   zone: string;
   cloudRetention: boolean;
 }
@@ -30,6 +31,7 @@ interface Draft extends Record<string, unknown> {
 const draftOf = (s: BackupScheduleSettings): Draft => ({
   interval: s.backupInterval,
   retentionDays: String(s.backupRetentionDays),
+  dumpKeep: String(s.preUpgradeDumpKeep ?? 2),
   zone: s.backupZone ?? "",
   cloudRetention: s.backupCloudRetention ?? false,
 });
@@ -85,6 +87,7 @@ function Form({
       const updated = await backupApi.updateBackupSettings({
         backupInterval: draft.interval,
         backupRetentionDays: Number(draft.retentionDays),
+        preUpgradeDumpKeep: Number(draft.dumpKeep),
         backupCloudRetention: draft.cloudRetention,
         backupZone: draft.zone === "" ? null : draft.zone,
       });
@@ -96,11 +99,18 @@ function Form({
   });
   const days = Number(group.draft.retentionDays);
   const daysInvalid = !Number.isInteger(days) || days < 1 || days > 365;
+  const dumpKeepNum = Number(group.draft.dumpKeep);
+  const dumpKeepInvalid =
+    group.draft.dumpKeep.trim() === "" ||
+    !Number.isInteger(dumpKeepNum) ||
+    dumpKeepNum < 0 ||
+    dumpKeepNum > 50;
   const zones = useMemo(() => groupTimeZones(group.draft.zone || null), [group.draft.zone]);
   const { enabled: webdav, failed: webdavFailed } = useWebdavEnabled();
 
   const every = row("baktakt");
   const keep = row("bakhalten");
+  const dump = row("bakdump");
   const zone = row("bakzone");
   const cloud = row("bakwddel");
   return (
@@ -136,6 +146,24 @@ function Form({
             inputMode="numeric"
             value={group.draft.retentionDays}
             onChange={(next) => group.edit({ retentionDays: next })}
+          />
+        }
+      />
+      <SettingItem
+        title={dump.title}
+        sub={dump.sub}
+        help={dump.help}
+        scope="allAccounts"
+        changed={group.isChanged("dumpKeep")}
+        error={
+          dumpKeepInvalid ? t("settingsRows:backups.errors.range", { min: 0, max: 50 }) : undefined
+        }
+        control={
+          <InputControl
+            type="number"
+            inputMode="numeric"
+            value={group.draft.dumpKeep}
+            onChange={(next) => group.edit({ dumpKeep: next })}
           />
         }
       />
@@ -189,7 +217,7 @@ function Form({
           </p>
         ) : null}
       </SettingItem>
-      <GroupFooter group={group} disabled={daysInvalid} />
+      <GroupFooter group={group} disabled={daysInvalid || dumpKeepInvalid} />
     </div>
   );
 }
