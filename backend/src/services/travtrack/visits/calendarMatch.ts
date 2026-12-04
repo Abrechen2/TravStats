@@ -120,7 +120,13 @@ export interface CalendarEvidence {
   timeMatch: TimeMatch;
   overlapMinutes: number;
   geocoded?: { lat: number; lon: number; distanceM: number };
-  rule?: { id: string; kind: "calendar" | "keyword"; purpose: "private" | "business" | null };
+  rule?: {
+    id: string;
+    kind: "calendar" | "keyword";
+    purpose: "private" | "business" | null;
+    /** The rule's catalogue purpose (2026-12-04); absent: the kind alone. */
+    purposeKey?: string;
+  };
   proposedName: string;
   /** A keyword rule's token — the visit type of a business trip's name (spec 2026-12-01). */
   visitType?: string;
@@ -129,6 +135,8 @@ export interface CalendarEvidence {
 export interface CalendarMatch {
   evidence: CalendarEvidence;
   purpose: "private" | "business" | null;
+  /** The catalogue purpose beside `purpose` (a custom one counts as its kind). */
+  purposeKey?: string | null;
   name: string;
   /** Set for a place match: where the event says the visit was. */
   place: { lat: number; lon: number; placeId: string | null } | null;
@@ -269,7 +277,14 @@ function evidenceOf(
     overlapMinutes: overlapMinutes(e, stop),
     ...(geocoded ? { geocoded: { ...geocoded, distanceM: metersBetween(geocoded, stop) } } : {}),
     ...(rule.ruleId && rule.kind
-      ? { rule: { id: rule.ruleId, kind: rule.kind, purpose: rule.purpose } }
+      ? {
+          rule: {
+            id: rule.ruleId,
+            kind: rule.kind,
+            purpose: rule.purpose,
+            ...(rule.purposeKey ? { purposeKey: rule.purposeKey } : {}),
+          },
+        }
       : {}),
     proposedName: rule.name,
     ...(rule.visitType ? { visitType: rule.visitType } : {}),
@@ -322,6 +337,7 @@ export async function matchStop(
         match: {
           evidence: evidenceOf(ctx, c, stop, time, verdict.match, rule, geocoded),
           purpose: rule.purpose,
+          purposeKey: rule.purposeKey,
           name: rule.name,
           place: { lat: verdict.at.lat, lon: verdict.at.lon, placeId: verdict.placeId },
         },
@@ -332,6 +348,7 @@ export async function matchStop(
       context = {
         evidence: evidenceOf(ctx, c, stop, time, "context", rule, geocoded),
         purpose: rule.purpose,
+        purposeKey: rule.purposeKey,
         name: rule.name,
         place: null,
       };
@@ -354,7 +371,11 @@ export function withCalendar(
     ...prior,
     calendar: match.evidence,
     ...(match.purpose && !prior.suggestedPurpose
-      ? { suggestedPurpose: match.purpose, suggestedPurposeFrom: "calendar" }
+      ? {
+          suggestedPurpose: match.purpose,
+          suggestedPurposeFrom: "calendar",
+          ...(match.purposeKey ? { suggestedPurposeKey: match.purposeKey } : {}),
+        }
       : {}),
   };
 }

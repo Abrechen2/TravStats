@@ -12,6 +12,8 @@ import {
   type StopForPlugins,
 } from "../ask";
 import type { FetchLike } from "../../egress/boundedFetch";
+import { pluginStopSchema } from "../contract";
+import { updatePlugin } from "../registry";
 
 /**
  * Asking the plugins (spec 2026-11-23, P3): rounding per precision, nothing that
@@ -211,6 +213,54 @@ describe("askPlugins", () => {
     expect(maxSuggestionDistanceM({ reason: "name" }, 300)).toBe(1000);
     expect(maxSuggestionDistanceM({ reason: "distance" }, 2000)).toBe(1000);
     expect(maxSuggestionDistanceM({}, 2000)).toBe(1000);
+  });
+});
+
+describe("the place name hint (capability placeName)", () => {
+  const named: StopForPlugins = { ...STOP, placeName: "Hotel Kronelamm" };
+  const sentStop = () => JSON.parse(bodies[0]).stop as Record<string, unknown>;
+  const announce = (caps: string[], precision = "100m") =>
+    prisma.suggestionPlugin.update({
+      where: { id: pluginId },
+      data: { announced: JSON.stringify({ v: 1, nr: null, caps }), precision },
+    });
+
+  it("is sent only to a plugin whose hello declared it", async () => {
+    await ask(named);
+    expect(sentStop()).not.toHaveProperty("placeName");
+    bodies = [];
+    await prisma.suggestionPluginCall.deleteMany({ where: { pluginId } });
+    await announce(["maintenance"]);
+    await ask(named);
+    expect(sentStop()).not.toHaveProperty("placeName");
+    bodies = [];
+    await prisma.suggestionPluginCall.deleteMany({ where: { pluginId } });
+    await announce(["placeName"]);
+    await ask(named);
+    expect(sentStop()).toMatchObject({ placeName: "Hotel Kronelamm" });
+  });
+
+  it("a new URL forgets the old endpoint's capability until the new one declares it", async () => {
+    await announce(["placeName"]);
+    await updatePlugin(userId, pluginId, { url: "https://other.example.com/hook" });
+    await ask(named);
+    expect(sentStop()).not.toHaveProperty("placeName");
+  });
+
+  it("is not sent when no name is known, nor at 1 km precision", async () => {
+    await announce(["placeName"]);
+    await ask(STOP);
+    expect(sentStop()).not.toHaveProperty("placeName");
+    bodies = [];
+    await prisma.suggestionPluginCall.deleteMany({ where: { pluginId } });
+    await announce(["placeName"], "1km");
+    await ask(named);
+    expect(JSON.stringify(sentStop())).not.toMatch(/Kronelamm/);
+  });
+
+  it("the stop with the hint still validates against the v1 contract", () => {
+    const stop = stopPayload(named, "100m", { placeName: true });
+    expect(pluginStopSchema.safeParse(stop).success).toBe(true);
   });
 });
 

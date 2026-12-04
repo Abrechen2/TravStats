@@ -15,6 +15,8 @@ const { checkRequest, ReplayCache } = require("./verify");
 const VERSION = 1;
 const MAX_BODY = 64 * 1024;
 const RADIUS_M = 300;
+/** How far a place whose name equals the stop's `placeName` may lie (TravStats caps it at 2 km). */
+const NAME_RADIUS_M = 2000;
 
 /**
  * The signed hello. `list` (optional) asks TravStats to keep this plugin's places as a list:
@@ -25,6 +27,9 @@ const HELLO = {
   name: "Template plugin",
   version: VERSION,
   kinds: ["stop"],
+  // Optional: `placeName` makes TravStats send `stop.placeName`, the account's own name for the
+  // stop's place, when it knows one. Without it the field is never sent.
+  capabilities: ["placeName"],
   list: {
     defaultName: { de: "Orte · Vorlage", en: "Places · template" },
     columns: [
@@ -48,14 +53,24 @@ function loadPlaces(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 
-/** The places near the stop, nearest first, at most five. Confidence falls with distance. */
+const norm = (s) =>
+  String(s || "")
+    .trim()
+    .toLocaleLowerCase();
+
+/**
+ * The places near the stop, nearest first, at most five. Confidence falls with distance. A place
+ * whose name equals the stop's `placeName` counts out to `NAME_RADIUS_M` (`reason: "name"`).
+ */
 function lookup(places, stop) {
+  const wanted = norm(stop.placeName);
+  const slack = stop.precisionMeters || 0;
   return places
-    .map((p) => ({ p, d: meters(stop, p) }))
-    .filter((x) => x.d <= RADIUS_M + (stop.precisionMeters || 0))
-    .sort((a, b) => a.d - b.d)
+    .map((p) => ({ p, d: meters(stop, p), byName: wanted !== "" && norm(p.name) === wanted }))
+    .filter((x) => x.d <= RADIUS_M + slack || (x.byName && x.d <= NAME_RADIUS_M + slack))
+    .sort((a, b) => Number(b.byName) - Number(a.byName) || a.d - b.d)
     .slice(0, 5)
-    .map(({ p, d }) => ({
+    .map(({ p, d, byName }) => ({
       name: p.name,
       lat: p.lat,
       lon: p.lon,
@@ -72,7 +87,10 @@ function lookup(places, stop) {
           }
         : {}),
       ...(p.url ? { url: p.url } : {}),
-      confidence: Math.max(0, Math.min(1, 1 - d / (RADIUS_M * 2))),
+      ...(byName && d > RADIUS_M
+        ? { reason: "name", distanceMeters: Math.round(d), matchedToken: p.name.slice(0, 64) }
+        : {}),
+      confidence: byName ? 0.9 : Math.max(0, Math.min(1, 1 - d / (RADIUS_M * 2))),
     }));
 }
 
@@ -119,7 +137,7 @@ function createServer({ secret, places }) {
       if (request.version !== VERSION || !request.stop) return send(400, { error: "version" });
       const suggestions = lookup(places, request.stop);
       if (suggestions.length === 0) return send(204);
-      return send(200, { version: VERSION, suggestions });
+      return send(200, { version: VERSION, suggestions, nameRadiusMeters: NAME_RADIUS_M });
     });
   });
 }

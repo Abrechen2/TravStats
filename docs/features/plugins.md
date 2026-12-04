@@ -72,6 +72,13 @@ TravStats-Signature: v1=<hex HMAC-SHA256>
 stop is then a fixed public square (Marienplatz, Munich) and carries no
 account data. `nearestPlace`, `venue` and `address` are optional.
 
+`placeName` (optional, additive within v1) is the account's own name for the
+stop's place — the owner's stop name, an own place at the stop, or the name
+chosen when a visit was accepted. TravStats sends it only to a plugin whose
+hello lists `capabilities: ["placeName"]`, only when it knows a name, and never
+at 1 km precision. It names a place, not a third person, and is covered by the
+same per-plugin consent as the coordinates.
+
 An optional `GET <your url>`, signed the same way with an empty body, may
 answer `{ "name": "…", "version": 1, "kinds": ["stop"] }`; the test button shows
 it.
@@ -147,6 +154,11 @@ template (`test/replay.test.js`) both test against these.
 - Every field but `name` and `confidence` is optional; at most **5**
   suggestions; `confidence` 0..1; `purpose` is `private` or `business`; `url`
   must be `https:` and is shown as a plain link, never fetched by TravStats.
+- The account may give a plugin a purpose of its own catalogue (Settings →
+  plugin → "Zweck der Treffer", e.g. a custom "Projektbesuch" of kind
+  business). That purpose then replaces each answer's `purpose`; it counts as
+  its kind (private or business) for the business-trip evidence and the
+  statistics.
 - `204`, or an empty `suggestions` list, means "nothing here". That is a real
   answer: TravStats records it and does not ask about the stop again unless it
   moves by more than 300 m or the user presses "Neu fragen".

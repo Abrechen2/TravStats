@@ -4,7 +4,8 @@ import { stayReviewSchema } from "../../../../schemas/dawarichStays";
 import { acceptStay } from "../../../dawarich/stays/review";
 import { encryptApiKey } from "../../../../utils/encryption";
 import { clearPluginInFlight } from "../../../plugins/ask";
-import { deletePlugin } from "../../../plugins/registry";
+import { deletePlugin, updatePlugin } from "../../../plugins/registry";
+import { businessSourceOf } from "../../../tripSuggestions/purposeEvidence";
 import { markTravTrackDaysDirty } from "../../dirtyDays";
 import { makeUser, storePoint, wipeTravTrack } from "../../__tests__/fixtures";
 import { travTrackSwitches } from "../../__tests__/switches";
@@ -307,6 +308,41 @@ describe("projectVisitSuggestions with a plugin", () => {
       ],
     });
     expect(again?.placeId).toBe(place.id);
+  });
+
+  it("a custom purpose given to the plugin counts as its base group for the business gate and lands on the accepted visit", async () => {
+    const custom = await prisma.customPurpose.create({
+      data: {
+        userId,
+        name: "Projektbesuch",
+        kind: "business",
+        color: "#123456",
+        icon: "briefcase",
+      },
+    });
+    const key = `custom:${custom.id}`;
+    await updatePlugin(userId, pluginId, { purposeKey: key });
+    // The plugin itself says "private" — the account's purpose for the plugin wins.
+    reply = () =>
+      new Response(
+        JSON.stringify({ version: 1, suggestions: [{ ...suggestion, purpose: "private" }] }),
+        { status: 200 }
+      );
+    resolveStop.mockResolvedValue(noVenue);
+    await projectVisitSuggestions(userId, deps);
+    const [row] = await rows();
+    expect(row.evidence).toMatchObject({
+      suggestedPurpose: "business",
+      suggestedPurposeKey: key,
+      suggestedPurposeFrom: `plugin:${pluginId}`,
+    });
+    expect(businessSourceOf(row.evidence)).toBe("plugin");
+    // The dialog sends the kind it showed; the visit keeps the detailed purpose beside it.
+    await acceptStay(userId, row.id, { ...review(row), purpose: "business" });
+    const visit = await prisma.placeVisit.findFirstOrThrow({ where: { userId } });
+    expect(visit).toMatchObject({ purpose: "business", purposeKey: key });
+    await prisma.placeVisit.deleteMany({ where: { userId } });
+    await prisma.customPurpose.delete({ where: { id: custom.id } });
   });
 
   it("a reference the finding does not carry links nothing", async () => {

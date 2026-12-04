@@ -58,6 +58,7 @@ const rule = (over: Partial<CalendarRuleView>): CalendarRuleView => ({
   token: null,
   matchMode: "contains",
   purpose: "business",
+  purposeKey: null,
   nameTemplate: null,
   placeId: null,
   ...over,

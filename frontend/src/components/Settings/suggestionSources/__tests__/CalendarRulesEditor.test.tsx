@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("../../../../hooks/useTranslation", () => ({
-  useTranslation: () => ({ t: (k: string) => k }),
+  useTranslation: () => ({ t: (k: string) => k, i18n: { language: "de" } }),
 }));
 const api = vi.hoisted(() => ({ rules: vi.fn(), saveRules: vi.fn() }));
 vi.mock("../../../../lib/api/calendarSources", async (importOriginal) => ({
@@ -15,6 +15,7 @@ vi.mock("../../../../lib/api/dawarichStays", () => ({
 }));
 
 import CalendarRulesEditor from "../CalendarRulesEditor";
+import { usePurposeCatalogueStore } from "../../../../store/purposeCatalogueStore";
 
 const SOURCE = {
   id: "s1",
@@ -56,6 +57,42 @@ describe("CalendarRulesEditor", () => {
     await userEvent.click(screen.getByText("suggestionSources:rules.save"));
     await waitFor(() => expect(api.saveRules).toHaveBeenCalledWith([rule("IBN"), rule("WAR")]));
     expect(await screen.findByText("suggestionSources:rules.saved")).toBeTruthy();
+  });
+
+  it("offers the account's own purposes and saves a custom one with its base group", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const state = usePurposeCatalogueStore.getState();
+    usePurposeCatalogueStore.setState({
+      catalogue: {
+        ...state.catalogue,
+        custom: [
+          {
+            key: "custom:p1",
+            id: "p1",
+            name: "Projektbesuch",
+            nameEn: null,
+            kind: "business",
+            color: "#123456",
+            icon: "briefcase",
+            archived: false,
+            usage: 0,
+          },
+        ],
+      },
+      loaded: true,
+      failed: false,
+    });
+    api.rules.mockResolvedValue([rule("PRJ")]);
+    api.saveRules.mockImplementation(async (r) => r);
+    render(<CalendarRulesEditor sources={[SOURCE]} disabled={false} />);
+    await screen.findAllByTestId("calendar-rule");
+    await userEvent.selectOptions(screen.getByLabelText("purpose:field.legend"), "custom:p1");
+    await userEvent.click(screen.getByText("suggestionSources:rules.save"));
+    await waitFor(() =>
+      expect(api.saveRules).toHaveBeenCalledWith([
+        { ...rule("PRJ"), purpose: "business", purposeKey: "custom:p1" },
+      ])
+    );
   });
 
   it("says when the rule limit is reached", async () => {

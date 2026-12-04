@@ -17,6 +17,8 @@ import PluginMaintenanceDialog from "./PluginMaintenanceDialog";
 import PluginListSwitch from "./PluginListSwitch";
 import type { PluginListState } from "../../../lib/api/suggestionPlugins";
 import InlineError from "../../ui/InlineError";
+import PurposeSelect, { PURPOSE_UNSET, toChoice } from "../../purpose/PurposeSelect";
+import { usePurposeCatalogue } from "../../../store/purposeCatalogueStore";
 
 const NS = "suggestionSources:plugins";
 const MAX_BACKFILL_DAYS = 90;
@@ -46,7 +48,8 @@ export default function PluginCard({
   onChanged: () => void;
   onRemove: () => void;
 }): JSX.Element {
-  const { t, i18n } = useTranslation(["suggestionSources"]);
+  const { t, i18n } = useTranslation(["suggestionSources", "purpose"]);
+  const catalogue = usePurposeCatalogue();
   const fmt = useDisplayFormat();
   const [line, setLine] = useState<Line | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
@@ -209,6 +212,14 @@ export default function PluginCard({
             <option value="1km">{t(`${NS}.precision.1km`)}</option>
           </Select>
         </Field>
+        <PurposeSelect
+          id={`plugin-purpose-${plugin.id}`}
+          label={t(`${NS}.purpose.label`)}
+          unsetLabel={t(`${NS}.purpose.unset`)}
+          value={plugin.purpose ? toChoice(catalogue, plugin) : PURPOSE_UNSET}
+          disabled={disabled || busy}
+          onChange={(next) => void update({ purposeKey: next === PURPOSE_UNSET ? null : next })}
+        />
         <Switch
           id={`plugin-backfill-${plugin.id}`}
           checked={plugin.backfillAllowed}

@@ -217,9 +217,9 @@ export async function removeAcceptedVisit(userId: string, stop: Stop): Promise<n
 
 /**
  * Ask the suggestion plugins again about an accepted stop, with the chosen name as the nearest
- * own place (the contract's `nearestPlace`, sent below 1 km precision only — there is no
- * dedicated name or query field in v1). An answer's purpose lands on the visit unless the owner
- * has set one. Never throws: the accept stands either way, and the failure is logged.
+ * own place (the contract's `nearestPlace`) and as `placeName` for a plugin that declared that
+ * capability — both below 1 km precision only. An answer's purpose (the account's purpose for the
+ * plugin, if set) lands on the visit unless the owner has set one. Never throws: the accept stands either way, and the failure is logged.
  */
 export async function reaskPlugins(
   userId: string,
@@ -254,12 +254,15 @@ export async function reaskPlugins(
       ...at,
       zone: zoneOf(at) ?? "UTC",
       nearestPlace: { name: named.name, distanceMeters: 0 },
+      placeName: named.name,
     };
     const asked = await askPlugins(userId, forPlugins);
     const top = [...asked.answers].sort(
       (a, b) => b.suggestion.confidence - a.suggestion.confidence
     )[0];
-    const purpose = top?.suggestion.purpose;
+    // The catalogue key when the account gave the plugin a purpose: the visit then carries the
+    // detail (a custom purpose included) and its kind through the purpose write hook.
+    const purpose = top?.suggestion.purposeKey ?? top?.suggestion.purpose;
     if (purpose)
       await prisma.$transaction(
         async (tx) => {

@@ -9,6 +9,9 @@ import {
   type CalendarSource,
 } from "../../../lib/api/calendarSources";
 import { dawarichStaysApi } from "../../../lib/api/dawarichStays";
+import PurposeSelect, { PURPOSE_UNSET, toChoice } from "../../purpose/PurposeSelect";
+import { describePurpose } from "../../../lib/purposeDisplay";
+import { usePurposeCatalogue } from "../../../store/purposeCatalogueStore";
 
 const NS = "suggestionSources:rules";
 const MAX_RULES = 50;
@@ -19,6 +22,7 @@ const blank = (sourceId: string | null): CalendarRule => ({
   token: "",
   matchMode: "contains",
   purpose: "business",
+  purposeKey: null,
   nameTemplate: null,
   placeId: null,
 });
@@ -48,7 +52,8 @@ export default function CalendarRulesEditor({
   sources: CalendarSource[];
   disabled: boolean;
 }): JSX.Element {
-  const { t } = useTranslation(["suggestionSources", "purpose"]);
+  const { t, i18n } = useTranslation(["suggestionSources", "purpose"]);
+  const catalogue = usePurposeCatalogue();
   const [rules, setRules] = useState<CalendarRule[] | null>(null);
   const [places, setPlaces] = useState<{ id: string; name: string }[]>([]);
   const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
@@ -193,20 +198,19 @@ export default function CalendarRulesEditor({
                 </Field>
               </>
             )}
-            <Field label={t(`${NS}.purpose`)} htmlFor={`rule-purpose-${i}`}>
-              <Select
-                id={`rule-purpose-${i}`}
-                value={rule.purpose ?? ""}
-                disabled={disabled}
-                onChange={(e) =>
-                  change(i, { purpose: (e.target.value || null) as CalendarRule["purpose"] })
-                }
-              >
-                <option value="">{t("purpose:field.unknown")}</option>
-                <option value="private">{t("purpose:field.private")}</option>
-                <option value="business">{t("purpose:field.business")}</option>
-              </Select>
-            </Field>
+            {/* The account's catalogue; a custom purpose counts as its kind (privat/geschäftlich). */}
+            <PurposeSelect
+              id={`rule-purpose-${i}`}
+              value={toChoice(catalogue, rule)}
+              disabled={disabled}
+              onChange={(next) => {
+                const kind =
+                  next === PURPOSE_UNSET
+                    ? null
+                    : (describePurpose(t, catalogue, next, i18n.language ?? "de")?.kind ?? null);
+                change(i, { purpose: kind, purposeKey: kind ? next : null });
+              }}
+            />
             <Field
               label={t(`${NS}.nameTemplate`)}
               htmlFor={`rule-name-${i}`}

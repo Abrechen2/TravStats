@@ -35,6 +35,14 @@ export const pluginStopSchema = z
         country: text(64).optional(),
       })
       .optional(),
+    /**
+     * Additive within v1 (2026-12-04): the account's own name for the place of this stop (the
+     * owner's stop name, an own place at the stop, the name chosen on accept) — a hint a plugin
+     * can match its records by when coordinates alone miss ("Hotel Kronelamm"). Sent only to a
+     * plugin whose hello lists the capability `placeName`, only when the name is known, and never
+     * at 1 km precision (a name would undo the rounding). It names a place, not a person.
+     */
+    placeName: text(200).optional(),
   })
   .openapi("SuggestionPluginStopV1");
 
@@ -208,6 +216,8 @@ export type PluginHello = z.infer<typeof pluginHelloSchema>;
  * page when the hello names it.
  */
 export const PLUGIN_CAPABILITY_MAINTENANCE = "maintenance";
+/** Optional capability (2026-12-04): the plugin accepts `stop.placeName` (see the stop schema). */
+export const PLUGIN_CAPABILITY_PLACE_NAME = "placeName";
 export const MAINTENANCE_MAX_STOPS = 2000;
 export const MAINTENANCE_MAX_ROWS = 300;
 export const MAINTENANCE_MAX_QUERY = 100;

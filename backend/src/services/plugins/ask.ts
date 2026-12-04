@@ -24,7 +24,9 @@ import { callPlugin, type PluginOutcome } from "./client";
 import { noteAnnounced } from "./announced";
 import { targetOf, PLUGIN_SERVICE_ID, type Precision } from "./registry";
 import type { FetchLike } from "../egress/boundedFetch";
-import type { PluginSuggestion } from "./contract";
+import { PLUGIN_CAPABILITY_PLACE_NAME, type PluginSuggestion } from "./contract";
+
+const PLACE_NAME_MAX = 200;
 
 export const CALLS_PER_HOUR = 60;
 export const CALLS_PER_DAY = 300;
@@ -71,13 +73,33 @@ export interface StopForPlugins {
   nearestPlace?: { name: string; distanceMeters: number };
   venue?: { name: string; category?: string };
   address?: { street?: string; postcode?: string; town?: string; country?: string };
+  /** The account's own name for the stop's place, when known (`stop.placeName` of the contract). */
+  placeName?: string;
 }
 
 export interface PluginAnswer {
   pluginId: string;
   pluginName: string;
-  suggestion: PluginSuggestion;
+  /**
+   * The answer as it counts for the account: when the account gave the plugin a purpose
+   * (2026-12-04), `purpose` is that purpose's kind and `purposeKey` its catalogue key, whatever
+   * the plugin said; otherwise the plugin's own `purpose` and no key.
+   */
+  suggestion: PluginSuggestion & { purposeKey?: string };
   distanceM: number | null;
+}
+
+/** An answer under the account's purpose for the plugin, if it set one. */
+export function withAccountPurpose(
+  plugin: Pick<SuggestionPlugin, "purpose" | "purposeKey">,
+  suggestion: PluginSuggestion
+): PluginAnswer["suggestion"] {
+  if (plugin.purpose !== "private" && plugin.purpose !== "business") return suggestion;
+  return {
+    ...suggestion,
+    purpose: plugin.purpose,
+    ...(plugin.purposeKey ? { purposeKey: plugin.purposeKey } : {}),
+  };
 }
 
 export interface AskResult {
@@ -105,8 +127,26 @@ export const clearPluginInFlight = (): void => inFlight.clear();
 const meters = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
   Math.round(haversineKm(a, b) * 1000);
 
-/** What leaves the server for this plugin: the stop, rounded, and only what the account derived. */
-export function stopPayload(stop: StopForPlugins, precision: Precision) {
+/** Whether the plugin's last hello listed the `placeName` capability (`announced.ts`). */
+export function acceptsPlaceName(plugin: Pick<SuggestionPlugin, "announced">): boolean {
+  if (!plugin.announced) return false;
+  try {
+    const caps = (JSON.parse(plugin.announced) as { caps?: unknown }).caps;
+    return Array.isArray(caps) && caps.includes(PLUGIN_CAPABILITY_PLACE_NAME);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What leaves the server for this plugin: the stop, rounded, and only what the account derived.
+ * `placeName` goes only to a plugin that declared it (an older plugin never sees the field).
+ */
+export function stopPayload(
+  stop: StopForPlugins,
+  precision: Precision,
+  opts: { placeName?: boolean } = {}
+) {
   // At 1 km only the rounded point leaves: a venue's or a place's name, an exact distance or a
   // street address would each undo the rounding (security review).
   const exactish = precision !== "1km";
@@ -120,6 +160,9 @@ export function stopPayload(stop: StopForPlugins, precision: Precision) {
     ...(exactish && stop.nearestPlace ? { nearestPlace: stop.nearestPlace } : {}),
     ...(exactish && stop.venue ? { venue: stop.venue } : {}),
     ...(exactish && stop.address ? { address: stop.address } : {}),
+    ...(exactish && opts.placeName && stop.placeName?.trim()
+      ? { placeName: stop.placeName.trim().slice(0, PLACE_NAME_MAX) }
+      : {}),
   };
 }
 
@@ -229,7 +272,13 @@ export async function askPlugin(
     const target = await targetOf(plugin);
     const outcome = await callPlugin(
       target,
-      { kind, stop: stopPayload(stop, plugin.precision as Precision), locale: deps.locale ?? "de" },
+      {
+        kind,
+        stop: stopPayload(stop, plugin.precision as Precision, {
+          placeName: acceptsPlaceName(plugin),
+        }),
+        locale: deps.locale ?? "de",
+      },
       deps.fetch
     );
     await record(plugin, kind === "stop" ? stop : null, outcome, now);
@@ -310,7 +359,12 @@ export async function askPlugins(
         count("tooFar");
         continue;
       }
-      result.answers.push({ pluginId: plugin.id, pluginName: plugin.name, suggestion, distanceM });
+      result.answers.push({
+        pluginId: plugin.id,
+        pluginName: plugin.name,
+        suggestion: withAccountPurpose(plugin, suggestion),
+        distanceM,
+      });
     }
   }
   return result;

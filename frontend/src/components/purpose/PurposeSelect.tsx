@@ -26,6 +26,7 @@ export default function PurposeSelect({
   onChange,
   disabled,
   unsetLabel,
+  label,
 }: {
   id: string;
   value: PurposeChoice;
@@ -33,6 +34,8 @@ export default function PurposeSelect({
   disabled?: boolean;
   /** Replaces "Nicht festgelegt", e.g. "Aus der Reise-Kategorie" where unset means that. */
   unsetLabel?: string;
+  /** Replaces "Zweck" above the field, e.g. "Zweck der Treffer" for a plugin. */
+  label?: string;
 }): JSX.Element {
   const { t, i18n } = useTranslation(["purpose"]);
   const catalogue = usePurposeCatalogue();
@@ -49,7 +52,7 @@ export default function PurposeSelect({
   return (
     <div>
       <label htmlFor={id} className="t-caption">
-        {t("purpose:field.legend")}
+        {label ?? t("purpose:field.legend")}
       </label>
       <select
         id={id}
