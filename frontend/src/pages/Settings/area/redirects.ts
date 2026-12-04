@@ -299,7 +299,19 @@ function settingsTarget(
   }
 
   const pageId = pageSeg ?? tab ?? undefined;
-  if (pageId && findAreaPage(pageId)) return { page: pageId };
+  if (pageId && findAreaPage(pageId)) {
+    // A row that left this page follows it (the incoming calendar and the plugins
+    // moved from Erkennung to Quellen & Automatik, 2026-12-04).
+    const moved =
+      match && !homeOfRow(match, [pageId])
+        ? homeOfRow(
+            match,
+            SETTINGS_REGISTRY.map((p) => p.id)
+          )
+        : undefined;
+    if (moved) return { page: moved.page, section: moved.mount };
+    return { page: pageId };
+  }
   const oldOnly = pageId ? lookup(OLD_PAGES, pageId) : undefined;
   if (oldOnly) return { page: oldOnly[0] };
   if (pageId === "views") return { page: "anzeige" };

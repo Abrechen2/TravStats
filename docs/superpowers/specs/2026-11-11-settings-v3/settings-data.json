@@ -294,6 +294,87 @@
       ]
     },
     {
+      "id": "quellen",
+      "g": "konto",
+      "de": "Quellen & Automatik",
+      "en": "Sources & automation",
+      "s": [
+        {
+          "id": "quellen-uberblick",
+          "de": "Quellen & Automatik",
+          "en": "Sources & automation",
+          "rows": [
+            {
+              "id": "quellen",
+              "t": "status",
+              "inv": "Sources overview (spec 2026-12-04-sources-and-automation.md, option A)",
+              "de": [
+                "Quellen & Automatik",
+                "",
+                "Was TravStats liest, nach welchen Regeln, und was daraus wird."
+              ],
+              "en": [
+                "Sources & automation",
+                "",
+                "What TravStats reads, by which rules, and what comes of it."
+              ],
+              "m": "sources",
+              "x": 0,
+              "d": 0
+            }
+          ]
+        },
+        {
+          "id": "quellen-kalender",
+          "de": "Kalender-Quelle (eingehend)",
+          "en": "Calendar source (incoming)",
+          "rows": [
+            {
+              "id": "kalender",
+              "t": "list",
+              "inv": "Calendar source (spec 2026-11-23-plugins-and-calendar.md, P1)",
+              "de": [
+                "Kalender-Quelle (eingehend)",
+                "Termine als Beleg für deine Stopps",
+                "ICS-Adresse oder CalDAV, nur gelesen. Gespeichert wird nur ein Termin, der zu einem Stopp passt."
+              ],
+              "en": [
+                "Calendar source (incoming)",
+                "Appointments as evidence for your stops",
+                "ICS address or CalDAV, read only. Only an appointment that fits a stop is kept."
+              ],
+              "m": "ttCalendar",
+              "x": 0
+            }
+          ]
+        },
+        {
+          "id": "quellen-plugins",
+          "de": "Externe Vorschlagsquellen",
+          "en": "External suggestion sources",
+          "rows": [
+            {
+              "id": "plugins",
+              "t": "list",
+              "inv": "Suggestion plugins (spec 2026-11-23-plugins-and-calendar.md, P3)",
+              "de": [
+                "Externe Vorschlagsquellen",
+                "Eigene Dienste, die Stopps mit Orten beantworten",
+                "Signierte HTTPS-Plugins. Gesendet werden Zeit und gerundete Koordinaten eines Stopps, nie Konto, Name oder E-Mail."
+              ],
+              "en": [
+                "External suggestion sources",
+                "Own services that answer stops with places",
+                "Signed HTTPS plugins. A stop's time and rounded coordinates are sent, never the account, name or e-mail."
+              ],
+              "m": "ttPlugins",
+              "x": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "anzeige",
       "g": "konto",
       "de": "Anzeige",
@@ -725,8 +806,8 @@
         },
         {
           "id": "reisen-kalender",
-          "de": "Kalender",
-          "en": "Calendar",
+          "de": "Kalender-Abo (ausgehend)",
+          "en": "Calendar subscription (outgoing)",
           "rows": [
             {
               "id": "ics",
@@ -2714,54 +2795,6 @@
               "de": ["Zeitraum für „Jetzt suchen“", "", ""],
               "en": ["Period for “Search now”", "", ""],
               "m": "ttDetect"
-            }
-          ]
-        },
-        {
-          "id": "tt-erk-kalender",
-          "de": "Kalender",
-          "en": "Calendar",
-          "rows": [
-            {
-              "id": "kalender",
-              "t": "list",
-              "inv": "Calendar source (spec 2026-11-23-plugins-and-calendar.md, P1)",
-              "de": [
-                "Kalender",
-                "Termine als Beleg für deine Stopps",
-                "ICS-Adresse oder CalDAV, nur gelesen. Gespeichert wird nur ein Termin, der zu einem Stopp passt."
-              ],
-              "en": [
-                "Calendar",
-                "Appointments as evidence for your stops",
-                "ICS address or CalDAV, read only. Only an appointment that fits a stop is kept."
-              ],
-              "m": "ttCalendar",
-              "x": 0
-            }
-          ]
-        },
-        {
-          "id": "tt-erk-plugins",
-          "de": "Externe Vorschlagsquellen",
-          "en": "External suggestion sources",
-          "rows": [
-            {
-              "id": "plugins",
-              "t": "list",
-              "inv": "Suggestion plugins (spec 2026-11-23-plugins-and-calendar.md, P3)",
-              "de": [
-                "Externe Vorschlagsquellen",
-                "Eigene Dienste, die Stopps mit Orten beantworten",
-                "Signierte HTTPS-Plugins. Gesendet werden Zeit und gerundete Koordinaten eines Stopps, nie Konto, Name oder E-Mail."
-              ],
-              "en": [
-                "External suggestion sources",
-                "Own services that answer stops with places",
-                "Signed HTTPS plugins. A stop's time and rounded coordinates are sent, never the account, name or e-mail."
-              ],
-              "m": "ttPlugins",
-              "x": 0
             }
           ]
         }

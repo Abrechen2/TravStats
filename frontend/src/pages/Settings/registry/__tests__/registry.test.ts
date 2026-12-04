@@ -47,15 +47,16 @@ describe("the settings registry follows the settings v3 page model", () => {
     }
   });
 
-  it("counts 34 pages, 130 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 277 rows", () => {
+  it("counts 35 pages, 131 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 278 rows", () => {
     const sections = SETTINGS_REGISTRY.flatMap((p) => p.sections);
-    expect(SETTINGS_REGISTRY).toHaveLength(34);
+    // +1 page, group and row: Quellen & Automatik's overview (owner, 2026-12-04).
+    expect(SETTINGS_REGISTRY).toHaveLength(35);
     // +2 since rc.46: the AI help and road matching cards (owner 2026-11-25); +1 the public routing fallback, +1 the Overpass fallback.
-    expect(sections).toHaveLength(130);
+    expect(sections).toHaveLength(131);
     expect(sections.filter((s) => s.serviceCategory)).toHaveLength(51);
     expect(registryPage("dienstek")!.sections).toHaveLength(19);
     expect(registryPage("dienste")!.sections).toHaveLength(32);
-    expect(sections.flatMap((s) => s.rows)).toHaveLength(277);
+    expect(sections.flatMap((s) => s.rows)).toHaveLength(278);
   });
 
   it("lists the rows added after the first generation, so search can find them (forgejo#407)", () => {
@@ -267,10 +268,11 @@ describe("the area mounts what the registry lists", () => {
     expect([...listed].sort()).toEqual(AREA_PAGES.map((p) => p.id).sort());
   });
 
-  it("puts Einrichtung & Zustand directly below Profil (owner, 2026-11-23)", () => {
-    expect(AREA_MENU.find((g) => g.id === "konto")!.pages.slice(0, 3)).toEqual([
+  it("puts Einrichtung & Zustand directly below Profil (owner, 2026-11-23), then Quellen & Automatik", () => {
+    expect(AREA_MENU.find((g) => g.id === "konto")!.pages.slice(0, 4)).toEqual([
       "profil",
       "einrichtung",
+      "quellen",
       "anzeige",
     ]);
   });

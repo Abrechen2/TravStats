@@ -120,6 +120,7 @@ i18n.use(initReactI18next).init({
     "openData",
     "externalServices",
     "suggestionSources",
+    "sources",
     "loyalty",
     "notes",
   ],

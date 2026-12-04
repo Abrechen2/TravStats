@@ -967,7 +967,7 @@
     }
   },
   "calendarFeed": {
-    "title": "Kalender-Abo",
+    "title": "Kalender-Abo (ausgehend)",
     "description": "Geheimer Link für jede Kalender-App. Kommende Reisen, aktualisiert sich selbst.",
     "createdAt": "Erstellt am {{date}}",
     "lastUsed": "zuletzt abgerufen am {{date}}",
@@ -1452,6 +1452,7 @@
       "dienstek": "Verbundene Dienste",
       "daten": "Daten",
       "einrichtung": "Einrichtung & Zustand",
+      "quellen": "Quellen & Automatik",
       "ueber": "Über TravStats",
       "tt-aufz": "Aufzeichnung & Orte",
       "tt-erk": "Erkennung & Vorschläge",
@@ -2283,7 +2284,7 @@
       "feinabstimmung": "Feinabstimmung"
     },
     "calendar": {
-      "title": "Kalender"
+      "title": "Kalender-Quelle (eingehend)"
     },
     "plugins": {
       "title": "Externe Vorschlagsquellen"

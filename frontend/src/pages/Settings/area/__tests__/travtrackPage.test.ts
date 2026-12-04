@@ -6,14 +6,15 @@ import { SETTINGS_SECTIONS } from "../../settingsModel";
 import de from "../../../../i18n/resources/de/settings.json";
 import en from "../../../../i18n/resources/en/settings.json";
 
-/** The Standort page became TravTrack (web redesign, 2026-11-05, "Settings page"). */
+/**
+ * The Standort page became TravTrack (web redesign, 2026-11-05, "Settings page").
+ * The incoming calendar and the plugins left for "Quellen & Automatik" on 2026-12-04.
+ */
 const ORDER = [
   "ttRecording",
   "ttPlaces",
   "ttZones",
   "ttDetect",
-  "ttCalendar",
-  "ttPlugins",
   "ttQuality",
   "ttSources",
   "ttExport",
@@ -40,7 +41,7 @@ describe("the TravTrack settings pages", () => {
     expect(Object.keys(de.area.pages)).not.toContain("location");
   });
 
-  it("hold the sections in the spec's order (the calendar since 2026-11-23), in the registry and on the pages", () => {
+  it("hold the sections in the spec's order, in the registry and on the pages", () => {
     const rows = TT_PAGES.flatMap((id) => registryPage(id)!.sections.flatMap((s) => s.rows));
     expect([...new Set(rows.map((r) => r.mount))]).toEqual(ORDER);
     expect(mountsOnTravTrackPages()).toEqual(ORDER);

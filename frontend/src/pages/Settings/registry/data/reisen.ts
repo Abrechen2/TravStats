@@ -14,7 +14,7 @@ export const REISEN_PAGE: RegistryPage = {
         {"id":"offenevor","mount":"suggestions","kind":"status","level":"standard","scope":"account","audience":"all","demoLocked":false,"de":"Offene Vorschläge","en":"Open suggestions","terms":{"de":"","en":""}},
         {"id":"jfrag","mount":"suggestions","kind":"toggle","level":"standard","scope":"account","audience":"all","demoLocked":false,"de":"Fahrten abfragen","en":"Ask about trip segments","terms":{"de":"Aus: Auto, bei Zugtempo Zug Aus: Der Posteingang fragt nicht nach jeder Fahrt. Was du nicht sagst, ist Auto; bei Zugtempo Zug. Offene Fragen bleiben gespeichert.","en":"Off: car, train at train speed Off: the inbox does not ask about every segment. What you do not say counts as car, or train at train speed. Open questions stay stored."}},
       ]},
-      {"id":"reisen-kalender","de":"Kalender","en":"Calendar","level":"standard","scope":"account","audience":"all","demoLocked":false,"rows":[
+      {"id":"reisen-kalender","de":"Kalender-Abo (ausgehend)","en":"Calendar subscription (outgoing)","level":"standard","scope":"account","audience":"all","demoLocked":false,"rows":[
         {"id":"ics","mount":"calendarFeed","kind":"action","level":"standard","scope":"account","audience":"all","demoLocked":false,"de":"Kalender-Abo","en":"Calendar feed","terms":{"de":"Deine Reisen in jeder Kalender-App Den Link siehst du nur beim Erstellen. Neu erzeugen beendet alte Abos. Google Kalender braucht eine öffentliche Adresse des Servers.","en":"Your trips in any calendar app You see the link only once. Regenerating ends old subscriptions. Google Calendar needs a public server address."}},
       ]},
   ],
