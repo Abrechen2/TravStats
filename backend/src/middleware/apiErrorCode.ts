@@ -754,4 +754,5 @@ export type ApiErrorCode =
   | "CHANGE_NOT_RESTORABLE"
   /** A stored mailbox password, calendar password or photo-server key is kept only for the
    *  server it was entered for: a changed host, port, login or URL without the secret again (400). */
-  | "CREDENTIALS_REENTRY_REQUIRED";
+  | "CREDENTIALS_REENTRY_REQUIRED"
+  | "MAIL_RETENTION_BELOW_FETCH_WINDOW";

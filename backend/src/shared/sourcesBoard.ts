@@ -82,6 +82,7 @@ export const SOURCE_FIX = {
  */
 export const SOURCE_REASON_CODES = [
   "ready.calendar",
+  "ready.calendarGeocodeUnconfirmed",
   "ready.mailbox",
   "ready.mailForwarding",
   "ready.plugins",
