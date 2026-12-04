@@ -90,6 +90,36 @@ describe("Quellen & Automatik — every card has a state and says why", () => {
         line: { key: "suggestionSources:calendar.failure.kind.auth" },
       });
     });
+    it("says when calendar locations wait for the geocoder's confirmation (switch on, host unconfirmed)", () => {
+      const unconfirmed = withFacts((f) => ({
+        ...f,
+        calendar: {
+          ok: true,
+          value: {
+            sources: [calendarSource()],
+            blocked: null,
+            geocodeLocations: true,
+            geocode: {
+              status: "needsConfirmation",
+              blocked: null,
+              disclosure: {
+                serviceId: "calendarGeocoder",
+                host: "nominatim.openstreetmap.org",
+                provider: "nominatim",
+                location: "cloud",
+                fields: ["eventLocation"],
+                pointCount: 0,
+                privacyZonesApplied: null,
+              },
+            },
+          },
+        },
+      }));
+      expect(cardOf(unconfirmed, "calendar")).toMatchObject({
+        state: "info",
+        line: { key: "sources:ready.calendarGeocodeUnconfirmed", values: { count: 1 } },
+      });
+    });
     it("a failed read is unknown, never 'nothing set up'", () => {
       const unread = withFacts((f) => ({ ...f, calendar: { ok: false } }));
       expect(cardOf(unread, "calendar")).toMatchObject({

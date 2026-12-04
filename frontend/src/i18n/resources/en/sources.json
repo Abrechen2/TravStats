@@ -107,6 +107,8 @@
   "ready": {
     "calendar_one": "{{count}} source active.",
     "calendar_other": "{{count}} sources active.",
+    "calendarGeocodeUnconfirmed_one": "{{count}} source active. Event locations are not looked up until you confirm the service.",
+    "calendarGeocodeUnconfirmed_other": "{{count}} sources active. Event locations are not looked up until you confirm the service.",
     "mailbox": "Mailbox {{host}} is read.",
     "mailForwarding": "Forwarding address active.",
     "plugins_one": "{{count}} plugin active.",

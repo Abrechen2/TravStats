@@ -17,6 +17,9 @@ import {
 import CalendarSourceForm from "./CalendarSourceForm";
 import CalendarRulesEditor from "./CalendarRulesEditor";
 import InlineError from "../../ui/InlineError";
+import { useServiceUseConfirm } from "../../ExternalServices/useServiceUseConfirm";
+import { UseCancelledError, withUseConsent } from "../../../lib/api/serviceUse";
+import GeocodeStatusLine, { providerName } from "./CalendarGeocodeStatus";
 
 const NS = "suggestionSources:calendar";
 
@@ -52,13 +55,27 @@ export default function CalendarSourcesSection(): JSX.Element {
   }, [load]);
 
   const [geocodeError, setGeocodeError] = useState<string | null>(null);
+  // The lookups run unattended in the nightly scan: only "Immer erlauben" can cover them.
+  const consent = useServiceUseConfirm({ alwaysOnly: true });
   const setGeocode = async (on: boolean) => {
     setBusy("geocode");
     setGeocodeError(null);
     try {
-      const saved = await calendarSourcesApi.setGeocodeLocations(on);
-      setList((l) => l && { ...l, geocodeLocations: saved });
+      const saved = await withUseConsent(
+        (confirmation) => calendarSourcesApi.setGeocodeLocations(on, confirmation),
+        consent.ask
+      );
+      setList(
+        (l) =>
+          l && {
+            ...l,
+            geocodeLocations: saved.geocodeLocations,
+            ...(saved.geocode ? { geocode: saved.geocode } : {}),
+          }
+      );
     } catch (e) {
+      // Declining sends nothing and leaves the switch as it was; that is not a failure.
+      if (e instanceof UseCancelledError) return;
       console.warn("calendar geocode switch could not be saved", e);
       setGeocodeError("suggestionSources:calendar.geocode.error");
     } finally {
@@ -239,7 +256,17 @@ export default function CalendarSourcesSection(): JSX.Element {
         </SettingItem>
         <SettingItem title={t(`${NS}.privacy.title`)} sub={t(`${NS}.privacy.sub`)} />
         {list && (
-          <SettingItem title={t(`${NS}.geocode.title`)} help={t(`${NS}.geocode.help`)}>
+          <SettingItem
+            title={t(`${NS}.geocode.title`)}
+            help={
+              list.geocode
+                ? t(`${NS}.geocode.helpHost`, {
+                    host: list.geocode.disclosure.host,
+                    provider: providerName(list.geocode.disclosure.provider),
+                  })
+                : t(`${NS}.geocode.help`)
+            }
+          >
             <Switch
               id="cal-geocode"
               checked={list.geocodeLocations}
@@ -248,7 +275,13 @@ export default function CalendarSourcesSection(): JSX.Element {
               label={t(`${NS}.geocode.label`)}
               sub={t(`${NS}.geocode.sub`)}
             />
+            <GeocodeStatusLine
+              status={list.geocode?.status ?? null}
+              disabled={isDemo || busy === "geocode"}
+              onConfirm={() => void setGeocode(true)}
+            />
             {geocodeError && <InlineError>{t(geocodeError)}</InlineError>}
+            {consent.dialog}
           </SettingItem>
         )}
         {list && list.sources.length > 0 && (

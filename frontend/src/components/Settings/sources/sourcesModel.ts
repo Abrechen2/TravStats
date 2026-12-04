@@ -147,6 +147,15 @@ function calendarCard(facts: SourcesFacts): SourceCard {
     const key = calendarFailureKey(failed.lastStatus, failed.lastErrorCode);
     return card("calendar", "sources", "error", { key: `suggestionSources:${key}` }, FIX.calendar);
   }
+  // The geocoder switch is on, but its host is not confirmed: matching runs without lookups.
+  if (facts.calendar.value.geocode?.status === "needsConfirmation")
+    return card(
+      "calendar",
+      "sources",
+      "info",
+      line("ready.calendarGeocodeUnconfirmed", { count: active.length }),
+      FIX.calendar
+    );
   return card(
     "calendar",
     "sources",

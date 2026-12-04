@@ -405,3 +405,65 @@ describe("calendar sources: cached calendar evidence", () => {
     spy.mockRestore();
   });
 });
+
+describe("calendar sources: geocoding event locations asks first (owner rule 2026-11-25)", () => {
+  const prefs = (cookie: string, body: object) =>
+    request(app)
+      .patch("/api/v1/settings/calendar-sources/preferences")
+      .set("Cookie", cookie)
+      .send(body);
+
+  it("refuses to turn the switch on without a confirmation, naming host and fields, and saves nothing", async () => {
+    const { id, cookie } = await account(false);
+    const res = await prefs(cookie, { geocodeLocations: true });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CONFIRMATION_REQUIRED");
+    expect(res.body.disclosure).toMatchObject({
+      serviceId: "calendarGeocoder",
+      provider: "nominatim",
+      fields: ["eventLocation"],
+      pointCount: 0,
+    });
+    expect(typeof res.body.disclosure.host).toBe("string");
+    const settings = await prisma.userSettings.findUnique({ where: { userId: id } });
+    expect(settings?.calendarGeocodeLocations ?? false).toBe(false);
+    const list = await api(cookie).list();
+    expect(list.body).toMatchObject({ geocodeLocations: false, geocode: { status: "off" } });
+    expect(list.body.geocode.disclosure.host).toBe(res.body.disclosure.host);
+  });
+
+  it("does not take a one-time allowance for an unattended background lookup", async () => {
+    const { cookie } = await account(false);
+    const first = await prefs(cookie, { geocodeLocations: true });
+    const target = `nominatim@${first.body.disclosure.host.toLowerCase()}`;
+    const res = await prefs(cookie, {
+      geocodeLocations: true,
+      confirmation: { mode: "once", target },
+    });
+    expect(res.status).toBe(409);
+  });
+
+  it("saves with an 'always' confirmation for the current host, and a later switch-on does not ask again", async () => {
+    const { cookie } = await account(false);
+    const first = await prefs(cookie, { geocodeLocations: true });
+    const target = `nominatim@${first.body.disclosure.host.toLowerCase()}`;
+    const saved = await prefs(cookie, {
+      geocodeLocations: true,
+      confirmation: { mode: "always", target },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.geocodeLocations).toBe(true);
+    expect(["active", "blocked"]).toContain(saved.body.geocode.status);
+    expect((await prefs(cookie, { geocodeLocations: false })).status).toBe(200);
+    expect((await prefs(cookie, { geocodeLocations: true })).status).toBe(200);
+  });
+
+  it("refuses a confirmation given for another host", async () => {
+    const { cookie } = await account(false);
+    const res = await prefs(cookie, {
+      geocodeLocations: true,
+      confirmation: { mode: "always", target: "nominatim@elsewhere.example.org" },
+    });
+    expect(res.status).toBe(409);
+  });
+});

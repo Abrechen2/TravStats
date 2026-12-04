@@ -181,7 +181,7 @@ function isTransientStatus(status: number): boolean {
 }
 
 /** The configured Nominatim base URL (DB > ENV > public default), no trailing slash. */
-async function resolveNominatimBase(): Promise<string> {
+export async function resolveNominatimBase(): Promise<string> {
   let nominatimUrl = DEFAULT_NOMINATIM_URL;
   try {
     const settings = await resolveGeocoderUrls();

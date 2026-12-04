@@ -6,9 +6,10 @@ import ServiceUseConfirmDialog from "./ServiceUseConfirmDialog";
  * The confirmation dialog as a promise: `ask(disclosure)` opens it and
  * resolves with the person's answer (null for "Abbrechen" or closing).
  * `dialog` is rendered by the caller wherever it keeps its other dialogs.
- * Pass `ask` to `withUseConsent`.
+ * Pass `ask` to `withUseConsent`. `alwaysOnly` drops "Einmal erlauben" for a use that runs
+ * unattended later (a background lookup), where a one-time allowance would cover nothing.
  */
-export function useServiceUseConfirm(): {
+export function useServiceUseConfirm(options: { alwaysOnly?: boolean } = {}): {
   ask: (disclosure: ServiceDisclosure) => Promise<UseConfirmation | null>;
   dialog: ReactNode;
 } {
@@ -32,7 +33,11 @@ export function useServiceUseConfirm(): {
   return {
     ask,
     dialog: disclosure ? (
-      <ServiceUseConfirmDialog disclosure={disclosure} onDecide={decide} />
+      <ServiceUseConfirmDialog
+        disclosure={disclosure}
+        onDecide={decide}
+        alwaysOnly={options.alwaysOnly}
+      />
     ) : null,
   };
 }

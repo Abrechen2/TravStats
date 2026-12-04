@@ -89,7 +89,11 @@
       "label": "Kalenderorte zur Zuordnung nachschlagen",
       "sub": "Aus: Termine passen nur über eigene Orte, den gefundenen Ort beim Stopp oder den Ort einer Regel.",
       "help": "Schlägt Terminorte nach, außerhalb deiner Privatzonen. Nichts wird gespeichert.",
-      "error": "Die Einstellung konnte nicht gespeichert werden. Bitte versuche es noch einmal."
+      "error": "Die Einstellung konnte nicht gespeichert werden. Bitte versuche es noch einmal.",
+      "helpHost": "Sendet nur den Ort eines Termins (nie den Titel) an {{provider}} ({{host}}), außerhalb deiner Privatzonen.",
+      "needsConfirmation": "Aus, bis du bestätigst, dass Terminorte an diesen Dienst gehen dürfen. Termine passen bis dahin ohne Nachschlagen.",
+      "confirm": "Bestätigen",
+      "blocked": "Der Server hat das Nachschlagen abgeschaltet. Termine passen ohne Nachschlagen."
     }
   },
   "inbox": {
@@ -324,6 +328,15 @@
       "generic": "Das Plugin meldet keine Liste: nur Standardspalten.",
       "open": "Liste „{{name}}“ öffnen",
       "failed": "Liste nicht umgeschaltet"
+    },
+    "retention": {
+      "title": "Anfragen aufbewahren",
+      "label": "Aufbewahrungsdauer",
+      "days_one": "{{count}} Tag",
+      "days_other": "{{count}} Tage",
+      "keep": "Unbegrenzt",
+      "help": "Danach werden Zeit, gerundete Koordinaten und Ergebnis jeder Anfrage gelöscht. Die Limits gelten weiter.",
+      "error": "Die Einstellung konnte nicht gespeichert werden. Bitte versuche es noch einmal."
     }
   }
 }

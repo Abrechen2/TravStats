@@ -177,7 +177,9 @@ registry.registerPath({
   summary: "Revoke a standing permission; the next use asks again",
   tags: accountTags,
   request: {
-    params: z.object({ id: z.enum(["aiSuggestionHelp", "mapMatching", "publicRouting"]) }),
+    params: z.object({
+      id: z.enum(["aiSuggestionHelp", "mapMatching", "publicRouting", "calendarGeocoder"]),
+    }),
   },
   responses: {
     204: { description: "Revoked (also when none was stored)" },

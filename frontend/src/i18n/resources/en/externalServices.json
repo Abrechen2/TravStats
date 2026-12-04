@@ -894,7 +894,8 @@
     "services": {
       "aiSuggestionHelp": "AI help for unclear suggestions",
       "mapMatching": "Snap to roads",
-      "publicRouting": "Public routing"
+      "publicRouting": "Public routing",
+      "calendarGeocoder": "Look up calendar locations"
     },
     "fieldNames": {
       "candidates": "Candidate names",
@@ -904,7 +905,8 @@
       "localDay": "Day",
       "positions": "Positions",
       "points": "Positions with time",
-      "costing": "Vehicle type"
+      "costing": "Vehicle type",
+      "eventLocation": "Event location (text)"
     },
     "cloudNote": "The provider processes the data under its own terms.",
     "once": "Allow once",

@@ -57,11 +57,13 @@ export class ConfirmationRequiredError extends Error {
   }
 }
 
-export type UseConsentServiceId = "aiSuggestionHelp" | "mapMatching" | "publicRouting";
+export type UseConsentServiceId =
+  "aiSuggestionHelp" | "mapMatching" | "publicRouting" | "calendarGeocoder";
 export const USE_CONSENT_SERVICES: readonly UseConsentServiceId[] = [
   "aiSuggestionHelp",
   "mapMatching",
   "publicRouting",
+  "calendarGeocoder",
 ];
 
 export type Disclosure = {

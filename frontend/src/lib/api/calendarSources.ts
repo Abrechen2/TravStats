@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { ServiceDisclosure, UseConfirmation } from "./serviceUse";
 
 /** Calendar sources of the account (spec 2026-11-23-plugins-and-calendar.md, Part A). */
 export type CalendarFailureKind =
@@ -31,6 +32,20 @@ export interface CalendarSourceList {
   blocked: "internet_off" | "service_off" | null;
   /** "Kalenderorte zur Zuordnung nachschlagen" — off by default. */
   geocodeLocations: boolean;
+  /** Whether lookups really run, and where they would go (absent from older servers). */
+  geocode?: CalendarGeocodeState;
+}
+
+/**
+ * `needsConfirmation`: the switch is on, but the account has not confirmed the geocoder's
+ * current host (never, or the admin moved it since) — nothing is looked up until it does.
+ */
+export type CalendarGeocodeStatus = "off" | "blocked" | "needsConfirmation" | "active";
+
+export interface CalendarGeocodeState {
+  status: CalendarGeocodeStatus;
+  blocked: "internet_off" | "service_off" | null;
+  disclosure: ServiceDisclosure;
 }
 
 export interface CalendarTestResult {
@@ -134,11 +149,16 @@ export interface CalendarRule {
 }
 
 export const calendarSourcesApi = {
-  async setGeocodeLocations(geocodeLocations: boolean): Promise<boolean> {
+  /** Turning it on answers 409 CONFIRMATION_REQUIRED until the geocoder's host is confirmed. */
+  async setGeocodeLocations(
+    geocodeLocations: boolean,
+    confirmation?: UseConfirmation
+  ): Promise<{ geocodeLocations: boolean; geocode?: CalendarGeocodeState }> {
     const { data } = await api.patch("/settings/calendar-sources/preferences", {
       geocodeLocations,
+      ...(confirmation ? { confirmation } : {}),
     });
-    return data.geocodeLocations;
+    return data;
   },
   async rules(): Promise<CalendarRule[]> {
     const { data } = await api.get("/settings/calendar-sources/rules");

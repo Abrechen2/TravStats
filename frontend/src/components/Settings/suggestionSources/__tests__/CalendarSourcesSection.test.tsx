@@ -121,14 +121,14 @@ describe("CalendarSourcesSection", () => {
   });
 
   it("keeps place lookups off until the account switches them on", async () => {
-    api.setGeocodeLocations.mockResolvedValue(true);
+    api.setGeocodeLocations.mockResolvedValue({ geocodeLocations: true });
     render(<CalendarSourcesSection />);
     const toggle = (await screen.findByLabelText(
       "suggestionSources:calendar.geocode.label"
     )) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     await userEvent.click(toggle);
-    await waitFor(() => expect(api.setGeocodeLocations).toHaveBeenCalledWith(true));
+    await waitFor(() => expect(api.setGeocodeLocations).toHaveBeenCalledWith(true, undefined));
   });
 
   it("says when the server switched calendars off", async () => {
@@ -177,5 +177,95 @@ describe("CalendarSourcesSection", () => {
         collections: [{ href: "https://dav.example.com/cal/work/", name: "Arbeit" }],
       })
     );
+  });
+
+  describe("the geocoder for event locations asks first (owner rule 2026-11-25)", () => {
+    const DISCLOSURE = {
+      serviceId: "calendarGeocoder" as const,
+      host: "geo.example.org",
+      provider: "nominatim",
+      location: "cloud" as const,
+      fields: ["eventLocation"],
+      pointCount: 0,
+      privacyZonesApplied: null,
+    };
+    const confirmationRequired = () =>
+      Object.assign(new Error("409"), {
+        isAxiosError: true,
+        response: { status: 409, data: { code: "CONFIRMATION_REQUIRED", disclosure: DISCLOSURE } },
+      });
+
+    it("names the geocoder's host and provider in the switch's help", async () => {
+      api.list.mockResolvedValue({
+        sources: [SOURCE],
+        blocked: null,
+        geocodeLocations: false,
+        geocode: { status: "off", blocked: null, disclosure: DISCLOSURE },
+      });
+      render(<CalendarSourcesSection />);
+      await userEvent.click(
+        await screen.findByLabelText(
+          'help.about{"subject":"suggestionSources:calendar.geocode.title"}'
+        )
+      );
+      expect(
+        await screen.findByText(
+          'suggestionSources:calendar.geocode.helpHost{"host":"geo.example.org","provider":"Nominatim"}'
+        )
+      ).toBeTruthy();
+    });
+
+    it("turning it on shows what is sent, offers only 'always', and saves with that confirmation", async () => {
+      api.setGeocodeLocations.mockRejectedValueOnce(confirmationRequired()).mockResolvedValueOnce({
+        geocodeLocations: true,
+        geocode: { status: "active", blocked: null, disclosure: DISCLOSURE },
+      });
+      render(<CalendarSourcesSection />);
+      await userEvent.click(
+        await screen.findByLabelText("suggestionSources:calendar.geocode.label")
+      );
+      expect(await screen.findByText("geo.example.org")).toBeTruthy();
+      expect(screen.queryByTestId("use-consent-once")).toBeNull();
+      await userEvent.click(screen.getByTestId("use-consent-always"));
+      await waitFor(() =>
+        expect(api.setGeocodeLocations).toHaveBeenLastCalledWith(true, {
+          mode: "always",
+          target: "nominatim@geo.example.org",
+        })
+      );
+      const toggle = screen.getByLabelText(
+        "suggestionSources:calendar.geocode.label"
+      ) as HTMLInputElement;
+      await waitFor(() => expect(toggle.checked).toBe(true));
+    });
+
+    it("cancelling sends nothing more and leaves the switch off, without an error", async () => {
+      api.setGeocodeLocations.mockRejectedValueOnce(confirmationRequired());
+      render(<CalendarSourcesSection />);
+      await userEvent.click(
+        await screen.findByLabelText("suggestionSources:calendar.geocode.label")
+      );
+      await userEvent.click(await screen.findByText("externalServices:useConsent.cancel"));
+      expect(api.setGeocodeLocations).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText("suggestionSources:calendar.geocode.error")).toBeNull();
+      expect(
+        (screen.getByLabelText("suggestionSources:calendar.geocode.label") as HTMLInputElement)
+          .checked
+      ).toBe(false);
+    });
+
+    it("says visibly that lookups wait for a confirmation when the switch is on but unconfirmed", async () => {
+      api.list.mockResolvedValue({
+        sources: [SOURCE],
+        blocked: null,
+        geocodeLocations: true,
+        geocode: { status: "needsConfirmation", blocked: null, disclosure: DISCLOSURE },
+      });
+      render(<CalendarSourcesSection />);
+      expect((await screen.findByTestId("cal-geocode-status")).textContent).toBe(
+        "suggestionSources:calendar.geocode.needsConfirmation"
+      );
+      expect(screen.getByTestId("cal-geocode-confirm")).toBeTruthy();
+    });
   });
 });
