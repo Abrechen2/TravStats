@@ -162,7 +162,10 @@ export async function setTripBusinessMode(
       if (mode === "share") {
         for (const hold of pending) if (await release(tx, userId, hold)) released++;
       } else if (mode === "never") {
-        await tx.shareBusinessHold.deleteMany({ where: { id: { in: pending.map((h) => h.id) } } });
+        // A held update keeps its `before` (turned private below), so a later release still
+        // sends what the group never got; only unshared visits' questions go.
+        const unshared = pending.filter((h) => h.kind === "create").map((h) => h.id);
+        await tx.shareBusinessHold.deleteMany({ where: { id: { in: unshared } } });
         await keepSharedPrivate(tx, userId, tripId);
       }
       return { mode, explicit: true as const, released };

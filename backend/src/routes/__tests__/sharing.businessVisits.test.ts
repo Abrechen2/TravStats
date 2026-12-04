@@ -317,4 +317,28 @@ describe("sharing — business place visits ask their author first", () => {
     await propagateWrite(prisma, anna.id, "placeVisit", visit.id, before);
     expect((await bensFootprint()).includes("Müller")).toBe(false);
   });
+  it("keeps a held update's facts through 'nie teilen', so a later 'Teilen' still sends them", async () => {
+    const pair = await sharedPair(anna, ben);
+    const visit = await annasVisit(pair.full.trip.id, "private", "Café");
+    const before = await shareSnapshot(prisma, "placeVisit", visit.id);
+    await prisma.placeVisit.update({
+      where: { id: visit.id },
+      data: { purpose: "business", notes: "Held note" },
+    });
+    await propagateWrite(prisma, anna.id, "placeVisit", visit.id, before);
+    await request(app)
+      .put(`/api/v1/sharing/trips/${pair.full.trip.id}/business-mode`)
+      .set("Cookie", anna.cookie)
+      .send({ mode: "never" });
+    const hold = await prisma.shareBusinessHold.findUniqueOrThrow({
+      where: { placeVisitId: visit.id },
+    });
+    expect(hold.state).toBe("private");
+    await request(app)
+      .post("/api/v1/sharing/business-holds/release")
+      .set("Cookie", anna.cookie)
+      .send({ holdIds: [hold.id] });
+    const [copy] = await bensVisits();
+    expect(copy.notes).toBe("Held note");
+  });
 });
