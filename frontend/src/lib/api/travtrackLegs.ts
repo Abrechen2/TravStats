@@ -9,10 +9,18 @@ import type { StopEvidenceView } from "../stopEvidenceView";
  */
 
 export type LegMode =
-  "walk" | "run" | "cycle" | "car" | "bus" | "train" | "boat" | "flight" | "unknown";
+  "walk" | "run" | "cycle" | "car" | "motorcycle" | "bus" | "train" | "boat" | "flight" | "unknown";
 
 /** The modes the owner can pick; `null` hands the leg back to the automatic one. */
-export const PICKABLE_MODES = ["walk", "cycle", "car", "bus", "train", "boat"] as const;
+export const PICKABLE_MODES = [
+  "walk",
+  "cycle",
+  "car",
+  "motorcycle",
+  "bus",
+  "train",
+  "boat",
+] as const;
 export type PickableMode = (typeof PICKABLE_MODES)[number];
 
 export interface TravTrackLeg {

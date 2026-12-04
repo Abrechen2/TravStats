@@ -8,10 +8,11 @@ import { travTrackCleanupApi } from "../../../lib/api/travtrackCleanup";
 import { logger } from "../../../lib/logger";
 import { localDay } from "../../../shared/time/zone";
 import RoadtripFromTrackDialog from "../roadtrip/RoadtripFromTrackDialog";
+import TourPickActions from "../tour/TourPickActions";
 import { matchFailureKey } from "./matchFailure";
 
 /** Modes a road can explain; a flight, a train or a boat is never matched to a road. */
-const ROAD_MODES: ReadonlySet<string> = new Set(["car", "bus", "cycle", "unknown"]);
+const ROAD_MODES: ReadonlySet<string> = new Set(["car", "motorcycle", "bus", "cycle", "unknown"]);
 
 /** One availability answer per page view. */
 let availability: Promise<boolean> | null = null;
@@ -107,6 +108,7 @@ export default function TrackLegTools({
           </button>
         )}
       </div>
+      <TourPickActions startMs={leg.fromMs} endMs={leg.untilMs} zone={zone} />
       {message && (
         <p
           role={message.kind === "error" ? "alert" : "status"}

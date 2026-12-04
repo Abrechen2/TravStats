@@ -129,6 +129,9 @@ export function toDto(route: {
   /** Roadtrip taken over from TravTrack: the recorded span it links back to (rc46 extras A). */
   trackFromDay?: Date | null;
   trackToDay?: Date | null;
+  /** "Tour aus Track" (spec 2026-12-03): the recorded span to the minute. */
+  trackFromAt?: Date | null;
+  trackUntilAt?: Date | null;
   legs: LegRow[];
   _count: { stops: number };
 }): Record<string, unknown> {
@@ -155,6 +158,10 @@ export function toDto(route: {
     trackSpan:
       route.trackFromDay && route.trackToDay
         ? { fromDay: fromDbDate(route.trackFromDay), toDay: fromDbDate(route.trackToDay) }
+        : null,
+    trackSpanMs:
+      route.trackFromAt && route.trackUntilAt
+        ? { fromMs: route.trackFromAt.getTime(), untilMs: route.trackUntilAt.getTime() }
         : null,
     stopCount: route._count.stops,
     legCount: route.legs.length,

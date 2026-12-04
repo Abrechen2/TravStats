@@ -764,6 +764,7 @@
       "run": "Run",
       "cycle": "Cycle",
       "car": "Car",
+      "motorcycle": "Motorcycle",
       "bus": "Bus",
       "train": "Train",
       "boat": "Boat",
@@ -1050,6 +1051,43 @@
       "create": "The roadtrip could not be created.",
       "stations": "The stations could not be saved, and the half-made roadtrip could not be removed – delete it under Roadtrips.",
       "line": "The route could not be saved, and the half-made roadtrip could not be removed – delete it under Roadtrips."
+    }
+  },
+  "tourFromTrack": {
+    "open": "Tour from track",
+    "title": "Tour from track",
+    "loading": "Reading the ride from the track …",
+    "start": "Start",
+    "end": "End",
+    "vehicle": "Vehicle",
+    "name": "Name",
+    "defaultName": "Tour on {{day}}",
+    "source": {
+      "home": "Suggested: from leaving home to getting back.",
+      "standstill": "Suggested: between the longest stops.",
+      "day": "Suggested: the day's whole recording."
+    },
+    "stations": "Every stop becomes a station of the tour, not a visit of its own.",
+    "privacyCut": "Your privacy zone cuts off the first and last kilometres.",
+    "becomesRoadtrip": "Overnight: this becomes a roadtrip.",
+    "spanInvalid": "The end must be after the start.",
+    "save": "Create tour",
+    "saving": "Creating …",
+    "cancel": "Cancel",
+    "close": "Close",
+    "error": {
+      "noHome": "No confirmed home – pick start and end yourself.",
+      "noReturnHome": "No return home found within the next three days.",
+      "noPoints": "There are no recorded points here.",
+      "truncated": "Too many points – pick a shorter span.",
+      "overlap": "A tour or roadtrip already covers this ride."
+    },
+    "pick": {
+      "from": "Tour from here",
+      "to": "Tour to here",
+      "toHome": "to home",
+      "startSet": "Start set: {{at}}",
+      "discard": "Discard start"
     }
   },
   "cleanup": {

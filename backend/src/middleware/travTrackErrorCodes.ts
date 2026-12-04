@@ -34,4 +34,6 @@ export type TravTrackApiErrorCode =
   | "TRAVTRACK_HOME_IS_DERIVED" // home is the home setting's: it is neither created nor deleted here (400)
   | "TRAVTRACK_DAY_NO_POINTS" // the day holds no points, so there is no source to choose (404)
   | "TRAVTRACK_SOURCE_NOT_ON_DAY" // the chosen source holds no points on that day (400)
-  | "TRAVTRACK_ROADTRIP_PREVIEW_FAILED"; // no roadtrip can be built from the span; `reason` says why (400/422)
+  | "TRAVTRACK_ROADTRIP_PREVIEW_FAILED" // no roadtrip can be built from the span; `reason` says why (400/422)
+  | "TRAVTRACK_TOUR_SUGGEST_FAILED" // no tour span can be read for "Tour aus Track"; `reason` says why (422)
+  | "TOUR_FROM_TRACK_OVERLAP"; // a tour or roadtrip already holds the recorded span; `routeId`, `kind` name it (409)

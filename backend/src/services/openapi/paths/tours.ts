@@ -25,6 +25,7 @@ import { z } from "zod";
 import { registry } from "../registry";
 import { expenseSchema } from "../../../schemas/expense";
 import { errorContent, errorResponse, purposeRowFields, routingFields } from "./shared";
+import { routeTrackSpanFields } from "./routeTrackSpan";
 import { clientRefResponses } from "./clientRef";
 import {
   createRouteSchema,
@@ -108,6 +109,7 @@ const tourRoute = registry.register(
         .regex(/^\d{2}:\d{2}$/)
         .nullable()
         .describe("Tour only: when on that day it started, local time HH:MM"),
+      ...routeTrackSpanFields,
       orderIdx: z.number().int(),
       color: z.string().nullable(),
       notes: z.string().nullable(),

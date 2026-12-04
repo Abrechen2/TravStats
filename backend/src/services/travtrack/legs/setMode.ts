@@ -1,4 +1,4 @@
-import { prisma } from "../../../db";
+import { prisma, type DbTransaction } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
 import { localDay } from "../../../shared/time/instant";
 import { profileZoneOf } from "../../../shared/time/profileZone";
@@ -62,6 +62,26 @@ function under(legs: readonly Leg[], span: LegSpan): Leg[] {
   return legs.filter((l) => overlapShare(l, span) > 0.5);
 }
 
+/**
+ * The correction row itself, bound to the span — through `db` so a caller can
+ * write it in its own transaction ("Tour aus Track" sets its vehicle as the
+ * mode of its span together with the tour, or neither).
+ */
+export async function storeModeCorrection(
+  db: Pick<DbTransaction, "travTrackLegMode">,
+  userId: string,
+  span: LegSpan,
+  mode: LegMode
+): Promise<void> {
+  await db.travTrackLegMode.upsert({
+    where: {
+      userId_fromMs_untilMs: { userId, fromMs: BigInt(span.fromMs), untilMs: BigInt(span.untilMs) },
+    },
+    create: { userId, fromMs: BigInt(span.fromMs), untilMs: BigInt(span.untilMs), mode },
+    update: { mode },
+  });
+}
+
 const notFound = () => new AppError("No leg under that span", 404, "TRAVTRACK_LEG_NOT_FOUND");
 
 export async function setLegMode(
@@ -94,17 +114,7 @@ export async function setLegMode(
   } else {
     const hit = under(await legsAround(userId, span), span);
     if (hit.length === 0) throw notFound();
-    await prisma.travTrackLegMode.upsert({
-      where: {
-        userId_fromMs_untilMs: {
-          userId,
-          fromMs: BigInt(span.fromMs),
-          untilMs: BigInt(span.untilMs),
-        },
-      },
-      create: { userId, fromMs: BigInt(span.fromMs), untilMs: BigInt(span.untilMs), mode },
-      update: { mode },
-    });
+    await storeModeCorrection(prisma, userId, span, mode);
   }
   const hit = under(await legsAround(userId, span), span);
   if (hit.length === 0) throw notFound();

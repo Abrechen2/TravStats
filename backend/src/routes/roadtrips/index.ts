@@ -1,7 +1,9 @@
 import { toDbDate } from "../../shared/time/localDate";
 import { Router, Response, NextFunction } from "express";
 
-import { prisma } from "../../db";
+import { prisma, type DbTransaction } from "../../db";
+import { refuseTrackOverlap } from "../../services/travtrack/tourFromTrack/overlap";
+import { resolveSpan } from "../../services/travtrack/range";
 import { authenticate, requireWriteScope, AuthRequest } from "../../middleware/auth";
 import { createRoadtripSchema } from "../../schemas/roadtrip";
 import { assertTourOdometerOrder } from "../../services/tour/odometerOrder";
@@ -55,6 +57,12 @@ function sumOverEvery(values: ReadonlyArray<number | null>): number | null {
   return (values as number[]).reduce((sum, v) => sum + v, 0);
 }
 
+/** The instants a takeover's profile days cover. */
+async function daySpanMs(userId: string, days: { fromDay: string; toDay: string }) {
+  const r = await resolveSpan(userId, days);
+  return { fromMs: r.from.getTime(), untilMs: r.to.getTime() };
+}
+
 /** GET /roadtrips — newest first by the span the stations cover. */
 router.get(
   "/roadtrips",
@@ -87,28 +95,34 @@ router.post(
         orderBy: { orderIdx: "desc" },
         select: { orderIdx: true },
       });
-      const route = await prisma.tripRoute.create({
-        data: {
-          userId,
-          tripId: tripId ?? null,
-          kind: "roadtrip",
-          name: body.name,
-          mode: body.mode,
-          vehicle: body.vehicle ?? null,
-          vehicleName: body.vehicleName ?? null,
-          color: body.color,
-          notes: body.notes,
-          tags: body.tags ?? [],
-          startOdometerKm: body.startOdometerKm,
-          endOdometerKm: body.endOdometerKm,
-          // Undefined: the trip's category decides (services/purpose/tripInheritance.ts).
-          purpose: body.purpose,
-          orderIdx: last ? last.orderIdx + 1 : 0,
-          trackFromDay: trackSpan ? toDbDate(trackSpan.fromDay) : null,
-          trackToDay: trackSpan ? toDbDate(trackSpan.toDay) : null,
-        },
-        include: ROUTE_SELECT,
-      });
+      const write = async (db: DbTransaction) => {
+        // A takeover over days a "Tour aus Track" ride already holds is the same ride twice.
+        if (trackSpan)
+          await refuseTrackOverlap(db, userId, await daySpanMs(userId, trackSpan), null);
+        return db.tripRoute.create({
+          data: {
+            userId,
+            tripId: tripId ?? null,
+            kind: "roadtrip",
+            name: body.name,
+            mode: body.mode,
+            vehicle: body.vehicle ?? null,
+            vehicleName: body.vehicleName ?? null,
+            color: body.color,
+            notes: body.notes,
+            tags: body.tags ?? [],
+            startOdometerKm: body.startOdometerKm,
+            endOdometerKm: body.endOdometerKm,
+            // Undefined: the trip's category decides (services/purpose/tripInheritance.ts).
+            purpose: body.purpose,
+            orderIdx: last ? last.orderIdx + 1 : 0,
+            trackFromDay: trackSpan ? toDbDate(trackSpan.fromDay) : null,
+            trackToDay: trackSpan ? toDbDate(trackSpan.toDay) : null,
+          },
+          include: ROUTE_SELECT,
+        });
+      };
+      const route = await prisma.$transaction(write);
       await propagateWrite(prisma, userId, "roadtrip", route.id);
       logger.info({ operation: "roadtrip.create", routeId: route.id, tripId: tripId ?? null });
       res.status(201).json({ roadtrip: toDto(route) });
