@@ -55,4 +55,29 @@ describe("statistics for a remote viewer leave business visits out", () => {
     expect(docs.total).toBe(0);
     expect(JSON.stringify([visits, docs])).not.toMatch(/Müller|Mueller/);
   });
+  it("leaves out a document filed on a business visit AND on a private entry", async () => {
+    const priv = await visit("Torre de Belém", "private");
+    const biz = await visit("Kunde Müller GmbH", "business");
+    const { document } = await createDocument({
+      userId: anna.id,
+      buffer: Buffer.from(`%PDF-1.4\n% ${randomUUID()}\n%%EOF\n`),
+      originalName: "Angebot-Mueller.pdf",
+      declaredMime: "application/pdf",
+      entry: { type: "placeVisit", id: biz.id },
+    });
+    await prisma.documentLink.create({
+      data: {
+        documentId: document.id,
+        userId: anna.id,
+        placeVisitId: priv.id,
+        role: "covers",
+        provenance: "user",
+      },
+    });
+    expect(await prisma.documentLink.count({ where: { documentId: document.id } })).toBe(2);
+
+    const docs = await entriesPage(anna.id, "document", 0);
+    expect(docs.total).toBe(0);
+    expect(JSON.stringify(docs)).not.toMatch(/Mueller/);
+  });
 });

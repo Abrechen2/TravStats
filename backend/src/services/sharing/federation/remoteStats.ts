@@ -171,7 +171,14 @@ const NOT_BUSINESS = { OR: [{ purpose: null }, { purpose: { not: "business" } }]
  */
 function notBusinessForViewer(entity: ShareEntity): Record<string, unknown> {
   if (entity === "placeVisit") return NOT_BUSINESS;
-  if (entity === "document") return { OR: [{ placeVisitId: null }, { placeVisit: NOT_BUSINESS }] };
+  // By the DOCUMENT, not the link: a file also filed on another entry is the same file.
+  if (entity === "document")
+    return {
+      document: {
+        links: { none: { placeVisit: { is: { purpose: "business" } } } },
+        OR: [{ placeVisitId: null }, { placeVisit: { is: NOT_BUSINESS } }],
+      },
+    };
   return {};
 }
 
