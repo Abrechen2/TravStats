@@ -14,6 +14,7 @@ import type { LastTest } from "../externalServices/types";
 import { getEffectivePublicUrl } from "./effectivePublicUrl";
 import { hasBackupTarget, isConfirmedForCurrentKey } from "../backup/recoveryKey";
 import { readInterruptedKeySwap } from "../backup/keySwapMarker";
+import { loadSourceReadinessFacts, type SourceReadinessFacts } from "./sourceFacts";
 import {
   loadAccountProblemFacts,
   loadInstanceProblemFacts,
@@ -56,6 +57,8 @@ export interface AccountFacts {
   allowedSenders: number;
   mailReminders: boolean;
   notificationEmail: string | null;
+  /** What the "Quellen & Automatik" checks read (`sourceFacts.ts`). */
+  sources: SourceReadinessFacts;
 }
 
 export interface ReadinessContext {
@@ -160,7 +163,7 @@ async function loadInstance(now: Date): Promise<InstanceFacts> {
 }
 
 async function loadAccount(userId: string, now: Date): Promise<AccountFacts> {
-  const [settings, user, flight, pairing, point, tests, mailAddress, senders, reminders] =
+  const [settings, user, flight, pairing, point, tests, mailAddress, senders, reminders, sources] =
     await Promise.all([
       prisma.userSettings.findUnique({
         where: { userId },
@@ -191,6 +194,7 @@ async function loadAccount(userId: string, now: Date): Promise<AccountFacts> {
         where: { userId, enabled: true, channel: { in: ["mail", "both"] } },
         select: { id: true },
       }),
+      loadSourceReadinessFacts(userId),
     ]);
   return {
     enabledDomains: settings?.enabledDomains ?? ["flight"],
@@ -205,6 +209,7 @@ async function loadAccount(userId: string, now: Date): Promise<AccountFacts> {
     allowedSenders: senders,
     mailReminders: reminders !== null,
     notificationEmail: user?.notificationEmail ?? null,
+    sources,
   };
 }
 

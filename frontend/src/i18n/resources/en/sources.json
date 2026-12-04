@@ -17,7 +17,8 @@
     "idle": "Idle",
     "error": "Error",
     "unknown": "Unknown",
-    "info": "Note"
+    "info": "Note",
+    "demo": "Demo"
   },
   "card": {
     "calendar": {
@@ -102,7 +103,8 @@
     "documents": {
       "noAuthserv": "No authserv-id: originals are not attached."
     },
-    "needsTravtrack": "Needs TravTrack."
+    "needsTravtrack": "Needs TravTrack.",
+    "demo": "Not available in the demo."
   },
   "ready": {
     "calendar_one": "{{count}} source active.",
@@ -113,8 +115,8 @@
     "plugins_other": "{{count}} plugins active.",
     "travtrack": "Positions are arriving.",
     "photos": "Connected: {{services}}.",
-    "chains_one": "{{count}} new branch waits for confirmation.",
-    "chains_other": "{{count}} new branches wait for confirmation.",
+    "chains_one": "{{count}} brand rule · {{pending}} branches pending.",
+    "chains_other": "{{count}} brand rules · {{pending}} branches pending.",
     "rules_one": "{{count}} rule, none for Business.",
     "rules_other": "{{count}} rules, none for Business.",
     "rulesBusiness_one": "{{count}} rule, with purpose Business.",
@@ -131,7 +133,7 @@
     "tripsCalendar": "Calendar not readable: business evidence is missing."
   },
   "info": {
-    "chains": "You set chain rules on a place list.",
+    "chains": "No brand rule. You add rules on a place list.",
     "purposes": "Private or business, from rules, plugins or by hand."
   },
   "privacy": {
@@ -179,5 +181,8 @@
     },
     "failed": "Not saved. Please try again.",
     "done": "Switched on."
-  }
+  },
+  "boardFailed": "Could not read the state. Please reload.",
+  "lastSuccess": "Last read: {{time}}",
+  "lastError": "Last error: {{time}}"
 }

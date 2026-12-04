@@ -12,25 +12,22 @@ import { useSuggestionSwitchesStore } from "../../../../store/suggestionSwitches
 import SetupStepper from "../SetupStepper";
 import { planSetup } from "../setupPlan";
 import type { SourcesFacts } from "../sourcesModel";
-import { calendarSource, plugin, readyFacts, service } from "./sourcesFixtures";
+import { overview, readyFacts } from "./sourcesFixtures";
 
 /** A new account: nothing connected, trip suggestions on but no kind chosen (spec G14). */
 function newAccount(): SourcesFacts {
-  const f = readyFacts();
-  return {
-    ...f,
-    calendar: { ok: true, value: { sources: [], blocked: null, geocodeLocations: false } },
-    calendarRules: { ok: true, value: 0 },
-    mail: {
-      ok: true,
-      value: { ...(f.mail.ok ? f.mail.value : ({} as never)), source: null, address: null },
-    },
-    plugins: { ok: true, value: { plugins: [], blocked: null } },
-    services: {
-      ok: true,
-      value: { connections: [], ownKeys: [], aiConsents: [], instanceProvided: [], blocked: [] },
-    },
-    trips: { ok: true, value: { workSetup: { calendarBusinessRule: false, plugin: false } } },
+  return readyFacts({
+    overview: overview(
+      {},
+      {
+        calendarSources: 0,
+        calendarBusinessRule: false,
+        mailConnected: false,
+        mailboxWithoutAuthserv: false,
+        plugins: 0,
+        photosConnected: false,
+      }
+    ),
     switches: {
       trips: true,
       tripPurposes: {
@@ -40,7 +37,7 @@ function newAccount(): SourcesFacts {
       stays: true,
       journeySuggestions: false,
     },
-  };
+  });
 }
 
 describe("planSetup", () => {
@@ -67,40 +64,34 @@ describe("planSetup", () => {
   });
 
   it("a mailbox without an authserv-id is the missing step for mail", () => {
-    const f = readyFacts();
-    const mail = f.mail.ok ? f.mail.value : null;
-    const plan = planSetup(new Set(["mail"]), {
-      ...f,
-      mail: { ok: true, value: { ...mail!, source: { ...mail!.source!, authservId: null } } },
-    });
+    const plan = planSetup(
+      new Set(["mail"]),
+      readyFacts({ overview: overview({}, { mailboxWithoutAuthserv: true }) })
+    );
     expect(plan.steps.map((s) => s.id)).toEqual(["authserv"]);
   });
 
-  it("a paused calendar, a paused plugin and a switched-off library still count as missing", () => {
-    const f = readyFacts();
-    const plan = planSetup(new Set(["calendar", "plugins", "photos"]), {
-      ...f,
-      calendar: {
-        ok: true,
-        value: {
-          sources: [calendarSource({ enabled: false })],
-          blocked: null,
-          geocodeLocations: false,
-        },
-      },
-      plugins: { ok: true, value: { plugins: [plugin({ enabled: false })], blocked: null } },
-      services: {
-        ok: true,
-        value: {
-          connections: [service("immich", { accountDisabled: true })],
-          ownKeys: [],
-          aiConsents: [],
-          instanceProvided: [],
-          blocked: [],
-        },
-      },
-    });
+  it("the server's counts of ACTIVE sources decide: none active is missing", () => {
+    const plan = planSetup(
+      new Set(["calendar", "plugins", "photos"]),
+      readyFacts({
+        overview: overview({}, { calendarSources: 0, plugins: 0, photosConnected: false }),
+      })
+    );
     expect(plan.steps.map((s) => s.id)).toEqual(["calendarSource", "photoLibrary", "plugin"]);
+  });
+
+  it("track: an unpaired phone is the missing step, and only an admin may offer TravTrack", () => {
+    const unpaired = planSetup(
+      new Set(["track"]),
+      readyFacts({ overview: overview({}, { phoneUnpaired: true }) })
+    );
+    expect(unpaired.steps.map((s) => [s.id, s.fix])).toEqual([["phone", "/settings/telefone"]]);
+    const notOffered = planSetup(
+      new Set(["track"]),
+      readyFacts({ overview: overview({}, { travTrackHeld: false }) })
+    );
+    expect(notOffered.steps.map((s) => [s.id, s.fix])).toEqual([["travtrackOffer", null]]);
   });
 
   it("nothing chosen changes nothing", () => {

@@ -87,6 +87,11 @@ const BOOKKEEPING_INSTANTS = new Set([
   // A friend's consent state in the people view (forgejo#416): when their answer was last
   // recorded — the server's own bookkeeping, no traveller's place.
   "answeredAt",
+  // "Quellen & Automatik" (spec 2026-12-04): when the server last read a source well or
+  // badly, and when it computed the board — the server's own clock, no traveller's place.
+  "lastSuccessAt",
+  "lastErrorAt",
+  "generatedAt",
 ]);
 
 const doc = buildOpenApiDocument() as unknown as { paths: Json; components: { schemas: Json } };

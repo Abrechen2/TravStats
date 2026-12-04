@@ -2224,6 +2224,11 @@
       "inbox": {
         "name": "Open suggestions in the inbox",
         "jump": "To the inbox"
+      },
+      "calendar": {
+        "name": "Calendar as evidence",
+        "sub": "The calendar source lives under Sources & automation.",
+        "jump": "To the calendar source"
       }
     },
     "sources": {

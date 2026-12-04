@@ -120,6 +120,7 @@ import "./externalServices";
 import "./mailIntake";
 import "./mailImportResults";
 import "./readiness";
+import "./sources";
 import "./runtime";
 import "./xlsxImport";
 import "./checkinImport";

@@ -2224,6 +2224,11 @@
       "inbox": {
         "name": "Offene Vorschläge im Posteingang",
         "jump": "Zum Posteingang"
+      },
+      "calendar": {
+        "name": "Kalender als Beleg",
+        "sub": "Die Kalender-Quelle liegt unter Quellen & Automatik.",
+        "jump": "Zur Kalender-Quelle"
       }
     },
     "sources": {

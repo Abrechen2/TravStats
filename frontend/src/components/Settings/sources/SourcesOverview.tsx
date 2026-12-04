@@ -1,12 +1,14 @@
-import { useState, type JSX } from "react";
+import { useRef, useState, type JSX } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
 import Button from "../../ui/Button";
+import InlineError from "../../ui/InlineError";
 import SetupStepper from "./SetupStepper";
 import SourceCardView from "./SourceCard";
-import { buildSourceCards, COLUMNS, type SourcesFacts } from "./sourcesModel";
+import SourcesArrows from "./SourcesArrows";
+import { boardEdges, COLUMNS, orderedCards, type SourcesFacts } from "./sourcesModel";
 import { useSourcesFacts } from "./useSourcesFacts";
 
-/** The board itself, from facts already read: three columns, source → rule → outcome. */
+/** The board itself, from the server's answer: three columns, source → rule → outcome. */
 export function SourcesBoard({
   facts,
   onSetup,
@@ -18,7 +20,9 @@ export function SourcesBoard({
   onRefresh?: () => void;
 }): JSX.Element {
   const { t } = useTranslation(["sources"]);
-  const cards = buildSourceCards(facts);
+  const boardRef = useRef<HTMLDivElement | null>(null);
+  const cards = orderedCards(facts.overview);
+  const edges = boardEdges(cards);
   return (
     <div className="flex flex-col" style={{ gap: "var(--ts-space-lg)" }}>
       <div className="flex flex-wrap items-center" style={{ gap: "var(--ts-space-md)" }}>
@@ -29,15 +33,17 @@ export function SourcesBoard({
         <Button onClick={onSetup}>{t("sources:setup.open")}</Button>
       </div>
       <div
-        className="grid grid-cols-1 lg:grid-cols-3"
-        style={{ gap: "var(--ts-space-lg)", alignItems: "start" }}
+        ref={boardRef}
+        className="relative grid grid-cols-1 lg:grid-cols-3"
+        style={{ gap: "var(--ts-space-xl)", alignItems: "start" }}
       >
+        <SourcesArrows edges={edges} boardRef={boardRef} />
         {COLUMNS.map((column, index) => (
           <section
             key={column}
             aria-labelledby={`sources-col-${column}`}
-            className="flex min-w-0 flex-col"
-            style={{ gap: "var(--ts-space-md)" }}
+            className="relative flex min-w-0 flex-col"
+            style={{ gap: "var(--ts-space-md)", zIndex: 1 }}
           >
             <h2
               id={`sources-col-${column}`}
@@ -62,8 +68,15 @@ export function SourcesBoard({
 /** "Quellen & Automatik": the board plus the guided setup. */
 export default function SourcesOverview(): JSX.Element {
   const { t } = useTranslation(["sources"]);
-  const { facts, reload } = useSourcesFacts();
+  const { facts, failed, reload } = useSourcesFacts();
   const [setupOpen, setSetupOpen] = useState(false);
+  if (failed)
+    return (
+      <div className="flex flex-col" style={{ gap: "var(--ts-space-sm)", alignItems: "start" }}>
+        <InlineError testId="sources-board-failed">{t("sources:boardFailed")}</InlineError>
+        <Button onClick={reload}>{t("sources:refresh")}</Button>
+      </div>
+    );
   if (!facts)
     return (
       <p className="t-caption" role="status" style={{ margin: 0 }}>

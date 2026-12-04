@@ -17,7 +17,8 @@
     "idle": "Ruht",
     "error": "Fehler",
     "unknown": "Unbekannt",
-    "info": "Hinweis"
+    "info": "Hinweis",
+    "demo": "Demo"
   },
   "card": {
     "calendar": {
@@ -102,7 +103,8 @@
     "documents": {
       "noAuthserv": "Keine authserv-id: Originale werden nicht angehängt."
     },
-    "needsTravtrack": "Braucht TravTrack."
+    "needsTravtrack": "Braucht TravTrack.",
+    "demo": "In der Demo nicht verfügbar."
   },
   "ready": {
     "calendar_one": "{{count}} Quelle aktiv.",
@@ -113,8 +115,8 @@
     "plugins_other": "{{count}} Plugins aktiv.",
     "travtrack": "Positionen kommen an.",
     "photos": "Verbunden: {{services}}.",
-    "chains_one": "{{count}} neue Filiale wartet auf Bestätigung.",
-    "chains_other": "{{count}} neue Filialen warten auf Bestätigung.",
+    "chains_one": "{{count}} Marken-Regel · {{pending}} Filialen offen.",
+    "chains_other": "{{count}} Marken-Regeln · {{pending}} Filialen offen.",
     "rules_one": "{{count}} Regel, keine für Geschäftlich.",
     "rules_other": "{{count}} Regeln, keine für Geschäftlich.",
     "rulesBusiness_one": "{{count}} Regel, mit Zweck Geschäftlich.",
@@ -131,7 +133,7 @@
     "tripsCalendar": "Kalender nicht lesbar: Geschäftsbelege fehlen."
   },
   "info": {
-    "chains": "Ketten-Regeln legst du auf einer Ortsliste an.",
+    "chains": "Keine Marken-Regel. Regeln legst du auf einer Ortsliste an.",
     "purposes": "Privat oder geschäftlich, aus Regeln, Plugins oder von Hand."
   },
   "privacy": {
@@ -179,5 +181,8 @@
     },
     "failed": "Nicht gespeichert. Bitte erneut versuchen.",
     "done": "Eingeschaltet."
-  }
+  },
+  "boardFailed": "Zustand nicht lesbar. Bitte neu lesen.",
+  "lastSuccess": "Zuletzt gelesen: {{time}}",
+  "lastError": "Letzter Fehler: {{time}}"
 }

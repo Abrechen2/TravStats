@@ -5,7 +5,14 @@ import { Card } from "../../ui/Card";
 import { Icon, type IconName } from "../../ui/Icon";
 import InlineError from "../../ui/InlineError";
 import Pill from "../../ui/Pill";
-import { WIKI_SECTION_URL, type CardId, type CardState, type SourceCard } from "./sourcesModel";
+import { profileDateTime } from "../../../lib/profileInstant";
+import {
+  reasonLine,
+  WIKI_SECTION_URL,
+  type CardId,
+  type CardState,
+  type SourceCard,
+} from "./sourcesModel";
 
 const STATE_COLOR: Readonly<Record<CardState, string>> = {
   ready: "var(--ts-good)",
@@ -13,6 +20,7 @@ const STATE_COLOR: Readonly<Record<CardState, string>> = {
   error: "var(--ts-bad)",
   unknown: "var(--ts-bad)",
   info: "var(--ts-muted)",
+  demo: "var(--ts-muted)",
 };
 
 const ICON: Readonly<Record<CardId, IconName>> = {
@@ -36,16 +44,21 @@ const ICON: Readonly<Record<CardId, IconName>> = {
  * One card of the board: what it is, its state as a pill, the one sentence that
  * says why (an error in the error colour, never hidden), the link to the
  * setting that changes it, the wiki, and — for a source — what it keeps here
- * and what leaves the server.
+ * and what leaves the server. The source's last stored read, when it has one.
  */
 export default function SourceCardView({ card }: { card: SourceCard }): JSX.Element {
   const { t } = useTranslation(["sources", "readiness", "suggestionSources", "mailIntake"]);
   const title = t(`sources:card.${card.id}.title`);
-  const sentence = t(card.line.key, card.line.values);
+  const line = reasonLine(card);
+  const sentence = t(line.key, line.values);
   const failed = card.state === "error" || card.state === "unknown";
+  const lastOk = profileDateTime(card.lastSuccessAt);
+  const lastError = profileDateTime(card.lastErrorAt);
+  const privacy = card.column === "sources" && card.state !== "demo";
   return (
     <Card
       data-testid={`source-card-${card.id}`}
+      data-source-card={card.id}
       data-state={card.state}
       style={{ display: "flex", flexDirection: "column", gap: "var(--ts-space-sm)" }}
     >
@@ -75,7 +88,21 @@ export default function SourceCardView({ card }: { card: SourceCard }): JSX.Elem
           {sentence}
         </p>
       )}
-      {card.privacy && (
+      {(lastOk || lastError) && (
+        <p
+          className="t-caption"
+          data-testid={`source-card-${card.id}-times`}
+          style={{ margin: 0, color: "var(--ts-muted)" }}
+        >
+          {[
+            lastOk ? t("sources:lastSuccess", { time: lastOk }) : null,
+            lastError ? t("sources:lastError", { time: lastError }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      {privacy && (
         <p className="t-caption" style={{ margin: 0, color: "var(--ts-muted)" }}>
           <span style={{ fontWeight: 700 }}>{t("sources:privacyLabel")}</span>{" "}
           {t(`sources:privacy.${card.id}`)}

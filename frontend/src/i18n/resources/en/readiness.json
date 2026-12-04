@@ -273,6 +273,24 @@
       "title_other": "{{count}} people listed twice on shared trips",
       "consequence": "A companion typed in by hand and the same person the trip is shared with stand side by side. Link them in the trip's share dialog and the person is listed once.",
       "action": "Link the companion"
+    },
+    "userMailAutoAttach": {
+      "title": "Mailbox without an authserv-id",
+      "consequence": "Without an authserv-id TravStats attaches no mail originals to entries on its own."
+    },
+    "userTripPurposes": {
+      "title": "Trip suggestions on, but no kind chosen",
+      "consequence": "Neither private nor business is on: no trip suggestions arrive."
+    },
+    "userCalendarNoRule": {
+      "title": "Calendar without a rule",
+      "consequence": "Without a rule appointments carry no purpose and back no business trip."
+    },
+    "userSourcesFailing": {
+      "title": "Sources report an error",
+      "title_one": "{{count}} source reports an error",
+      "title_other": "{{count}} sources report an error",
+      "consequence": "A source whose last read failed delivers nothing new."
     }
   },
   "notes": {

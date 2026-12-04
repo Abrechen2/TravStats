@@ -24,13 +24,16 @@ import TravTrackCitiesRow from "../location/TravTrackCitiesRow";
 
 const NS = "settings:tt.detect";
 const INBOX_PATH = "/pending-updates";
+/** The incoming calendar moved to "Quellen & Automatik" (spec 2026-12-04, G4). */
+const CALENDAR_SOURCE_PATH = "/settings/quellen#ttCalendar";
 
 /**
  * Settings → TravTrack → Erkennung & Vorschläge, in the design's four groups:
  * Aufenthalte (suggest stays, name stops), Suchlauf (the automatic stay search,
  * its last run, "Jetzt suchen"), Belege (Immich photos as evidence) and
  * Feinabstimmung (where a track splits, city names, the AI place type, the
- * search period, markets and parks).
+ * search period, markets and parks). Belege also points to the calendar source,
+ * which lives under "Quellen & Automatik".
  *
  * The stay suggestions and the search read the account's location source, so
  * they work with Dawarich alone. What needs TravTrack itself — naming stops,
@@ -87,6 +90,16 @@ export default function TravTrackDetectSection(): JSX.Element {
             <SectionTitle title={t("settings:tt.groups.belege")} />
             <SettingRows>
               <StaySuggestionRow id="immichbeleg" />
+              <SettingItem
+                title={t(`${NS}.calendar.name`)}
+                sub={t(`${NS}.calendar.sub`)}
+                control={
+                  <JumpControl
+                    label={t(`${NS}.calendar.jump`)}
+                    onJump={() => navigate(CALENDAR_SOURCE_PATH)}
+                  />
+                }
+              />
             </SettingRows>
           </SectionCard>
         }

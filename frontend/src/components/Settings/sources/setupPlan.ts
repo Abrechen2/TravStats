@@ -46,48 +46,27 @@ const step = (id: string, fix: string | null): SetupStep => ({
 
 const PHONE_PAGE = "/settings/telefone";
 
-/** The readiness check "Telefon gekoppelt" still open. */
-const phoneUnpaired = (facts: SourcesFacts): boolean =>
-  facts.readiness.ok &&
-  facts.readiness.value.some((i) => i.id === "user.phonePaired" && i.status === "needsAction");
-
 function missingSteps(choices: ReadonlySet<SetupChoice>, facts: SourcesFacts): SetupStep[] {
   const steps: SetupStep[] = [];
-  // Only an active source helps: a paused one is as missing as none.
-  const calendarSources = facts.calendar.ok
-    ? facts.calendar.value.sources.filter((s) => s.enabled).length
-    : 0;
-  const businessRule = facts.trips.ok && facts.trips.value.workSetup?.calendarBusinessRule === true;
-  const mail = facts.mail.ok ? facts.mail.value : null;
-  const plugins = facts.plugins.ok
-    ? facts.plugins.value.plugins.filter((p) => p.enabled).length
-    : 0;
-  const photos =
-    facts.services.ok &&
-    facts.services.value.connections.some(
-      (c) =>
-        (c.id === "immich" || c.id === "photoprism") &&
-        c.configured &&
-        !c.accountDisabled &&
-        c.effectiveSource !== "off"
-    );
+  // The server counts only active sources: a paused one is as missing as none.
+  const setup = facts.overview.setup;
 
   if (choices.has("calendar")) {
-    if (calendarSources === 0) steps.push(step("calendarSource", FIX.calendar));
-    if (!businessRule) steps.push(step("calendarBusinessRule", FIX.calendar));
+    if (setup.calendarSources === 0) steps.push(step("calendarSource", FIX.calendar));
+    if (!setup.calendarBusinessRule) steps.push(step("calendarBusinessRule", FIX.calendar));
   }
   if (choices.has("mail")) {
-    if (!mail?.source && !mail?.address) steps.push(step("mailbox", FIX.mail));
-    else if (mail.source && !mail.source.authservId) steps.push(step("authserv", FIX.mail));
+    if (!setup.mailConnected) steps.push(step("mailbox", FIX.mail));
+    else if (setup.mailboxWithoutAuthserv) steps.push(step("authserv", FIX.mail));
   }
-  if (choices.has("photos") && !photos) steps.push(step("photoLibrary", FIX.photos));
+  if (choices.has("photos") && !setup.photosConnected) steps.push(step("photoLibrary", FIX.photos));
   if (choices.has("track")) {
-    if (!facts.travTrackHeld)
+    if (!setup.travTrackHeld)
       steps.push(step("travtrackOffer", facts.isAdmin ? FIX.travtrackOffer : null));
-    else if (phoneUnpaired(facts)) steps.push(step("phone", PHONE_PAGE));
+    else if (setup.phoneUnpaired) steps.push(step("phone", PHONE_PAGE));
     if (!facts.switches.journeySuggestions) steps.push(step("journeys", FIX.journeys));
   }
-  if (choices.has("plugins") && plugins === 0) steps.push(step("plugin", FIX.plugins));
+  if (choices.has("plugins") && setup.plugins === 0) steps.push(step("plugin", FIX.plugins));
   return steps;
 }
 
