@@ -1,6 +1,6 @@
 import rateLimit from "express-rate-limit";
 import { RATE_LIMITS } from "../config/constants";
-import { userOrIpKey } from "./rateLimit";
+import { humanRateLimitHandler, userOrIpKey } from "./rateLimit";
 
 /**
  * Self-service account export (forgejo#391): one user's whole history is read
@@ -43,5 +43,19 @@ export const lifeBookLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skipFailedRequests: true,
+  keyGenerator: userOrIpKey,
+});
+
+/**
+ * The account export's re-authentication (sources review L3). Counts every
+ * attempt, refused proofs included: the archive limiter skips failed requests,
+ * which would let a stolen session guess the password without end.
+ */
+export const accountExportReauthLimiter = rateLimit({
+  windowMs: RATE_LIMITS.ACCOUNT_EXPORT_REAUTH_WINDOW_MS,
+  max: RATE_LIMITS.ACCOUNT_EXPORT_REAUTH_MAX,
+  handler: humanRateLimitHandler("Too many account export attempts, please try again later"),
+  standardHeaders: true,
+  legacyHeaders: false,
   keyGenerator: userOrIpKey,
 });

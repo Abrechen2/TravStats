@@ -22,8 +22,7 @@ import {
 } from "../middleware/auth";
 import { rejectDemo } from "../middleware/demoGuard";
 import { AppError } from "../middleware/errorHandler";
-import { accountArchiveLimiter } from "../middleware/meExportLimiter";
-import { accountExportReauthLimiter } from "../middleware/rateLimit";
+import { accountArchiveLimiter, accountExportReauthLimiter } from "../middleware/meExportLimiter";
 import { prisma } from "../db";
 import { requirePasswordReauth } from "../services/account/reauthPassword";
 import { verifyReauthAssertion } from "../services/webauthn/reauth";

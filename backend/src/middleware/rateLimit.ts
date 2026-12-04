@@ -404,7 +404,7 @@ export function skipOutsideProduction(): boolean {
  * header because a header needs `Access-Control-Expose-Headers` to survive a
  * cross-origin read, and the body never does.
  */
-function humanRateLimitHandler(message: string) {
+export function humanRateLimitHandler(message: string) {
   return (req: Request, res: Response): void => {
     const resetAt = (req as { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
     const retryAfterSeconds = resetAt
@@ -429,20 +429,6 @@ export const recoveryKeyLimiter = rateLimit({
   windowMs: RATE_LIMITS.RECOVERY_KEY_WINDOW_MS,
   max: RATE_LIMITS.RECOVERY_KEY_MAX,
   handler: humanRateLimitHandler("Too many recovery-key attempts, please try again later"),
-  standardHeaders: true,
-  legacyHeaders: false,
-  keyGenerator: userOrIpKey,
-});
-
-/**
- * The account export's re-authentication (sources review L3). Counts every
- * attempt, refused proofs included: the archive limiter skips failed requests,
- * which would let a stolen session guess the password without end.
- */
-export const accountExportReauthLimiter = rateLimit({
-  windowMs: RATE_LIMITS.ACCOUNT_EXPORT_REAUTH_WINDOW_MS,
-  max: RATE_LIMITS.ACCOUNT_EXPORT_REAUTH_MAX,
-  handler: humanRateLimitHandler("Too many account export attempts, please try again later"),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: userOrIpKey,
