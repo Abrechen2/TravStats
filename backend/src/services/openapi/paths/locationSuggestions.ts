@@ -113,6 +113,10 @@ registry.registerPath({
   request: {
     query: z.object({
       status: z.enum(["pending", "accepted", "rejected", "invalidated"]).optional(),
+      all: z
+        .enum(["1", "true"])
+        .optional()
+        .describe('"Alle anzeigen": every pending trip question the stream keeps, not only three'),
     }),
   },
   responses: { 200: ok(z.array(suggestion)), 400: failure("Unknown status") },

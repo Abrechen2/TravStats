@@ -66,7 +66,13 @@ const user = (req: AuthRequest) => {
 };
 
 export const LIST_STATUSES = ["pending", "accepted", "rejected", "invalidated"] as const;
-const listQuery = z.object({ status: z.enum(LIST_STATUSES).default("pending") }).strict();
+const listQuery = z
+  .object({
+    status: z.enum(LIST_STATUSES).default("pending"),
+    /** "Alle anzeigen": every trip question the merged stream keeps, not only the open cards. */
+    all: z.enum(["1", "true"]).optional(),
+  })
+  .strict();
 export const acceptBodySchema = z.object({ verdict: z.enum(["visited", "ground"]) }).strict();
 const idParam = z.object({ id: z.string().uuid() });
 export const journeyAcceptSchema = z
@@ -138,11 +144,11 @@ async function refuseWhileOff(userId: string): Promise<void> {
 router.get("/", async (req: AuthRequest, res, next) => {
   try {
     const userId = user(req);
-    const { status } = listQuery.parse(req.query);
+    const { status, all } = listQuery.parse(req.query);
     // An accept in progress is still an open question to the inbox.
     const pending = status === "pending";
     // Pending trip rows are only those the merged stream keeps open (null: off).
-    const stream = pending ? await openTripCards(userId) : null;
+    const stream = pending ? await openTripCards(userId, { all: all !== undefined }) : null;
     const tripIds = [...(stream?.travTrackIds ?? [])];
     // Journey questions are asked only while the account's switch is on; the open ones stay
     // stored while it is off and come back when it is switched on again.

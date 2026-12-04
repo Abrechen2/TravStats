@@ -271,6 +271,12 @@ describe("trip suggestions v2 — TravTrack questions in the one stream", () => 
     });
     expect(await pendingTripIds()).toHaveLength(3);
     expect(await count()).toBe(3);
+    // "Alle anzeigen" (owner 2026-12-05): the whole set, so a bulk answer can name all four.
+    const all = await request(app)
+      .get("/api/v1/location-suggestions?status=pending&all=1")
+      .set("Cookie", cookie)
+      .expect(200);
+    expect((all.body.data as { kind: string }[]).filter((r) => r.kind === "trip")).toHaveLength(4);
   });
 
   it("reset forgets every rejection, and the period may be asked again", async () => {

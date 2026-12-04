@@ -2,6 +2,7 @@ import { prisma } from "../../../db";
 import {
   clearCalendarEvidenceCache,
   invalidateCalendarEvidence,
+  readCalendarDisplay,
   readCalendarEvidence,
   settleCalendarRefresh,
   startRefresh,
@@ -9,6 +10,8 @@ import {
 import * as sources from "../../calendar/sources";
 import { loadPurposeEvidence, businessSourceOf } from "../purposeEvidence";
 import type { CalendarEvent } from "../../calendar/icsParse";
+import { withCalendarDays } from "../calendarDays";
+import type { TripSuggestion } from "../types";
 
 /**
  * Business evidence from the calendar comes from the events themselves, not from a visit
@@ -198,5 +201,38 @@ describe("purpose evidence from the calendar", () => {
     await stale;
     expect((await readCalendarEvidence(user.id, RANGE)).unavailable).toBe("pending");
     await settleCalendarRefresh(user.id);
+  });
+
+  it("the calendar strip reads business titles from the cache only: none while cold, never a private event", async () => {
+    const user = await setup();
+    mockEvents = [event("u9", "Wartung Kunde A", "Arbeit"), event("u10", "Zahnarzt", "Privat")];
+    const card = {
+      id: "c",
+      kind: "assign",
+      startDay: "2026-11-10",
+      endDay: "2026-11-11",
+      nights: 1,
+      planned: false,
+      destination: null,
+      signals: [],
+      zoneUnknown: 0,
+      members: [],
+      evidence: { calendar: 1, plugin: 0 },
+    } as TripSuggestion;
+    // Cold cache: no strip, and nothing read on the request path.
+    expect(readCalendarDisplay(user.id, RANGE)).toBeNull();
+    expect((await withCalendarDays(user.id, [card]))[0].calendarDays).toBeUndefined();
+    expect(sources.readSourceWindow).not.toHaveBeenCalled();
+
+    await startRefresh(user.id, RANGE);
+    const [withStrip] = await withCalendarDays(user.id, [card]);
+    const titles = (withStrip.calendarDays ?? []).flatMap((d) => d.events.map((e) => e.title));
+    expect(titles).toEqual(["Wartung Kunde A"]);
+    expect(withStrip.calendarDays?.map((d) => d.day)).toEqual([
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12",
+    ]);
   });
 });

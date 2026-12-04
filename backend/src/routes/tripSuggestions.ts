@@ -9,9 +9,13 @@ import {
   dismissSuggestion,
   staleError,
 } from "../services/tripSuggestions/accept";
+import { withCalendarDays } from "../services/tripSuggestions/calendarDays";
 import { workSetupOf } from "../services/tripSuggestions/purposeEvidence";
 import { gatedEngineSuggestions, openTripCards } from "../services/tripSuggestions/stream";
-import { resetTripSuggestionRejections } from "../services/tripSuggestions/travTrackDecision";
+import {
+  resetTripSuggestionRejections,
+  undoTripSuggestionDismissals,
+} from "../services/tripSuggestions/travTrackDecision";
 
 /**
  * `/api/v1/trip-suggestions` — the "Reise-Vorschläge" tab of the Posteingang.
@@ -36,6 +40,10 @@ import { resetTripSuggestionRejections } from "../services/tripSuggestions/travT
  * TravTrack questions, at most three open cards between them. The list carries
  * the engine's share of those cards; `/location-suggestions` the TravTrack
  * share; `/count` both.
+ *
+ * `?all=1` ("Alle anzeigen", owner 2026-12-05) lifts the cap: every candidate the merge keeps,
+ * plus the older place-only links (`older: true`) the stream leaves out, so a bulk answer can
+ * name the whole set. A calendar-backed card carries its `calendarDays` strip from the cache.
  */
 const router = Router();
 router.use(authenticate);
@@ -54,6 +62,8 @@ export const acceptBodySchema = z
   .strict();
 
 const idSchema = z.string().min(1).max(200);
+export const listQuerySchema = z.object({ all: z.enum(["1", "true"]).optional() }).strict();
+export const undoDismissalsSchema = z.object({ ids: z.array(idSchema).min(1).max(200) }).strict();
 
 async function findProposal(userId: string, rawId: unknown) {
   const id = idSchema.safeParse(rawId);
@@ -73,8 +83,9 @@ router.get(
   statsLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const { all } = listQuerySchema.parse(req.query);
       // After the cards: they start the calendar refresh whose state the setup reports.
-      const result = await openTripCards(req.userId!);
+      const result = await openTripCards(req.userId!, { all: all !== undefined });
       const workSetup = await workSetupOf(req.userId!);
       if (!result) {
         res.json({
@@ -82,6 +93,7 @@ router.get(
           data: {
             suggestions: [],
             total: 0,
+            older: 0,
             home: null,
             truncated: false,
             disabled: true,
@@ -93,8 +105,9 @@ router.get(
       res.json({
         success: true,
         data: {
-          suggestions: result.engine,
+          suggestions: await withCalendarDays(req.userId!, result.engine),
           total: result.total,
+          older: result.older,
           home: result.home,
           truncated: result.truncated,
           disabled: false,
@@ -144,6 +157,23 @@ router.post(
       const proposal = await findProposal(req.userId!, req.params.id);
       await dismissSuggestion(req.userId!, proposal);
       res.json({ success: true, data: { dismissed: true } });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * Takes back the dismissals a bulk "Alle ablehnen" just wrote (by proposal id): the decisions are
+ * forgotten and the proposals come back. Only engine dismissals; nothing else is touched.
+ */
+router.post(
+  "/dismissals/undo",
+  async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { ids } = undoDismissalsSchema.parse(req.body ?? {});
+      const undone = await undoTripSuggestionDismissals(req.userId!, ids);
+      res.json({ success: true, data: { undone } });
     } catch (err) {
       next(err);
     }

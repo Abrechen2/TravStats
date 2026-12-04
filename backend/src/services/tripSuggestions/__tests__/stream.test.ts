@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 
 import { judgeSpan, type SpanDecision } from "../rejectionMemory";
-import { mergeStream } from "../stream";
+import { isOlderLink, mergeStream } from "../stream";
 import type { TripSuggestion } from "../types";
 
 /**
@@ -126,5 +126,44 @@ describe("judgeSpan", () => {
     expect(judgeSpan(c("2025-05-04", "2025-05-04", "place", "p2"), [visit], "2026-01-01", 14)).toBe(
       "open"
     );
+  });
+});
+
+describe("isOlderLink — the noise rule behind 'too many trip suggestions'", () => {
+  const place = (day: string) => ({
+    key: `place:${day}`,
+    domain: "place" as const,
+    id: day,
+    label: "Dom",
+    startDay: day,
+    endDay: day,
+    planned: false,
+  });
+  const today = "2026-12-05";
+
+  it("takes a place-only assign or extend that ended over a year ago out of the open cards", () => {
+    const old = {
+      ...card("a", "2023-03-01", "2023-03-03", "assign"),
+      members: [place("2023-03-02")],
+    };
+    expect(isOlderLink(old, today)).toBe(true);
+    expect(isOlderLink({ ...old, kind: "extend" }, today)).toBe(true);
+  });
+
+  it("never touches a new trip, a recent link, or a link that carries anything but place visits", () => {
+    const old = {
+      ...card("a", "2023-03-01", "2023-03-03", "assign"),
+      members: [place("2023-03-02")],
+    };
+    expect(isOlderLink({ ...old, kind: "new_trip" }, today)).toBe(false);
+    expect(isOlderLink({ ...old, startDay: "2026-06-01", endDay: "2026-06-03" }, today)).toBe(
+      false
+    );
+    expect(
+      isOlderLink(
+        { ...old, members: [place("2023-03-02"), { ...place("2023-03-01"), domain: "lodging" }] },
+        today
+      )
+    ).toBe(false);
   });
 });

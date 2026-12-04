@@ -63,3 +63,18 @@ export async function resetTripSuggestionRejections(userId: string): Promise<num
   invalidateTripSuggestions(userId);
   return decisions.count;
 }
+
+/**
+ * Forgets the given engine dismissals (by proposal id = fingerprint), so the bulk reject's
+ * "Rückgängig" brings exactly those proposals back. Accepted answers are never touched.
+ */
+export async function undoTripSuggestionDismissals(
+  userId: string,
+  ids: readonly string[]
+): Promise<number> {
+  const { count } = await prisma.tripSuggestionDecision.deleteMany({
+    where: { userId, fingerprint: { in: [...ids] }, status: "dismissed", source: "engine" },
+  });
+  invalidateTripSuggestions(userId);
+  return count;
+}

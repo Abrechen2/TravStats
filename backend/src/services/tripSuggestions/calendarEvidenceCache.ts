@@ -11,12 +11,25 @@ import type { PurposeEvidence } from "./purposeGate";
  * The business calendar evidence, kept in a small bounded in-memory cache so that opening the
  * inbox never waits for a CalDAV read (owner: nothing waits for a page open). The request path
  * only READS the cache; a miss or a stale entry starts a single-flight background refresh and
- * the answer is "unknown" until it lands. Nothing but the derived business days is kept (no
- * title, no location): the same data the old finding copy held, minus the personal text.
+ * the answer is "unknown" until it lands. The derived business days feed the purpose gate; beside
+ * them the cache keeps each business event's title, calendar name and times (no location, no
+ * description) for the card's calendar strip (owner 2026-12-05). Those stay in this process's
+ * memory: they go to the account's own client only, never into a log, a plugin call or the DB.
  */
 
 export type CalendarEvidenceEvent = PurposeEvidence & { uidHash: string };
 export type CalendarUnavailableReason = "pending" | "readFailed";
+/** One business event as the calendar strip shows it; the title never leaves the owner's view. */
+export interface CalendarDisplayEvent {
+  /** The local days the event touches (capped like the evidence). */
+  days: string[];
+  title: string;
+  /** The collection's name (CalDAV) or the source's label (ICS feed). */
+  calendar: string;
+  allDay: boolean;
+  startMs: number;
+  endMs: number;
+}
 export interface CalendarEvidenceRange {
   fromDay: string;
   toDay: string;
@@ -37,6 +50,7 @@ const DAY_MS = 86_400_000;
 interface Entry {
   range: CalendarEvidenceRange;
   events: CalendarEvidenceEvent[];
+  display: CalendarDisplayEvent[];
   failed: boolean;
   at: number;
 }
@@ -100,11 +114,21 @@ async function refresh(userId: string, range: CalendarEvidenceRange): Promise<vo
     const rules = (await listRules(userId)).map(ruleView);
     const { zone } = await profileZoneOf(userId);
     const day = await readCalendarDay(userId, { fromMs, untilMs }, zone);
-    const events = day.events.flatMap(({ sourceId, event }) => {
+    const display: CalendarDisplayEvent[] = [];
+    const events = day.events.flatMap(({ sourceId, sourceLabel, event }) => {
       const outcome = applyRules(rules, event, sourceId);
       if (outcome.purpose !== "business") return [];
       const hash = uidHash(userId, event.uid);
-      return eventDays(event, zone).map((d) => ({
+      const days = eventDays(event, zone);
+      display.push({
+        days,
+        title: event.title,
+        calendar: event.collection?.name ?? sourceLabel,
+        allDay: event.allDay,
+        startMs: event.startMs,
+        endMs: event.endMs,
+      });
+      return days.map((d) => ({
         day: d,
         startMs: event.startMs,
         source: "calendar" as const,
@@ -117,10 +141,10 @@ async function refresh(userId: string, range: CalendarEvidenceRange): Promise<vo
     });
     if (day.failed > 0)
       logger.warn({ userId, failed: day.failed }, "calendar evidence: source unreadable");
-    entry = { range, events, failed: day.failed > 0, at: Date.now() };
+    entry = { range, events, display, failed: day.failed > 0, at: Date.now() };
   } catch (error) {
     logger.warn({ userId, error }, "calendar evidence: refresh failed");
-    entry = { range, events: [], failed: true, at: Date.now() };
+    entry = { range, events: [], display: [], failed: true, at: Date.now() };
   }
   if ((generations.get(userId) ?? 0) !== generation) return;
   if (entries.size >= MAX_CACHED_USERS && !entries.has(userId)) {
@@ -180,6 +204,19 @@ export async function readCalendarEvidence(
     return { events: [], unavailable: entry?.failed ? "readFailed" : "pending" };
   }
   return { events: entry.events, unavailable: entry.failed ? "readFailed" : null };
+}
+
+/**
+ * The cached business events for the calendar strip, or null when the cache does not (yet) cover
+ * the range. Reads nothing and starts nothing: the list request has already started the refresh.
+ */
+export function readCalendarDisplay(
+  userId: string,
+  range: CalendarEvidenceRange
+): CalendarDisplayEvent[] | null {
+  const entry = entries.get(userId);
+  if (!entry || entry.failed || !covers(entry.range, range)) return null;
+  return entry.display;
 }
 
 /** The cache's verdict without reading anything: why the evidence is unknown, or null. */
