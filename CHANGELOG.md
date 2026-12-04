@@ -6,6 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.68.** Three new migrations, all additive: per-source retention settings, custom purposes on calendar rules and plugins, and the holds for business visits in linked trips. **Calendar locations are no longer resolved by a geocoder until you confirm it once** (Settings, calendar source: the confirmation names the service and what is sent, the event location without titles); until then matching works without location lookups and the settings say so.
+
+### Changed
+
+- **Business visits in linked trips wait for your decision.** A place visit with the business purpose is not shared silently. One inbox card per trip counts them ("N geschäftliche Besuche … warten"); for each entry you choose "Teilen" or "Privat lassen". Documents, notes and stops that belong to a held visit wait with it; nothing reaches the other side, not even in the statistics view between servers, until you release it. Each share group has a setting: always share, never share, or ask (existing groups ask).
+- **Your own purposes for calendar rules and plugins.** A rule or a plugin's findings can carry any purpose from your catalogue; each custom purpose belongs to private or business for the evidence rules, statistics and naming.
+- **Plugins may receive the place name of a stop** (a new optional capability `placeName`), so an archive can find "Hotel Kronelamm" by name and not only by coordinates.
+- **Retention.** Settled per-mail rows are deleted after 365 days (per source, 0 keeps everything) and the log of plugin calls after 90 days (per account). Removing a mail source also removes its failure rows.
+- **"Quellen & Automatik" reads one overview.** The page asks the server once; the server states why a source sits idle, counts the brand rules of the chains, and draws the arrows between the columns. Each card links to its wiki page.
+- **A tour from the track is a recorded tour.** It keeps its recorded route with distance and ascent. A ride that leaves home and returns on a later day is suggested as a road trip from the departure, and an open end is marked so you set the end yourself.
+
+### Fixed
+
+- **Mail retention cannot be set shorter than the fetch window,** so a reset of the mailbox does not propose mails again.
+
 **Upgrading to 2.8.0-rc.67.** One new migration, additive: a per-account switch for the admin's shared photo library. **Keep your recovery key safe: from this version on the whole backup is encrypted with it, and without the key no backup of this instance can be read.** Photo libraries: an ordinary account no longer uses the admin's shared Immich or PhotoPrism unless the admin allows it for that account (Settings, Users).
 
 ### Changed
