@@ -71,9 +71,15 @@ const unreadable = (fix: string | null): Body => body("unknown", "reason.unreada
 const blockedCode = (blocked: "internet_off" | "service_off"): SourceReasonCode =>
   blocked === "internet_off" ? "reason.internetOff" : "reason.serviceOff";
 
-/** A readiness check of this account that needs action. */
+/**
+ * A readiness check of this account that needs action — or, when one of them could
+ * not run at all, the card is unknown: a failed check is no evidence of "ready".
+ */
 function openCheck(facts: SourcesFacts, ids: readonly CheckId[]): Body | null {
   if (!facts.readiness.ok) return null;
+  for (const id of ids) {
+    if (facts.readiness.value.get(id)?.failed) return unreadable(null);
+  }
   for (const id of ids) {
     const e = facts.readiness.value.get(id);
     if (e?.status === "needsAction") {

@@ -174,6 +174,20 @@ describe("Sources overview API", () => {
     expect((await readinessItem("user.calendarNoRule"))?.status).toBe("needsAction");
   });
 
+  it("a rule bound to a paused calendar does not count as a rule for the enabled one", async () => {
+    await prisma.calendarSource.create({
+      data: { userId, label: "Work", kind: "ics", icsHost: "cal.example.org", lastStatus: "ok" },
+    });
+    const paused = await prisma.calendarSource.create({
+      data: { userId, label: "Old", kind: "ics", icsHost: "old.example.org", enabled: false },
+    });
+    await prisma.calendarRule.create({
+      data: { userId, position: 0, kind: "calendar", sourceId: paused.id, purpose: "business" },
+    });
+    expect((await cardOf("calendarRules")).idleReason).toBe("reason.rules.none");
+    expect((await readinessItem("user.calendarNoRule"))?.status).toBe("needsAction");
+  });
+
   it("names a failing source with its stored kind and time, and counts it in readiness", async () => {
     const checkedAt = new Date("2026-12-01T08:00:00Z");
     await prisma.calendarSource.create({

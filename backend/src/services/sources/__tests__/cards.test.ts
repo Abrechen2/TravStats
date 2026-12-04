@@ -157,7 +157,10 @@ describe("buildSourceCards", () => {
       readiness: {
         ok: true as const,
         value: new Map([
-          ["user.travtrackSilent" as const, { status: "needsAction" as const, count: null }],
+          [
+            "user.travtrackSilent" as const,
+            { status: "needsAction" as const, count: null, failed: false },
+          ],
         ]),
       },
     };
@@ -167,6 +170,25 @@ describe("buildSourceCards", () => {
       values: { checkId: "user.travtrackSilent" },
       fix: "/settings/tt-aufz",
     });
+  });
+
+  it("a readiness check that could not run makes TravTrack and place visits unknown, not ready", () => {
+    const failed = { status: "unknown" as const, count: null, failed: true };
+    const f = {
+      ...readyFacts(),
+      readiness: {
+        ok: true as const,
+        value: new Map([
+          ["user.travtrackSilent" as const, failed],
+          ["user.visitScanBacklog" as const, failed],
+        ]),
+      },
+    };
+    expect(cardOf(f, "travtrack")).toMatchObject({
+      state: "unknown",
+      idleReason: "reason.unreadable",
+    });
+    expect(cardOf(f, "placeVisits").state).toBe("unknown");
   });
 
   it("an unreadable business calendar is an error on trip suggestions, not silence", () => {

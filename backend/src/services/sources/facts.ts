@@ -20,6 +20,7 @@ import { buildStatus } from "../mailIntake/sourceSettings";
 import { pendingCounts } from "../places/brandRules";
 import { PLUGIN_SERVICE_ID, listPlugins } from "../plugins/registry";
 import { evaluateChecks } from "../readiness/evaluate";
+import { applicableCalendarRules } from "../readiness/sourceFacts";
 import { loadReadinessContext } from "../readiness/context";
 import type { CheckStatus } from "../readiness/types";
 import {
@@ -74,7 +75,10 @@ export interface SourcesFacts {
     connected: Array<{ id: string; lastTest: LastTest | null }>;
     allBlocked: boolean;
   }>;
-  readiness: Read<ReadonlyMap<CheckId, { status: CheckStatus; count: number | null }>>;
+  /** `failed`: the check itself could not run (its facts did not load). */
+  readiness: Read<
+    ReadonlyMap<CheckId, { status: CheckStatus; count: number | null; failed: boolean }>
+  >;
   workSetup: Read<Awaited<ReturnType<typeof workSetupOf>>>;
   chains: Read<{ rules: number; pending: number }>;
   switches: Read<{
@@ -166,7 +170,12 @@ async function loadPhotos(userId: string): Promise<ReadValue<"photos">> {
 
 async function loadReadiness(userId: string, isAdmin: boolean): Promise<ReadValue<"readiness">> {
   const evaluated = evaluateChecks(await loadReadinessContext(userId, isAdmin));
-  return new Map([...evaluated].map(([id, e]) => [id, { status: e.status, count: e.count }]));
+  return new Map(
+    [...evaluated].map(([id, e]) => [
+      id,
+      { status: e.status, count: e.count, failed: e.failure !== null },
+    ])
+  );
 }
 
 async function loadChains(userId: string): Promise<ReadValue<"chains">> {
@@ -207,7 +216,9 @@ export async function loadSourcesFacts(userId: string, isAdmin: boolean): Promis
     await Promise.all([
       isSharedDemoUser(userId),
       read("calendar", () => loadCalendar(userId)),
-      read("calendarRules", () => prisma.calendarRule.count({ where: { userId } })),
+      read("calendarRules", () =>
+        prisma.calendarRule.count({ where: applicableCalendarRules(userId) })
+      ),
       read("mail", () => loadMail(userId)),
       read("plugins", () => loadPlugins(userId)),
       read("photos", () => loadPhotos(userId)),

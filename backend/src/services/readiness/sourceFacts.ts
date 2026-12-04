@@ -21,11 +21,21 @@ export const calendarFailed = (lastStatus: string | null): boolean =>
 export const pluginFailed = (lastOutcome: string | null): boolean =>
   lastOutcome !== null && !PLUGIN_OK.has(lastOutcome);
 
+/**
+ * The rules that can match an event of an ENABLED source: a rule bound to a paused
+ * source gives no purpose, while a keyword rule with no source matches any calendar.
+ */
+export const applicableCalendarRules = (userId: string) => ({
+  userId,
+  OR: [{ sourceId: null }, { source: { enabled: true } }],
+});
+
 export interface SourceReadinessFacts {
   /** The account's own IMAP folder; null when it has none. */
   mailbox: { enabled: boolean; hasAuthservId: boolean; failing: boolean } | null;
   tripSuggestions: { enabled: boolean; purposesOff: boolean };
   enabledCalendarSources: number;
+  /** Rules that apply to an enabled source (`applicableCalendarRules`). */
   calendarRules: number;
   /** Enabled calendar sources, plugins and the mailbox. */
   enabledSources: number;
@@ -47,7 +57,7 @@ export async function loadSourceReadinessFacts(userId: string): Promise<SourceRe
       where: { userId, enabled: true },
       select: { lastStatus: true },
     }),
-    prisma.calendarRule.count({ where: { userId } }),
+    prisma.calendarRule.count({ where: applicableCalendarRules(userId) }),
     prisma.suggestionPlugin.findMany({
       where: { userId, enabled: true },
       select: { lastOutcome: true },
