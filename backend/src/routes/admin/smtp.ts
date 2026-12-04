@@ -165,11 +165,12 @@ smtpRouter.post(
       let password = data.password;
       if (!password) {
         const stored = await prisma.smtpConfig.findUnique({ where: { id: SMTP_CONFIG_ID } });
-        // The stored password is spent only on the server and login it was entered for.
+        // The stored password is spent only on the server, TLS mode and login it was entered for.
         if (
           stored?.password &&
           (stored.host !== data.host ||
             stored.port !== data.port ||
+            stored.secure !== data.secure ||
             stored.username !== data.username)
         ) {
           res.status(400).json({ success: false, code: "CREDENTIALS_REENTRY_REQUIRED" });

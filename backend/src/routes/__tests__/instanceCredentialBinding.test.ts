@@ -123,6 +123,13 @@ describe("an instance key stays with its server (M1, admin side)", () => {
       expect(smtp.host).toBe("smtp.example.com");
     });
 
+    it("smtp: switching TLS off without the password again is refused", async () => {
+      await prisma.smtpConfig.update({ where: { id: SMTP_CONFIG_ID }, data: { secure: true } });
+      const res = await putAdmin("smtp", { fields: { secure: false } });
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
+    });
+
     it("accepts a new address that brings its key, and a save that keeps the address", async () => {
       await putAdmin("immich", {
         fields: { baseUrl: "https://elsewhere.example.org", apiKey: "a-brand-new-key-1234567" },
@@ -208,6 +215,16 @@ describe("an instance key stays with its server (M1, admin side)", () => {
       expect(res.body.code).toBe("CREDENTIALS_REENTRY_REQUIRED");
       const smtp = await prisma.smtpConfig.findUniqueOrThrow({ where: { id: SMTP_CONFIG_ID } });
       expect(smtp.host).toBe("smtp.example.com");
+    });
+
+    it("POST /admin/smtp/test does not spend the stored password without TLS", async () => {
+      await prisma.smtpConfig.update({ where: { id: SMTP_CONFIG_ID }, data: { secure: true } });
+      const res = await request(app)
+        .post("/api/v1/admin/smtp/test")
+        .set("Cookie", adminCookie)
+        .send({ ...SMTP_STORED, password: undefined, secure: false });
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ success: false, code: "CREDENTIALS_REENTRY_REQUIRED" });
     });
 
     it("POST /admin/smtp/test does not spend the stored password on another server", async () => {

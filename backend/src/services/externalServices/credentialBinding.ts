@@ -10,12 +10,13 @@ import type { FieldDef, FieldStore } from "./types";
 
 /**
  * Fields that name the far side of a credential as much as a URL does: the SMTP
- * server's host, port and login, and the WebDAV login. Every `url` field counts
+ * server's host, port, TLS mode and login, and the WebDAV login. Every `url` field counts
  * too. The account side has none beyond its URLs.
  */
 const ENDPOINT_COLUMNS: Readonly<Record<FieldStore, readonly string[]>> = {
   admin: ["webdavUsername"],
-  smtp: ["host", "port", "username"],
+  // `secure` too: switching TLS off would send the stored password in the clear.
+  smtp: ["host", "port", "secure", "username"],
   user: [],
 };
 
