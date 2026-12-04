@@ -73,8 +73,25 @@ export default function BulkActions({
     try {
       const all = target.map((i) => ({ kind: i.source, id: String(i.data.id) }));
       const results: BulkResult[] = [];
-      for (let at = 0; at < all.length; at += CHUNK)
-        results.push(...(await answerInBulk(action, all.slice(at, at + CHUNK))));
+      let broken = false;
+      for (let at = 0; at < all.length; at += CHUNK) {
+        const chunk = all.slice(at, at + CHUNK);
+        const failed = chunk.map((c) => ({ ...c, outcome: "failed" as const, reason: "failed" }));
+        if (broken) {
+          results.push(...failed);
+          continue;
+        }
+        try {
+          results.push(...(await answerInBulk(action, chunk)));
+        } catch (e) {
+          // Nothing answered yet: the whole request failed. Otherwise the earlier chunks were
+          // written — keep their outcomes (and undo), name the rest as failed, and reload.
+          if (results.length === 0) throw e;
+          console.warn("inbox bulk answer failed part-way", e);
+          broken = true;
+          results.push(...failed);
+        }
+      }
       const n = (o: BulkResult["outcome"]) => results.filter((r) => r.outcome === o).length;
       setLine({
         ok: n("failed") === 0,

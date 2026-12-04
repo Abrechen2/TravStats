@@ -196,4 +196,55 @@ describe("Inbox bulk answers", () => {
       expect(tripSuggestionsApi.undoDismissals).toHaveBeenCalledWith(["s1", "s2", "s3", "s4", "s5"])
     );
   });
+
+  it("a bulk rejection that empties the inbox keeps its result and its undo", async () => {
+    vi.mocked(tripSuggestionsApi.list).mockResolvedValue({
+      suggestions: [],
+      total: 0,
+      home: "history",
+      truncated: false,
+    });
+    vi.mocked(photoJourneysApi.list).mockResolvedValue([]);
+    vi.mocked(answerInBulk).mockImplementation(async (_action, items) =>
+      items.map((i) => ({ ...i, outcome: "done" as const, undoable: true as const }))
+    );
+    mount();
+    const bar = await screen.findByTestId("inbox-bulk-all");
+    await userEvent.click(await within(bar).findByRole("button", { name: "Alle ablehnen (2)" }));
+    vi.mocked(dataQualityFlagsApi.getAll).mockResolvedValue({ flags: [], count: 0 });
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Alle ablehnen" })
+    );
+    await waitFor(() => expect(dataQualityFlagsApi.getAll).toHaveBeenCalledTimes(2));
+    expect(
+      await within(screen.getByTestId("inbox-bulk-all")).findByRole("button", {
+        name: "Rückgängig (2)",
+      })
+    ).toBeInTheDocument();
+  });
+
+  it("a request that fails after its first 200 items keeps what was answered and reloads", async () => {
+    const many = Array.from({ length: 201 }, (_, i) => ({ ...update, id: `u${i}` }));
+    vi.mocked(pendingUpdatesApi.getAll).mockImplementation(async (filter) => ({
+      updates: filter?.status === "pending" ? many : [],
+      count: filter?.status === "pending" ? many.length : 0,
+    }));
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(answerInBulk)
+      .mockImplementationOnce(async (_action, items) =>
+        items.map((i) => ({ ...i, outcome: "done" as const }))
+      )
+      .mockRejectedValueOnce(new Error("offline"));
+    mount("/pending-updates?tab=updates");
+    const bar = await screen.findByTestId("inbox-bulk-all");
+    await userEvent.click(await within(bar).findByRole("button", { name: "Alle annehmen (201)" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Alle annehmen" })
+    );
+    expect(await within(bar).findByRole("alert")).toHaveTextContent(
+      "200 erledigt · 0 braucht Eingabe · 1 fehlgeschlagen"
+    );
+    expect(answerInBulk).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(pendingUpdatesApi.getAll).toHaveBeenCalledTimes(4));
+  });
 });

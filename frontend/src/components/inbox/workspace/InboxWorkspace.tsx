@@ -262,8 +262,9 @@ export default function InboxWorkspace({
           />
         </div>
       )}
-      {!nothingAtAll && (
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Always mounted: a bulk answer that emptied the inbox keeps its result and its undo. */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        {!nothingAtAll && (
           <PeriodFilter
             from={from}
             to={to}
@@ -281,21 +282,21 @@ export default function InboxWorkspace({
               )
             }
           />
-          <BulkActions
-            items={visible}
-            onDone={data.reload}
-            testId="inbox-bulk-all"
-            tripsCapped={
-              !showAll && data.proposalInfo
-                ? {
-                    shown: data.proposalInfo.suggestions.length,
-                    total: data.proposalInfo.total + (data.proposalInfo.older ?? 0),
-                  }
-                : null
-            }
-          />
-        </div>
-      )}
+        )}
+        <BulkActions
+          items={visible}
+          onDone={data.reload}
+          testId="inbox-bulk-all"
+          tripsCapped={
+            !showAll && data.proposalInfo
+              ? {
+                  shown: data.proposalInfo.suggestions.length,
+                  total: data.proposalInfo.total + (data.proposalInfo.older ?? 0),
+                }
+              : null
+          }
+        />
+      </div>
       {!nothingAtAll && (
         <OriginChips
           chips={chips}
