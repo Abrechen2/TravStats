@@ -134,6 +134,7 @@
     "settings/webdavSync.ts",
     "setup.ts",
     "sharePage.ts",
+    "sources.ts",
     "stats.ts",
     "stats/aircraft.ts",
     "stats/co2.ts",

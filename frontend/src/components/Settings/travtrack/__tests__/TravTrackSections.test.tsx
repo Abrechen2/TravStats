@@ -391,6 +391,14 @@ describe("Erkennung & Vorschläge: the design's groups (settings v3 S4)", () => 
     expect(screen.queryByText("settings:location.tt.cities.name")).toBeNull();
   });
 
+  it("links Belege to the calendar source under Quellen & Automatik", async () => {
+    show(<TravTrackDetectSection />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /settings:tt\.detect\.calendar\.jump/ })
+    );
+    expect(navigate.mock.calls[0]?.[0]).toBe("/settings/quellen#ttCalendar");
+  });
+
   it("keeps only what works without TravTrack for an account on Dawarich alone", async () => {
     // The server does not offer TravTrack and the account holds none of its data.
     caps.current = { ...ON, offered: false, enabled: false, active: false, hasData: false };

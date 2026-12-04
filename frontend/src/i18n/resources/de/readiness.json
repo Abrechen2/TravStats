@@ -273,6 +273,24 @@
       "title_other": "{{count}} Personen auf geteilten Reisen doppelt",
       "consequence": "Ein von Hand eingetragener Mitreisender und dieselbe Person, mit der die Reise geteilt ist, stehen nebeneinander. Verknüpfe sie im Teilen-Dialog der Reise, dann steht die Person einmal da.",
       "action": "Mitreisenden verknüpfen"
+    },
+    "userMailAutoAttach": {
+      "title": "Postfach ohne authserv-id",
+      "consequence": "Ohne authserv-id hängt TravStats keine Mail-Originale automatisch an Einträge."
+    },
+    "userTripPurposes": {
+      "title": "Reisevorschläge an, aber keine Art gewählt",
+      "consequence": "Weder Privat noch Geschäftlich ist an: es kommen keine Reisevorschläge."
+    },
+    "userCalendarNoRule": {
+      "title": "Kalender ohne Regel",
+      "consequence": "Ohne Regel bleiben Termine ohne Zweck und belegen keine Dienstreise."
+    },
+    "userSourcesFailing": {
+      "title": "Quellen melden einen Fehler",
+      "title_one": "{{count}} Quelle meldet einen Fehler",
+      "title_other": "{{count}} Quellen melden einen Fehler",
+      "consequence": "Eine Quelle, deren letzter Abruf scheiterte, liefert nichts Neues."
     }
   },
   "notes": {
