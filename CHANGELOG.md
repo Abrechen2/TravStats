@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.67.** One new migration, additive: a per-account switch for the admin's shared photo library. **Keep your recovery key safe: from this version on the whole backup is encrypted with it, and without the key no backup of this instance can be read.** Photo libraries: an ordinary account no longer uses the admin's shared Immich or PhotoPrism unless the admin allows it for that account (Settings, Users).
+
+### Changed
+
+- **Backups are encrypted completely** (database, uploads, location history, mail originals), not only the stored credentials. The key is derived from the instance recovery key. A damaged, cut or swapped archive is refused before anything is written; a backup that cannot be encrypted fails visibly and never falls back to plain. Older backups restore as before; a plain archive imported from the WebDAV target needs your confirmation for that single file.
+- **The admin's shared photo library is opt-in per account.** Accounts with their own connection are unaffected, admins keep it, an account that loses access keeps its links but its photos are no longer delivered.
+- **Changing a connection asks for the secret again also for the admin's global keys** (Immich, PhotoPrism, Dawarich, AI providers, WebDAV, mail sending).
+- **The account export asks for your password or passkey first.** Too many wrong attempts lock the check for a while, for the export, the recovery key, account deletion and restore alike.
+- **A new settings page "Quellen & Automatik"** shows every source (calendar, mail, plugins, TravTrack, photos, chains), what it feeds, and in one sentence why something sits idle. A short guided setup "Was nutzt du?" turns on the right switches. The incoming calendar and the plugins moved there from the TravTrack settings.
+- **The inbox shows all suggestions on request.** "Alle anzeigen" lists everything, and "Alle annehmen" or "Alle ablehnen" act on the whole set after naming the exact count. A trip suggestion backed by the calendar shows the days of the trip with the events of your selected calendars and the entries it would attach. Old link suggestions to trips that ended over a year ago leave the open cards and the badge and appear under "Alle anzeigen".
+- **Clearer buttons in the inbox:** "Vorerst ausblenden", "Bearbeiten schließen" and "… nicht mehr fragen", each with a short hint of what it stores. "Besuch" now only means a place visit.
+
 **Upgrading to 2.8.0-rc.66.** One new migration, additive: the minute-exact span of a tour made from the track.
 
 ### Changed
