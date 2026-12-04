@@ -106,7 +106,10 @@ registry.registerPath({
     "(every backup written by this version, AES-256-GCM under a key derived from the instance key) that fails " +
     "authentication fails it with RESTORE_ARCHIVE_DECRYPT_FAILED (400); one written under another " +
     "instance key needs `recoveryKey` and otherwise fails with RESTORE_ARCHIVE_KEY_REQUIRED (409). " +
-    "For an older, unencrypted archive " +
+    "An unencrypted archive whose row this instance wrote encrypted is refused " +
+    "(RESTORE_ARCHIVE_DECRYPT_FAILED); one imported from the WebDAV share fails with " +
+    "RESTORE_ARCHIVE_UNENCRYPTED (409) until the caller repeats the request with " +
+    "acceptUnencryptedArchive. For an older, unencrypted archive " +
     "whose encrypted values were written with another instance's key, the job fails with " +
     "RESTORE_ENCRYPTION_KEY_MISMATCH (409) until the caller repeats the request with " +
     "acceptEncryptionKeyChange, or with `recoveryKey` — the recovery key of the instance that " +

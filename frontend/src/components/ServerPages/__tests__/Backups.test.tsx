@@ -357,6 +357,32 @@ describe("Sicherungen › Vorhandene", () => {
     expect(within(dialog).queryByRole("button", { name: /restorekey/ })).toBeNull();
   });
 
+  it("an unencrypted archive from the share is restored only after the admin confirms it as a legacy backup", async () => {
+    backup.restore.mockResolvedValue({ jobId: "j2" });
+    jobs.waitForJob
+      .mockRejectedValueOnce(new JobFailedError("RESTORE_ARCHIVE_UNENCRYPTED", 409))
+      .mockResolvedValueOnce(undefined);
+    renderExisting();
+    await openMenu();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "settingsRows:backups.restoreAction.full" })
+    );
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "settingsRows:dialogs.restore.confirm",
+      })
+    );
+    expect(backup.restore.mock.calls[0][1]).not.toHaveProperty("acceptUnencryptedArchive");
+    expect(await screen.findByText("settingsRows:dialogs.restoreplain.title")).toBeInTheDocument();
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "settingsRows:dialogs.restoreplain.confirm",
+      })
+    );
+    await waitFor(() => expect(backup.restore).toHaveBeenCalledTimes(2));
+    expect(backup.restore.mock.calls[1][1]).toMatchObject({ acceptUnencryptedArchive: true });
+  });
+
   it("names a damaged encrypted archive and that nothing was restored", async () => {
     expect(restoreOutcome(new JobFailedError("RESTORE_ARCHIVE_DECRYPT_FAILED", 400))).toBe(
       "decryptFailed"

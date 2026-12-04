@@ -148,6 +148,43 @@ describeOnPosix("encrypted instance backups", () => {
     await m.prisma.backup.delete({ where: { id: row.id } });
   });
 
+  it("createBackup writes an encrypted archive and records that in its row", async () => {
+    const database = await import("../backupDatabase");
+    jest
+      .spyOn(database, "createDatabaseDump")
+      .mockImplementation(async (out: string) => fs.writeFileSync(out, "-- dump: secret rows\n"));
+    const id = await m.service.createBackup({ type: "full" });
+    const row = await m.prisma.backup.findUniqueOrThrow({ where: { id } });
+    expect(row.status).toBe("completed");
+    expect(m.extract.plainArchivePolicy(row.metadata, false).expectEncrypted).toBe(true);
+    const bytes = fs.readFileSync(row.backupPath as string);
+    expect(m.crypto.hasArchiveMagic(bytes)).toBe(true);
+    expect(bytes.includes(Buffer.from("secret rows"))).toBe(false);
+    const out = path.join(workDir, "created-out");
+    fs.mkdirSync(out);
+    await m.extract.extractBackupArchive(row.backupPath as string, out, KEY_A);
+    expect(fs.readFileSync(path.join(out, "database.sql"), "utf-8")).toBe("-- dump: secret rows\n");
+    await m.prisma.backup.delete({ where: { id } });
+  });
+
+  it("a missing tar fails the extraction as an error instead of an unhandled rejection", async () => {
+    const archive = await encryptedArchive("no-tar", KEY_A);
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const out = path.join(workDir, "no-tar-out");
+      fs.mkdirSync(out);
+      await expect(
+        m.extract.extractBackupArchive(archive, out, KEY_A, path.join(workDir, "no-such-tar"))
+      ).rejects.toMatchObject({ code: "ENOENT" });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+    expect(unhandled).toEqual([]);
+  });
+
   describe("a restore refuses before it writes anything", () => {
     /** How often the archive was unpacked (decrypted) at all. */
     const tarRuns = () => {
@@ -203,6 +240,45 @@ describeOnPosix("encrypted instance backups", () => {
       );
     });
 
+    it("a plain file swapped in for an archive this instance encrypted: refused", async () => {
+      const plainDir = path.join(workDir, "swap-plain");
+      const parts = writeParts(plainDir, "DROP TABLE users;\n");
+      const forged = path.join(workDir, "swapped.tar.gz");
+      const tar = spawnSync("tar", [
+        "-czf",
+        forged,
+        "-C",
+        plainDir,
+        "database.sql",
+        "uploads.tar.gz",
+      ]);
+      expect(tar.status).toBe(0);
+      expect(fs.existsSync(parts.sql)).toBe(true);
+      const row = await m.prisma.backup.create({
+        data: {
+          status: "completed",
+          backupPath: forged,
+          completedAt: new Date(),
+          metadata: { [m.crypto.ARCHIVE_FORMAT_METADATA_KEY]: m.crypto.ENCRYPTED_ARCHIVE_FORMAT },
+        },
+      });
+      const safety = jest.fn(async () => "safety");
+      const tars = tarRuns();
+      await expect(
+        m.restore.restoreBackup(row.id, { scope: "full", createBackupBefore: true }, safety)
+      ).rejects.toMatchObject({ code: "RESTORE_ARCHIVE_DECRYPT_FAILED" });
+      // Not even the legacy confirmation lets a swapped file through.
+      await expect(
+        m.restore.restoreBackup(
+          row.id,
+          { scope: "full", createBackupBefore: true, acceptUnencryptedArchive: true },
+          safety
+        )
+      ).rejects.toMatchObject({ code: "RESTORE_ARCHIVE_DECRYPT_FAILED" });
+      expect(tars()).toBe(0);
+      expect(safety).not.toHaveBeenCalled();
+    });
+
     it("a flipped byte in the archive: RESTORE_ARCHIVE_DECRYPT_FAILED, no safety backup, temp dir gone", async () => {
       const archive = await encryptedArchive("damaged", KEY_A);
       const bytes = fs.readFileSync(archive);
@@ -246,7 +322,33 @@ describeOnPosix("encrypted instance backups", () => {
       expect(await m.restore.inspectRestoreArchive(out, "full")).toEqual([]);
     });
 
-    it("goes through the restore's own preflight, not an encryption refusal", async () => {
+    it("imported from the share: refused until the admin confirms this one archive", async () => {
+      const archive = await plainArchive("old-imported", false);
+      const row = await m.prisma.backup.create({
+        data: {
+          status: "completed",
+          backupPath: archive,
+          completedAt: new Date(),
+          metadata: { source: "webdav", verification: "sha256" },
+        },
+      });
+      const extract = jest.spyOn(m.extract, "extractBackupArchive");
+      await expect(
+        m.restore.restoreBackup(row.id, { scope: "database", createBackupBefore: false }, jest.fn())
+      ).rejects.toMatchObject({ code: "RESTORE_ARCHIVE_UNENCRYPTED", statusCode: 409 });
+      expect(extract).not.toHaveBeenCalled();
+      // Confirmed: it goes on to the restore's own preflight, as a legacy archive.
+      await expect(
+        m.restore.restoreBackup(
+          row.id,
+          { scope: "database", createBackupBefore: false, acceptUnencryptedArchive: true },
+          jest.fn()
+        )
+      ).rejects.toMatchObject({ code: "RESTORE_ARCHIVE_INCOMPLETE" });
+      expect(extract).toHaveBeenCalledTimes(1);
+    });
+
+    it("a local row from before the update goes through the restore's own preflight, no flag needed", async () => {
       const id = await backupRow(await plainArchive("old-incomplete", false));
       await expect(
         m.restore.restoreBackup(id, { scope: "database", createBackupBefore: false }, jest.fn())

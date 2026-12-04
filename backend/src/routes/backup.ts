@@ -86,6 +86,12 @@ const restoreBackupSchema = z.object({
    */
   recoveryKey: z.string().max(256).optional(),
   /**
+   * Set on a SECOND attempt, after `RESTORE_ARCHIVE_UNENCRYPTED`: the admin
+   * confirmed this one unencrypted archive from the share as a legacy restore.
+   * Never a default.
+   */
+  acceptUnencryptedArchive: z.boolean().optional().default(false),
+  /**
    * A restore with `recoveryKey` REPLACES the instance's encryption key, so it
    * carries the same fresh re-authentication as reading the key does: the
    * password (+ `code` / `recoveryCode` with two-factor on) or a passkey
@@ -457,6 +463,7 @@ router.post(
             createBackupBefore: body.createBackupBefore,
             acceptEncryptionKeyChange: body.acceptEncryptionKeyChange,
             recoveryKey: body.recoveryKey,
+            acceptUnencryptedArchive: body.acceptUnencryptedArchive,
             requestedBy: req.userId,
           });
         } catch (err) {

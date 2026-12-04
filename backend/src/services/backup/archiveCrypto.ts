@@ -31,6 +31,17 @@ import { AppError } from "../../middleware/errorHandler";
 import { encryptionKeyFingerprintFor } from "../../utils/encryption";
 import { activeEncryptionKeyHex } from "../../utils/encryptionKey";
 
+/**
+ * Recorded in the Backup ROW's metadata (the database, which an attacker on the
+ * share cannot edit) for every archive this instance encrypted. A restore of
+ * such a row refuses a file without the header: otherwise swapping the
+ * encrypted file on the share for a forged plain tar.gz would bypass the
+ * authentication altogether. Rows without it (written before encryption, or
+ * imported from the share) keep the read-only plain compatibility.
+ */
+export const ARCHIVE_FORMAT_METADATA_KEY = "archiveFormat";
+export const ENCRYPTED_ARCHIVE_FORMAT = "tsbkenc-v1";
+
 export const ARCHIVE_MAGIC = Buffer.from("TSBKENC\0", "latin1");
 export const ARCHIVE_FORMAT_VERSION = 1;
 /** Plaintext bytes per record. 1 MiB: few records, small memory. */

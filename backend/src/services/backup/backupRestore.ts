@@ -38,7 +38,7 @@ import {
   resolveArchiveRecoveryKey,
   revertKeySwap,
 } from "./restoreRecoveryKey";
-import { archiveDecryption, extractBackupArchive } from "./archiveExtract";
+import { archiveDecryption, extractBackupArchive, plainArchivePolicy } from "./archiveExtract";
 
 // Their home is restoreAftermath.ts; the tests and the share-link suite still
 // reach them through this module.
@@ -413,7 +413,11 @@ export async function restoreBackup(
     // verification while unpacking stops the restore before the preflight, the
     // safety backup and any write (archiveCrypto.ts). An old plain archive has
     // no header and unpacks as before.
-    const decryption = await archiveDecryption(backup.backupPath, options.recoveryKey);
+    const decryption = await archiveDecryption(
+      backup.backupPath,
+      options.recoveryKey,
+      plainArchivePolicy(backup.metadata, options.acceptUnencryptedArchive)
+    );
     logger.info({
       operation: "restore_extract",
       message: "Extracting backup archive",

@@ -36,6 +36,13 @@ export interface RestoreOptions {
    * dump replays (restoreRecoveryKey.ts). Never logged.
    */
   recoveryKey?: string;
+  /**
+   * The admin confirmed that THIS archive, imported from the share and not
+   * encrypted, may be restored as a legacy archive. Without it such an archive
+   * is refused (RESTORE_ARCHIVE_UNENCRYPTED): a plain file on the share proves
+   * nothing about who wrote it. See `archiveDecryption` in archiveExtract.ts.
+   */
+  acceptUnencryptedArchive?: boolean;
   /** The admin who asked for the restore — named in the audit line of a key replacement. */
   requestedBy?: string;
 }

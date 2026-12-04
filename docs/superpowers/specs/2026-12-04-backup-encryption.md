@@ -59,8 +59,19 @@ admin to keep it.
 
 **Restore.**
 
-1. Read the header. No magic: an old plain archive, restored as before
-   (read-only compatibility; acceptEncryptionKeyChange still works for those).
+1. Read the header. No magic: a plain file, judged by what the trusted Backup
+   ROW (the database, not the file) says about it — the stored expectation:
+   - the row says this instance wrote it encrypted (`metadata.archiveFormat =
+     "tsbkenc-v1"`, set by `createBackup`): the file was swapped, refused with
+     `RESTORE_ARCHIVE_DECRYPT_FAILED`, no flag lets it through. Without this an
+     attacker who can write the share replaces the encrypted file with a forged
+     plain one and the authentication is bypassed (cryptographic downgrade);
+   - the row was imported from the share (`metadata.source = "webdav"`): who
+     wrote the file is unknown, refused with `RESTORE_ARCHIVE_UNENCRYPTED` (409)
+     until the admin confirms that one archive as a legacy restore
+     (`acceptUnencryptedArchive`, warning dialog DE+EN);
+   - a local row from before the update: restored as before, no flag
+     (read-only compatibility; acceptEncryptionKeyChange still works for those).
 2. Fingerprint equals this instance's key: decrypt with it.
 3. Otherwise a pasted recovery key is required. Without one:
    `RESTORE_ARCHIVE_KEY_REQUIRED` (409; restoring "without the key" is no longer

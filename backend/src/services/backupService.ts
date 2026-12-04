@@ -15,7 +15,11 @@ import { restoreBackup as restoreBackupImpl } from "./backup/backupRestore";
 import { syncToCloudIfEnabled, deleteCloudBackup } from "./cloudSyncService";
 import { AppError } from "../middleware/errorHandler";
 import { backupFailureCode, backupRowFailureCode } from "./backup/backupFailure";
-import { backupEncryptionKeyHex } from "./backup/archiveCrypto";
+import {
+  ARCHIVE_FORMAT_METADATA_KEY,
+  ENCRYPTED_ARCHIVE_FORMAT,
+  backupEncryptionKeyHex,
+} from "./backup/archiveCrypto";
 
 // Re-export types for backward compatibility
 export type { BackupOptions, RestoreOptions } from "./backup/backupConfig";
@@ -229,7 +233,9 @@ export async function createBackup(options: BackupOptions = {}): Promise<string>
         status: "completed",
         size: BigInt(totalSize),
         completedAt: new Date(),
-        metadata,
+        // The row, not the file, records that this archive is encrypted: a
+        // restore then refuses a plain file swapped in on the share.
+        metadata: { ...metadata, [ARCHIVE_FORMAT_METADATA_KEY]: ENCRYPTED_ARCHIVE_FORMAT },
       },
     });
 

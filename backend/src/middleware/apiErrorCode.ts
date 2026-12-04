@@ -197,6 +197,9 @@ export type ApiErrorCode =
   /** An encrypted archive written under another instance key, restored without
    *  that instance's recovery key: nothing in it can be read without it. */
   | "RESTORE_ARCHIVE_KEY_REQUIRED"
+  /** An unencrypted archive imported from the share, restored without the
+   *  admin's explicit `acceptUnencryptedArchive` for that one archive. */
+  | "RESTORE_ARCHIVE_UNENCRYPTED"
   /** The archive's encrypted values belong to another instance key. The
    *  restore dialog turns this into the acknowledgement it needs. */
   | "RESTORE_ENCRYPTION_KEY_MISMATCH"
