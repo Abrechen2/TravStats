@@ -153,8 +153,14 @@ export default function TripSuggestionEditor({
         <Button type="submit" variant="primary" disabled={busy || invalidSpan || nothingKept}>
           {submitLabel ?? t(`${NS}.actions.acceptEdited`)}
         </Button>
-        <Button type="button" onClick={onCancel} disabled={busy}>
-          {t("common:buttons.cancel")}
+        {/* Not "Abbrechen" (owner 2026-12-05): it closes the form, the suggestion stays open. */}
+        <Button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          title={t("dataQuality:inbox.workspace.editorCloseHint")}
+        >
+          {t("dataQuality:inbox.workspace.editorClose")}
         </Button>
       </div>
     </form>

@@ -52,7 +52,10 @@ export type BulkResult = {
   outcome: "done" | "skipped" | "failed";
   /** skipped: `needsInput`; failed: the service's code (`SUGGESTION_NOT_FOUND`, …). */
   reason?: string;
-  /** The kind can take this answer back (data-quality: `POST /data-quality-flags/:id/undo`). */
+  /**
+   * The kind can take this answer back (data-quality: `POST /data-quality-flags/:id/undo`, trip
+   * suggestions: `POST /trip-suggestions/dismissals/undo`).
+   */
   undoable?: true;
 };
 
@@ -144,7 +147,8 @@ async function rejectOne(
       const proposal = (await trips()).find((s) => s.id === id);
       if (!proposal) throw staleError();
       await dismissSuggestion(userId, proposal);
-      return { kind, id, outcome: "done" };
+      // `POST /trip-suggestions/dismissals/undo` forgets exactly these decisions.
+      return { kind, id, outcome: "done", undoable: true };
     }
     case "updates": {
       if (!(await getPendingUpdateById(id, userId)))

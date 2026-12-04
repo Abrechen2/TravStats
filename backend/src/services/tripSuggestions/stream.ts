@@ -15,7 +15,7 @@ import {
   type HiddenCounts,
   type PurposeMeta,
 } from "./purposeGate";
-import { todayIn } from "./time";
+import { addDays, todayIn } from "./time";
 import type { PresenceEntry, TripSuggestion } from "./types";
 
 /**
@@ -37,13 +37,34 @@ import type { PresenceEntry, TripSuggestion } from "./types";
 
 export const MAX_OPEN_CARDS = 3;
 
+/**
+ * Noise rule (owner 2026-12-05, "too many trip suggestions"): a proposal that only links place
+ * visits to an existing trip (assign/extend, every member a place) and ended more than this many
+ * days ago is housekeeping, not a trip. It never takes one of the open cards or the badge; it is
+ * counted (`older`) and listed only by "Alle anzeigen", where it can be answered or rejected in
+ * bulk. Measured on the owner's account: 47 of 52 candidates, all from 2006–2024. New trips and
+ * anything with a flight, ride, stay or tour stay in the stream at any age.
+ */
+export const OLDER_LINK_DAYS = 365;
+
+export function isOlderLink(p: TripSuggestion, today: string): boolean {
+  return (
+    (p.kind === "assign" || p.kind === "extend") &&
+    p.members.length > 0 &&
+    p.members.every((m) => m.domain === "place") &&
+    p.endDay < addDays(today, -OLDER_LINK_DAYS)
+  );
+}
+
 export interface TripCardStream {
   /** The engine's proposals among the open cards. */
   engine: TripSuggestion[];
   /** The TravTrack trip questions among the open cards. */
   travTrackIds: Set<string>;
-  /** Candidates that survived the merge, before the cap. */
+  /** Candidates that survived the merge, before the cap (older links not counted). */
   total: number;
+  /** Older place-only links (`isOlderLink`) kept out of the open cards. */
+  older: number;
   home: EngineResult["home"];
   truncated: boolean;
   /**
@@ -225,7 +246,15 @@ export async function travTrackQuestionPurpose(
   return verdict.show ? verdict.meta : null;
 }
 
-export async function openTripCards(userId: string): Promise<TripCardStream | null> {
+/**
+ * `all: false` (default): the inbox's stream — at most `MAX_OPEN_CARDS` open cards, older links
+ * left out. `all: true`: "Alle anzeigen" — every candidate the merge keeps, older links appended
+ * flagged `older`, so the user can review the whole set and answer it in bulk.
+ */
+export async function openTripCards(
+  userId: string,
+  options: { all?: boolean } = {}
+): Promise<TripCardStream | null> {
   const switches = await readSuggestionSwitches(userId);
   if (!switches.tripSuggestionsEnabled) return null;
   const [result, rows, answered, trips, scope, home] = await Promise.all([
@@ -292,13 +321,21 @@ export async function openTripCards(userId: string): Promise<TripCardStream | nu
     const reason = travTrackHidden.get(id);
     if (reason) hidden[reason]++;
   }
+  const older = engine.shown.filter((p) => isOlderLink(p, today));
   const merged = mergeStream({
     ...mergeInput,
-    engine: engine.shown,
+    engine: engine.shown.filter((p) => !isOlderLink(p, today)),
     travTrack: rows.filter((r) => !travTrackHidden.has(r.id)),
+    cap: options.all ? Number.POSITIVE_INFINITY : MAX_OPEN_CARDS,
   });
+  // An older link stays out of the merge: it links existing entries to an existing trip, so it
+  // never stands in for a TravTrack question over new days.
   return {
     ...merged,
+    engine: options.all
+      ? [...merged.engine, ...older.map((p) => ({ ...p, older: true as const }))]
+      : merged.engine,
+    older: older.length,
     home: result.home,
     truncated: result.truncated,
     hidden,

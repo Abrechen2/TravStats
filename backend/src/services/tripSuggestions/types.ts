@@ -175,6 +175,11 @@ export interface TripSuggestion {
   customers?: string[];
   /** Backed customer days beside an anchor member that is not business: no category preset. */
   mixed?: true;
+  /**
+   * An old place-only link (`isOlderLink`): never an open card, listed only by "Alle anzeigen"
+   * (owner 2026-12-05, noise rule).
+   */
+  older?: true;
 }
 
 /** How the engine knew where home was. */

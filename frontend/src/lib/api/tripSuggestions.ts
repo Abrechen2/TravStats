@@ -26,9 +26,21 @@ const path = (id: string, action: "accept" | "dismiss"): string =>
   `/trip-suggestions/${encodeURIComponent(id)}/${action}`;
 
 export const tripSuggestionsApi = {
-  list: async (): Promise<TripSuggestionList> => {
-    const { data } = await api.get<Envelope<TripSuggestionList>>("/trip-suggestions");
+  /** `all`: "Alle anzeigen" — every candidate, older links included, not only the open cards. */
+  list: async (options: { all?: boolean } = {}): Promise<TripSuggestionList> => {
+    const { data } = await api.get<Envelope<TripSuggestionList>>("/trip-suggestions", {
+      params: options.all ? { all: 1 } : undefined,
+    });
     return data.data;
+  },
+
+  /** Takes back the dismissals a bulk rejection wrote; the proposals come back. */
+  undoDismissals: async (ids: string[]): Promise<number> => {
+    const { data } = await api.post<Envelope<{ undone: number }>>(
+      "/trip-suggestions/dismissals/undo",
+      { ids }
+    );
+    return data.data.undone;
   },
 
   count: async (): Promise<number> => {

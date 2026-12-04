@@ -104,6 +104,7 @@ describe("trip suggestions switch (forgejo#306)", () => {
     expect(list.body.data).toEqual({
       suggestions: [],
       total: 0,
+      older: 0,
       home: null,
       truncated: false,
       disabled: true,

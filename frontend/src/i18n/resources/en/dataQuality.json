@@ -174,7 +174,7 @@
       "description": "Suggestions from your entries. Nothing is created until you accept.",
       "nameFallback": "Trip",
       "planned": "planned",
-      "capped": "Showing {{shown}} of {{total}} suggestions — answer some and the next ones move up.",
+      "capped": "{{shown}} of {{total}} trip suggestions open.",
       "truncated": "Your logbook is larger than one analysis reads. Some suggestions may be missing.",
       "zoneUnknown_one": "{{count}} entry has no known time zone for its place — its day may be off by one.",
       "zoneUnknown_other": "{{count}} entries have no known time zone for their place — their day may be off by one.",
@@ -261,6 +261,19 @@
         "plugin_one": "{{count}} customer visit",
         "plugin_other": "{{count}} customer visits",
         "customers": "Customers: {{list}}"
+      },
+      "showAll": "Show all ({{count}})",
+      "showOpen": "Show open ones only",
+      "allShown": "All {{count}} trip suggestions loaded.",
+      "olderNote_one": "{{count}} older place link (over a year) is listed only under “Show all”.",
+      "olderNote_other": "{{count}} older place links (over a year) are listed only under “Show all”.",
+      "older": "older than a year",
+      "byMonth": "By month",
+      "strip": {
+        "title": "Calendar and entries",
+        "allDay": "all day",
+        "more": "+{{count}} more",
+        "attaches": "gets attached"
       }
     },
     "workspace": {
@@ -289,7 +302,7 @@
         "location": "From TravTrack"
       },
       "later": "Deferred",
-      "laterHint": "These items are deferred for this visit only. No data has been changed.",
+      "laterHint": "Hidden for now, until you reopen the inbox. No data has been changed.",
       "loadFailed": "Some sections could not be loaded:",
       "retry": "Retry",
       "staysTruncated": "Only the first 200 stays are shown. Accept or reject these first and the rest will appear.",
@@ -305,7 +318,7 @@
       "next": "Next",
       "groupCount": "{{count}} open questions and suggestions",
       "restore": "Return to open items",
-      "postpone": "Later during this visit",
+      "postpone": "Hide for now",
       "knownTrip": "Linked trip",
       "proposedTrip": "Possible new trip: {{name}}",
       "unassigned": "No known trip assignment",
@@ -465,13 +478,13 @@
         "new_trip": "Create trip with selected entries",
         "assign": "Link selected entries",
         "extend": "Apply dates and assignments",
-        "place_visit": "Record visit"
+        "place_visit": "Create place visit"
       },
       "dismissProposal": {
-        "new_trip": "These do not form a trip",
-        "assign": "Does not belong to this trip",
-        "extend": "Keep trip as it is",
-        "place_visit": "No visit to this place"
+        "new_trip": "Not a trip – don't ask again",
+        "assign": "Don't attach – don't ask again",
+        "extend": "Keep trip as is – don't ask again",
+        "place_visit": "No place visit – don't ask again"
       },
       "acceptPhoto": {
         "visit": "Record visit with these details",
@@ -520,12 +533,12 @@
       },
       "bulk": {
         "accept": "Accept all",
-        "reject": "Discard all",
+        "reject": "Reject all",
         "acceptTitle": "Accept all?",
-        "rejectTitle": "Discard all?",
+        "rejectTitle": "Reject all?",
         "summary": "{{count}} suggestions: {{kinds}}",
-        "acceptNote": "Only what needs no input is accepted. The rest stays as \"needs input\".",
-        "rejectNote": "All are rejected and leave the inbox.",
+        "acceptNote": "Only what needs no input is accepted. {{rest}} more stay open.",
+        "rejectNote": "All {{count}} are rejected and not suggested again. Where possible, undo right afterwards.",
         "result": "{{done}} done · {{skipped}} need input · {{failed}} failed",
         "failed": "The bulk answer did not work. Please try again later.",
         "undo": "Undo ({{count}})",
@@ -538,13 +551,23 @@
           "STAY_SUGGESTIONS_DISABLED": "stay suggestions are switched off",
           "TRIP_SUGGESTIONS_DISABLED": "trip suggestions are switched off",
           "failed": "failed"
-        }
+        },
+        "scope": "Applies to the {{count}} filtered items: {{kinds}}",
+        "tripsCapped": "Only {{shown}} of {{total}} trip suggestions are loaded. “Show all” includes all of them.",
+        "acceptOnly": "Bulk accept only for flight updates and GPS stays. Trip suggestions need a name and a selection."
       },
       "period": {
         "label": "Period",
         "from": "From",
         "to": "To",
         "clear": "Clear period"
+      },
+      "postponeHint": "Until you reopen the inbox. Nothing is saved.",
+      "editorClose": "Close editor",
+      "editorCloseHint": "Discards only the changes here. The suggestion stays open.",
+      "dismissHint": {
+        "trip": "These days are not suggested again, unless the period grows to twice its length.",
+        "place_visit": "This place is not suggested again for these days."
       }
     },
     "tabs": {

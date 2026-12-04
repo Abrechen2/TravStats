@@ -158,7 +158,9 @@ describe("trip proposals in the inbox", () => {
       linked: 2,
     });
     await mount();
-    await userEvent.click(screen.getByRole("button", { name: "common:buttons.cancel" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "dataQuality:inbox.workspace.editorClose" })
+    );
     await userEvent.click(submit());
 
     await waitFor(() =>

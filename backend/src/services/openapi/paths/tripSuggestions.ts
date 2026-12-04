@@ -98,6 +98,41 @@ const suggestion = z.object({
     .literal(true)
     .optional()
     .describe("Backed customer days beside an anchor member that is not business: no category"),
+  older: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Only with `?all=1`: a place-only assign/extend that ended more than 365 days ago. Never " +
+        "an open card or in `/count`; answered like any other suggestion"
+    ),
+  calendarDays: z
+    .array(
+      z.object({
+        day: z.string().describe("Local day, YYYY-MM-DD"),
+        events: z
+          .array(
+            z.object({
+              title: z.string(),
+              calendar: z.string().describe("Collection name (CalDAV) or feed label"),
+              allDay: z.boolean(),
+              from: z.string().nullable().describe("Local HH:mm in the profile zone; null all-day"),
+              until: z.string().nullable().describe("Local HH:mm; null all-day"),
+            })
+          )
+          .max(6),
+        more: z.number().int().describe("Events of the day beyond the six listed"),
+        visits: z
+          .array(z.object({ key: z.string(), domain: z.string(), label: z.string() }))
+          .describe("Members of this suggestion on this day — what accepting attaches"),
+      })
+    )
+    .max(14)
+    .optional()
+    .describe(
+      "Calendar-backed cards only (`evidence.calendar > 0`), when the server's evidence cache " +
+        "covers the span: first day − 1 to last day + 1, at most 14 days. Business calendars of " +
+        "the account itself; never sent to a plugin or logged. Absent: no strip (yet), not empty"
+    ),
 });
 
 /** Cards the account's purpose switches hide (spec 2026-12-01): counted, never silently gone. */
@@ -152,8 +187,18 @@ registry.registerPath({
     "when a calendar event under a business rule or a plugin visit lies on a day of the run (±1), " +
     "or every anchor member is business; everything else is private. A business new trip needs a " +
     "backed night away (a stay of its own or a night TravTrack saw away), else it is a day visit " +
-    "and no trip. A hidden card is counted in `hidden`; it can be neither accepted nor dismissed.",
+    "and no trip. A hidden card is counted in `hidden`; it can be neither accepted nor dismissed. " +
+    "At most three open cards are listed (engine and TravTrack together); `?all=1` lists every " +
+    "candidate plus the older place-only links (`older: true`, counted in `older`).",
   tags,
+  request: {
+    query: z.object({
+      all: z
+        .enum(["1", "true"])
+        .optional()
+        .describe('"Alle anzeigen": no cap, older links included'),
+    }),
+  },
   responses: {
     200: {
       description: "Up to 200 suggestions, newest first",
@@ -164,6 +209,13 @@ registry.registerPath({
             data: z.object({
               suggestions: z.array(suggestion),
               total: z.number().int(),
+              older: z
+                .number()
+                .int()
+                .optional()
+                .describe(
+                  "Place-only links older than 365 days, kept out of the open cards and `total`"
+                ),
               home: z
                 .enum(["history", "estimated", "missing"])
                 .nullable()
@@ -279,6 +331,38 @@ registry.registerPath({
           schema: z.object({
             success: z.literal(true),
             data: z.object({ reset: z.number().int() }),
+          }),
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/trip-suggestions/dismissals/undo",
+  summary: "Take back dismissals by proposal id",
+  description:
+    "The bulk reject's undo: the engine dismissals of the named proposals are forgotten, so they " +
+    "come back. Accepted answers and TravTrack decisions are not touched.",
+  tags,
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({ ids: z.array(z.string().min(1).max(200)).min(1).max(200) }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "Undone",
+      content: {
+        "application/json": {
+          schema: z.object({
+            success: z.literal(true),
+            data: z.object({ undone: z.number().int() }),
           }),
         },
       },
