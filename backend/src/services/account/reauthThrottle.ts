@@ -22,10 +22,28 @@ const reauthKey = (userId: string): string => `r:${userId}`;
  * counts a 403 refusal; a pass ends the streak. Other errors (no passkey
  * support, user not found) are not guesses and are not counted.
  */
-export async function withReauthThrottle(
-  userId: string,
-  check: () => Promise<void>
-): Promise<void> {
+export function withReauthThrottle(userId: string, check: () => Promise<void>): Promise<void> {
+  return exclusively(userId, () => throttled(userId, check));
+}
+
+/**
+ * One re-authentication check at a time per account (this server is one
+ * process): without it, many parallel guesses all pass the lock test before
+ * any failure is counted, and the limit is decorative. A queued attempt meets
+ * the lock the earlier ones set.
+ */
+const tails = new Map<string, Promise<unknown>>();
+function exclusively<T>(userId: string, run: () => Promise<T>): Promise<T> {
+  const result = (tails.get(userId) ?? Promise.resolve()).then(run, run);
+  const tail = result.catch(() => undefined);
+  tails.set(userId, tail);
+  void tail.then(() => {
+    if (tails.get(userId) === tail) tails.delete(userId);
+  });
+  return result;
+}
+
+async function throttled(userId: string, check: () => Promise<void>): Promise<void> {
   const key = reauthKey(userId);
   const lockSeconds = await loginLockRemainingSeconds(key);
   if (lockSeconds > 0) {

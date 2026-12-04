@@ -1,4 +1,5 @@
 import { prisma } from "../../../db";
+import * as passwordUtils from "../../../utils/password";
 import { hashPassword } from "../../../utils/password";
 import { encryptSecret, generateSecret } from "../../twoFactor/totpService";
 import { LOGIN_LOCK_THRESHOLD } from "../../auth/loginThrottle";
@@ -108,6 +109,37 @@ describe("failed re-authentications are throttled per account", () => {
     // The password route of the same account is locked by the same counter.
     const viaPassword = await refusal(() => requirePasswordReauth(userId, { password: PASSWORD }));
     expect(viaPassword?.code).toBe("REAUTH_THROTTLED");
+  });
+
+  it("parallel wrong attempts: at most the threshold reach the password check", async () => {
+    const compare = jest.spyOn(passwordUtils, "comparePassword");
+    try {
+      const results = await Promise.all(
+        Array.from({ length: LOGIN_LOCK_THRESHOLD * 3 }, () =>
+          refusal(() => requirePasswordReauth(userId, { password: "nope" }))
+        )
+      );
+      expect(compare.mock.calls.length).toBeLessThanOrEqual(LOGIN_LOCK_THRESHOLD);
+      expect(results.filter((r) => r?.code === "REAUTH_THROTTLED").length).toBe(
+        LOGIN_LOCK_THRESHOLD * 2
+      );
+    } finally {
+      compare.mockRestore();
+    }
+  });
+
+  it("the correct password is still refused until the lock has expired", async () => {
+    for (let i = 0; i < LOGIN_LOCK_THRESHOLD; i++) {
+      await refusal(() => requirePasswordReauth(userId, { password: "nope" }));
+    }
+    expect((await refusal(() => requirePasswordReauth(userId, { password: PASSWORD })))?.code).toBe(
+      "REAUTH_THROTTLED"
+    );
+    await prisma.loginThrottle.update({
+      where: { usernameKey: `r:${userId}` },
+      data: { lockedUntil: new Date(Date.now() - 1000) },
+    });
+    await expect(requirePasswordReauth(userId, { password: PASSWORD })).resolves.toBeUndefined();
   });
 
   it("does not lock another account", async () => {
