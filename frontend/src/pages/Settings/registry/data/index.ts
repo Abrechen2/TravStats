@@ -1,6 +1,7 @@
 // Generated: the pages of the settings registry, in the prototype's order.
 import { PROFIL_PAGE } from "./profil";
 import { EINRICHTUNG_PAGE } from "./einrichtung";
+import { QUELLEN_PAGE } from "./quellen";
 import { ANZEIGE_PAGE } from "./anzeige";
 import { REISEARTEN_PAGE } from "./reisearten";
 import { REISEN_PAGE } from "./reisen";
@@ -38,6 +39,7 @@ import type { RegistryPage } from "../types";
 export const REGISTRY_PAGES: readonly RegistryPage[] = [
   PROFIL_PAGE,
   EINRICHTUNG_PAGE,
+  QUELLEN_PAGE,
   ANZEIGE_PAGE,
   REISEARTEN_PAGE,
   REISEN_PAGE,

@@ -11,6 +11,7 @@ import { useEffectiveSettingsLevel } from "../store/settingsLevelStore";
 import PasswordModal from "../components/Settings/PasswordModal";
 import AboutSection from "../components/Settings/AboutSection";
 import ReadinessSection from "../components/Settings/readiness/ReadinessSection";
+import SourcesOverview from "../components/Settings/sources/SourcesOverview";
 import { SettingsLayout } from "../components/Settings/frame/SettingsLayout";
 import { SectionFrame } from "../components/Settings/frame/SectionFrame";
 import { ExpertPageNotice, PageExpertNote } from "../components/Settings/frame/ExpertNote";
@@ -118,7 +119,7 @@ function scopeLineKey(page: AreaPageDef): string {
  * address lands on their own pages with a line that says why.
  */
 export default function SettingsPage(): JSX.Element {
-  const { t } = useTranslation(["settings", "common", "settingsRows", "readiness"]);
+  const { t } = useTranslation(["settings", "common", "settingsRows", "readiness", "sources"]);
   // The Einrichtung entry glows while something needs attention (owner, 2026-11-23).
   const attention = useAttention();
   const params = useParams<{ page?: string }>();
@@ -285,6 +286,7 @@ export default function SettingsPage(): JSX.Element {
       return <AdminSectionBody section={mount.component as AdminSectionId} mountId={mount.id} />;
     if (mount.source === "about") return <AboutSection />;
     if (mount.source === "readiness") return <ReadinessSection />;
+    if (mount.source === "sources") return <SourcesOverview />;
     return <SettingsSectionSwitch section={mount.component as SettingsSectionId} page={page} />;
   };
   const frameOf = (mount: AreaSectionDef): "own" | "card" => {

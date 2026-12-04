@@ -3,6 +3,8 @@ import { resolveAddress, type AddressInput } from "../redirects";
 import { AREA_PAGES, mountFor, validAnchors } from "../areaModel";
 import { SECTION_ALIASES, REMOVED_PAGES } from "../../settingsModel";
 import { ADMIN_PAGES } from "../../../Admin/adminSections";
+import de from "../../../../i18n/resources/de/settings.json";
+import en from "../../../../i18n/resources/en/settings.json";
 
 /**
  * Every row of design §6 (`Einstellungen-Konzept.md`): old address -> new
@@ -51,9 +53,9 @@ const TABLE_6_1: ReadonlyArray<readonly [string, string]> = [
   ["/settings/location#history", "/settings/tt-daten#ttSources"],
   ["/settings/location#dawarich", "/settings/dienstek?service=dawarich"],
   ["/settings/location#tripRecording", "/settings/tt-aufz?match=aufz#ttRecording"],
-  ["/settings/location#stayScan", "/settings/tt-erk#ttDetect"],
+  ["/settings/location#stayScan", "/settings/tt-erk"],
   ["/settings/travtrack#ttPlaces", "/settings/tt-aufz#ttPlaces"],
-  ["/settings/travtrack#stayScan", "/settings/tt-erk#ttDetect"],
+  ["/settings/travtrack#stayScan", "/settings/tt-erk"],
   ["/settings/loyalty#loyalty", "/settings/treue"],
   ["/settings/privacy#shareLinks", "/settings/freunde#shareLinks"],
   ["/settings/privacy#comparisonConsent", "/settings/freunde?match=rangliste#compare"],
@@ -398,5 +400,33 @@ describe("Freunde & Teilen: the four old blocks answer on the one list of people
     ["/settings/trips#sharing", "/settings/freunde#accounts"],
   ])("%s still resolves to %s", (old, expected) => {
     expect(resolve(old).to).toBe(expected);
+  });
+});
+
+describe("the incoming calendar and the plugins moved to Quellen & Automatik (2026-12-04)", () => {
+  it.each([
+    ["/settings/tt-erk#ttCalendar", "/settings/quellen#ttCalendar"],
+    ["/settings/tt-erk#ttPlugins", "/settings/quellen#ttPlugins"],
+    ["/settings/tt-erk#tt-erk-kalender", "/settings/quellen#tt-erk-kalender"],
+    ["/settings/tt-erk#tt-erk-plugins", "/settings/quellen#tt-erk-plugins"],
+    ["/settings/tt-erk?match=kalender", "/settings/quellen?match=kalender#ttCalendar"],
+    ["/settings/tt-erk?match=plugins", "/settings/quellen?match=plugins#ttPlugins"],
+    ["/settings/travtrack#ttCalendar", "/settings/quellen#ttCalendar"],
+    ["/settings?section=ttPlugins", "/settings/quellen#ttPlugins"],
+  ])("%s -> %s", (old, expected) => {
+    expect(resolve(old, { isAdmin: false }).to).toBe(expected);
+  });
+
+  it("keeps a row that never left its page where it is", () => {
+    expect(resolve("/settings/tt-erk?match=avor").to).toBe("/settings/tt-erk?match=avor");
+  });
+
+  it("draws the calendar on Quellen, no longer on Erkennung, and names both calendars by direction", () => {
+    expect(mountFor("quellen", "ttCalendar")?.id).toBe("ttCalendar");
+    expect(mountFor("tt-erk", "ttCalendar")).toBeUndefined();
+    expect(de.calendarFeed.title).toBe("Kalender-Abo (ausgehend)");
+    expect(de.tt.calendar.title).toBe("Kalender-Quelle (eingehend)");
+    expect(en.calendarFeed.title).toBe("Calendar subscription (outgoing)");
+    expect(en.tt.calendar.title).toBe("Calendar source (incoming)");
   });
 });

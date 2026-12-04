@@ -972,7 +972,7 @@
     }
   },
   "calendarFeed": {
-    "title": "Calendar subscription",
+    "title": "Calendar subscription (outgoing)",
     "description": "Secret link for any calendar app. Upcoming trips, updates itself.",
     "createdAt": "Created on {{date}}",
     "lastUsed": "last read on {{date}}",
@@ -1458,6 +1458,7 @@
       "dienstek": "Connected services",
       "daten": "Data",
       "einrichtung": "Setup & status",
+      "quellen": "Sources & automation",
       "ueber": "About TravStats",
       "tt-aufz": "Recording & places",
       "tt-erk": "Detection & suggestions",
@@ -2289,7 +2290,7 @@
       "feinabstimmung": "Fine-tuning"
     },
     "calendar": {
-      "title": "Calendar"
+      "title": "Calendar source (incoming)"
     },
     "plugins": {
       "title": "External suggestion sources"

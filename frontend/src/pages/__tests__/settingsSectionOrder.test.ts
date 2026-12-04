@@ -12,6 +12,8 @@ describe("settings menu order", () => {
       "profil",
       // Einrichtung & Zustand right under the profile (owner, 2026-11-23, feat/readiness-visible)
       "einrichtung",
+      // Quellen & Automatik under it (owner, 2026-12-04)
+      "quellen",
       "anzeige",
       "reisearten",
       "reisen",

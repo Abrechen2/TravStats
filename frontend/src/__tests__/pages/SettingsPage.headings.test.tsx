@@ -25,6 +25,10 @@ vi.mock("../../components/Settings/suggestionSources/CalendarSourcesSection", ()
 vi.mock("../../components/Settings/suggestionSources/PluginsSection", () => ({
   default: () => null,
 }));
+// The sources board reads every source's status; it has its own tests.
+vi.mock("../../components/Settings/sources/SourcesOverview", () => ({
+  default: () => null,
+}));
 vi.mock("../../lib/api/trackGap", () => ({
   trackGapApi: {
     get: vi.fn().mockResolvedValue({ minutes: 120, default: 120, min: 5, max: 720 }),

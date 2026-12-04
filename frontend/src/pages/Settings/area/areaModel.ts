@@ -40,6 +40,7 @@ export type AreaPageId =
   | "dienstek"
   | "daten"
   | "einrichtung"
+  | "quellen"
   | "ueber"
   | "tt-aufz"
   | "tt-erk"
@@ -62,7 +63,7 @@ export type AreaPageId =
   | "stamm";
 
 /** Whose component draws the mount. `about` is the shared Über-TravStats card. */
-export type MountSource = "personal" | "admin" | "about" | "readiness";
+export type MountSource = "personal" | "admin" | "about" | "readiness" | "sources";
 
 export interface AreaSectionDef extends SectionDef<string> {
   source: MountSource;
@@ -122,6 +123,12 @@ const READINESS_DEF: SectionDef<string> = {
   level: "standard",
 };
 
+const SOURCES_DEF: SectionDef<string> = {
+  id: "sources",
+  labelKey: "sources:title",
+  level: "standard",
+};
+
 function mount(
   id: string,
   source: MountSource,
@@ -135,7 +142,9 @@ function mount(
         ? adminDefs.get(component)
         : source === "readiness"
           ? READINESS_DEF
-          : ABOUT_DEF;
+          : source === "sources"
+            ? SOURCES_DEF
+            : ABOUT_DEF;
   if (!base) throw new Error(`settings area: no ${source} section "${component}"`);
   return {
     ...base,
@@ -236,6 +245,15 @@ export const AREA_PAGES: readonly AreaPageDef[] = [
   ]),
   // Directly below the profile (owner, 2026-11-23): what needs attention is found first.
   page("einrichtung", "shield", [mount("readiness", "readiness", "readiness")]),
+  // "Quellen & Automatik" (owner, 2026-12-04): what is read, by which rules, and what
+  // comes of it. The incoming calendar and the plugins moved here from TravTrack's
+  // Erkennung: business-trip evidence needs them without TravTrack (spec G4). Their old
+  // group ids stay as anchors, so `/settings/tt-erk#tt-erk-kalender` still lands.
+  page("quellen", "git-merge", [
+    mount("sources", "sources", "sources"),
+    P("ttCalendar", { anchors: ["tt-erk-kalender"] }),
+    P("ttPlugins", { anchors: ["tt-erk-plugins"] }),
+  ]),
   page("anzeige", "languages", [P("display", { as: "language" }), P("units")]),
   page("reisearten", "layers", [P("domains"), P("countryCounting"), P("home"), P("homeAirport")]),
   page("reisen", "route", [P("trips"), P("suggestions"), P("calendarFeed")]),
@@ -281,7 +299,7 @@ export const AREA_PAGES: readonly AreaPageDef[] = [
   page("ueber", "info", [mount("about", "about", "about")]),
   // ---- TravTrack (only where the server offers it, or the account holds data)
   page("tt-aufz", "map-pin", [P("ttRecording", LOC), P("ttPlaces", TT), P("ttZones", TT)]),
-  page("tt-erk", "sparkles", [P("ttDetect", LOC), P("ttCalendar", TT), P("ttPlugins", TT)]),
+  page("tt-erk", "sparkles", [P("ttDetect", LOC)]),
   page("tt-daten", "database", [
     P("ttQuality", TT),
     P("ttSources", TT),
