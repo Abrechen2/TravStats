@@ -19,6 +19,16 @@ and notes) is never shared into a linked trip silently. Choice made: ask per ent
 - Bulk keying (first share, link, resync) leaves business visits out unless `share`, and holds
   them under `ask`. Ticking another account's business visit in a link does not release it.
 - Switching to `share` releases what is waiting; to `never` drops the waiting questions.
+- A visit with a hold, and a document or timeline stop filed on a held or unshared business
+  visit, loads as `withheld`: it is not created, kept in step, paired, resent, or sent in the
+  federation snapshot, and it is released together with the visit.
+- A link that pairs a business visit not cleared for the group with the other account's visit
+  settles no text either way; the visit is held as an update against the other side's facts,
+  so "Teilen" sends exactly the difference.
+- Checked and not carrying visit text: `remembered_note` / provenance (never a share fact), visit
+  photos (not shared), the trip journal (private), share notices (keyed rows only; the business
+  card names counts). Not covered: the cross-server stats view (`federation/remoteStats.ts`)
+  sends a consenting viewer every place visit with its place name (notes stripped).
 
 ## Contract (additive, enveloped; minimum server: the release carrying this branch)
 

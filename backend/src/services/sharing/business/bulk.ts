@@ -34,6 +34,7 @@ export async function businessKeyFilter(
   tripId: string
 ): Promise<Where> {
   if (entity === "document") return NOT_ON_HELD_VISIT;
+  if (entity === "stop") return notOnHeldVisitStop(c, ownerId, tripId);
   if (entity !== "placeVisit") return {};
   const mode = await businessMode(c, tripId);
   if (mode === "share") {
@@ -43,6 +44,20 @@ export async function businessKeyFilter(
   }
   if (mode === "ask") await holdBusinessOnTrip(c, ownerId, tripId);
   return NOT_BUSINESS;
+}
+
+/** A timeline stop wrapping a held, kept-private or unshared business visit waits with it. */
+async function notOnHeldVisitStop(c: DbTransaction, ownerId: string, tripId: string) {
+  const held = await c.placeVisit.findMany({
+    where: {
+      userId: ownerId,
+      tripId,
+      OR: [{ businessHold: { isNot: null } }, { purpose: "business", shareKey: null }],
+    },
+    select: { id: true },
+  });
+  if (held.length === 0) return {};
+  return { OR: [{ sourceId: null }, { sourceId: { notIn: held.map((v) => v.id) } }] };
 }
 
 /** Hold every unkeyed business visit of the owner's trip that is not held or private yet. */

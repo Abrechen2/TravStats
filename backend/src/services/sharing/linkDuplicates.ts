@@ -136,7 +136,7 @@ export interface DuplicateHint {
 export function likelyDuplicate(row: LinkRow, others: readonly LinkRow[]): DuplicateHint | null {
   const mine = span(row.entity, row.row.facts);
   for (const other of others) {
-    if (other.entity !== row.entity || other.row.excluded) continue;
+    if (other.entity !== row.entity || other.row.excluded || other.row.withheld) continue;
     const theirs = span(other.entity, other.row.facts);
     const timeless = mine === null && theirs === null;
     if (!timeless && !overlaps(mine, theirs)) continue;

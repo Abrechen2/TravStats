@@ -341,4 +341,81 @@ describe("sharing — business place visits ask their author first", () => {
     const [copy] = await bensVisits();
     expect(copy.notes).toBe("Held note");
   });
+  it("holds a timeline stop wrapping a held business visit, and releases it with the visit", async () => {
+    const pair = await sharedPair(anna, ben);
+    const visit = await annasVisit(pair.full.trip.id, "business");
+    const stop = await prisma.tripStop.create({
+      data: {
+        tripId: pair.full.trip.id,
+        title: CUSTOMER,
+        notes: `Contract with ${CUSTOMER}`,
+        domain: "poi",
+        sourceId: visit.id,
+        orderIdx: 99,
+      },
+    });
+    await propagateWrite(prisma, anna.id, "stop", stop.id);
+    const bensStops = () =>
+      prisma.tripStop.findMany({ where: { tripId: pair.memberTrip.id, title: CUSTOMER } });
+    expect(await bensStops()).toEqual([]);
+    expect((await prisma.tripStop.findUniqueOrThrow({ where: { id: stop.id } })).shareKey).toBe(
+      null
+    );
+    await resyncLinkedTrip(anna.id, pair.full.trip.id);
+    expect(await bensStops()).toEqual([]);
+
+    const hold = await prisma.shareBusinessHold.findUniqueOrThrow({
+      where: { placeVisitId: visit.id },
+    });
+    await request(app)
+      .post("/api/v1/sharing/business-holds/release")
+      .set("Cookie", anna.cookie)
+      .send({ holdIds: [hold.id] });
+    expect(await bensStops()).toHaveLength(1);
+  });
+
+  it("does not settle text between linked visits while one side is a held business visit", async () => {
+    const annas = await makeFullTrip(anna);
+    const bens = await makeFullTrip(ben);
+    await annasVisit(annas.trip.id, "business");
+    const bensPlace = await prisma.place.create({
+      data: { userId: ben.id, name: CUSTOMER, category: "office", lat: 50.11, lon: 8.68 },
+    });
+    const bensVisit = await prisma.placeVisit.create({
+      data: {
+        userId: ben.id,
+        placeId: bensPlace.id,
+        tripId: bens.trip.id,
+        visitedAt: new Date("2025-05-03T10:00:00.000Z"),
+        notes: "Ben's own note",
+        purpose: "private",
+      },
+    });
+    await linkWithConsent(anna, ben);
+    const proposal = await request(app)
+      .post(`/api/v1/sharing/trips/${annas.trip.id}/link-proposal`)
+      .set("Cookie", anna.cookie)
+      .send({ userId: ben.id })
+      .expect(200);
+    await request(app)
+      .post(`/api/v1/sharing/link-proposals/${proposal.body.data.id}/link`)
+      .set("Cookie", ben.cookie)
+      .send({ tripId: bens.trip.id, decision: "theirs" })
+      .expect(200);
+
+    const after = await prisma.placeVisit.findUniqueOrThrow({ where: { id: bensVisit.id } });
+    expect(after.notes).toBe("Ben's own note");
+    expect(after.shareKey).not.toBeNull();
+    expect((await bensFootprint()).includes(`Meeting with ${CUSTOMER}`)).toBe(false);
+    const hold = await prisma.shareBusinessHold.findFirstOrThrow({ where: { userId: anna.id } });
+    expect(hold).toMatchObject({ state: "pending", kind: "update" });
+
+    await request(app)
+      .post("/api/v1/sharing/business-holds/release")
+      .set("Cookie", anna.cookie)
+      .send({ holdIds: [hold.id] });
+    expect((await prisma.placeVisit.findUniqueOrThrow({ where: { id: bensVisit.id } })).notes).toBe(
+      `Meeting with ${CUSTOMER}`
+    );
+  });
 });

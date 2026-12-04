@@ -100,7 +100,7 @@ export async function wireEntriesOf(
       ...(await toWireEntries(
         tx,
         entity,
-        rows.filter((r) => !r.excluded)
+        rows.filter((r) => !r.excluded && !r.withheld)
       ))
     );
   }

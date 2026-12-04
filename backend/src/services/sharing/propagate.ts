@@ -541,6 +541,9 @@ async function reconcile(
   groupId: string | null,
   before: ShareSnapshot | null | undefined
 ): Promise<void> {
+  // What waits with a business visit stays put (business/gate.ts, 2026-12-04); the visit itself
+  // goes through the gate, which also lets it go again once it is no longer business.
+  if (row.withheld && groupId && adapter.entity !== "placeVisit") return;
   // A business visit may wait for its author's "Freigeben" (business/gate.ts, 2026-12-04).
   const mayCreate = async (gid: string) =>
     !row.excluded && (await businessAllowsCreate(c, adapter.entity, row, gid));

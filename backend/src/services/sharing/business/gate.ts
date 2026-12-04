@@ -148,3 +148,43 @@ export async function businessUpdateBase(
   await hold(c, row, groupId, "update", before);
   return null;
 }
+
+/**
+ * A link pairs this visit with the other account's own visit (`linkSettle.ts`): whether the pair
+ * must be left unsettled because this side is a business visit not cleared for the group. Under
+ * `ask` the visit is held as an update against the facts the other side holds (`otherFacts`), so
+ * "Teilen" sends exactly the difference; under `never` it is kept private. Only a visit on its
+ * owner's own trip here is judged; a row from another server is that server's to gate.
+ */
+export async function businessPairHeld(
+  c: DbTransaction,
+  entity: ShareEntity,
+  row: SharedRow,
+  otherFacts: FactRecord,
+  groupId: string
+): Promise<boolean> {
+  if (entity !== "placeVisit" || !row.tripId || !isBusinessFacts(row.facts)) return false;
+  const own = await c.trip.findFirst({
+    where: { id: row.tripId, userId: row.userId },
+    select: { id: true },
+  });
+  if (!own) return false;
+  const existing = await holdOf(c, row.id);
+  if (existing?.state === "private") return true;
+  if (existing) {
+    await c.shareBusinessHold.update({
+      where: { id: existing.id },
+      data: {
+        groupId,
+        kind: "update",
+        before: existing.before ?? (toJsonFact(otherFacts) as Prisma.InputJsonValue),
+      },
+    });
+    return true;
+  }
+  const mode = await businessMode(c, row.tripId);
+  if (mode === "share") return false;
+  if (mode === "never") await keepPrivate(c, row, groupId, otherFacts);
+  else await hold(c, row, groupId, "update", otherFacts);
+  return true;
+}

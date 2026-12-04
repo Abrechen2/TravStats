@@ -96,6 +96,12 @@ export function documentLabel(facts: Pick<Document, "originalName" | "format">):
   return joinLabel(facts.originalName ?? null) || `${facts.format.toUpperCase()}`;
 }
 
+/** Filed on a business visit that is held, kept private or not shared (yet). */
+const onHeldVisit = (row: LinkRow): boolean =>
+  row.placeVisit !== null &&
+  (row.placeVisit.businessHold !== null ||
+    (row.placeVisit.purpose === "business" && row.placeVisit.shareKey === null));
+
 function linkRow(row: LinkRow): SharedRow {
   const at = placeOf(row);
   return {
@@ -108,11 +114,8 @@ function linkRow(row: LinkRow): SharedRow {
     zones: {},
     // An expense's receipt stays private: expenses are not shared. A document on a business visit
     // that is held, kept private or not shared (yet) stays with it (business/gate.ts).
-    excluded:
-      row.tripExpenseId !== null ||
-      (row.placeVisit !== null &&
-        (row.placeVisit.businessHold !== null ||
-          (row.placeVisit.purpose === "business" && row.placeVisit.shareKey === null))),
+    excluded: row.tripExpenseId !== null || onHeldVisit(row),
+    withheld: onHeldVisit(row),
   };
 }
 

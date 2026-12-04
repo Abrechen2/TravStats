@@ -26,8 +26,9 @@ type Hold = NonNullable<Awaited<ReturnType<DbTransaction["shareBusinessHold"]["f
 
 async function release(tx: DbTransaction, userId: string, hold: Hold): Promise<boolean> {
   const adapter = ADAPTERS.placeVisit;
-  const [row] = await adapter.load(tx, [hold.placeVisitId]);
+  // Gone first: a visit with a hold loads as `withheld`, which nothing sends.
   await tx.shareBusinessHold.delete({ where: { id: hold.id } });
+  const [row] = await adapter.load(tx, [hold.placeVisitId]);
   if (!row || row.userId !== userId || !row.tripId) return false;
   // Shared into the group the visit's trip is in NOW (it may have moved since it was held).
   const trip = await tx.trip.findFirst({
@@ -54,6 +55,17 @@ async function release(tx: DbTransaction, userId: string, hold: Hold): Promise<b
     userId,
     "document",
     links.map((l) => l.id)
+  );
+  // So did a timeline stop wrapping it.
+  const stops = await tx.tripStop.findMany({
+    where: { sourceId: row.id, tripId: row.tripId, shareKey: null },
+    select: { id: true },
+  });
+  await propagateWrites(
+    tx,
+    userId,
+    "stop",
+    stops.map((s) => s.id)
   );
   return true;
 }

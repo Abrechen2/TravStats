@@ -111,7 +111,7 @@ async function copyMissingInto(
     const missing = rows.filter((r) => !held.has(r.shareKey)).map((r) => r.id);
     if (missing.length === 0) continue;
     const sources = (await ADAPTERS[entity].load(tx, missing)).filter(
-      (s) => s.shareKey && !s.excluded
+      (s) => s.shareKey && !s.excluded && !s.withheld
     );
     for (const source of sources) {
       const author = await recordedAuthor(tx, groupId, source.shareKey as string);
