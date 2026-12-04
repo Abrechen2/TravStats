@@ -1,0 +1,36 @@
+# Business place visits in linked trips ask their author first
+
+Owner decision 2026-12-04: a place visit whose purpose is `business` (customer names in its place
+and notes) is never shared into a linked trip silently. Choice made: ask per entry.
+
+## Behaviour (server, `services/sharing/business/`)
+
+- The gate is on the author's side, before a share key exists. A held visit has no key, so no
+  copy, notice, pending item or federation message names it on the other side. Documents filed
+  on it wait with it (`adapters/document.ts` excludes a link to an unkeyed business visit).
+- Per share group (the author's own trip of it) `trips.share_business_visits`:
+  `share` (immer teilen) | `never` (nie teilen) | `ask` (fragen, default; NULL reads as `ask`, so
+  every existing group asks).
+- `ask`: the visit gets a `share_business_holds` row (`pending`). "Teilen" shares exactly that
+  visit and its documents; "Privat lassen" turns the row `private`, never asked again.
+- A shared visit that turns business under `ask` holds the update (row `kind = update`, `before`
+  = the facts the group last got). Visits shared as business before this gate keep syncing;
+  under `never` a shared business visit stops syncing. Nothing is retracted on the other side.
+- Bulk keying (first share, link, resync) leaves business visits out unless `share`, and holds
+  them under `ask`. Ticking another account's business visit in a link does not release it.
+- Switching to `share` releases what is waiting; to `never` drops the waiting questions.
+
+## Contract (additive, enveloped; minimum server: the release carrying this branch)
+
+| Endpoint | Body / answer |
+|---|---|
+| `GET /sharing/business-holds` | `{trips: [{tripId, tripName, mode, count, updatedAt, entries: [{id, placeVisitId, kind: create\|update, placeName, times: {visitedAt}}]}]}` — one entry per trip; the notice text uses `count` only |
+| `POST /sharing/business-holds/release` | `{holdIds: uuid[1..500]}` → `{released}` |
+| `POST /sharing/business-holds/keep-private` | `{holdIds}` → `{kept}` |
+| `GET /sharing/trips/{tripId}/business-mode` | → `{mode: share\|never\|ask, explicit}` |
+| `PUT /sharing/trips/{tripId}/business-mode` | `{mode}` → `{mode, explicit: true, released}`; 404 `TRIP_NOT_FOUND` |
+| `GET /sharing/inbox/count` | new field `businessHolds` (trips waiting), included in `count` |
+
+Another account's hold ids answer like ids that do not exist (`released: 0`). The member never
+sees a hold. Copy: no "Freigabe" (sharing terminology rule, `sharingTerminology.test.ts`), so the
+button is "Teilen" / "Share".

@@ -19,6 +19,7 @@ import {
   type LinkPreview,
 } from "./linkPreview";
 import { addOneSided, tickedRows, type AddedEntry } from "./linkAdditions";
+import { businessAllowsCreate } from "./business/gate";
 import { settlePair, type LinkChoices } from "./linkSettle";
 import { missingGroupConsent } from "./members";
 import { SHARE_TYPES, emptyCounts } from "./shareTypes";
@@ -287,8 +288,12 @@ export async function linkInTx(
   const result = await applyPlan(tx, userId, otherId, groupId, plan, decision, choices);
   // Only what the person ticked is added, each with the link's key (owner, 2026-11-28).
   const added: AddedEntry[] = [];
-  for (const t of tickedRows(plan, add, userId, otherId))
+  for (const t of tickedRows(plan, add, userId, otherId)) {
+    // Ticking another account's business visit does not release it: its author decides (2026-12-04).
+    if (t.owner !== userId && !(await businessAllowsCreate(tx, t.row.entity, t.row.row, groupId)))
+      continue;
     added.push(await addOneSided(tx, t.owner as string, groupId, t.row));
+  }
   await restatusTrips([trip.id, target.id], tx);
   if (joining) {
     await queueRoster(tx, groupId);

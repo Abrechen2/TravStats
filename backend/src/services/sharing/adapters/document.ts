@@ -64,7 +64,8 @@ const INCLUDE = {
   flight: ENTRY_SELECT,
   cruise: ENTRY_SELECT,
   lodgingStay: ENTRY_SELECT,
-  placeVisit: ENTRY_SELECT,
+  // `purpose`: a document on a held business visit waits with it (business/gate.ts).
+  placeVisit: { select: { tripId: true, shareKey: true, purpose: true } },
   railJourney: ENTRY_SELECT,
   rentalBooking: ENTRY_SELECT,
   busJourney: ENTRY_SELECT,
@@ -103,8 +104,11 @@ function linkRow(row: LinkRow): SharedRow {
     facts: { ...documentFacts(row.document), entryRef: at.ref },
     label: documentLabel(row.document),
     zones: {},
-    // An expense's receipt stays private: expenses are not shared.
-    excluded: row.tripExpenseId !== null,
+    // An expense's receipt stays private: expenses are not shared. A document on a business visit
+    // not shared (yet) stays with it: it is released with the visit (business/decide.ts).
+    excluded:
+      row.tripExpenseId !== null ||
+      (row.placeVisit?.purpose === "business" && row.placeVisit.shareKey === null),
   };
 }
 

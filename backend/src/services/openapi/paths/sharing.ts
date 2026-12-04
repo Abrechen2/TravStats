@@ -461,6 +461,12 @@ registry.registerPath({
           .number()
           .int()
           .describe("Open held-change items (GET /sharing/pending), one per trip and sender"),
+        businessHolds: z
+          .number()
+          .int()
+          .describe(
+            "Trips with business visits waiting for the caller's release (GET /sharing/business-holds), one per trip; included in `count`"
+          ),
       })
     ),
   },

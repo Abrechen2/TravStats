@@ -261,6 +261,8 @@ export const NON_TRAVEL_RELATIONS = [
   // rc.53: per-person switches for sharing places and documents.
   "shareTypePrefs",
   "shareTypePrefsAbout",
+  // 2026-12-04: business visits held back from a share group for their author's answer.
+  "shareBusinessHolds",
   "tripSuggestionAnswers",
   "dataQualityFlags",
   "dawarichStayScan",

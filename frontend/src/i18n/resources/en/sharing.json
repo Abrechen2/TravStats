@@ -128,6 +128,27 @@
       "doneTitle": "Done · {{count}}",
       "doneLine": "{{applied}} accepted · {{rejected}} declined",
       "doneNothing": "Only small differences with no effect"
+    },
+    "business": {
+      "title": "Business visits",
+      "head_one": "{{count}} business visit in “{{trip}}” waits until you share it.",
+      "head_other": "{{count}} business visits in “{{trip}}” wait until you share them.",
+      "release": "Share",
+      "keepPrivate": "Keep private",
+      "changed": "Changed",
+      "released_one": "{{count}} visit shared.",
+      "released_other": "{{count}} visits shared.",
+      "kept_one": "{{count}} visit stays private.",
+      "kept_other": "{{count}} visits stay private.",
+      "modeLabel": "Business visits:",
+      "mode": {
+        "ask": "ask",
+        "share": "always share",
+        "never": "never share"
+      },
+      "modeSaved": "Saved.",
+      "loadFailed": "Business visits could not be loaded.",
+      "decideFailed": "That did not work. The visit stays held back."
     }
   },
   "settings": {

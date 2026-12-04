@@ -77,7 +77,7 @@
     "personal": "description tags companions notes summary summarySource summaryGeneratedAt summaryEntryCount",
     "photos": "",
     "documents": "",
-    "excluded": "userId provenance rememberedOn rememberedNote"
+    "excluded": "userId provenance rememberedOn rememberedNote shareBusinessVisits"
   },
   "TripPhoto": {
     "details": "",

@@ -145,7 +145,7 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   users: { kind: "account" },
 
   // Travel data.
-  trips: owner({ strip: ["share_group_id"] }),
+  trips: owner({ strip: ["share_group_id", "share_business_visits"] }),
   flights: owner({
     strip: SHARE_KEY,
     files: [{ column: "receipt_url", dir: "receipts", kind: "url" }],
@@ -423,6 +423,9 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   share_pending_changes: excluded(OTHER_ACCOUNTS),
   // Per-person "share places / documents" switches (rc.53): each row names another account or server.
   share_type_prefs: excluded(OTHER_ACCOUNTS),
+  // Business visits held from a share group (2026-12-04): bound to that group, which does not move;
+  // the visits themselves are exported, and a restored trip is in no group to ask about.
+  share_business_holds: excluded(OTHER_ACCOUNTS),
   travtrack_share_snapshots: excluded("recipient-facing share snapshot, built again on request"),
   travtrack_share_past_flights: excluded("part of a share snapshot"),
   travtrack_share_past_homes: excluded("part of a share snapshot"),

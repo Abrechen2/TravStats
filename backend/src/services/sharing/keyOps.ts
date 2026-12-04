@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { recordEntryAuthor } from "./federation/entryAuthors";
+import { businessKeyFilter } from "./business/bulk";
 
 import type { DbTransaction } from "../../db";
 import {
@@ -143,6 +144,7 @@ export async function assignKeysFor(
       ...ownedOnTrip(entity, ownerId, tripId),
       ...onlyShareable(entity),
       shareKey: null,
+      AND: [await businessKeyFilter(c, entity, ownerId, tripId)],
     },
     select: { id: true, shareKey: true },
   });
