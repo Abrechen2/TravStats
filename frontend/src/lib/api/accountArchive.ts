@@ -1,4 +1,5 @@
 import { api } from "./client";
+import type { ReauthProof } from "./reauth";
 import { waitForJob, type JobView } from "./jobs";
 
 /**
@@ -49,15 +50,24 @@ export const accountArchiveApi = {
     return data.data;
   },
 
-  /** Starts the export and waits for it; throws `JobFailedError` with the server's code. */
-  exportArchive: async (onPoll?: OnPoll): Promise<AccountArchiveExport> => {
+  /**
+   * Starts the export. The server asks for a fresh re-authentication first (the
+   * password or a passkey, as for the recovery key): a refusal is a 403 with a
+   * stable code (`REAUTH_REQUIRED`, `REAUTH_PASSWORD_INCORRECT`, …).
+   */
+  startExport: async (proof: ReauthProof): Promise<string> => {
     const { data } = await api.post<{ success: boolean; data: { jobId: string } }>(
-      "/me/account-archive/export"
+      "/me/account-archive/export",
+      proof
     );
-    return waitForJob<AccountArchiveExport>(data.data.jobId, {
-      onPoll: onPoll as ((job: JobView<AccountArchiveExport>) => void) | undefined,
-    });
+    return data.data.jobId;
   },
+
+  /** Waits for a started export; throws `JobFailedError` with the server's code. */
+  waitForExport: async (jobId: string, onPoll?: OnPoll): Promise<AccountArchiveExport> =>
+    waitForJob<AccountArchiveExport>(jobId, {
+      onPoll: onPoll as ((job: JobView<AccountArchiveExport>) => void) | undefined,
+    }),
 
   download: async (exportId: string): Promise<Blob> => {
     const res = await api.get<Blob>(`/me/account-archive/export/${exportId}`, {

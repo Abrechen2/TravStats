@@ -174,6 +174,8 @@ export type ApiErrorCode =
   | "REAUTH_PASSWORD_INCORRECT"
   | "REAUTH_SECOND_FACTOR_REQUIRED"
   | "REAUTH_SECOND_FACTOR_INVALID"
+  /** A step that needs a fresh re-authentication (the account export) carried none. */
+  | "REAUTH_REQUIRED"
   /** A passkey re-authentication was asked of an account without a passkey. */
   | "NO_PASSKEY"
   /** Passkeys cannot be used here (no secure origin configured). */

@@ -24,6 +24,8 @@ import { rejectDemo } from "../middleware/demoGuard";
 import { AppError } from "../middleware/errorHandler";
 import { accountArchiveLimiter } from "../middleware/meExportLimiter";
 import { prisma } from "../db";
+import { requirePasswordReauth } from "../services/account/reauthPassword";
+import { verifyReauthAssertion } from "../services/webauthn/reauth";
 import {
   findExport,
   importReadiness,
@@ -67,6 +69,15 @@ router.get("/", authenticate, async (req: AuthRequest, res: Response, next: Next
   }
 });
 
+const exportReauthSchema = z
+  .object({
+    password: z.string().max(1024).optional(),
+    code: z.string().max(32).optional(),
+    recoveryCode: z.string().max(64).optional(),
+    passkeyResponse: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
 router.post(
   "/export",
   authenticate,
@@ -79,6 +90,17 @@ router.post(
   accountArchiveLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
+      // A fresh re-authentication, as for the recovery key (sources review L3): a
+      // session cookie alone cannot carry the whole account off. 403, not 401 — the
+      // client signs out on every 401.
+      const body = exportReauthSchema.parse(req.body ?? {});
+      if (body.passkeyResponse) {
+        await verifyReauthAssertion(req.userId!, body.passkeyResponse);
+      } else if (body.password) {
+        await requirePasswordReauth(req.userId!, body);
+      } else {
+        throw new AppError("Confirm with your password or a passkey", 403, "REAUTH_REQUIRED");
+      }
       const user = await prisma.user.findUnique({
         where: { id: req.userId! },
         select: { username: true },

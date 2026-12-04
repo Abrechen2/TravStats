@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import AccountArchiveRows from "../AccountArchiveRows";
 import { JobFailedError } from "../../../lib/api/jobs";
@@ -8,6 +8,7 @@ import { JobFailedError } from "../../../lib/api/jobs";
 
 const api = {
   status: vi.fn(),
+  startExport: vi.fn(),
   exportArchive: vi.fn(),
   download: vi.fn(),
   importArchive: vi.fn(),
@@ -20,13 +21,21 @@ vi.mock("../../../hooks/useTranslation", () => ({
     t: (k: string, o?: Record<string, unknown>) => (o ? `${k}|${Object.values(o).join("|")}` : k),
   }),
 }));
+vi.mock("../../../lib/api/twoFactor", () => ({
+  twoFactorApi: { getTwoFactorStatus: () => Promise.resolve({ enabled: false }) },
+}));
+vi.mock("../../../lib/api/passkeys", () => ({
+  passkeyApi: { list: () => Promise.resolve([]), reauthOptions: vi.fn() },
+}));
+vi.mock("@simplewebauthn/browser", () => ({ startAuthentication: vi.fn() }));
 vi.mock("../../../lib/export", () => ({
   downloadBlob: (...a: unknown[]) => downloadBlob(...a),
 }));
 vi.mock("../../../lib/api/accountArchive", () => ({
   accountArchiveApi: {
     status: () => api.status(),
-    exportArchive: () => api.exportArchive(),
+    startExport: (proof: unknown) => api.startExport(proof),
+    waitForExport: () => api.exportArchive(),
     download: (id: string) => api.download(id),
     importArchive: (f: File) => api.importArchive(f),
   },
@@ -37,6 +46,60 @@ describe("AccountArchiveRows", () => {
     Object.values(api).forEach((f) => f.mockReset());
     downloadBlob.mockReset();
     api.status.mockResolvedValue({ empty: true, busy: false, maxBytes: 1_000_000 });
+    api.startExport.mockResolvedValue("job-1");
+  });
+
+  /** The export asks for the password first (sources review L3), then starts. */
+  const exportWithPassword = async (): Promise<void> => {
+    fireEvent.click(screen.getByRole("button", { name: "settingsRows:data.archiv.btn" }));
+    const dialog = await screen.findByTestId("account-export-reauth");
+    fireEvent.change(dialog.querySelector('input[type="password"]')!, {
+      target: { value: "pw" },
+    });
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "settings:accountArchive.reauth.submit" })
+      );
+    });
+  };
+
+  it("asks for the password before it starts an export, and sends it with the request", async () => {
+    api.exportArchive.mockResolvedValue({
+      exportId: "e0",
+      filename: "a.zip",
+      bytes: 10,
+      files: 0,
+      missingFiles: 0,
+      tables: {},
+    });
+    api.download.mockResolvedValue(new Blob(["PK"]));
+    render(<AccountArchiveRows />);
+    fireEvent.click(screen.getByRole("button", { name: "settingsRows:data.archiv.btn" }));
+    expect(await screen.findByTestId("account-export-reauth")).toBeInTheDocument();
+    expect(api.startExport).not.toHaveBeenCalled();
+    fireEvent.change(
+      screen.getByTestId("account-export-reauth").querySelector('input[type="password"]')!,
+      { target: { value: "pw" } }
+    );
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "settings:accountArchive.reauth.submit" })
+      );
+    });
+    await waitFor(() => expect(api.startExport).toHaveBeenCalledWith({ password: "pw" }));
+    expect(await screen.findByText(/settings:accountArchive\.exported/)).toBeInTheDocument();
+  });
+
+  it("says a refused password under the form and starts nothing", async () => {
+    api.startExport.mockRejectedValue({
+      response: { status: 403, data: { code: "REAUTH_PASSWORD_INCORRECT" } },
+    });
+    render(<AccountArchiveRows />);
+    await exportWithPassword();
+    expect(
+      await screen.findByText("settings:recoveryKey.reauth.refused.REAUTH_PASSWORD_INCORRECT")
+    ).toBeInTheDocument();
+    expect(api.exportArchive).not.toHaveBeenCalled();
   });
 
   it("builds the archive and downloads it under the server's file name", async () => {
@@ -51,7 +114,7 @@ describe("AccountArchiveRows", () => {
     });
     api.download.mockResolvedValue(blob);
     render(<AccountArchiveRows />);
-    fireEvent.click(screen.getByRole("button", { name: "settingsRows:data.archiv.btn" }));
+    await exportWithPassword();
     await waitFor(() =>
       expect(downloadBlob).toHaveBeenCalledWith(blob, "travstats-account-a-2026-11-21.zip")
     );
@@ -69,7 +132,7 @@ describe("AccountArchiveRows", () => {
     });
     api.download.mockResolvedValue(new Blob(["PK"]));
     render(<AccountArchiveRows />);
-    fireEvent.click(screen.getByRole("button", { name: "settingsRows:data.archiv.btn" }));
+    await exportWithPassword();
     expect(await screen.findByText(/accountArchive\.missingFiles\|2/)).toBeInTheDocument();
   });
 
@@ -88,7 +151,7 @@ describe("AccountArchiveRows", () => {
     });
     api.download.mockResolvedValue(new Blob(["PK"]));
     render(<AccountArchiveRows />);
-    fireEvent.click(screen.getByRole("button", { name: "settingsRows:data.archiv.btn" }));
+    await exportWithPassword();
     expect(
       await screen.findByText(
         /receipts\/r\.pdf \(settings:accountArchive\.omittedReason\.not_owned\)/
@@ -102,7 +165,7 @@ describe("AccountArchiveRows", () => {
   it("names the reason an export failed (too large)", async () => {
     api.exportArchive.mockRejectedValue(new JobFailedError("ACCOUNT_ARCHIVE_TOO_LARGE", 413));
     render(<AccountArchiveRows />);
-    fireEvent.click(screen.getByRole("button", { name: "settingsRows:data.archiv.btn" }));
+    await exportWithPassword();
     expect(
       await screen.findByText(/settings:accountArchive.failed.ACCOUNT_ARCHIVE_TOO_LARGE/)
     ).toBeInTheDocument();

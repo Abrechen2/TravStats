@@ -46,10 +46,35 @@ registry.registerPath({
     "catalogue rows they point at, shares as information only, and every uploaded file the " +
     "account owns. Photos only linked from Immich or PhotoPrism travel as links. Never credentials " +
     "or other accounts' data. The job's `result.exportId` names the download. 413 " +
-    "`ACCOUNT_ARCHIVE_TOO_LARGE` past the ceiling, 409 `ACCOUNT_ARCHIVE_BUSY` while one runs.",
+    "`ACCOUNT_ARCHIVE_TOO_LARGE` past the ceiling, 409 `ACCOUNT_ARCHIVE_BUSY` while one runs. " +
+    "Signed-in browser session only (403 for an API token). The body " +
+    "re-proves the account, as for the recovery key: `password` (+ `code` or `recoveryCode` with " +
+    "two-factor on), or a `passkeyResponse` to a challenge from " +
+    "`POST /auth/passkeys/reauth/options`. Without either: 403 `REAUTH_REQUIRED`; a wrong one: " +
+    "403 `REAUTH_PASSWORD_INCORRECT` / `REAUTH_SECOND_FACTOR_REQUIRED` / " +
+    "`REAUTH_SECOND_FACTOR_INVALID` / `DELETE_PASSKEY_INVALID` / `REAUTH_PASSKEY_TOO_NEW`. " +
+    "Always 403, never 401, so a client does not read it as a lost session.",
   tags,
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            password: z.string().optional(),
+            code: z.string().optional(),
+            recoveryCode: z.string().optional(),
+            passkeyResponse: z.record(z.string(), z.unknown()).optional(),
+          }),
+        },
+      },
+    },
+  },
   responses: {
     202: job,
+    403: {
+      description: "REAUTH_REQUIRED and the other re-authentication refusals",
+      content: errorContent,
+    },
     409: { description: "ACCOUNT_ARCHIVE_BUSY", content: errorContent },
     429: { description: "Too many archive requests", content: errorContent },
   },

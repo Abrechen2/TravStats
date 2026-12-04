@@ -9,6 +9,8 @@ import { Icon } from "../ui/Icon";
 import { ConfirmDialog, Dependency, ErrorLine, JobStatus, SettingItem } from "../ui/settings";
 import type { JobView } from "../ui/settings";
 import { useRowCopy } from "./rowCopy";
+import Dialog from "../ui/Dialog";
+import ReauthForm from "../Reauth/ReauthForm";
 
 /** Codes the page has its own sentence for; anything else reads as `generic`. */
 const KNOWN_CODES = new Set([
@@ -90,44 +92,53 @@ function ExportRow(): JSX.Element {
   const copy = useRowCopy("data")("archiv");
   const failure = useFailure();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // The export asks for the password or a passkey first (sources review L3), the
+  // same re-authentication the recovery key takes.
+  const [asking, setAsking] = useState(false);
 
-  const run = useCallback(async () => {
-    setPhase({ kind: "running" });
-    try {
-      const result = await accountArchiveApi.exportArchive((job) => setPhase(progressOf(job)));
-      const blob = await accountArchiveApi.download(result.exportId);
-      downloadBlob(blob, result.filename);
-      const missing =
-        result.missingFiles > 0
-          ? ` ${t("settings:accountArchive.missingFiles", { count: result.missingFiles })}`
-          : "";
-      const omitted = (result.omittedFiles ?? [])
-        .map(
-          (o) => `${o.dir}/${o.name} (${t(`settings:accountArchive.omittedReason.${o.reason}`)})`
-        )
-        .join("; ");
-      if (missing) logger.warn("Account archive written without some files:", result.missingFiles);
-      setPhase({
-        kind: "done",
-        text:
-          t("settings:accountArchive.exported", {
-            size: formatBytes(result.bytes),
-            rows: sumRows(result.tables),
-            files: result.files,
-          }) +
-          missing +
-          (omitted ? ` ${omitted}` : ""),
-      });
-    } catch (err) {
-      setPhase(failure(err));
-    }
-  }, [t, failure]);
+  const run = useCallback(
+    async (jobId: string) => {
+      setPhase({ kind: "running" });
+      try {
+        const result = await accountArchiveApi.waitForExport(jobId, (job) =>
+          setPhase(progressOf(job))
+        );
+        const blob = await accountArchiveApi.download(result.exportId);
+        downloadBlob(blob, result.filename);
+        const missing =
+          result.missingFiles > 0
+            ? ` ${t("settings:accountArchive.missingFiles", { count: result.missingFiles })}`
+            : "";
+        const omitted = (result.omittedFiles ?? [])
+          .map(
+            (o) => `${o.dir}/${o.name} (${t(`settings:accountArchive.omittedReason.${o.reason}`)})`
+          )
+          .join("; ");
+        if (missing)
+          logger.warn("Account archive written without some files:", result.missingFiles);
+        setPhase({
+          kind: "done",
+          text:
+            t("settings:accountArchive.exported", {
+              size: formatBytes(result.bytes),
+              rows: sumRows(result.tables),
+              files: result.files,
+            }) +
+            missing +
+            (omitted ? ` ${omitted}` : ""),
+        });
+      } catch (err) {
+        setPhase(failure(err));
+      }
+    },
+    [t, failure]
+  );
 
   const view = jobView(
     phase,
     t("settings:accountArchive.exporting"),
-    () => void run(),
-    () => void run()
+    () => setAsking(true),
+    () => setAsking(true)
   );
   return (
     <SettingItem
@@ -138,7 +149,7 @@ function ExportRow(): JSX.Element {
       control={
         <button
           type="button"
-          onClick={() => void run()}
+          onClick={() => setAsking(true)}
           disabled={phase.kind === "running"}
           className="btn-secondary inline-flex items-center gap-2"
         >
@@ -148,6 +159,22 @@ function ExportRow(): JSX.Element {
       }
     >
       <MovesNote />
+      <Dialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        title={t("settings:accountArchive.reauth.title")}
+        testId="account-export-reauth"
+      >
+        <ReauthForm
+          intro={t("settings:accountArchive.reauth.intro")}
+          submitLabel={t("settings:accountArchive.reauth.submit")}
+          onSubmit={async (proof) => {
+            const jobId = await accountArchiveApi.startExport(proof);
+            setAsking(false);
+            void run(jobId);
+          }}
+        />
+      </Dialog>
     </SettingItem>
   );
 }

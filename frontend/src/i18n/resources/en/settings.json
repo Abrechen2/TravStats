@@ -417,7 +417,12 @@
       "rate_limited": "Too many attempts in a short time. Please try again in an hour.",
       "generic": "That did not work (server error). Nothing was imported. Please try again later."
     },
-    "notArchive": "“{{name}}” is not an account archive (ZIP). Track files such as GPX go in under Track → Imports."
+    "notArchive": "“{{name}}” is not an account archive (ZIP). Track files such as GPX go in under Track → Imports.",
+    "reauth": {
+      "title": "Create archive",
+      "intro": "The archive holds your whole account. Confirm with your password or a passkey first.",
+      "submit": "Confirm and create"
+    }
   },
   "lifeBook": {
     "title": "Life book",
