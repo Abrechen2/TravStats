@@ -36,8 +36,8 @@ function safeVersion(version: string): string {
  * Removes the older pre-upgrade dumps of release candidates and betas.
  *
  * Kept: the newest `keep` rc/beta dumps, EVERY dump of a final version, and
- * the newest dump written for the running version (the one a rollback of this
- * very upgrade needs) even when it falls outside the newest `keep`. `keep` of
+ * the OLDEST dump written for the running version (the clean snapshot a
+ * rollback of this very upgrade needs) even when it falls outside the newest `keep`. `keep` of
  * 0 (or less, or not a number) keeps everything. Files that do not match the
  * dump naming are never touched. Only names and sizes are read; a file that
  * cannot be removed is logged and left, and never stops the rest.
@@ -66,8 +66,11 @@ export function prunePreUpgradeDumps(options: {
     .sort((a, b) => (a.timestamp < b.timestamp ? 1 : a.timestamp > b.timestamp ? -1 : 0));
 
   const running = safeVersion(runningVersion);
-  const newestOfRunning = prunable.find((d) => d.version === running);
-  const doomed = prunable.slice(Math.floor(keep)).filter((d) => d !== newestOfRunning);
+  // The OLDEST dump of the running version is the clean pre-migration snapshot;
+  // boot retries after a failed migration write later dumps of a half-migrated
+  // database, so protecting the newest would let retention eat the good one.
+  const originalOfRunning = [...prunable].reverse().find((d) => d.version === running);
+  const doomed = prunable.slice(Math.floor(keep)).filter((d) => d !== originalOfRunning);
 
   const result: PruneResult = { removed: 0, freedBytes: 0 };
   for (const d of doomed) {
@@ -103,8 +106,18 @@ export async function readPreUpgradeDumpKeep(client: {
     );
     const keep = rows[0]?.keep;
     return typeof keep === "number" ? keep : DEFAULT_PRE_UPGRADE_DUMP_KEEP;
-  } catch {
-    return DEFAULT_PRE_UPGRADE_DUMP_KEEP;
+  } catch (error) {
+    // Only "the column does not exist yet" means the default. Any other failure
+    // (connection, timeout) must not turn into destructive pruning for an admin
+    // who may have chosen 0 = keep all: skip this run instead.
+    const text = `${(error as { code?: string })?.code ?? ""} ${(error as Error)?.message ?? ""}`;
+    if (/42703|pre_upgrade_dump_keep/.test(text)) return DEFAULT_PRE_UPGRADE_DUMP_KEEP;
+    logger.warn({
+      operation: "pre_upgrade_dump_keep_unreadable",
+      message: "The pre-upgrade dump retention setting could not be read; pruning is skipped",
+      err: error,
+    });
+    return 0;
   }
 }
 

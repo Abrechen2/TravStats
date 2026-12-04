@@ -54,6 +54,16 @@ describe("pre-upgrade dump retention", () => {
     expect(left()).toContain(mine);
   });
 
+  it("keeps the ORIGINAL dump of the running version across boot retries, not the latest", () => {
+    const original = dump("2.8.0-rc.5", "2026-11-05T10-00-00-000");
+    dump("2.8.0-rc.5", "2026-11-05T11-00-00-000");
+    dump("2.8.0-rc.5", "2026-11-05T12-00-00-000");
+    dump("2.8.0-rc.5", "2026-11-05T13-00-00-000");
+    prunePreUpgradeDumps({ dir, keep: 2, runningVersion: "2.8.0-rc.5" });
+    expect(left()).toContain(original);
+    expect(left()).toHaveLength(3);
+  });
+
   it("setting 0 keeps all", () => {
     for (let i = 1; i <= 5; i++) dump(`2.8.0-rc.${i}`, `2026-11-0${i}T10-00-00-000`);
     expect(prunePreUpgradeDumps({ dir, keep: 0, runningVersion: "2.8.0-rc.5" }).removed).toBe(0);
@@ -70,8 +80,14 @@ describe("pre-upgrade dump retention", () => {
   });
 
   it("falls back to the default when the column is not there yet (boot before migrate)", async () => {
-    const client = { $queryRawUnsafe: async () => Promise.reject(new Error("no column")) };
+    const client = {
+      $queryRawUnsafe: async () =>
+        Promise.reject(new Error('column "pre_upgrade_dump_keep" does not exist')),
+    };
     expect(await readPreUpgradeDumpKeep(client as never)).toBe(DEFAULT_PRE_UPGRADE_DUMP_KEEP);
+    // a connection failure is NOT "no column": skip pruning (0) instead of deleting
+    const down = { $queryRawUnsafe: async () => Promise.reject(new Error("connection refused")) };
+    expect(await readPreUpgradeDumpKeep(down as never)).toBe(0);
     const set = { $queryRawUnsafe: async () => [{ keep: 0 }] };
     expect(await readPreUpgradeDumpKeep(set as never)).toBe(0);
   });
