@@ -87,6 +87,33 @@ export function findOutings(
   return out;
 }
 
+/**
+ * The ride that left home and had not come back by the last fix: the last fix
+ * at home before leaving, once it got `minAwayKm` away. Null when the fixes
+ * end at home, or never leave it (a day that starts away has no home to leave).
+ */
+export function openLeave(
+  fixes: readonly Fix[],
+  home: Home,
+  radiusKm: number,
+  minAwayKm: number = OUTING_DEFAULTS.minAwayKm
+): { fromMs: number; farthestKm: number } | null {
+  let lastHome: number | null = null;
+  let open: { fromMs: number; farthestKm: number } | null = null;
+  for (const f of byTime(fixes)) {
+    const km = haversineKm(home, f);
+    if (km <= radiusKm) {
+      open = null;
+      lastHome = f.t;
+    } else if (open) {
+      open.farthestKm = Math.max(open.farthestKm, km);
+    } else if (lastHome !== null) {
+      open = { fromMs: lastHome, farthestKm: km };
+    }
+  }
+  return open && open.farthestKm >= minAwayKm ? open : null;
+}
+
 /** The first fix at home after `fromMs` that follows a fix away: "bis nach Hause". */
 export function homeReturnAfter(
   fixes: readonly Fix[],

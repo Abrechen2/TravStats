@@ -586,6 +586,7 @@
       "strava": "Strava · nur für dich",
       "healthkit": "Apple Health",
       "healthconnect": "Health Connect",
+      "travtrack": "TravTrack",
       "ais": "AIS"
     },
     "distanceRuleMore": "Luftlinie ist die gerade Verbindung der Stationen, Route der Straßenweg des Routing-Anbieters, GPS-Spur eine aufgezeichnete Fahrt. Eine Etappe zählt als gefahren, sobald ihr Ziel vor heute erreicht ist. „Gefahren“ steht erst, wenn eine GPS-Spur jeden Kilometer belegt oder beide Kilometerstände eingetragen sind."

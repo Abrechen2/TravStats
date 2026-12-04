@@ -171,7 +171,7 @@ describe("TravTrack — tour from the recorded track", () => {
       .set("Cookie", cookie)
       .expect(200);
     const moving = (day.body.legs as { fromMs: number; mode: string; modeSource: string }[]).filter(
-      (l) => l.fromMs >= T0 - MIN && l.fromMs < T0 + 140 * MIN
+      (l) => l.fromMs >= T0 + MIN && l.fromMs < T0 + 140 * MIN
     );
     expect(moving.length).toBeGreaterThan(0);
     expect(moving.every((l) => l.mode === "motorcycle" && l.modeSource === "manual")).toBe(true);
@@ -249,6 +249,130 @@ describe("TravTrack — tour from the recorded track", () => {
       mode: "bike",
       trackSpan: { fromDay: "2026-10-12", toDay: "2026-10-13" },
     });
+  });
+
+  it("a tour from the track reads as recorded: the recorded distance and climb, not the legs and open data", async () => {
+    const span = { fromMs: T0 + 1 * MIN, untilMs: T0 + 140 * MIN };
+    // 300 m at the start, up 400 m to the lake, and back down.
+    for (const p of await prisma.travTrackPoint.findMany({ where: { userId } })) {
+      const m = (p.t.getTime() - T0) / MIN;
+      const altitudeM = m <= 40 ? 300 + m * 10 : m >= 100 ? 700 - (m - 100) * 10 : 700;
+      await prisma.travTrackPoint.update({ where: { id: p.id }, data: { altitudeM } });
+    }
+    const made = await create({ ...span, name: "Runde", vehicle: "motorcycle" });
+    expect(made.status).toBe(201);
+    const routeId = made.body.route.id as string;
+    const tracks = await prisma.tripRouteTrack.findMany({ where: { routeId } });
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0]).toMatchObject({ source: "travtrack", timesKnown: true });
+    expect(tracks[0].startedAt.getTime()).toBeGreaterThanOrEqual(span.fromMs);
+    expect(tracks[0].endedAt.getTime()).toBeLessThanOrEqual(span.untilMs);
+
+    const list = await request(app).get("/api/v1/tours").set("Cookie", cookie).expect(200);
+    const tour = (list.body.tours as Record<string, unknown>[]).find((t) => t.id === routeId)!;
+    expect(tour.distanceSource).toBe("track");
+    // Out and back, 0.16 degrees of latitude each way: about 17.8 km a way.
+    expect(tour.distanceKm as number).toBeGreaterThan(33);
+    expect(tour.distanceKm as number).toBeLessThan(38);
+    // 400 m up, 400 m down, measured on the recorded heights.
+    expect(tour.ascentM as number).toBeGreaterThan(350);
+    expect(tour.ascentM as number).toBeLessThan(450);
+    expect(tour.trackCount).toBe(1);
+    expect(tracks[0].descentM).toBeGreaterThan(350);
+  });
+
+  it("deleting a tour from the track takes its track row with it, and the span can be taken again", async () => {
+    const span = { fromMs: T0 + 1 * MIN, untilMs: T0 + 140 * MIN };
+    const made = await create({ ...span, name: "Runde", vehicle: "motorcycle" });
+    const routeId = made.body.route.id as string;
+    await request(app).delete(`/api/v1/tours/${routeId}`).set("Cookie", cookie).expect(204);
+    expect(await prisma.tripRouteTrack.count({ where: { routeId } })).toBe(0);
+    // The "undo" of a delete is taking the ride again: the span is free and reads as recorded.
+    const again = await create({ ...span, name: "Runde", vehicle: "motorcycle" });
+    expect(again.status).toBe(201);
+    expect(await prisma.tripRouteTrack.count({ where: { routeId: again.body.route.id } })).toBe(1);
+  });
+
+  it("a roadtrip across a night also carries its recorded track", async () => {
+    const next = DAY_START + 24 * 60 * MIN + 9 * 60 * MIN;
+    for (let m = 0; m <= 30; m++) {
+      await storePoint(userId, { t: next + m * MIN, lat: HOME.lat - m * 0.004, lon: 7.8 });
+    }
+    const res = await create({
+      fromMs: T0 + 50 * MIN,
+      untilMs: next + 30 * MIN,
+      name: "Zwei Tage",
+      vehicle: "car",
+    });
+    expect(res.status).toBe(201);
+    const tracks = await prisma.tripRouteTrack.findMany({ where: { routeId: res.body.route.id } });
+    expect(tracks).toHaveLength(1);
+    expect(tracks[0].source).toBe("travtrack");
+  });
+
+  it("an outing that leaves home and does not return the same day is a roadtrip from the leave", async () => {
+    // Day 2 (13 Oct): the ride from home leaves at 10:00 and is still away at midnight.
+    const day2 = DAY_START + 24 * 60 * MIN;
+    await prisma.travTrackPoint.deleteMany({ where: { userId } });
+    for (let m = -30; m < 0; m += 5) {
+      await storePoint(userId, {
+        t: day2 + 10 * 60 * MIN + m * MIN,
+        ...HOME,
+        motion: "stationary",
+      });
+    }
+    for (let m = 0; m <= 60; m++) {
+      await storePoint(userId, {
+        t: day2 + 10 * 60 * MIN + m * MIN,
+        lat: HOME.lat + m * 0.004,
+        lon: 7.8,
+        accuracyM: 10,
+      });
+    }
+    for (let m = 70; m <= 600; m += 10) {
+      await storePoint(userId, {
+        t: day2 + 11 * 60 * MIN + m * MIN,
+        lat: 48.24,
+        lon: 7.8,
+        motion: "stationary",
+      });
+    }
+    const open = await suggest({ day: "2026-10-13", aroundMs: day2 + 10 * 60 * MIN });
+    expect(open.status).toBe(200);
+    expect(open.body).toMatchObject({
+      source: "home",
+      kind: "roadtrip",
+      vehicleHint: "motorcycle",
+      openEnded: true,
+    });
+    // The last fix within 1.5 km of home before leaving, not the 11:53-style standstill later on.
+    expect(open.body.span.fromMs).toBeGreaterThanOrEqual(day2 + 10 * 60 * MIN);
+    expect(open.body.span.fromMs).toBeLessThanOrEqual(day2 + 10 * 60 * MIN + 4 * MIN);
+    expect(open.body.span.untilMs).toBe(day2 + 24 * 60 * MIN);
+    const leaveMs = open.body.span.fromMs as number;
+
+    // Back home on day 3 at 08:00: the span ends there and is no longer open.
+    const day3 = day2 + 24 * 60 * MIN;
+    for (let m = 0; m <= 60; m++) {
+      await storePoint(userId, {
+        t: day3 + 8 * 60 * MIN + m * MIN,
+        lat: 48.24 - m * 0.004,
+        lon: 7.8,
+        accuracyM: 10,
+      });
+    }
+    await storePoint(userId, { t: day3 + 9 * 60 * MIN + 10 * MIN, ...HOME, motion: "stationary" });
+    const closed = await suggest({ day: "2026-10-13", aroundMs: day2 + 10 * 60 * MIN });
+    expect(closed.status).toBe(200);
+    expect(closed.body).toMatchObject({ source: "home", kind: "roadtrip", openEnded: false });
+    expect(closed.body.span.fromMs).toBe(leaveMs);
+    expect(closed.body.span.untilMs).toBeGreaterThanOrEqual(day3 + 8 * 60 * MIN + 55 * MIN);
+    expect(closed.body.span.untilMs).toBeLessThanOrEqual(day3 + 9 * 60 * MIN + 10 * MIN);
+  });
+
+  it("a same-day outing keeps its span, kind and a closed end", async () => {
+    const res = await suggest({ day: "2026-10-12", aroundMs: T0 + 50 * MIN });
+    expect(res.body).toMatchObject({ source: "home", kind: "tour", openEnded: false });
   });
 
   it("refuses an unknown vehicle and a backwards span at the boundary", async () => {

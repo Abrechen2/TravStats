@@ -21,7 +21,8 @@ const trackSource = z
   .describe(
     "How the track was captured. 'gpx' (task 4) — a user-uploaded GPX " +
       "file. 'dawarich' (task 7) — pulled from a self-hosted Dawarich " +
-      "instance via POST .../tracks/dawarich."
+      "instance via POST .../tracks/dawarich. 'travtrack' — written by " +
+      "POST /travtrack/tour-from-track from the recorded points of its span."
   );
 
 const pullDawarichTrackInput = registry.register(

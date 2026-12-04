@@ -193,6 +193,8 @@ export const TRACK_SOURCES = [
   "strava",
   "healthkit",
   "healthconnect",
+  // A tour made from the recorded TravTrack points.
+  "travtrack",
   // A cruise's AIS recording from the server's vessel poller (2026-11-22).
   "ais",
 ] as const;

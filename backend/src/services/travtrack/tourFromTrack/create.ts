@@ -12,7 +12,10 @@ import { storeModeCorrection } from "../legs/setMode";
 import type { LegMode } from "../legs/types";
 import { roadtripPreviewFor } from "../roadtrip/load";
 import type { PreviewStation, RoadtripPreview } from "../roadtrip/preview";
+import { ingestedTrackColumns } from "../../tour/tracks/trackRow";
+import logger from "../../../utils/logger";
 import { refuseTrackOverlap } from "./overlap";
+import { recordedTrackOf } from "./recordedTrack";
 import { kindOfSpan } from "./suggest";
 
 /**
@@ -30,7 +33,10 @@ import { kindOfSpan } from "./suggest";
  *   roadtrip already taken over for those days;
  * - the vehicle as the TravTrack mode of the span: ONE mode correction
  *   (`storeModeCorrection`), so the day view and the statistics read the ride
- *   as what it was. `other` names no mode and leaves the legs as derived.
+ *   as what it was. `other` names no mode and leaves the legs as derived;
+ * - ONE `trip_route_tracks` row (source `travtrack`) from the privacy-safe
+ *   points of the span, so every reader treats the route as recorded: distance
+ *   and climb from the recording, not from the legs and open-data heights.
  */
 
 export type TourFromTrackInput = {
@@ -103,6 +109,10 @@ export async function createTourFromTrack(userId: string, input: TourFromTrackIn
   const legMode = legModeOfVehicle(input.vehicle);
   const routeMode = routeModeOf(input.vehicle);
 
+  const recorded = await recordedTrackOf(userId, span);
+  if (!recorded)
+    logger.warn({ operation: "tourFromTrack.noTrack", userId }, "no track row written");
+
   const routeId = await prisma.$transaction(
     async (tx) => {
       await refuseTrackOverlap(tx, userId, span, days);
@@ -165,6 +175,16 @@ export async function createTourFromTrack(userId: string, input: TourFromTrackIn
             confidence: line.estimatedKm > 0 ? "medium" : "high",
             waypoints: line.coordinates as unknown as Prisma.InputJsonValue,
             distanceKm: recordedLegKm(lineKm, line.distanceKm),
+          },
+        });
+      }
+      if (recorded) {
+        await tx.tripRouteTrack.create({
+          data: {
+            routeId: route.id,
+            source: "travtrack",
+            name: null,
+            ...ingestedTrackColumns(recorded),
           },
         });
       }
