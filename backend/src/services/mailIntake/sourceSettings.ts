@@ -19,7 +19,7 @@ import { imapFetcher, type MailFetcher } from "./mailFetcher";
 import { guardedConnection, reportedKind } from "./runSource";
 import { resolvePublicHost } from "./hostPolicy";
 import { stopWatcher } from "./idleWatchers";
-import { FETCH_FROM_OPTIONS, type FetchFrom } from "./constants";
+import { FETCH_FROM_DAYS, FETCH_FROM_OPTIONS, type FetchFrom } from "./constants";
 import { defaultKeywords, defaultSenderDomains, normalizeDomain } from "./prefilter";
 
 type SourceRow = NonNullable<Awaited<ReturnType<typeof prisma.mailIntakeSource.findUnique>>>;
@@ -230,6 +230,16 @@ export async function saveSource(userId: string | null, input: SourceInput): Pro
       existing.folder !== input.folder);
   const enabled = (input.enabled ?? existing?.enabled ?? false) && !!passwordEncrypted;
   const fetchFrom = input.fetchFrom ?? (existing?.fetchFrom as FetchFrom | undefined) ?? "now";
+  // A retention shorter than the fetch window would prune mails a rescan could propose again.
+  // 0 keeps everything and is always fine.
+  const retentionDays = input.retentionDays ?? existing?.retentionDays ?? 0;
+  if (retentionDays > 0 && retentionDays < FETCH_FROM_DAYS[fetchFrom]) {
+    throw new AppError(
+      `Retention must be at least ${FETCH_FROM_DAYS[fetchFrom]} days for this fetch window`,
+      400,
+      "MAIL_RETENTION_BELOW_FETCH_WINDOW"
+    );
+  }
   // A new starting point is a new scan: the cursor is positioned again on the next run.
   const restartScan = moved || (!!existing && existing.fetchFrom !== fetchFrom);
   // A private INBOX keeps its mails unread unless the user says otherwise.

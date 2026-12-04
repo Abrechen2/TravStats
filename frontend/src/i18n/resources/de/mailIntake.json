@@ -65,7 +65,8 @@
     "protocol_error": "Der Server hat unerwartet geantwortet. Die Ursache steht im Server-Log.",
     "MAIL_HOST_BLOCKED": "Dieser Server liegt nicht im öffentlichen Netz und darf nicht verwendet werden.",
     "MAIL_INTAKE_OFF": "Das Einlesen von Buchungsmails ist ausgeschaltet.",
-    "CREDENTIALS_REENTRY_REQUIRED": "Zugangsdaten neu eingeben, weil der Server geändert wurde."
+    "CREDENTIALS_REENTRY_REQUIRED": "Zugangsdaten neu eingeben, weil der Server geändert wurde.",
+    "MAIL_RETENTION_BELOW_FETCH_WINDOW": "Aufbewahrung ist kürzer als der Abrufzeitraum: Mails könnten erneut vorgeschlagen werden. Wähle mindestens so viele Tage wie beim Abruf oder „Unbegrenzt“."
   },
   "forwarding": {
     "title": "Weiterleitungsadresse",

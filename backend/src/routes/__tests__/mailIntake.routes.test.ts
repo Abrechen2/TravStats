@@ -113,6 +113,27 @@ describe("mail intake routes (forgejo#313)", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("refuses a retention shorter than the fetch-from window, so a rescan cannot re-propose pruned mails", async () => {
+    const short = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send({ ...body, fetchFrom: "days_90", retentionDays: 30 });
+    expect(short.status).toBe(400);
+    expect(short.body.code).toBe("MAIL_RETENTION_BELOW_FETCH_WINDOW");
+    const ok = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send({ ...body, fetchFrom: "days_90", retentionDays: 90 });
+    expect(ok.status).toBe(200);
+    // Widening the window later is checked against the stored retention too.
+    const widen = await request(app)
+      .put("/api/v1/mail-intake/source")
+      .set("Cookie", cookie)
+      .send({ ...body, fetchFrom: "days_365", retentionDays: undefined });
+    expect(widen.status).toBe(400);
+    expect(widen.body.code).toBe("MAIL_RETENTION_BELOW_FETCH_WINDOW");
+  });
+
   it("keeps the stored password when a later save omits it, and refuses a new one without", async () => {
     await request(app).put("/api/v1/mail-intake/source").set("Cookie", cookie).send(body);
     const { password: _omit, ...withoutPassword } = body;

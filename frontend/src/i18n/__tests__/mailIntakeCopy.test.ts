@@ -20,6 +20,7 @@ describe.each([
     expect(MAIL_SOURCE_ERRORS.filter((k) => !errors[k])).toEqual([]);
     expect(MAIL_REASONS.filter((k) => !reasons[k])).toEqual([]);
     expect(errors.MAIL_HOST_BLOCKED).toBeTruthy();
+    expect(errors.MAIL_RETENTION_BELOW_FETCH_WINDOW).toBeTruthy();
   });
 
   it("asks for the password again when the mail server changed", () => {
