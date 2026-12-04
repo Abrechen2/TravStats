@@ -4,7 +4,7 @@ import { prisma, type DbTransaction } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
 import { ADAPTERS } from "../adapters";
 import type { Prisma } from "../../../prisma";
-import { revivedRecord, toJsonFact } from "../factValues";
+import { revivedRecord, toJsonFact, type FactRecord } from "../factValues";
 import type { Spread } from "../federation/outbound";
 import { SHARE_TX_TIMEOUT_MS, propagateWrites, spreadCreate, spreadUpdate } from "../propagate";
 import { BUSINESS_MODES, DEFAULT_BUSINESS_MODE, type BusinessMode } from "./gate";
@@ -56,6 +56,9 @@ async function release(tx: DbTransaction, userId: string, hold: Hold): Promise<b
     "document",
     links.map((l) => l.id)
   );
+  // A stop or document the group already holds was not kept in step while the visit waited:
+  // what changed meanwhile is sent now.
+  await flushKeyed(tx, spread, row.id, row.tripId);
   // So did a timeline stop wrapping it.
   const stops = await tx.tripStop.findMany({
     where: { sourceId: row.id, tripId: row.tripId, shareKey: null },
@@ -68,6 +71,39 @@ async function release(tx: DbTransaction, userId: string, hold: Hold): Promise<b
     stops.map((s) => s.id)
   );
   return true;
+}
+
+/** The facts the group's copy holds (a member here), or none when only other servers hold one. */
+async function groupFacts(
+  tx: DbTransaction,
+  entity: "stop" | "document",
+  key: string,
+  spread: Spread
+): Promise<FactRecord> {
+  const copies = await ADAPTERS[entity].copiesOf(tx, key, spread.groupId);
+  const author = spread.author.kind === "user" ? spread.author.id : null;
+  return copies.find((c) => c.userId !== author)?.facts ?? {};
+}
+
+async function flushKeyed(tx: DbTransaction, spread: Spread, visitId: string, tripId: string) {
+  const stops = await tx.tripStop.findMany({
+    where: { sourceId: visitId, tripId, shareKey: { not: null } },
+    select: { id: true },
+  });
+  const links = await tx.documentLink.findMany({
+    where: { placeVisitId: visitId, shareKey: { not: null } },
+    select: { id: true },
+  });
+  for (const [entity, ids] of [
+    ["stop", stops.map((s) => s.id)],
+    ["document", links.map((l) => l.id)],
+  ] as const) {
+    for (const row of await ADAPTERS[entity].load(tx, ids)) {
+      if (row.withheld || !row.shareKey) continue;
+      const before = await groupFacts(tx, entity, row.shareKey, spread);
+      await spreadUpdate(tx, ADAPTERS[entity], spread, row, before);
+    }
+  }
 }
 
 async function ownHolds(tx: DbTransaction, userId: string, ids: readonly string[]) {

@@ -6,6 +6,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { createDocument } from "../../services/documents/documentService";
 import { propagateWrite, shareSnapshot } from "../../services/sharing/propagate";
+import { decidePending } from "../../services/sharing/pending/decide";
 import { resyncLinkedTrip } from "../../services/sharing/resyncMissing";
 import { shareTrip } from "../../services/sharing/shareTrip";
 import {
@@ -417,5 +418,65 @@ describe("sharing — business place visits ask their author first", () => {
     expect((await prisma.placeVisit.findUniqueOrThrow({ where: { id: bensVisit.id } })).notes).toBe(
       `Meeting with ${CUSTOMER}`
     );
+  });
+  it("sends on release what changed on a shared stop and document while their visit was held", async () => {
+    const pair = await sharedPair(anna, ben);
+    const visit = await annasVisit(pair.full.trip.id, "private", "Café");
+    const stop = await prisma.tripStop.create({
+      data: {
+        tripId: pair.full.trip.id,
+        title: "Café",
+        domain: "poi",
+        sourceId: visit.id,
+        orderIdx: 98,
+      },
+    });
+    await propagateWrite(prisma, anna.id, "stop", stop.id);
+    const { document } = await createDocument({
+      userId: anna.id,
+      buffer: Buffer.from(`%PDF-1.4\n% ${randomUUID()}\n%%EOF\n`),
+      originalName: "Bon.pdf",
+      declaredMime: "application/pdf",
+      entry: { type: "placeVisit", id: visit.id },
+    });
+    const item = await prisma.sharePendingItem.findFirstOrThrow({
+      where: { userId: ben.id, handledAt: null },
+    });
+    await decidePending(ben.id, item.id, "apply");
+    const bensStop = () =>
+      prisma.tripStop.findFirstOrThrow({
+        where: { tripId: pair.memberTrip.id, sourceId: { not: null }, orderIdx: 98 },
+      });
+    const bensDoc = () =>
+      prisma.document.findFirstOrThrow({ where: { userId: ben.id, sha256: document.sha256 } });
+    expect((await bensStop()).title).toBe("Café");
+    expect((await bensDoc()).originalName).toBe("Bon.pdf");
+
+    // The visit turns business: held. Edits to its stop and document meanwhile stay here.
+    const before = await shareSnapshot(prisma, "placeVisit", visit.id);
+    await prisma.placeVisit.update({ where: { id: visit.id }, data: { purpose: "business" } });
+    await propagateWrite(prisma, anna.id, "placeVisit", visit.id, before);
+    const stopBefore = await shareSnapshot(prisma, "stop", stop.id);
+    await prisma.tripStop.update({ where: { id: stop.id }, data: { title: CUSTOMER } });
+    await propagateWrite(prisma, anna.id, "stop", stop.id, stopBefore);
+    const link = await prisma.documentLink.findFirstOrThrow({ where: { documentId: document.id } });
+    const linkBefore = await shareSnapshot(prisma, "document", link.id);
+    await prisma.document.update({
+      where: { id: document.id },
+      data: { originalName: "Angebot-Mueller.pdf" },
+    });
+    await propagateWrite(prisma, anna.id, "document", link.id, linkBefore);
+    expect((await bensStop()).title).toBe("Café");
+    expect((await bensDoc()).originalName).toBe("Bon.pdf");
+
+    const hold = await prisma.shareBusinessHold.findUniqueOrThrow({
+      where: { placeVisitId: visit.id },
+    });
+    await request(app)
+      .post("/api/v1/sharing/business-holds/release")
+      .set("Cookie", anna.cookie)
+      .send({ holdIds: [hold.id] });
+    expect((await bensStop()).title).toBe(CUSTOMER);
+    expect((await bensDoc()).originalName).toBe("Angebot-Mueller.pdf");
   });
 });

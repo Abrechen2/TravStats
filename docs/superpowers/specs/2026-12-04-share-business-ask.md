@@ -27,8 +27,15 @@ and notes) is never shared into a linked trip silently. Choice made: ask per ent
   so "Teilen" sends exactly the difference.
 - Checked and not carrying visit text: `remembered_note` / provenance (never a share fact), visit
   photos (not shared), the trip journal (private), share notices (keyed rows only; the business
-  card names counts). Not covered: the cross-server stats view (`federation/remoteStats.ts`)
-  sends a consenting viewer every place visit with its place name (notes stripped).
+  card names counts), the leaderboard (totals only; a business visit is an anonymous count),
+  trip offers to another server (counts of keyed entries), the federation resend
+  (`resyncKeys.ts`, withheld rows left out).
+- The cross-server stats view (`federation/remoteStats.ts`) sends no business visit and no
+  document filed on one, not even as a count: a stats viewer is in no share group.
+- On release, a shared stop or document of the visit sends what changed on it while it waited.
+- Not covered: the device-encrypted record transfer (`federation/e2e`) publishes the place
+  catalogue and visits of a trip or domain the user selects; that is an explicit per-transfer
+  choice and needs the owner's decision.
 
 ## Contract (additive, enveloped; minimum server: the release carrying this branch)
 
