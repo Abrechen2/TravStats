@@ -4,6 +4,9 @@ import { localDay } from "../../../shared/time/instant";
 import { profileZoneOf } from "../../../shared/time/profileZone";
 import { MAX_ACCURACY_M } from "../../locationEvidence/anomaly";
 import { replaceCountryDays, utcMidnight } from "../../countryDays/store";
+import type { CountryDayObservation } from "../../countryDays/reduce";
+import { shiftDate } from "../../../shared/time/travelDay";
+import { travelDaysOf } from "../travelDay/read";
 import { privacyCircleSet } from "../privacyCircles";
 import { distanceM } from "../classify";
 import { judgeSilence, type SilenceEnd, type StationaryPlace } from "./stationary";
@@ -172,32 +175,118 @@ export async function projectInferredCountryDays(
     );
   }
   const { zone } = await profileZoneOf(userId);
-  const byDate = new Map<string, string>();
   const { gaps, silences } = await stationarySilences(userId, fromMs, untilMs, zone);
-  for (const silence of silences) {
+  const placed = silences.flatMap((silence) => {
     const code = countryAt(silence.place.lat, silence.place.lon);
-    if (!code) continue;
-    // Whole UTC days inside the silence, within the window and never today or later.
-    for (
-      let d = Math.ceil(silence.fromMs / DAY_MS) * DAY_MS;
-      d + DAY_MS <= silence.untilMs && d < endAtExclusive.getTime();
-      d += DAY_MS
-    ) {
-      if (d >= startAt.getTime()) byDate.set(new Date(d).toISOString().slice(0, 10), code);
+    return code ? [{ ...silence, code }] : [];
+  });
+  const written = await replaceInferred(userId, placed, startAt, endAtExclusive, fromMs, untilMs);
+  return { gaps, written };
+}
+
+type PlacedSilence = StationarySilence & { code: string };
+const LEGACY_RULE = { utc: "legacy", local: "local" } as const;
+
+/** One-day windows would be a query per day: consecutive owned dates share one replace. */
+function runsOf(days: string[]): Array<{ from: string; to: string }> {
+  const runs: Array<{ from: string; to: string }> = [];
+  for (const day of days) {
+    const last = runs[runs.length - 1];
+    if (last && shiftDate(last.to, 1) === day) last.to = day;
+    else runs.push({ from: day, to: day });
+  }
+  return runs;
+}
+
+/**
+ * Writes the inferred rows under both cuts (ADR 0004 §7, owner decision 4): a date under the
+ * legacy cut is a UTC day, one from the cutover on is a travel-local day, and a seam date holds
+ * one row of each. A (date, cut) counts only when EVERY window of it lies inside one silence, so
+ * a day the owner might have spent elsewhere is never claimed. A (date, cut) the evidence no
+ * longer forms is stale and loses its row; one whose windows reach past the recomputed stretch
+ * `[readFrom, readUntil]` is left alone — its silence was not read whole.
+ */
+async function replaceInferred(
+  userId: string,
+  silences: PlacedSilence[],
+  startAt: Date,
+  endAtExclusive: Date,
+  readFrom: number,
+  readUntil: number
+): Promise<number> {
+  const rules = ["utc", "local"] as const;
+  const clear = async (from: Date, to: Date) => {
+    if (to.getTime() <= from.getTime()) return;
+    for (const dayRule of rules) {
+      await replaceCountryDays(userId, "travtrack-inferred", {
+        startAt: from,
+        endAtExclusive: to,
+        dayRule,
+      }, []);
+    }
+  };
+  if (silences.length === 0) {
+    await clear(startAt, endAtExclusive);
+    return 0;
+  }
+  const firstDay = new Date(Math.min(...silences.map((s) => s.fromMs))).toISOString().slice(0, 10);
+  const lastDay = new Date(Math.max(...silences.map((s) => s.untilMs))).toISOString().slice(0, 10);
+  const rangeFrom = new Date(
+    Math.max(startAt.getTime(), utcMidnight(firstDay).getTime() - DAY_MS)
+  );
+  const rangeTo = new Date(
+    Math.min(endAtExclusive.getTime(), utcMidnight(lastDay).getTime() + 2 * DAY_MS)
+  );
+  await clear(startAt, new Date(Math.min(rangeFrom.getTime(), endAtExclusive.getTime())));
+  await clear(new Date(Math.max(rangeTo.getTime(), startAt.getTime())), endAtExclusive);
+  if (rangeTo.getTime() <= rangeFrom.getTime()) return 0;
+
+  const reads = await travelDaysOf(
+    userId,
+    rangeFrom.toISOString().slice(0, 10),
+    new Date(rangeTo.getTime() - DAY_MS).toISOString().slice(0, 10),
+    { legacyCut: "utc" }
+  );
+  let written = 0;
+  for (const dayRule of rules) {
+    const owned: string[] = [];
+    const rows: CountryDayObservation[] = [];
+    for (const read of reads) {
+      const spans = read.windows
+        .filter((w) => w.rule === LEGACY_RULE[dayRule])
+        .map((w) => ({ from: Date.parse(w.fromAt), until: Date.parse(w.untilAt) }));
+      if (spans.length > 0 && !spans.every((w) => w.from >= readFrom && w.until <= readUntil)) {
+        continue;
+      }
+      owned.push(read.date);
+      if (spans.length === 0) continue;
+      const home = silences.find((s) =>
+        spans.every((w) => s.fromMs <= w.from && w.until <= s.untilMs)
+      );
+      if (home) {
+        rows.push({
+          date: read.date,
+          countryCode: home.code,
+          pointCount: 0,
+          airportPointCount: 0,
+          spanKm: 0,
+          dayRule,
+        });
+      }
+    }
+    for (const run of runsOf(owned)) {
+      const result = await replaceCountryDays(
+        userId,
+        "travtrack-inferred",
+        {
+          startAt: utcMidnight(run.from),
+          endAtExclusive: new Date(utcMidnight(run.to).getTime() + DAY_MS),
+          dayRule,
+        },
+        rows
+      );
+      written += result.written;
     }
   }
-  const observations = [...byDate].map(([date, countryCode]) => ({
-    date,
-    countryCode,
-    pointCount: 0,
-    airportPointCount: 0,
-    spanKm: 0,
-  }));
-  const { written } = await replaceCountryDays(
-    userId,
-    "travtrack-inferred",
-    { startAt, endAtExclusive },
-    observations
-  );
-  return { gaps, written };
+  return written;
 }
