@@ -227,9 +227,13 @@ async function sweepHomeZoneStays(
   let changed = await sweepStays(lo, where, { lo, hi });
   const near = await prisma.lodgingStay.findMany({
     where: {
-      ...where,
-      status: { in: ["scheduled", "in_progress", "completed"] },
-      OR: [{ checkIn: { gt: lo, lte: hi } }, { checkOut: { gt: lo, lte: hi } }],
+      // AND, not a spread: `where` carries its own OR (no zone of its own), which a second
+      // OR key would overwrite and pull zoned stays into the home-clock pass.
+      AND: [
+        where,
+        { status: { in: ["scheduled", "in_progress", "completed"] } },
+        { OR: [{ checkIn: { gt: lo, lte: hi } }, { checkOut: { gt: lo, lte: hi } }] },
+      ],
     },
     select: { id: true, userId: true, status: true, checkIn: true, checkOut: true },
   });
