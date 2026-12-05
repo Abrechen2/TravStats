@@ -207,6 +207,9 @@ services:
       # DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: "300000"
     volumes:
       - travstats-app-data:/app/data
+      # Docker inside an LXC container: let the entrypoint size the Node heap from the
+      # real memory limit (NODE_MAX_OLD_SPACE_MB still wins):
+      # - /proc/meminfo:/host/proc/meminfo:ro
     depends_on:
       db:
         condition: service_healthy

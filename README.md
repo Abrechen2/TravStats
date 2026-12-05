@@ -56,7 +56,9 @@ or Overland, or import GPX / KML / GeoJSON / TCX, a Google Timeline export or a
 copy of your Dawarich history. Days are drawn from the best source, with
 questionable days listed, privacy zones that cut points on the server, stops
 named from your places, a calendar or a plugin (with a stated confidence), and an
-optional road-matching cleanup. A recording can become a roadtrip.
+optional road-matching cleanup. An explored map, time at your fixed places (office,
+home, customers) and a tour or roadtrip made from a recorded track build on it, and
+a GPX file without timestamps can be imported as a ride.
 
 **Plugins and calendar** — suggestion plugins (small signed HTTPS services you run
 or trust) answer "what was here?" and can keep a list of their places or tidy
@@ -77,9 +79,9 @@ and [`travstats-mcp`](packages/travstats-mcp), a local MCP server for assistants
 such as Claude: read tools, and write tools that add an entry only after you
 confirm it.
 
-**Backups** — scheduled backups of the database and every upload folder, an
-optional WebDAV copy, restore from the admin area, and a **recovery key** that
-lets a lost server be restored with its encrypted credentials intact.
+**Backups** — scheduled backups of the database and every upload folder, encrypted
+as a whole, an optional WebDAV copy, restore from the admin area, and a **recovery
+key** without which no backup can be read after the server is lost.
 
 **Companion app** *(beta)* — pair a phone to record trips and flights, scan
 documents and read your logbook offline; it uploads to your own server, which
@@ -298,15 +300,23 @@ server's major version), a renamed database container (`DOCKER_DB_CONTAINER`), o
 free space. To upgrade anyway, set `SKIP_PRE_MIGRATION_BACKUP: "true"` (only the
 literal `true` counts), take your own backup first and unset it afterwards.
 
-**Scheduled backups** are off until you switch them on (*Einstellungen → Server →
-Sicherungen*). An archive holds the database dump, every upload folder and a
-metadata file; an optional **WebDAV** copy (Nextcloud, HiDrive, …) goes off-host.
+**Scheduled backups** always run (*Einstellungen → Server → Sicherungen* sets the
+rhythm, retention and time zone). An archive holds the database dump, every upload
+folder and a metadata file, and **the whole file is encrypted** with the instance key
+(2.8.0); an optional **WebDAV** copy (Nextcloud, HiDrive, …) goes off-host. Of the
+automatic dumps before an upgrade, only the newest two of release candidates and betas
+are kept (*Sicherungen → Erweitert*; 0 keeps everything).
 
-**Save the recovery key.** The archive holds API keys, tokens and the SMTP password
-only encrypted, and the key is deliberately not in it. Once an off-site copy exists,
-administrators are asked to reveal, store and confirm a **recovery key**; a restore
-on a new server can take it instead of the key file. Keep it outside the server, in
-a password manager. See
+**Save the recovery key.** Since 2.8.0 the whole archive is encrypted with the instance
+key, which is deliberately not in it: without the **recovery key** no backup of this
+instance can be read. Once an off-site copy exists, administrators are asked to reveal,
+store and confirm it; a restore on a new server takes it instead of the key file. Keep it
+outside the server, in a password manager.
+
+**Photo libraries are opt-in per account.** An ordinary account uses the admin's shared
+Immich or PhotoPrism only when the admin allows it for that account (*Einstellungen →
+Server → Benutzer*). Changing the address or login of a connection asks for its password or
+key again. See
 [Recovery key](https://travstats.de/docs/operations/recovery-key/) and
 [Backups & Restore](https://travstats.de/docs/operations/backups/).
 
