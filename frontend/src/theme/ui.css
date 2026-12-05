@@ -78,6 +78,13 @@
   background: color-mix(in srgb, var(--ts-bad) 20%, transparent);
 }
 
+/* A settings action whose label may outgrow a phone row: wraps, never below the button height. */
+.ts-action-wrap {
+  max-width: 100%;
+  min-height: var(--ts-size-button-secondary);
+  text-align: center;
+}
+
 .ts-icon-button:hover:not(:disabled) {
   background: var(--ts-surface);
   color: var(--ts-text-bright);

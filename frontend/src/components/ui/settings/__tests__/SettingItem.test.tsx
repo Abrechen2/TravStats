@@ -353,7 +353,7 @@ describe("the action control at 320 px", () => {
       />
     );
     const button = screen.getByRole("button", { name: "Wiederherstellungsschlüssel anzeigen" });
-    expect(button.style.whiteSpace).toBe("normal");
-    expect(button.style.maxWidth).toBe("100%");
+    expect(button.className).toContain("ts-action-wrap");
+    expect(button.style.getPropertyValue("--ts-button-white-space")).toBe("normal");
   });
 });

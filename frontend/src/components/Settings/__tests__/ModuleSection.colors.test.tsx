@@ -91,12 +91,14 @@ describe("ModuleSection — a switched-off domain (forgejo#321 prototype)", () =
     useSettingsStore.setState({ enabledDomains: ["flight"] });
   });
 
-  it("dims the whole row, not only the colour, and leaves it operable", () => {
+  it("dims the colour dot and swatch but not the words (caption contrast 2.4:1 at row opacity .5)", () => {
     render(<ModuleSection />);
     const off = document.querySelector('[data-domain-row="cruise"]') as HTMLElement;
     const on = document.querySelector('[data-domain-row="flight"]') as HTMLElement;
-    expect(off.style.opacity).toBe("0.5");
-    expect(on.style.opacity).toBe("1");
+    expect(off.style.opacity).toBe("");
+    const swatch = (row: HTMLElement) => row.querySelector('input[type="color"]') as HTMLElement;
+    expect(swatch(off).style.opacity).toBe("0.5");
+    expect(swatch(on).style.opacity).toBe("1");
     expect(within(off).getByRole("switch")).not.toBeDisabled();
   });
 });

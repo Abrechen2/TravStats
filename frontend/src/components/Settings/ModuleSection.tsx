@@ -83,12 +83,12 @@ function DomainRow({ domain }: { domain: DomainKey }): JSX.Element {
   const name = t(d.i18nKey, { ns: "common" });
   const on = enabled.value;
   const page = DOMAIN_PAGE[key];
+  // A switched-off type is dimmed by its colour dot and swatch only: dimming the whole row put
+  // its caption at 2.4:1 (axe color-contrast, WCAG AA needs 4.5:1), so the words stay at full
+  // contrast and the switch carries the state.
+  const dim = on ? 1 : 0.5;
   return (
-    <div
-      data-domain-row={key}
-      data-domain-on={on ? "true" : "false"}
-      style={{ opacity: on ? 1 : 0.5 }}
-    >
+    <div data-domain-row={key} data-domain-on={on ? "true" : "false"}>
       <SettingItem
         save={enabled}
         title={
@@ -101,6 +101,7 @@ function DomainRow({ domain }: { domain: DomainKey }): JSX.Element {
                 borderRadius: "50%",
                 background: colors[key],
                 flexShrink: 0,
+                opacity: dim,
               }}
             />
             {name}
@@ -139,6 +140,7 @@ function DomainRow({ domain }: { domain: DomainKey }): JSX.Element {
                 height: coarse ? "var(--ts-size-touch-min)" : 32,
                 border: "1px solid var(--ts-border-button)",
                 background: "transparent",
+                opacity: dim,
               }}
             />
             {page && on && inRouter && <DomainJump page={page} />}

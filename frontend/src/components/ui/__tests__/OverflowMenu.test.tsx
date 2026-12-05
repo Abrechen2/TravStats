@@ -221,4 +221,12 @@ describe("OverflowMenu", () => {
     fireEvent.click(screen.getByTestId("menu"));
     expect(screen.getByRole("menuitem", { name: /Alpha/ })).toHaveTextContent("Does alpha");
   });
+
+  it("is named by its visible word, the longer phrase being the description (label-content-name-mismatch)", () => {
+    renderMenu({ label: "Weitere Aktionen", triggerLabel: "Mehr" });
+    const trigger = screen.getByTestId("menu");
+    expect(trigger).not.toHaveAttribute("aria-label");
+    expect(trigger).toHaveAccessibleName("Mehr");
+    expect(trigger).toHaveAttribute("title", "Weitere Aktionen");
+  });
 });

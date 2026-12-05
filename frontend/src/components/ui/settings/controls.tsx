@@ -1,4 +1,4 @@
-import { useState, type JSX, type ReactNode } from "react";
+import { useState, type CSSProperties, type JSX, type ReactNode } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { useCoarsePointer } from "../../../hooks/useCoarsePointer";
 import Button from "../Button";
@@ -248,13 +248,10 @@ export function SecretControl({
 }
 
 const ACTION_WRAP_STYLE = {
-  maxWidth: "100%",
-  height: "auto",
-  minHeight: "var(--ts-size-button-secondary)",
-  paddingBlock: 6,
-  whiteSpace: "normal",
-  textAlign: "center",
-} as const;
+  "--ts-button-height": "auto",
+  "--ts-button-padding": "6px var(--ts-space-xl)",
+  "--ts-button-white-space": "normal",
+} as CSSProperties;
 
 export function ActionControl({
   label,
@@ -283,6 +280,7 @@ export function ActionControl({
       aria-busy={busy || undefined}
       // A long label ("Wiederherstellungsschlüssel anzeigen") wraps inside its row instead of
       // pushing the page past a 320 px window; a short one is unchanged.
+      className="ts-action-wrap"
       style={ACTION_WRAP_STYLE}
     >
       {label}

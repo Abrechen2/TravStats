@@ -151,9 +151,11 @@ describe("TripMapWithTours — places visited on the trip", () => {
 });
 
 describe("TripMapWithTours — the day strip", () => {
+  // The API always sends the zone ("…Z"); a zoneless string is read in the host zone and made this
+  // test answer 30 April under TZ=Pacific/Kiritimati.
   const dated = [
-    { place: place("a", 41.9, 12.49), visit: { id: "v1", visitedAt: "2026-05-01T10:00:00" } },
-    { place: place("b", 48.85, 2.35), visit: { id: "v3", visitedAt: "2026-05-02T10:00:00" } },
+    { place: place("a", 41.9, 12.49), visit: { id: "v1", visitedAt: "2026-05-01T10:00:00.000Z" } },
+    { place: place("b", 48.85, 2.35), visit: { id: "v3", visitedAt: "2026-05-02T10:00:00.000Z" } },
   ] as never;
 
   it("hands the chosen day to the map and draws the other days' places faint, then resets on 'all days'", async () => {

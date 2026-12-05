@@ -285,7 +285,10 @@ export default function OverflowMenu({
         <Button
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={label}
+          // The visible word is the name (WCAG 2.5.3, axe label-content-name-mismatch): "Mehr"
+          // against an aria-label "Weitere Aktionen" left voice control saying a word that did
+          // not work. The longer phrase stays as the description.
+          title={label}
           data-testid={testId}
           disabled={disabled}
           icon={<Icon name="ellipsis" size={16} />}
