@@ -187,6 +187,9 @@ describe("TrackMapView legs", () => {
   it("a leg row click selects the leg, widens it and fits the map to it; the whole day returns", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    // The day's legs arrive after the map: asserting before them measured an intermediate render
+    // and tripped the act() guard on a slow runner.
+    await screen.findByTestId("track-leg-row");
     expect(mapProps.last?.refit).toBe("day");
     expect((mapProps.last?.selection as unknown[]).length).toBe(0);
 

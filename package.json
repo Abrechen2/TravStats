@@ -28,7 +28,7 @@
     "check:drift": "cd backend && npm run check:drift",
     "check:coverage": "node scripts/check-coverage.mjs",
     "check": "npm run check:size && npm run check:public && npm run check:drift",
-    "typecheck:tests": "node --max-old-space-size=6144 scripts/check-test-types.mjs",
+    "typecheck:tests": "node --max-old-space-size=8192 scripts/check-test-types.mjs",
     "test:typecheck": "node --test scripts/check-test-types.test.mjs"
   },
   "devDependencies": {
