@@ -22,12 +22,13 @@ export function cruiseEndZones(stops: readonly StopZone[]): {
   startZone: string | null;
   endZone: string | null;
 } {
-  const dated = stops
-    .filter((s) => !s.isAtSea && s.stopZone)
+  // The endpoints first, THEN their zones: an unknown first port must not borrow an interior one's.
+  const ports = stops
+    .filter((s) => !s.isAtSea)
     .map((s) => ({ zone: s.stopZone, at: (s.stopDate ?? s.date)?.getTime() ?? 0 }))
     .sort((a, b) => a.at - b.at);
   return {
-    startZone: dated[0]?.zone ?? null,
-    endZone: dated[dated.length - 1]?.zone ?? null,
+    startZone: ports[0]?.zone ?? null,
+    endZone: ports[ports.length - 1]?.zone ?? null,
   };
 }

@@ -110,8 +110,7 @@ export async function travTrackStays(
       where: {
         userId,
         status: { in: dbStatuses(states) },
-        ...overlapping(q),
-        ...after,
+        AND: [overlapping(q), after],
       },
       orderBy: [{ startAt: "desc" }, { id: "desc" }],
       take: q.limit + 1,

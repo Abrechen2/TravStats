@@ -204,6 +204,9 @@ export const USER_EXPORT_SELECT = {
   // Measured presence (location history reduced to country-days) and the
   // journeys the photo inbox proposed from it: evidence the passport reads.
   countryDays: true,
+  // The dated home zone and the day-rule spans (ADR 0004): decisions nobody can re-derive.
+  homeZoneSpans: true,
+  dayRuleSpans: true,
   photoJourneys: true,
   // Includes review decisions and edited evidence, not just regenerable
   // suggestions. Named columns only: the evidence key and the claim stay

@@ -24,12 +24,13 @@ import { dayRulesOf, loadTimeline, sliceTimeline } from "./timeline";
 
 export const MAX_RECUT_DATES = 200;
 
+/** The web's contract (`frontend/src/lib/api/tripRecut.ts`): windows before and after, per date. */
 export interface RecutDay {
   date: string;
-  old: { zone: string; windows: DayWindow[]; points: number };
-  next: { zone: string; windows: DayWindow[]; points: number };
-  /** An override the user set on this date, which will meet a different window. */
-  overrideKept: boolean;
+  oldWindows: Array<{ fromAt: string; untilAt: string; zone: string; rule: string }>;
+  newWindows: Array<{ fromAt: string; untilAt: string; zone: string; rule: string }>;
+  /** Day overrides (source or outlier choice) that now meet a different window. */
+  overrides?: number;
 }
 
 export interface RecutPreview {
@@ -37,13 +38,13 @@ export interface RecutPreview {
   /** The span the `recut` row would cover, `[fromAt, untilAt)`. */
   fromAt: string;
   untilAt: string;
-  days: RecutDay[];
+  dates: RecutDay[];
   /** Dates whose windows change; 0 = nothing to apply. */
   changed: number;
   /** TravTrack country days now stored for the span (they are re-derived under the new cut). */
   travtrackCountryDays: number;
   /** Dawarich country-day rows in the span: positions were discarded, so they stay UTC (owner decision 6). */
-  dawarichRowsStayUtc: number;
+  dawarichUtcRows: number;
   fingerprint: string;
 }
 
@@ -198,24 +199,16 @@ export async function previewRecut(userId: string, tripId: string): Promise<Recu
     if (!differs && (date < first || date > last)) continue;
     days.push({
       date,
-      old: {
-        zone: old.windows[0]?.zone ?? "",
-        windows: old.windows,
-        points: differs ? await countPoints(userId, old.windows) : 0,
-      },
-      next: {
-        zone: next.windows[0]?.zone ?? "",
-        windows: next.windows,
-        points: differs ? await countPoints(userId, next.windows) : 0,
-      },
-      overrideKept: differs && overrides.has(date),
+      oldWindows: old.windows,
+      newWindows: next.windows,
+      ...(differs && overrides.has(date) ? { overrides: 1 } : {}),
     });
   }
 
   const fromAt = new Date(fromMs);
   const untilAt = new Date(untilMs);
   const spanDays = { gte: new Date(fromMs - DAY_MS), lt: new Date(untilMs + DAY_MS) };
-  const [travtrackCountryDays, dawarichRowsStayUtc, fingerprint] = await Promise.all([
+  const [travtrackCountryDays, dawarichUtcRows, fingerprint] = await Promise.all([
     prisma.countryDay.count({
       where: { userId, source: { in: ["travtrack", "travtrack-inferred"] }, date: spanDays },
     }),
@@ -228,10 +221,10 @@ export async function previewRecut(userId: string, tripId: string): Promise<Recu
     tripId,
     fromAt: fromAt.toISOString(),
     untilAt: untilAt.toISOString(),
-    days,
+    dates: days,
     changed,
     travtrackCountryDays,
-    dawarichRowsStayUtc,
+    dawarichUtcRows,
     fingerprint,
   };
 }

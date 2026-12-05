@@ -18,35 +18,28 @@ const window = z.object({
   rule: z.enum(["legacy", "local"]),
 });
 
-const side = z.object({
-  zone: z.string().describe("The zone at the first window's start; empty for a skipped date"),
-  windows: z.array(window).describe("Empty = the date is skipped"),
-  points: z
-    .number()
-    .int()
-    .describe("TravTrack points in the windows; counted only for a date whose windows change"),
-});
-
 const recutDay = z.object({
   date: z.string().describe("`YYYY-MM-DD`"),
-  old: side,
-  next: side,
-  overrideKept: z
-    .boolean()
-    .describe("The user's source or outlier choice for this date meets a different window"),
+  oldWindows: z.array(window).describe("Under the rules in force; empty = the date is skipped"),
+  newWindows: z.array(window).describe("As the re-cut would make them"),
+  overrides: z
+    .number()
+    .int()
+    .optional()
+    .describe("Day overrides of the user that now meet a different window"),
 });
 
 const preview = z.object({
   tripId: z.string().uuid(),
   fromAt: z.string().describe("Start of the span a `recut` row would cover"),
   untilAt: z.string().describe("End (exclusive) of that span; never past the account's cutover"),
-  days: z.array(recutDay),
+  dates: z.array(recutDay),
   changed: z.number().int().describe("Dates whose windows change; 0 = nothing to apply"),
   travtrackCountryDays: z
     .number()
     .int()
     .describe("TravTrack country days now stored around the span; they are re-derived"),
-  dawarichRowsStayUtc: z
+  dawarichUtcRows: z
     .number()
     .int()
     .describe(

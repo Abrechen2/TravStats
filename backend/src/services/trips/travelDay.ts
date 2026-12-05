@@ -1,3 +1,4 @@
+import { prisma } from "../../db";
 import { now as clockNow } from "../../shared/time/clock";
 import { tripDay } from "../../shared/time/travelDay";
 import { currentZoneOf } from "../travtrack/travelDay/current";
@@ -61,4 +62,41 @@ export async function tripTravelDays(
     );
   }
   return out;
+}
+
+/** What the UI needs to offer (or withdraw) the re-cut of a trip (ADR 0004 §8). */
+export interface TripDayRule {
+  /** A `recut` span is applied to this trip: offer undo. */
+  recut: boolean;
+  /** The trip starts before the account's cutover: offer the re-cut. */
+  startsBeforeCutover: boolean;
+}
+
+export async function tripDayRules(
+  userId: string,
+  trips: readonly TripSpan[]
+): Promise<Map<string, TripDayRule>> {
+  const [cutover, recuts] = await Promise.all([
+    prisma.dayRuleSpan.findFirst({ where: { userId, kind: "cutover" }, select: { fromAt: true } }),
+    prisma.dayRuleSpan.findMany({
+      where: { userId, kind: "recut", tripId: { in: trips.map((t) => t.id) } },
+      select: { tripId: true },
+    }),
+  ]);
+  const recut = new Set(recuts.map((r) => r.tripId));
+  return new Map(
+    trips.map((t) => {
+      const start = dayOf(t.startDay, t.startDate);
+      return [
+        t.id,
+        {
+          recut: recut.has(t.id),
+          startsBeforeCutover:
+            cutover !== null &&
+            start !== null &&
+            Date.parse(`${start}T00:00:00Z`) < cutover.fromAt.getTime(),
+        },
+      ];
+    })
+  );
 }

@@ -45,18 +45,22 @@ export async function smoothingChoice(userId: string, window: Span): Promise<Smo
     select: { fromMs: true, untilMs: true, enabled: true },
   });
   const global = rows.find((r) => r.fromMs === null)?.enabled ?? false;
-  // A day with a repeated date's gap holds one choice row per interval (`setSmoothing`).
-  const covering = intervalsOf(window).flatMap((i) => {
-    const row = rows.find(
+  // A day with a repeated date's gap holds one choice row per interval (`setSmoothing`); an
+  // interval with no row of its own inherits the account-wide choice.
+  const perInterval = intervalsOf(window).map((i) =>
+    rows.find(
       (r) =>
         r.fromMs !== null &&
         r.untilMs !== null &&
         Number(r.fromMs) <= i.fromMs &&
         Number(r.untilMs) >= i.untilMs
-    );
-    return row ? [row] : [];
-  });
-  return { global, span: covering.length > 0 ? covering.every((r) => r.enabled) : null };
+    )
+  );
+  const anyOwn = perInterval.some((r) => r !== undefined);
+  return {
+    global,
+    span: anyOwn ? perInterval.every((r) => (r ? r.enabled : global)) : null,
+  };
 }
 
 /**

@@ -168,10 +168,10 @@ describe("trips — travelDay and the travel-local re-cut", () => {
 
       expect(res.status).toBe(200);
       expect(res.body.changed).toBeGreaterThan(0);
-      expect(res.body.dawarichRowsStayUtc).toBe(1);
-      const first = res.body.days.find((d: { date: string }) => d.date === "2026-11-10");
-      expect(first.old.windows[0].rule).toBe("legacy");
-      expect(first.next.windows[0]).toMatchObject({ zone: PR, rule: "local" });
+      expect(res.body.dawarichUtcRows).toBe(1);
+      const first = res.body.dates.find((d: { date: string }) => d.date === "2026-11-10");
+      expect(first.oldWindows[0].rule).toBe("legacy");
+      expect(first.newWindows[0]).toMatchObject({ zone: PR, rule: "local" });
       expect(await spans()).toEqual(spansBefore);
       expect(await dirtyCount()).toBe(dirtyBefore);
     });
@@ -249,6 +249,20 @@ describe("trips — travelDay and the travel-local re-cut", () => {
         .set("Cookie", otherCookie);
       expect(undo.status).toBe(404);
       expect(await spans()).toEqual(before);
+    });
+
+    it("the trip answers dayRule: offered before the cutover, undo only once applied", async () => {
+      const read = async () =>
+        (await request(app).get(`/api/v1/trips/${tripId}`).set("Cookie", cookie)).body.trip.dayRule;
+      expect(await read()).toEqual({ recut: false, startsBeforeCutover: true });
+
+      const { fingerprint } = (await recut({ dryRun: true })).body;
+      await recut({ dryRun: false, fingerprint });
+
+      expect(await read()).toEqual({ recut: true, startsBeforeCutover: true });
+      const later = await makeTrip("2026-12-10", "2026-12-12");
+      const res = await request(app).get(`/api/v1/trips/${later}`).set("Cookie", cookie);
+      expect(res.body.trip.dayRule).toEqual({ recut: false, startsBeforeCutover: false });
     });
 
     it("is not offered for a trip already counted in travel days", async () => {
