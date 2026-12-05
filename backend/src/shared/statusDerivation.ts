@@ -281,23 +281,18 @@ export function tripDateBounds(
 }
 
 /**
- * The home zone in force when `day` begins (ADR 0004 §6). A span starts at an instant, so the
- * day's start is read in the zone in force at the day's UTC midnight and, if a span began
- * between that midnight and the day's real start there, in the newer zone — one step settles it.
+ * The home zone in force when `day` begins (ADR 0004 §6): the newest span whose zone's own start
+ * of that day is not before the span took effect. A span starting between two candidate starts
+ * (a zone change at 04:00Z across a day that begins at 08:00Z in the old zone and 10:00Z the day
+ * before in the new one) cannot be settled by reading the zone once, so each span is tried.
  */
 function homeZoneFor(day: string, spans: HomeSpan[] | undefined, fallback: string): string {
   if (!spans || spans.length === 0) return fallback;
-  const inForce = (atMs: number): string => {
-    let zone = fallback;
-    for (const span of spans) {
-      const from = span.fromAt == null ? -Infinity : Date.parse(span.fromAt);
-      if (from <= atMs) zone = span.zone;
-    }
-    return zone;
-  };
-  const first = inForce(Date.parse(`${day}T00:00:00.000Z`));
-  const begin = startOfDayAt(day, first).getTime();
-  return inForce(begin);
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const from = spans[i].fromAt == null ? -Infinity : Date.parse(spans[i].fromAt!);
+    if (startOfDayAt(day, spans[i].zone).getTime() >= from) return spans[i].zone;
+  }
+  return spans[0].zone;
 }
 
 /**

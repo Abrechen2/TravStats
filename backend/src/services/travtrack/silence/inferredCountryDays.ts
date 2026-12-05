@@ -180,7 +180,13 @@ export async function projectInferredCountryDays(
     const code = countryAt(silence.place.lat, silence.place.lon);
     return code ? [{ ...silence, code }] : [];
   });
-  const written = await replaceInferred(userId, placed, startAt, endAtExclusive, fromMs, untilMs);
+  const written = await replaceInferred(userId, placed, {
+    startAt,
+    endAtExclusive,
+    readFrom: fromMs,
+    readUntil: untilMs,
+    wholeHistory: scope === null,
+  });
   return { gaps, written };
 }
 
@@ -209,11 +215,16 @@ function runsOf(days: string[]): Array<{ from: string; to: string }> {
 async function replaceInferred(
   userId: string,
   silences: PlacedSilence[],
-  startAt: Date,
-  endAtExclusive: Date,
-  readFrom: number,
-  readUntil: number
+  stretch: {
+    startAt: Date;
+    endAtExclusive: Date;
+    readFrom: number;
+    readUntil: number;
+    /** Every date is ours to rewrite; otherwise only the dates the ownership guard below admits. */
+    wholeHistory: boolean;
+  }
 ): Promise<number> {
+  const { startAt, endAtExclusive, readFrom, readUntil, wholeHistory } = stretch;
   const rules = ["utc", "local"] as const;
   const clear = async (from: Date, to: Date) => {
     if (to.getTime() <= from.getTime()) return;
@@ -221,27 +232,37 @@ async function replaceInferred(
       await replaceCountryDays(
         userId,
         "travtrack-inferred",
-        {
-          startAt: from,
-          endAtExclusive: to,
-          dayRule,
-        },
+        { startAt: from, endAtExclusive: to, dayRule },
         []
       );
     }
   };
-  if (silences.length === 0) {
-    await clear(startAt, endAtExclusive);
-    return 0;
+  // A recomputation of part of the history never deletes blind: a local date whose windows reach
+  // past the stretch that was read belongs to a silence that was not read whole.
+  let rangeFrom = startAt;
+  let rangeTo = endAtExclusive;
+  if (wholeHistory) {
+    if (silences.length === 0) {
+      await clear(startAt, endAtExclusive);
+      return 0;
+    }
+    const firstDay = new Date(Math.min(...silences.map((s) => s.fromMs)));
+    const lastDay = new Date(Math.max(...silences.map((s) => s.untilMs)));
+    rangeFrom = new Date(
+      Math.max(
+        startAt.getTime(),
+        utcMidnight(firstDay.toISOString().slice(0, 10)).getTime() - DAY_MS
+      )
+    );
+    rangeTo = new Date(
+      Math.min(
+        endAtExclusive.getTime(),
+        utcMidnight(lastDay.toISOString().slice(0, 10)).getTime() + 2 * DAY_MS
+      )
+    );
+    await clear(startAt, new Date(Math.min(rangeFrom.getTime(), endAtExclusive.getTime())));
+    await clear(new Date(Math.max(rangeTo.getTime(), startAt.getTime())), endAtExclusive);
   }
-  const firstDay = new Date(Math.min(...silences.map((s) => s.fromMs))).toISOString().slice(0, 10);
-  const lastDay = new Date(Math.max(...silences.map((s) => s.untilMs))).toISOString().slice(0, 10);
-  const rangeFrom = new Date(Math.max(startAt.getTime(), utcMidnight(firstDay).getTime() - DAY_MS));
-  const rangeTo = new Date(
-    Math.min(endAtExclusive.getTime(), utcMidnight(lastDay).getTime() + 2 * DAY_MS)
-  );
-  await clear(startAt, new Date(Math.min(rangeFrom.getTime(), endAtExclusive.getTime())));
-  await clear(new Date(Math.max(rangeTo.getTime(), startAt.getTime())), endAtExclusive);
   if (rangeTo.getTime() <= rangeFrom.getTime()) return 0;
 
   const reads = await travelDaysOf(

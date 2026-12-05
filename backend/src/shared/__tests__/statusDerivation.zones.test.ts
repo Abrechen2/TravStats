@@ -105,3 +105,34 @@ describe("rule 5 — a stay's status and its counting use its own zone", () => {
     ).toBe("cancelled");
   });
 });
+
+describe("rule 5 — the home zone in force when the day begins (home_zone_spans)", () => {
+  const own = { ...none, ownStartDate: day("2026-11-25"), ownEndDate: day("2026-11-25") };
+
+  it("a zone change after the fact leaves an old entry on the zone it began in", () => {
+    const homeSpans = [
+      { fromAt: null, zone: "Europe/Berlin" },
+      { fromAt: "2026-12-01T00:00:00.000Z", zone: "America/New_York" },
+    ];
+    const bounds = tripStatusBounds({ ...own, zone: "America/New_York", homeSpans });
+    // 25 Nov begins 24 Nov 23:00Z in Berlin, 05:00Z in New York.
+    expect(bounds.earliestStart?.toISOString()).toBe("2026-11-24T23:00:00.000Z");
+  });
+
+  it("a change taking effect between two candidate starts picks a zone that was already in force", () => {
+    // UTC-8 until 04:00Z on the 10th, UTC+14 from then: the 10th begins 08:00Z in the old zone
+    // and 10:00Z on the 9th in the new one — before the new zone took effect, so the old one holds.
+    const homeSpans = [
+      { fromAt: null, zone: "Etc/GMT+8" },
+      { fromAt: "2026-11-10T04:00:00.000Z", zone: "Pacific/Kiritimati" },
+    ];
+    const bounds = tripStatusBounds({
+      ...none,
+      ownStartDate: day("2026-11-10"),
+      ownEndDate: day("2026-11-10"),
+      zone: "Pacific/Kiritimati",
+      homeSpans,
+    });
+    expect(bounds.earliestStart?.toISOString()).toBe("2026-11-10T08:00:00.000Z");
+  });
+});

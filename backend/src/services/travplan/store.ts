@@ -243,6 +243,16 @@ async function createPlanRow(userId: string, input: unknown): Promise<PlanView> 
       throw new AppError("Creation key has different content", 409, "PLAN_IDEMPOTENCY_CONFLICT");
     return view(prior, prior.trip.name);
   }
+  // Born on its own days in its own zone (ADR 0004 §6): a plan dated in the past is not
+  // "planned", and one starting in a far zone has not begun on the home clock's day. Read before
+  // the transaction opens, so the lookups never hold a second pool connection beside it.
+  const bornStatus =
+    (await statusFromOwnDates(
+      userId,
+      body.settings.startDay ? new Date(body.settings.startDay + "T00:00:00Z") : null,
+      body.settings.endDay ? new Date(body.settings.endDay + "T00:00:00Z") : null,
+      { startZone: body.settings.timezone, endZone: body.settings.timezone }
+    )) ?? "planned";
   try {
     return await prisma.$transaction(async (tx) => {
       let trip = body.tripId
@@ -272,15 +282,7 @@ async function createPlanRow(userId: string, input: unknown): Promise<PlanView> 
             userId,
             name: body.name,
             color,
-            // Born on its own days in its own zone (ADR 0004 §6): a plan dated in the past is not
-            // "planned", and one starting in a far zone has not begun on the home clock's day.
-            status:
-              (await statusFromOwnDates(
-                userId,
-                body.settings.startDay ? new Date(body.settings.startDay + "T00:00:00Z") : null,
-                body.settings.endDay ? new Date(body.settings.endDay + "T00:00:00Z") : null,
-                { startZone: body.settings.timezone, endZone: body.settings.timezone }
-              )) ?? "planned",
+            status: bornStatus,
             destinationLabel: body.settings.destination,
             startDate: body.settings.startDay
               ? new Date(body.settings.startDay + "T00:00:00Z")

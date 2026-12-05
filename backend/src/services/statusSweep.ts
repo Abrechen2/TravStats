@@ -6,7 +6,7 @@ import {
   FLIGHT_ARRIVAL_SLACK_HOURS,
   FLIGHT_DEPARTURE_SLACK_HOURS,
   FLIGHT_TRACKED_ARRIVAL_WINDOW_HOURS,
-  CRUISE_SLACK_HOURS,
+  CRUISE_PASSTHROUGH,
   CRUISE_COMPLETED,
   CRUISE_LEGACY_COMPLETED,
   dayBeginsAt,
@@ -84,23 +84,17 @@ async function profileZoneScopes(): Promise<Array<{ zone: string; scope: UserSco
 }
 
 /**
- * Cruises whose ports name no zone: swept per profile zone below. A cruise with a zoned port
- * is swept by `sweepZonedCruises`, each end on its own port's clock (ADR 0004 §6, rule 5).
+ * Cruises: derived row by row from the days their first and last port begin in — the same
+ * instants `tripStatusBounds` reads — so a trip's status and its cruise's never disagree. An end
+ * whose port names no zone begins on the owner's home clock in force that day (dated spans).
  */
-const UNZONED_CRUISE = { stops: { none: { stopZone: { not: null } } } } as const;
-
-/**
- * Cruises with a zoned port: derived row by row from the days their first and last port begin
- * in — the same instants `tripStatusBounds` reads — so a trip's status and its cruise's never
- * disagree. An end whose port names no zone begins on the owner's home clock.
- */
-async function sweepZonedCruises(
+async function sweepCruises(
   now: Date,
   zoneOfUser: Map<string, string>,
   spansOfUser: Map<string, HomeSpan[]>
 ): Promise<number> {
   const cruises = await prisma.cruise.findMany({
-    where: { stops: { some: { stopZone: { not: null } } } },
+    where: { status: { notIn: [...CRUISE_PASSTHROUGH] } },
     select: {
       id: true,
       userId: true,
@@ -141,8 +135,6 @@ async function sweepDayStatuses(
   scope: UserScope,
   homeZoneStays: Prisma.LodgingStayWhereInput
 ): Promise<{ cruises: number; lodging: number }> {
-  const cruiseCutoff = new Date(anchor.getTime() - CRUISE_SLACK_HOURS * H);
-
   /**
    * Hourly convergence sweep (spec 2026-07-17-status-from-dates): makes the
    * stored temporal statuses agree with the dates. Generalizes and replaces
@@ -168,49 +160,11 @@ async function sweepDayStatuses(
     where: { ...scope, status: CRUISE_LEGACY_COMPLETED },
     data: { status: CRUISE_COMPLETED },
   });
-  // Cruises: three-way from start/end (+slack)
-  const cruiseToInProgress = await prisma.cruise.updateMany({
-    where: {
-      ...scope,
-      ...UNZONED_CRUISE,
-      status: { in: ["scheduled", CRUISE_COMPLETED] },
-      startDate: { not: null, lte: anchor },
-      endDate: { not: null, gte: cruiseCutoff },
-    },
-    data: { status: "in_progress" },
-  });
-  const cruiseToCompleted = await prisma.cruise.updateMany({
-    where: {
-      ...scope,
-      ...UNZONED_CRUISE,
-      status: { in: ["scheduled", "in_progress"] },
-      OR: [
-        { endDate: { not: null, lt: cruiseCutoff } },
-        { endDate: null, startDate: { not: null, lt: cruiseCutoff } },
-      ],
-    },
-    data: { status: CRUISE_COMPLETED },
-  });
-  const cruiseToScheduled = await prisma.cruise.updateMany({
-    where: {
-      ...scope,
-      ...UNZONED_CRUISE,
-      status: { in: [CRUISE_COMPLETED, "in_progress"] },
-      startDate: { gt: anchor },
-    },
-    data: { status: "scheduled" },
-  });
+  // The date rules of a cruise live in `sweepCruises`: each end on its own port's clock.
 
   const lodgingSwept = await sweepStays(anchor, { ...scope, ...homeZoneStays });
 
-  return {
-    cruises:
-      cruiseLegacy.count +
-      cruiseToInProgress.count +
-      cruiseToCompleted.count +
-      cruiseToScheduled.count,
-    lodging: lodgingSwept,
-  };
+  return { cruises: cruiseLegacy.count, lodging: lodgingSwept };
 }
 
 /**
@@ -367,7 +321,7 @@ async function sweepStatusesUnattributed(
   for (const zone of ownZones) {
     lodging += await sweepStays(dayAnchorNow(zone, now), { stayZone: zone });
   }
-  cruises += await sweepZonedCruises(now, await profileZonesByUser(), await homeSpansByUser());
+  cruises += await sweepCruises(now, await profileZonesByUser(), await homeSpansByUser());
 
   // Rail journeys: the lodging split over two instants (`deriveRailStatus`).
   // No slack for the same reason as lodging — no legacy writer ever set this
