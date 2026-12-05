@@ -121,6 +121,12 @@ export interface ExternalServicePrefs {
    * target asks again (`useConsent.ts`).
    */
   useConsent: Record<string, { at: string; destination: string }>;
+  /**
+   * One-time "what this feature reads, stores and sends" notices the account
+   * acknowledged (`featureNotices.ts`). A UX step, never a gate: the server-side
+   * gates do not read it.
+   */
+  acknowledgedNotices: Record<string, { at: string }>;
 }
 
 export interface LastTest {

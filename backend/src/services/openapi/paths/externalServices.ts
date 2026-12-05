@@ -14,6 +14,8 @@ import {
   adminServiceViewSchema,
   aiConsentBodySchema,
   useConsentListResponseSchema,
+  acknowledgedNoticesResponseSchema,
+  featureNoticeParamsSchema,
   aiConsentParamsSchema,
   aiConsentResponseSchema,
   connectionAllowedSchema,
@@ -168,6 +170,35 @@ registry.registerPath({
   tags: accountTags,
   responses: {
     200: { description: "The standing permissions", content: json(useConsentListResponseSchema) },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/settings/external-services/notices",
+  summary: "The one-time feature notices this account acknowledged",
+  description:
+    "Keyed by feature (mail, calendar, plugin, photos, location). A UX record only: no server-side gate reads it.",
+  tags: accountTags,
+  responses: {
+    200: {
+      description: "The acknowledged notices",
+      content: json(acknowledgedNoticesResponseSchema),
+    },
+  },
+});
+
+registry.registerPath({
+  method: "put",
+  path: "/settings/external-services/notices/{id}",
+  summary: "Acknowledge a feature notice (idempotent)",
+  tags: accountTags,
+  request: { params: featureNoticeParamsSchema },
+  responses: {
+    200: {
+      description: "All acknowledged notices",
+      content: json(acknowledgedNoticesResponseSchema),
+    },
   },
 });
 

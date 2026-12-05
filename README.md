@@ -351,6 +351,33 @@ Symptoms that do have a fix — a container that won't start, a parser that
 returns nothing, a reverse proxy that breaks the login cookie — are collected
 in [Troubleshooting](https://travstats.de/docs/troubleshooting/).
 
+## Privacy and responsibility
+
+TravStats is self-hosted software. Everything it stores stays on your server,
+and the project receives none of it.
+
+- **Personal data.** Mail, calendars, location history and photo references make
+  the server hold very personal data. Whoever runs the server is responsible for
+  the data on it and for securing it, including the accounts of the people they
+  invite.
+- **Safeguards in the software.** Backups are encrypted and the recovery key is
+  kept apart from them; privacy zones cut places out of location data before it
+  is stored; accounts and personal-data services stay off until you switch them
+  on, and location data leaves the server only after a per-use confirmation;
+  stored secrets are never shown again and are asked for anew where needed. The
+  first time a feature reads or sends personal data, the web app says what is
+  read, where it is stored and what leaves the server.
+- **Securing your server.** Use HTTPS only, give accounts only to people you
+  trust, turn on two-factor or passkeys for admins, and keep encrypted backups
+  off the server.
+- **Licence.** TravStats is licensed under AGPL-3.0-or-later and provided without
+  warranty; see [LICENSE](LICENSE).
+- **Details.** What each source stores, for how long and how it is deleted:
+  [Privacy and responsibility](https://travstats.de/docs/sources-and-automation/privacy-and-responsibility/).
+  Vulnerabilities: see [SECURITY.md](SECURITY.md).
+
+This section describes how the software behaves. It is not legal advice.
+
 ## Security
 
 See [SECURITY.md](SECURITY.md) for the hardening summary, audit history, and

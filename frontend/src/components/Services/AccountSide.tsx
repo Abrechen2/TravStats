@@ -18,6 +18,7 @@ import VisitPhotoAutoLink from "../Settings/VisitPhotoAutoLink";
 import SelfPersonPicker from "../Settings/SelfPersonPicker";
 import AutoCoverSetting from "../Settings/AutoCoverSetting";
 import PhotoPeriodAutoSetting from "../Settings/PhotoPeriodAutoSetting";
+import { useFeatureNotice } from "../../hooks/useFeatureNotice";
 import VisitPhotoImmichLink from "../Settings/VisitPhotoImmichLink";
 import DawarichProviderHint from "../Settings/DawarichProviderHint";
 import FieldsGroup from "./FieldsGroup";
@@ -111,6 +112,11 @@ export default function AccountSide({
   const [consentError, setConsentError] = useState<string | null>(null);
   const [dawarichSaved, setDawarichSaved] = useState(0);
   const name = serviceName(t, card.id);
+  const isPhotoLibrary = card.id === "immich" || card.id === "photoprism";
+  const notice = useFeatureNotice(isPhotoLibrary ? "photos" : null, {
+    activeNow: service?.configured === true && service.effectiveSource === "account",
+    vars: { service: name },
+  });
 
   const hasRows = uses("mine") || uses("ownKey") || uses("aiConsent") || uses("allowConn");
   const routingCard = ROUTING_CARDS.has(card.id);
@@ -130,6 +136,19 @@ export default function AccountSide({
   const ownRows = (acct: AccountService): JSX.Element[] => {
     const rows: JSX.Element[] = [];
     if (acct.fields.length > 0) {
+      const writeOwn = async (changes: Record<string, unknown>): Promise<void> => {
+        // The refusal is worded on the card (`feedback`); the group keeps the draft.
+        // The first own key of a paused account puts the service back on (the prototype's
+        // "auto-on"); a paused service that already had a key stays paused.
+        const resume = acct.accountDisabled && !acct.configured && hasNewSecret(changes);
+        const ok = await account.save(
+          card.id,
+          resume ? { fields: changes, accountDisabled: false } : { fields: changes },
+          uses("test")
+        );
+        if (!ok) throw new Error("save refused");
+        if (card.id === "dawarich") setDawarichSaved((n) => n + 1);
+      };
       rows.push(
         <FieldsGroup
           key="fields"
@@ -141,18 +160,17 @@ export default function AccountSide({
           tests={uses("test")}
           lock={demo}
           errorText={null}
-          write={async (changes) => {
-            // The refusal is worded on the card (`feedback`); the group keeps the draft.
-            // The first own key of a paused account puts the service back on (the prototype's
-            // "auto-on"); a paused service that already had a key stays paused.
-            const resume = acct.accountDisabled && !acct.configured && hasNewSecret(changes);
-            const ok = await account.save(
-              card.id,
-              resume ? { fields: changes, accountDisabled: false } : { fields: changes },
-              uses("test")
+          write={(changes) => {
+            // Connecting a photo library: the one-time notice first. Cancelling refuses the
+            // write, so the group keeps the draft.
+            if (!isPhotoLibrary || !hasNewSecret(changes)) return writeOwn(changes);
+            return new Promise<void>((resolve, reject) =>
+              notice.gate(
+                () => writeOwn(changes).then(resolve, reject),
+                { service: name },
+                () => reject(new Error("notice not confirmed"))
+              )
             );
-            if (!ok) throw new Error("save refused");
-            if (card.id === "dawarich") setDawarichSaved((n) => n + 1);
           }}
           onRemoveSecret={async (key) => {
             await account.save(card.id, { fields: { [key]: "" } }, false);
@@ -314,6 +332,7 @@ export default function AccountSide({
           }}
         />
       ) : null}
+      {notice.dialog}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useIsDemoAccount } from "../../hooks/useIsDemoAccount";
 import { logger } from "../../lib/logger";
+import { useFeatureNotice } from "../../hooks/useFeatureNotice";
 import {
   MAIL_RETENTION_DEFAULT_DAYS,
   mailIntakeApi,
@@ -64,6 +65,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
   const [sender, setSender] = useState("");
   const [copied, setCopied] = useState(false);
 
+  const notice = useFeatureNotice("mail", { activeNow: status?.source?.enabled === true });
   const load = useCallback(async (): Promise<void> => {
     try {
       const next = await mailIntakeApi.status();
@@ -186,6 +188,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
   return (
     <SectionCard>
       <SectionTitle title={t("mailIntake:title")} description={t("mailIntake:intro")} />
+      {notice.dialog}
       {off && <p role="status">{t(`mailIntake:off.${off}`)}</p>}
       {!off && (
         <div className="flex flex-col" style={{ gap: "var(--ts-space-xl)" }}>
@@ -325,7 +328,7 @@ export default function MailIntakeSettingsCard(): JSX.Element | null {
                 type="button"
                 className="btn-primary"
                 disabled={isDemo || busy || !draft.host || !draft.username || !draft.folder}
-                onClick={() => void save()}
+                onClick={() => (draft.enabled ? notice.gate(() => save()) : void save())}
               >
                 {t("mailIntake:folder.save")}
               </button>

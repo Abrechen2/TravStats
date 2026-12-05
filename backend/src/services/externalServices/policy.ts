@@ -38,12 +38,24 @@ function boundConsents(raw: unknown): Record<string, { at: string; destination: 
   return consent;
 }
 
+/** Acknowledged notices: only a known id with a string timestamp counts. */
+function acknowledgedNotices(raw: unknown): Record<string, { at: string }> {
+  const out: Record<string, { at: string }> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const at = v && typeof v === "object" ? (v as Record<string, unknown>).at : undefined;
+    if (typeof at === "string") out[k] = { at };
+  }
+  return out;
+}
+
 export function parsePrefs(raw: unknown): ExternalServicePrefs {
   const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
     disabled: strings(o.disabled),
     aiConsent: boundConsents(o.aiConsent),
     useConsent: boundConsents(o.useConsent),
+    acknowledgedNotices: acknowledgedNotices(o.acknowledgedNotices),
   };
 }
 
