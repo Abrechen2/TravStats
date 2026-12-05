@@ -123,10 +123,34 @@ export interface TravTrackDayEntry {
   untilMs: number;
 }
 
+/** One stretch of instants that map to the date; the zone it was cut in (ADR 0004). */
+export interface DayWindow {
+  fromAt: string;
+  untilAt: string;
+  zone: string;
+  rule?: "legacy" | "local";
+}
+
+export type ZoneSourceName =
+  "device" | "flight" | "land" | "entry" | "ship" | "carried" | "nautical" | "home";
+
+export interface ZoneChange {
+  at: string;
+  from: string;
+  to: string;
+}
+
 export interface TravTrackDay {
   date: string;
-  /** The profile zone the day is read on. */
+  /** The zone at the first window's start (the profile zone before the account's cutover). */
   zone: string;
+  /** Why that zone; absent on an older server, which cuts every day on the profile zone. */
+  zoneSource?: ZoneSourceName;
+  /** The date's instants, ascending; several when the clock went back, EMPTY when the date was skipped. Absent on an older server. */
+  windows?: DayWindow[];
+  /** Where the zone changed inside the windows; absent on an older server. */
+  zoneChanges?: ZoneChange[];
+  dayRule?: "legacy" | "local" | "mixed";
   /** Stretches already cut at every gap and privacy-cut — never join two. */
   segments: TrackPoint[][];
   /** The stored point of each vertex, aligned with `segments`; absent on an older server. */

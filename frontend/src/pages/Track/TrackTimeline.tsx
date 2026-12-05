@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../hooks/useTranslation";
 import { formatTime } from "../../lib/format";
+import { zoneAtOf } from "../../lib/travelDayZones";
 import type { TravTrackDay } from "../../lib/api/travtrack";
 import { contextLabel } from "./trackContextLabel";
 import { pillStyle } from "./map/trackMapStyle";
@@ -38,7 +39,9 @@ export default function TrackTimeline({
   onStopPlaceChanged,
 }: Props): JSX.Element {
   const { t } = useTranslation(["track"]);
-  const clock = (ms: number) => formatTime(ms, { timeZone: day.zone });
+  // Each row on the clock of the zone in force THERE, not one zone for the whole day.
+  const zoneAt = zoneAtOf(day);
+  const clock = (ms: number) => formatTime(ms, { timeZone: zoneAt(ms) });
   // A span running to the end of the day ends at 24:00, not at the next day's 00:00.
   const dayEnd = day.coverage[day.coverage.length - 1]?.untilMs;
   const until = (ms: number) => (ms === dayEnd ? t("track:timeline.endOfDay") : clock(ms));
@@ -86,7 +89,7 @@ export default function TrackTimeline({
       {onSelect && ((day.legs?.length ?? 0) > 0 || (day.stops?.length ?? 0) > 0) && (
         <TrackLegList
           date={day.date}
-          zone={day.zone}
+          zone={zoneAt}
           legs={day.legs ?? []}
           stops={day.stops ?? []}
           selection={selection}

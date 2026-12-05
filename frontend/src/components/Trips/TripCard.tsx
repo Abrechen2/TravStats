@@ -1,3 +1,4 @@
+import TripDayBadge from "./TripDayBadge";
 import CoverImage from "./CoverImage";
 import { formatCurrency } from "../../lib/units";
 import RememberedMarker from "../provenance/RememberedMarker";
@@ -135,6 +136,7 @@ export default function TripCard({ trip, onOpen, placeCount = 0 }: TripCardProps
           <span className="ts-status-pill" style={statusPillStyle(STATUS_TONE[trip.status])}>
             {t(`trips:status.${trip.status}`)}
           </span>
+          <TripDayBadge trip={trip} />
           <RememberedMarker entry={trip} />
         </span>
         {areas.length > 0 && (

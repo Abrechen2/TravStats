@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../hooks/useTranslation";
+import { resolveZone, type ZoneOrAt } from "../../lib/travelDayZones";
 import { formatTime } from "../../lib/format";
 import type { TrackCoverageState, TravTrackDay } from "../../lib/api/travtrack";
 import { alpha, token } from "../../components/ui/tokens";
@@ -36,7 +37,8 @@ const COLOUR: Record<TrackCoverageState, string> = {
 
 interface Props {
   coverage: TravTrackDay["coverage"];
-  zone: string;
+  /** The day's zone, or a function giving the zone in force at a moment (a day can cross zones). */
+  zone: ZoneOrAt;
   /** The day's labels; an `entry` piece is named from the one it points at. */
   context?: TravTrackDay["context"];
 }
@@ -52,7 +54,7 @@ export default function TrackCoverageBar({
   if (!first || !last) return null;
   const total = last.untilMs - first.fromMs;
   if (total <= 0) return null;
-  const clock = (ms: number) => formatTime(ms, { timeZone: zone });
+  const clock = (ms: number) => formatTime(ms, { timeZone: resolveZone(zone, ms) });
   const shown = new Set(coverage.map((c) => c.state));
 
   return (

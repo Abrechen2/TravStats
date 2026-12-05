@@ -33,6 +33,30 @@
     "phonePaused": "Phone paused",
     "piece": "{{state}}, {{from}}–{{to}}"
   },
+  "travelDay": {
+    "title": "Time zone of the day",
+    "chipSubject": "Time zone",
+    "chipHelp": "The day ends at midnight where you were, not in your home zone.",
+    "skipped": "Skipped",
+    "skippedNote": "This date did not exist on your trip.",
+    "skippedHelp": "The date line was crossed westwards: the clock jumped over this date.",
+    "windows": "This date covers: {{windows}}",
+    "change": "Time zone change: {{fromClock}} in {{fromZone}} = {{toClock}} in {{toZone}}.",
+    "source": {
+      "device": "time from the phone",
+      "flight": "from the flight",
+      "land": "from the place",
+      "entry": "from an entry",
+      "ship": "from the ship",
+      "carried": "carried over",
+      "nautical": "from the position at sea",
+      "home": "home zone"
+    },
+    "rule": {
+      "legacy": "Old day cut (home zone)",
+      "mixed": "The day cut changes on this day"
+    }
+  },
   "timeline": {
     "stationaryHome": "Home (no movement recorded)",
     "stationary": "{{label}} (no movement recorded)",
@@ -536,6 +560,7 @@
       "all": "All values",
       "fewer": "Fewer values"
     },
+    "skippedDays": "Skipped (the date did not exist): {{days}}",
     "quietDays": "Nothing recorded and no entry: {{days}}",
     "rangeLoading": "Loading in parts … {{parts}} parts, {{percent}} %",
     "rangeProgress": "Loading progress",

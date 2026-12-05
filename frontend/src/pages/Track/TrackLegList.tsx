@@ -1,3 +1,4 @@
+import type { ZoneOrAt } from "../../lib/travelDayZones";
 import type { JSX } from "react";
 import { alpha, token } from "../../components/ui/tokens";
 import { useCoarsePointer } from "../../hooks/useCoarsePointer";
@@ -33,7 +34,7 @@ export default function TrackLegList({
   onStopPlaceChanged,
 }: {
   date: string;
-  zone: string;
+  zone: ZoneOrAt;
   legs: readonly TravTrackLeg[];
   stops: readonly TravTrackStop[];
   selection: TrackSelection | null;

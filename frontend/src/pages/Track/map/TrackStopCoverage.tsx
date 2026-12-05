@@ -1,3 +1,4 @@
+import type { ZoneOrAt } from "../../../lib/travelDayZones";
 import type { JSX } from "react";
 import { token } from "../../../components/ui/tokens";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -15,7 +16,7 @@ export default function TrackStopCoverage({
   zone,
 }: {
   stop: TravTrackStop;
-  zone: string;
+  zone: ZoneOrAt;
 }): JSX.Element | null {
   const { t } = useTranslation(["track"]);
   const c = stop.coverage;

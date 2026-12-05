@@ -16,6 +16,7 @@ import RememberedEditor from "../provenance/RememberedEditor";
 import TripPurposeAction from "../purpose/TripPurposeAction";
 import { useTripLink } from "../sharing/useTripLink";
 import TripPanelDialog from "./TripPanelDialog";
+import TripRecutDialog from "./TripRecutDialog";
 import TripUnlinkModal from "./TripUnlinkModal";
 import { TripExportModal } from "./TripExportModal";
 import { useTripSummaryAction } from "./useTripSummaryAction";
@@ -57,7 +58,7 @@ export default function TripMoreMenu({
   });
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [panel, setPanel] = useState<"provenance" | "purpose" | "unlink" | null>(null);
+  const [panel, setPanel] = useState<"provenance" | "purpose" | "unlink" | "recut" | null>(null);
   const link = useTripLink(trip.id, onChanged);
 
   // One "Teilen …" entry: companions, people on other servers, the code and the
@@ -121,6 +122,18 @@ export default function TripMoreMenu({
       hint: t("trips:menu.purposeHint"),
       onSelect: () => setPanel("purpose"),
     },
+    // `travelDay` is on the trip only when the server knows the travel-local day (ADR 0004); on an
+    // older one there is nothing to re-cut, so the entry is absent rather than failing on click.
+    ...(!isSharedDemo && trip.travelDay !== undefined && trip.startDate
+      ? [
+          {
+            key: "recut",
+            label: t("trips:menu.recut"),
+            hint: t("trips:menu.recutHint"),
+            onSelect: () => setPanel("recut"),
+          },
+        ]
+      : []),
     ...(link.groupId
       ? [
           {
@@ -183,6 +196,9 @@ export default function TripMoreMenu({
         >
           <TripPurposeAction tripId={trip.id} category={trip.category} onApplied={onChanged} />
         </TripPanelDialog>
+      )}
+      {panel === "recut" && (
+        <TripRecutDialog tripId={trip.id} onClose={() => setPanel(null)} onChanged={onChanged} />
       )}
       {panel === "unlink" && (
         <TripUnlinkModal

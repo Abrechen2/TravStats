@@ -1,3 +1,4 @@
+import TripDayBadge from "./TripDayBadge";
 import { Icon } from "../ui/Icon";
 import type { JSX } from "react";
 import RememberedMarker from "../provenance/RememberedMarker";
@@ -93,6 +94,7 @@ export default function TripsTable({
               <span className="ts-status-pill" style={statusPillStyle(STATUS_TONE[trip.status])}>
                 {t(`trips:status.${trip.status}`)}
               </span>
+              <TripDayBadge trip={trip} />
               <RememberedMarker entry={trip} />
             </span>
           ),

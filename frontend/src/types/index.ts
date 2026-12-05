@@ -186,6 +186,14 @@ export interface TripStop {
 import type { TripJournalEntry } from "./journal";
 export type { TripJournalEntry };
 
+export interface TripTravelDay {
+  n: number;
+  m: number;
+  /** The traveller's today, `YYYY-MM-DD`. */
+  today: string;
+  zone: string;
+}
+
 export interface Trip {
   id: string;
   /** "Aus der Erinnerung" (docs/superpowers/specs/2026-11-22-remembered-facts.md); absent on older servers. */
@@ -219,6 +227,11 @@ export interface Trip {
   countries: string[];
   flightsTruncated?: boolean; // GET /trips: `countries` came from capped flights, may be incomplete
   times?: TripTimes;
+  /**
+   * "Tag N von M" on the traveller's own calendar (ADR 0004); null when the trip is not under way,
+   * absent on an older server (then the list keeps its status pill alone).
+   */
+  travelDay?: TripTravelDay | null;
   _count?: import("./tripCounts").TripCounts;
   /** Sent by `GET /trips/:id`, and by `GET /trips` with `includeInsights`. */
   cost?: import("./tripCost").TripCost | null;
