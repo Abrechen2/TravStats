@@ -86,6 +86,8 @@ export async function storePoint(
     altitudeM?: number | null;
     motion?: string | null;
     purpose?: "everyday" | "flight" | "trip";
+    /** The device zone at the fix (ADR 0004); absent = an old point without one. */
+    zone?: string;
   }
 ): Promise<string> {
   refCounter += 1;
@@ -105,6 +107,7 @@ export async function storePoint(
       altitudeM: p.altitudeM ?? null,
       motion: p.motion ?? null,
       purpose: p.purpose ?? "everyday",
+      zone: p.zone ?? null,
     },
   });
   for (const link of p.links ?? []) {

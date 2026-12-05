@@ -65,6 +65,12 @@ describe("projectTravTrackCountryDays", () => {
     await prisma.flight.deleteMany({ where: { userId } });
     await prisma.countryDay.deleteMany({ where: { userId } });
     await prisma.travTrackDirtyDay.deleteMany({ where: { userId } });
+    // These cases are about UTC days: the account's cutover (ADR 0004) lies ahead of every
+    // instant, so each is read under the legacy rule. The travel-local cut has its own suite.
+    await prisma.dayRuleSpan.deleteMany({ where: { userId } });
+    await prisma.dayRuleSpan.create({
+      data: { userId, kind: "cutover", fromAt: new Date("2100-01-01T00:00:00Z") },
+    });
     // The reducer version is current, so a run projects only what is dirty.
     await prisma.travTrackDerivationState.upsert({
       where: { userId },
@@ -389,7 +395,7 @@ describe("projectTravTrackCountryDays", () => {
     ]);
   });
 
-  it("a point stored near midnight re-marks the neighbouring day, one deep in its day does not", async () => {
+  it("a stored point re-marks the day before it, near midnight or deep in its day (D-1..D+8)", async () => {
     await dirty([D1]);
     await projectTravTrackCountryDays(userId, deps);
     expect((await dirtyRow(D1))!.done & COUNTRY_DAYS_BIT).toBe(COUNTRY_DAYS_BIT);
@@ -413,14 +419,15 @@ describe("projectTravTrackCountryDays", () => {
 
     await projectTravTrackCountryDays(userId, deps);
     expect((await dirtyRow(D1))!.done & COUNTRY_DAYS_BIT).toBe(COUNTRY_DAYS_BIT);
-    // Six more fixes of D2, then one deep in the day: D1's context is the same.
+    // Six more fixes of D2, then one deep in the day. Since ADR 0004 every stored fix marks
+    // D-1 .. D+8 (a travel-local day edge moves with the zone evidence), so D1 runs again too.
     await upload(
       "fill",
       ["01", "02", "03", "04", "05", "06"].map((h) => `${D2}T${h}:00:00Z`)
     );
     await projectTravTrackCountryDays(userId, deps);
     await upload("deep", [`${D2}T12:00:00Z`]);
-    expect((await dirtyRow(D1))!.done & COUNTRY_DAYS_BIT).toBe(COUNTRY_DAYS_BIT);
+    expect((await dirtyRow(D1))!.done & COUNTRY_DAYS_BIT).toBe(0);
   });
 
   it("a dawarich sweep never deletes a travtrack row and the reverse", async () => {
@@ -487,8 +494,20 @@ describe("projectTravTrackCountryDays", () => {
       where: { userId },
       orderBy: { day: "asc" },
     });
-    // Its day, and both neighbours: the lone fix is context of either edge.
-    expect(marked.map((r) => r.day.toISOString().slice(0, 10))).toEqual(["2026-10-11", D1, D2]);
+    // Its day, the day before and the eight after (ADR 0004): the fix is zone evidence that
+    // moves a travel-local day edge and governs up to a week on.
+    expect(marked.map((r) => r.day.toISOString().slice(0, 10))).toEqual([
+      "2026-10-11",
+      D1,
+      D2,
+      "2026-10-14",
+      "2026-10-15",
+      "2026-10-16",
+      "2026-10-17",
+      "2026-10-18",
+      "2026-10-19",
+      "2026-10-20",
+    ]);
     expect(marked.every((r) => r.done === 0)).toBe(true);
   });
 

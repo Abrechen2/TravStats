@@ -80,6 +80,7 @@ import accountArchiveRoutes from "./accountArchive";
 import lifeBookRoutes from "./lifeBook";
 import setupRoutes from "./setup";
 import versionRoutes from "./version";
+import timeCurrentZoneRoutes from "./timeCurrentZone";
 import adminRoutes from "./admin";
 import backupRoutes from "./backup";
 import pendingUpdatesRoutes from "./pendingUpdates";
@@ -97,6 +98,7 @@ import tripPackageRoutes from "./trips/tripPackage";
 import tripExchangeRoutes from "./trips/tripExchange";
 import tripEntrySuggestionRoutes from "./trips/entrySuggestions";
 import tripStopRoutes from "./trips/tripStops";
+import dayRuleRecutRoutes from "./trips/dayRuleRecut";
 import tripPhotoRoutes from "./trips/tripPhotos";
 import tripPhotoSourceRoutes from "./trips/tripPhotoSources";
 import tourRouteRoutes from "./trips/tourRoutes";
@@ -259,6 +261,7 @@ export const apiMounts: ApiMount[] = [
   { id: "openapi", base: "/api/v1", router: openapiRoutes },
   // Public and unauthenticated, like the spec: the About section reads it before login.
   { id: "version", base: "/api/v1", router: versionRoutes },
+  { id: "time-current-zone", base: "/api/v1/time", router: timeCurrentZoneRoutes },
   { id: "dawarichStays", base: "/api/v1/dawarich-stays", router: dawarichStayRoutes },
   { id: "inboxBulk", base: "/api/v1/inbox", router: inboxBulkRoutes },
   // What location history asks the user: country (E6) and journey (E7) questions.
@@ -455,6 +458,8 @@ export const apiMounts: ApiMount[] = [
   // Mounted directly after `trips`, before every other satellite, so Express
   // meets these routes in exactly the order it did when they lived in trips.ts.
   { id: "tripStops", base: "/api/v1", router: tripStopRoutes },
+  // The per-trip travel-local day re-cut (ADR 0004 §8): preview, apply, undo.
+  { id: "trips.dayRuleRecut", base: "/api/v1", router: dayRuleRecutRoutes },
   { id: "tripPhotos", base: "/api/v1", router: tripPhotoRoutes },
   { id: "tripPhotoSources", base: "/api/v1", router: tripPhotoSourceRoutes },
   // The Companion's trip recording (forgejo#316): private, never shared.

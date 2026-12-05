@@ -17,6 +17,7 @@ export async function loadLodgingInsightStays(userId: string): Promise<InsightSt
       lodgingId: true,
       checkIn: true,
       checkOut: true,
+      stayZone: true,
       datePrecision: true,
       nights: true,
       status: true,

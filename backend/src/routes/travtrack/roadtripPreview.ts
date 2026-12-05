@@ -4,6 +4,7 @@ import { authenticate, type AuthRequest } from "../../middleware/auth";
 import { AppError } from "../../middleware/errorHandler";
 import { travTrackViewLimiter } from "../../middleware/travTrackViewLimits";
 import { z } from "../../schemas/zod";
+import type { Span } from "../../services/travtrack/readSafe";
 import { resolveSpan } from "../../services/travtrack/range";
 import { PreviewError, roadtripPreviewFor } from "../../services/travtrack/roadtrip/load";
 import { travTrackTier } from "./gate";
@@ -34,12 +35,12 @@ router.get(
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const q = query.parse(req.query);
-      let span: { fromMs: number; untilMs: number };
+      let span: Span;
       let days: number;
       if ("fromDay" in q) {
         if (q.fromDay > q.toDay) throw new AppError("fromDay must not be after toDay", 400);
         const r = await resolveSpan(req.userId!, q);
-        span = { fromMs: r.from.getTime(), untilMs: r.to.getTime() };
+        span = { fromMs: r.from.getTime(), untilMs: r.to.getTime(), holes: r.holes };
         days = r.days;
       } else {
         if (q.untilMs <= q.fromMs) throw new AppError("untilMs must be after fromMs", 400);

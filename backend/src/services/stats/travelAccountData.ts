@@ -145,6 +145,7 @@ export async function loadTravelAccountData(
           status: true,
           checkIn: true,
           checkOut: true,
+          stayZone: true,
           datePrecision: true,
           nights: true,
         },
@@ -226,6 +227,7 @@ export async function loadTravelAccountData(
             ...TRIP_COST_SELECT.lodgingStays.select,
             checkIn: true,
             checkOut: true,
+            stayZone: true,
             datePrecision: true,
             nights: true,
           },
@@ -279,6 +281,7 @@ export async function loadTravelAccountData(
                 select: {
                   checkIn: true,
                   checkOut: true,
+                  stayZone: true,
                   datePrecision: true,
                   nights: true,
                   status: true,

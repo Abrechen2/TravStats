@@ -1,0 +1,44 @@
+import { describe, it, expect } from "vitest";
+import { classifyStay } from "../lodgingCounting";
+import { deriveLodgingStatus } from "../statusDerivation";
+
+/**
+ * ADR 0004 §6, rule 5: "has it begun / is it past" compares the instant the entry's day begins IN
+ * THE ENTRY'S OWN ZONE with now — never the traveller's current zone, never a header. The same
+ * truth table runs in `backend/src/shared/__tests__/statusDerivation.zones.test.ts`.
+ * The caribbean case of companion#143: a Berlin profile, a stay in San Juan (UTC-4).
+ */
+
+const PR = "America/Puerto_Rico";
+const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
+const stay = { checkIn: day("2026-11-30"), checkOut: day("2026-12-04") };
+
+describe("rule 5 — a stay's status and its counting use its own zone", () => {
+  const derive = (iso: string, zone: string | null) =>
+    deriveLodgingStatus({ ...stay, current: "scheduled", now: new Date(iso), zone });
+
+  it("check-in: not begun at 03:30Z in San Juan, begun on the bare anchor", () => {
+    expect(derive("2026-11-30T03:30:00Z", PR)).toBe("scheduled");
+    expect(derive("2026-11-30T03:30:00Z", null)).toBe("in_progress");
+  });
+
+  it("check-out: still under way at 02:00Z on 4 Dec in San Juan (22:00 the 3rd)", () => {
+    expect(derive("2026-12-04T02:00:00Z", PR)).toBe("in_progress");
+    expect(derive("2026-12-04T02:00:00Z", null)).toBe("completed");
+    expect(derive("2026-12-04T04:00:00Z", PR)).toBe("completed");
+  });
+
+  it("counting: the stay is planned until its check-out day has begun there", () => {
+    const at = new Date("2026-12-04T02:00:00Z");
+
+    expect(classifyStay({ status: "scheduled", ...stay, stayZone: PR }, at)).toBe("planned");
+    expect(classifyStay({ status: "scheduled", ...stay }, at)).toBe("visited");
+  });
+
+  it("a stored cancellation still wins over any zone", () => {
+    expect(derive("2026-12-10T00:00:00Z", PR)).toBe("completed");
+    expect(
+      deriveLodgingStatus({ ...stay, current: "cancelled", now: new Date("2026-12-10"), zone: PR })
+    ).toBe("cancelled");
+  });
+});

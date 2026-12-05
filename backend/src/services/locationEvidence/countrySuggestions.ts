@@ -24,6 +24,7 @@
  *
  * A question holds a country code, days and counts — no position, no digest.
  */
+import { collapseCountryDays } from "../countryDays/distinct";
 import { prisma, type DbTransaction } from "../../db";
 import { Prisma } from "../../prisma";
 import logger from "../../utils/logger";
@@ -124,7 +125,7 @@ export async function travTrackCountryDays(
   window?: { from: Date; until: Date },
   countryCode?: string
 ): Promise<CountryDayInput[]> {
-  return prisma.countryDay.findMany({
+  const rows = await prisma.countryDay.findMany({
     where: {
       userId,
       source: "travtrack",
@@ -139,6 +140,8 @@ export async function travTrackCountryDays(
       partialWindow: true,
     },
   });
+  // The seam day holds a UTC row and a local row of one country: one day (ADR 0004 §7).
+  return collapseCountryDays(rows);
 }
 
 const questionFields = (run: GroundRun) => {

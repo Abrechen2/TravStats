@@ -116,6 +116,15 @@ const pointIn = z.object({
     .enum(["everyday", "flight", "trip"])
     .optional()
     .describe("What the phone recorded the fix for; default everyday. Informational"),
+  zone: z
+    .string()
+    .max(64)
+    .nullable()
+    .optional()
+    .describe(
+      "IANA zone the phone's clock showed AT THE FIX (not at upload). An unknown name is stored " +
+        "as null and the outcome says `zoneDropped`; absent on an older app"
+    ),
   entries: z
     .array(entryRef)
     .max(4)
@@ -143,6 +152,10 @@ const outcome = z.object({
   index: z.number().int().describe("Position of the point in the request"),
   id: z.string().nullable().describe("The point's `id` as sent; null when it had none"),
   outcome: z.enum(["stored", "duplicate", "dropped"]),
+  zoneDropped: z
+    .boolean()
+    .optional()
+    .describe("With `stored`: the point's `zone` was unknown to this server and kept as null"),
   reason: z
     .enum(["invalid", "null_island", "deleted_range", "privacy_zone"])
     .optional()

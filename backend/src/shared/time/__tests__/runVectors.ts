@@ -1,5 +1,6 @@
 import { AppError } from "../../../middleware/errorHandler";
 import { setClockForTests, todayIn } from "../clock";
+import { evaluateTravelVector } from "../travelDay";
 import { localDay, toInstant, toLocal } from "../instant";
 import { daysBetween, fromDbDate, toDbDate } from "../localDate";
 import { fakeUtcToInstant, legacyDayOf } from "../legacyValues";
@@ -23,6 +24,11 @@ const SERVER_OPS = new Set<VectorCase["op"]>([
   "legacyDay",
   "fakeUtc",
   "visitWriter",
+  "zoneAt",
+  "travelDay",
+  "dayWindows",
+  "tripDay",
+  "ruleAt",
 ]);
 
 export function appliesToServer(c: VectorCase): boolean {
@@ -46,12 +52,27 @@ function sameInstant(a: unknown, b: unknown): boolean {
 
 const INSTANT_KEYS = new Set(["utc", "startUtc", "endUtc"]);
 
+const UTC_STRING = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+/** Structured results (windows, lists) compare with every instant string written the same way. */
+function canonical(value: unknown): unknown {
+  if (typeof value === "string" && UTC_STRING.test(value)) return new Date(value).toISOString();
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, canonical(v)]));
+  }
+  return value;
+}
+
 function matches(actual: Record<string, unknown>, expected: Record<string, unknown>): boolean {
   const keys = new Set([...Object.keys(actual), ...Object.keys(expected)]);
   for (const key of keys) {
-    const ok = INSTANT_KEYS.has(key)
-      ? sameInstant(actual[key], expected[key])
-      : actual[key] === expected[key];
+    const structured = typeof expected[key] === "object" && expected[key] !== null;
+    let ok: boolean;
+    if (INSTANT_KEYS.has(key)) ok = sameInstant(actual[key], expected[key]);
+    else if (structured) {
+      ok = JSON.stringify(canonical(actual[key])) === JSON.stringify(canonical(expected[key]));
+    } else ok = actual[key] === expected[key];
     if (!ok) return false;
   }
   return true;
@@ -101,6 +122,12 @@ function evaluate(c: VectorCase): Record<string, unknown> {
       if (r.status === "nonexistent") return { error: "LOCAL_TIME_NONEXISTENT" };
       return { utc: iso(r.utc), offset: r.offset, ambiguous: r.ambiguous };
     }
+    case "zoneAt":
+    case "travelDay":
+    case "dayWindows":
+    case "tripDay":
+    case "ruleAt":
+      return evaluateTravelVector(c.op, c.input);
     case "visitWriter": {
       const { stored, createdAt, zone, writtenVia, firstDeviceAt } = c.input;
       const r = readLegacyVisit({

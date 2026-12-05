@@ -77,8 +77,10 @@ export interface TimedPosition {
 
 /** One finished row, ready for `CountryDay`. Carries no position. */
 export interface CountryDayObservation {
-  /** UTC calendar day, `YYYY-MM-DD`. */
+  /** `YYYY-MM-DD`: a UTC day, or a travel-local day when `dayRule` is `local` (ADR 0004). */
   date: string;
+  /** Which cut `date` was made under; absent = `utc`. */
+  dayRule?: CountryDayRule;
   /** ISO 3166-1 alpha-2. */
   countryCode: string;
   /** How many points attested this country on this day. */
@@ -110,6 +112,7 @@ export interface CountryDayObservation {
 interface DayBucket {
   countryCode: string;
   date: string;
+  dayRule: CountryDayRule;
   pointCount: number;
   airportPointCount: number;
   minLat: number;
@@ -197,6 +200,12 @@ export function airborneBySpeed(sorted: readonly TimedPosition[]): boolean[] {
  */
 export type CountryDayAccumulator = Map<string, DayBucket>;
 
+/** Which cut a country day was made under (`country_days.day_rule`, ADR 0004). */
+export type CountryDayRule = "utc" | "local";
+
+/** The day an instant is bucketed into, and the rule that cut it. */
+export type DayOf = (timestampMs: number) => { date: string; dayRule: CountryDayRule };
+
 export function createCountryDayAccumulator(): CountryDayAccumulator {
   return new Map();
 }
@@ -222,7 +231,8 @@ export function accumulateCountryDays(
   points: readonly TimedPosition[],
   countryAt: (lat: number, lon: number) => string | null,
   atKnownAirport: KnownAirportTest = () => false,
-  inFlight: InFlightTest = () => false
+  inFlight: InFlightTest = () => false,
+  dayOf: DayOf = (ms) => ({ date: utcDay(ms), dayRule: "utc" })
 ): void {
   // The speed rule needs neighbours in time order, and Dawarich answers
   // newest-first. A sorted copy: the caller's array is not ours to reorder.
@@ -248,14 +258,15 @@ export function accumulateCountryDays(
     if (inFlight(point.timestampMs, countryCode)) continue;
 
     const airside = atAirport ? 1 : 0;
-    const date = utcDay(point.timestampMs);
-    const key = `${date} ${countryCode}`;
+    const { date, dayRule } = dayOf(point.timestampMs);
+    const key = `${dayRule} ${date} ${countryCode}`;
     const bucket = accumulator.get(key);
 
     if (!bucket) {
       accumulator.set(key, {
         countryCode,
         date,
+        dayRule,
         pointCount: 1,
         airportPointCount: airside,
         minLat: point.latitude,
@@ -287,6 +298,7 @@ export function drainCountryDays(accumulator: CountryDayAccumulator): CountryDay
   for (const bucket of accumulator.values()) {
     observations.push({
       date: bucket.date,
+      ...(bucket.dayRule === "local" ? { dayRule: bucket.dayRule } : {}),
       countryCode: bucket.countryCode,
       pointCount: bucket.pointCount,
       airportPointCount: bucket.airportPointCount,
@@ -298,7 +310,10 @@ export function drainCountryDays(accumulator: CountryDayAccumulator): CountryDay
   }
 
   return observations.sort(
-    (a, b) => a.date.localeCompare(b.date) || a.countryCode.localeCompare(b.countryCode)
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.dayRule ?? "utc").localeCompare(b.dayRule ?? "utc") ||
+      a.countryCode.localeCompare(b.countryCode)
   );
 }
 

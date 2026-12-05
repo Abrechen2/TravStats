@@ -45,3 +45,20 @@ export {
   formatDayLong,
   weekdayOf,
 } from "./calendar";
+export {
+  TRAVEL_VECTOR_OPS,
+  cruiseDay,
+  dayWindows,
+  evaluateTravelVector,
+  ruleAt,
+  travelDay,
+  tripDay,
+  zoneAt,
+  type DayRule,
+  type DayRules,
+  type DayWindow,
+  type DayWindows,
+  type Timeline,
+  type ZoneAnswer,
+  type ZoneSource,
+} from "./travelDay";

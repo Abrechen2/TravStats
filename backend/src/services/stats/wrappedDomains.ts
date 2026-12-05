@@ -133,6 +133,7 @@ async function loadChapterRows(
           status: true,
           checkIn: true,
           checkOut: true,
+          stayZone: true,
           datePrecision: true,
           nights: true,
           lodging: { select: { id: true, name: true } },
@@ -174,6 +175,7 @@ async function loadChapterRows(
                 select: {
                   checkIn: true,
                   checkOut: true,
+                  stayZone: true,
                   datePrecision: true,
                   nights: true,
                   status: true,

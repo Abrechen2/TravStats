@@ -99,6 +99,7 @@ async function staysIn(userId: string, from: string, until: string): Promise<Sta
       status: true,
       checkIn: true,
       checkOut: true,
+      stayZone: true,
       checkInDate: true,
       checkOutDate: true,
       datePrecision: true,

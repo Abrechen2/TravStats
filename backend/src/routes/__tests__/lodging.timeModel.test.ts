@@ -111,7 +111,7 @@ describe("Lodging stays — time model (phase 2)", () => {
     expect(row.checkInAt?.toISOString()).toBe("2027-07-02T06:00:00.000Z");
   });
 
-  it("answers the status in the user's profile zone, not in UTC", async () => {
+  it("answers the status in the user's profile zone for a stay with no zone of its own, not in UTC", async () => {
     await prisma.userSettings.upsert({
       where: { userId },
       create: { userId, data: { display: { timezone: "Pacific/Kiritimati" } } },
@@ -121,9 +121,13 @@ describe("Lodging stays — time model (phase 2)", () => {
     // check-out day has begun there, while in UTC it is still 1 January.
     setClockForTests("2027-01-01T11:00:00Z");
     try {
-      const res = await post(berlinId, { checkIn: "2026-12-28", checkOut: "2027-01-02" });
+      const res = await post(unplacedId, { checkIn: "2026-12-28", checkOut: "2027-01-02" });
       expect(res.status).toBe(201);
       expect(res.body.data.status).toBe("completed");
+      // A stay with its own zone is read there (ADR 0004 rule 5), whatever the profile says:
+      // 12:00 on 1 January in Berlin, check-out day has not begun.
+      const placed = await post(berlinId, { checkIn: "2026-12-28", checkOut: "2027-01-02" });
+      expect(placed.body.data.status).toBe("in_progress");
     } finally {
       setClockForTests(null);
     }

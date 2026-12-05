@@ -128,6 +128,10 @@ it for queries, but the instant and the zone are the source.
 | Durations and ordering | UTC only |
 | Scheduled server jobs | explicit zone per job (`node-cron` `timezone` option), never the host |
 
+> **Superseded in part by ADR 0004:** row 3 for the displayed "today", the track's day boundaries and
+> "day N of M" — they follow the zone the person is in. A status ("has it begun, is it past") is
+> unchanged in spirit but reads the entry's own zone, never the profile zone.
+
 ### D5 — One implementation, mirrored, proven against shared vectors
 
 - `backend/src/shared/time/` (zone resolver, `toInstant(local, zone)`,
@@ -209,14 +213,15 @@ questions matched the proposals the owner then chose.
 
 ## Owner decisions (2026-09-26)
 
-- **Q1 — "Today" in the Companion:** the user's profile zone for status,
+- **Q1 (superseded by ADR 0004) — "Today" in the Companion:** the user's profile zone for status,
   statistics, "planned or past" and countdowns (the same answer on every
   device and in the web); the device's current zone only on the live "now"
   screen. The profile zone follows the device when the user opts in.
 - **Q2 — Display:** always the place's local time, with an optional,
   unobtrusive "your time: …" hint.
 - **Q3 — `CountryDay`:** stays a UTC day for GPS points — a documented
-  exception, because a raw point has no zone of its own.
+  exception, because a raw point has no zone of its own. (ADR 0004: only for
+  days under the `utc` rule; from the rollout on, new rows are travel-local.)
 - **Q4 — Mixed `PlaceVisit.visitedAt`:** where the writer cannot be
   established, the date is kept and the time of day is marked
   `precision: unknown`; no guessing, no per-visit questions.

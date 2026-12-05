@@ -1,9 +1,7 @@
 import { prisma, type DbTransaction } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
-import { localDay } from "../../../shared/time/instant";
-import { profileZoneOf } from "../../../shared/time/profileZone";
 import { overlapShare } from "../../locationEvidence/journeys/entryWindows";
-import { dayAfter, midnightOf } from "../range";
+import { daysTouching } from "../travelDay/read";
 import { readSafeTravTrack } from "../readSafe";
 import { DAY_POINT_CAP } from "../dayDerivation";
 import { withoutBadVertices } from "../drawnFixes";
@@ -24,20 +22,12 @@ import type { Leg, LegMode } from "./types";
 
 export type LegSpan = { fromMs: number; untilMs: number };
 
-/** The profile days a span touches, first to last (at most four). */
+/** The travel days a span touches, first to last (ADR 0004), each with its envelope. */
 export async function daysOf(
   userId: string,
   span: LegSpan
-): Promise<{ day: string; zone: string }[]> {
-  const { zone } = await profileZoneOf(userId);
-  const first = localDay(new Date(span.fromMs), zone);
-  const last = localDay(new Date(span.untilMs - 1), zone);
-  const days = [first];
-  for (let d = first; d !== last && days.length < 4;) {
-    d = dayAfter(d);
-    days.push(d);
-  }
-  return days.map((day) => ({ day, zone }));
+): Promise<{ day: string; zone: string; fromMs: number; untilMs: number }[]> {
+  return (await daysTouching(userId, span)).slice(0, 4);
 }
 
 /**
@@ -46,11 +36,8 @@ export async function daysOf(
  */
 async function legsAround(userId: string, span: LegSpan): Promise<Leg[]> {
   const legs: Leg[] = [];
-  for (const { day, zone } of await daysOf(userId, span)) {
-    const window = {
-      fromMs: midnightOf(day, zone).getTime(),
-      untilMs: midnightOf(dayAfter(day), zone).getTime(),
-    };
+  for (const { fromMs, untilMs } of await daysOf(userId, span)) {
+    const window = { fromMs, untilMs };
     const read = withoutBadVertices(await readSafeTravTrack(userId, window, DAY_POINT_CAP));
     legs.push(...(await travTrackLegs(userId, window, read)).legs);
   }

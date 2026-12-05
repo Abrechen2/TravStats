@@ -62,6 +62,7 @@ export const CROSS_DOMAIN_TRIP_SELECT = {
             select: {
               checkIn: true,
               checkOut: true,
+              stayZone: true,
               datePrecision: true,
               nights: true,
               status: true,

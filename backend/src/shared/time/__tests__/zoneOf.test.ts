@@ -114,3 +114,15 @@ describe("resolveZone — the strict form", () => {
     }
   });
 });
+
+describe("zone name validation memory", () => {
+  it("does not grow a cache with 10k distinct invalid names", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { isValidZone } = require("../zonedParts") as typeof import("../zonedParts");
+    const spy = jest.spyOn(Map.prototype, "set");
+    for (let i = 0; i < 10_000; i++) expect(isValidZone(`Mars/Crater_${i}`)).toBe(false);
+    const writes = spy.mock.calls.length;
+    spy.mockRestore();
+    expect(writes).toBe(0);
+  });
+});

@@ -56,7 +56,14 @@ async function loadStayYears(
   if (!visible.has("lodging")) return [];
   const stays = await prisma.lodgingStay.findMany({
     where: { userId },
-    select: { status: true, checkIn: true, checkOut: true, datePrecision: true, nights: true },
+    select: {
+      status: true,
+      checkIn: true,
+      checkOut: true,
+      stayZone: true,
+      datePrecision: true,
+      nights: true,
+    },
   });
   return stays.flatMap((s) => {
     if (classifyStay(s, now) !== "visited") return [];

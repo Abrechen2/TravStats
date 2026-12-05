@@ -1,6 +1,6 @@
 {
   "$schema": "./vectors.schema.json",
-  "version": 2,
+  "version": 3,
   "minTzdata": "2025a",
   "cases": [
     {
@@ -743,6 +743,1657 @@
         "precision": "unknown",
         "day": null,
         "reason": "zone_unresolved"
+      }
+    },
+    {
+      "id": "caribbean-evening",
+      "op": "travelDay",
+      "note": "Mon 19:22 at UTC-4 with a Berlin profile: the profile reads 2026-12-01 (Tuesday), the wall where the person is reads Monday",
+      "input": {
+        "instant": "2026-11-30T23:22:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-11-30T22:30:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "day": "2026-11-30"
+      }
+    },
+    {
+      "id": "westward-flight-evening",
+      "op": "dayWindows",
+      "note": "FRA 15:00 to SJU 19:30 local: the clock goes back across Berlin midnight, so Tuesday has two windows",
+      "input": {
+        "date": "2026-12-01",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "REAL",
+              "depAt": "2026-12-01T14:00:00Z",
+              "arrAt": "2026-12-01T23:30:00Z",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-01T13:30:00Z",
+              "zone": "Europe/Berlin"
+            },
+            {
+              "t": "2026-12-01T23:40:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-12-01T23:30:00Z",
+              "untilAt": "2026-12-06T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-11-30T23:00:00.000Z",
+            "untilAt": "2026-12-01T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "local"
+          },
+          {
+            "fromAt": "2026-12-01T23:30:00.000Z",
+            "untilAt": "2026-12-02T04:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-01T23:30:00.000Z",
+            "from": "Europe/Berlin",
+            "to": "America/Puerto_Rico"
+          }
+        ]
+      }
+    },
+    {
+      "id": "westward-flight-evening-wednesday",
+      "op": "dayWindows",
+      "note": "the same flight: Wednesday also has two windows (the wall in the air, then the wall on the ground)",
+      "input": {
+        "date": "2026-12-02",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "REAL",
+              "depAt": "2026-12-01T14:00:00Z",
+              "arrAt": "2026-12-01T23:30:00Z",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-01T13:30:00Z",
+              "zone": "Europe/Berlin"
+            },
+            {
+              "t": "2026-12-01T23:40:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-12-01T23:30:00Z",
+              "untilAt": "2026-12-06T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-01T23:00:00.000Z",
+            "untilAt": "2026-12-01T23:30:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "local"
+          },
+          {
+            "fromAt": "2026-12-02T04:00:00.000Z",
+            "untilAt": "2026-12-03T04:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "eastward-short-day",
+      "op": "dayWindows",
+      "note": "SJU to FRA overnight: the arrival date is shorter than 24 h, exact bounds",
+      "input": {
+        "date": "2026-12-09",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "America/Puerto_Rico"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "REAL",
+              "depAt": "2026-12-08T22:00:00Z",
+              "arrAt": "2026-12-09T07:30:00Z",
+              "depZone": "America/Puerto_Rico",
+              "arrZone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-08T21:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-09T07:40:00Z",
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "Europe/Berlin",
+              "fromAt": "2026-12-09T07:30:00Z",
+              "untilAt": "2026-12-14T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-09T04:00:00.000Z",
+            "untilAt": "2026-12-09T23:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-09T07:30:00.000Z",
+            "from": "America/Puerto_Rico",
+            "to": "Europe/Berlin"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dateline-skip",
+      "op": "dayWindows",
+      "note": "Honolulu to Kiritimati at 00:00 HST: 2026-12-01 never exists",
+      "input": {
+        "date": "2026-12-01",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Pacific/Honolulu"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-01T10:00:00Z",
+              "zone": "Pacific/Kiritimati"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "Pacific/Kiritimati",
+              "fromAt": "2026-12-01T10:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "dateline-skip-early",
+      "op": "dayWindows",
+      "note": "the same crossing an hour earlier: 2026-12-01 exists for one hour",
+      "input": {
+        "date": "2026-12-01",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Pacific/Honolulu"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-01T09:00:00Z",
+              "zone": "Pacific/Kiritimati"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "Pacific/Kiritimati",
+              "fromAt": "2026-12-01T09:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-01T09:00:00.000Z",
+            "untilAt": "2026-12-01T10:00:00.000Z",
+            "zone": "Pacific/Kiritimati",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-01T09:00:00.000Z",
+            "from": "Pacific/Honolulu",
+            "to": "Pacific/Kiritimati"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dateline-repeat",
+      "op": "dayWindows",
+      "note": "Auckland 12-02 10:00 to Los Angeles 12-01 13:00: 12-01 has two disjoint windows",
+      "input": {
+        "date": "2026-12-01",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Pacific/Auckland"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-01T21:00:00Z",
+              "zone": "America/Los_Angeles"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Los_Angeles",
+              "fromAt": "2026-12-01T21:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-11-30T11:00:00.000Z",
+            "untilAt": "2026-12-01T11:00:00.000Z",
+            "zone": "Pacific/Auckland",
+            "rule": "local"
+          },
+          {
+            "fromAt": "2026-12-01T21:00:00.000Z",
+            "untilAt": "2026-12-02T08:00:00.000Z",
+            "zone": "America/Los_Angeles",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-01T21:00:00.000Z",
+            "from": "Pacific/Auckland",
+            "to": "America/Los_Angeles"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dateline-repeat-second",
+      "op": "dayWindows",
+      "note": "the same crossing: 12-02 has two disjoint windows",
+      "input": {
+        "date": "2026-12-02",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Pacific/Auckland"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-01T21:00:00Z",
+              "zone": "America/Los_Angeles"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Los_Angeles",
+              "fromAt": "2026-12-01T21:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-01T11:00:00.000Z",
+            "untilAt": "2026-12-01T21:00:00.000Z",
+            "zone": "Pacific/Auckland",
+            "rule": "local"
+          },
+          {
+            "fromAt": "2026-12-02T08:00:00.000Z",
+            "untilAt": "2026-12-03T08:00:00.000Z",
+            "zone": "America/Los_Angeles",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "query-boundary-independent-full",
+      "op": "zoneAt",
+      "note": "the same instant read from a timeline that starts 20 days back",
+      "input": {
+        "instant": "2026-12-03T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-11-20T09:00:00Z",
+              "geoZone": "Asia/Tokyo"
+            },
+            {
+              "t": "2026-11-25T09:00:00Z",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "t": "2026-12-03T09:00:00Z",
+              "geoZone": "Europe/Lisbon"
+            },
+            {
+              "t": "2026-12-03T09:30:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Lisbon",
+        "source": "land"
+      }
+    },
+    {
+      "id": "query-boundary-independent-eight-days",
+      "op": "zoneAt",
+      "note": "the same instant from a timeline that starts eight days back",
+      "input": {
+        "instant": "2026-12-03T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-11-25T09:00:00Z",
+              "zone": "Asia/Tokyo"
+            },
+            {
+              "t": "2026-12-03T09:00:00Z",
+              "geoZone": "Europe/Lisbon"
+            },
+            {
+              "t": "2026-12-03T09:30:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Lisbon",
+        "source": "land"
+      }
+    },
+    {
+      "id": "query-boundary-independent-recent",
+      "op": "zoneAt",
+      "note": "the same instant from a timeline that starts inside the lookback",
+      "input": {
+        "instant": "2026-12-03T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-03T09:00:00Z",
+              "geoZone": "Europe/Lisbon"
+            },
+            {
+              "t": "2026-12-03T09:30:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Lisbon",
+        "source": "land"
+      }
+    },
+    {
+      "id": "flight-keeps-departure-zone",
+      "op": "travelDay",
+      "note": "mid-flight the departure zone holds: 00:15 Berlin is still Tuesday in San Juan, the date stays the departure date's wall",
+      "input": {
+        "instant": "2026-12-01T23:15:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "REAL",
+              "depAt": "2026-12-01T14:00:00Z",
+              "arrAt": "2026-12-01T23:30:00Z",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "day": "2026-12-02"
+      }
+    },
+    {
+      "id": "date-only-flight",
+      "op": "zoneAt",
+      "note": "a DATE_ONLY flight: the arrival zone begins at the start of the day after the flight date",
+      "input": {
+        "instant": "2026-12-02T04:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "DATE_ONLY",
+              "date": "2026-12-01",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "America/Puerto_Rico",
+        "source": "entry"
+      }
+    },
+    {
+      "id": "date-only-flight-same-day",
+      "op": "zoneAt",
+      "note": "a DATE_ONLY flight has no in-flight segment: on the flight date the home zone holds",
+      "input": {
+        "instant": "2026-12-01T20:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "DATE_ONLY",
+              "date": "2026-12-01",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Berlin",
+        "source": "home"
+      }
+    },
+    {
+      "id": "legacy-fake-utc-flight",
+      "op": "zoneAt",
+      "note": "stored wall clocks read as UTC are converted first: 21:00Z is mid-flight, not after the fake 19:30Z arrival",
+      "input": {
+        "instant": "2026-12-01T21:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "LEGACY_FAKE_UTC",
+              "depAt": "2026-12-01T15:00:00Z",
+              "arrAt": "2026-12-01T19:30:00Z",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Berlin",
+        "source": "flight"
+      }
+    },
+    {
+      "id": "border-jitter",
+      "op": "zoneAt",
+      "note": "one point in the neighbouring zone is no switch",
+      "input": {
+        "instant": "2026-12-03T08:25:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-03T08:00:00Z",
+              "geoZone": "Europe/Madrid"
+            },
+            {
+              "t": "2026-12-03T08:15:00Z",
+              "geoZone": "Europe/Madrid"
+            },
+            {
+              "t": "2026-12-03T08:20:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Madrid",
+        "source": "land"
+      }
+    },
+    {
+      "id": "border-jitter-two-points",
+      "op": "zoneAt",
+      "note": "two points 30 min apart in the new zone switch",
+      "input": {
+        "instant": "2026-12-03T08:55:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-03T08:00:00Z",
+              "geoZone": "Europe/Madrid"
+            },
+            {
+              "t": "2026-12-03T08:20:00Z",
+              "geoZone": "Europe/Lisbon"
+            },
+            {
+              "t": "2026-12-03T08:50:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Lisbon",
+        "source": "land"
+      }
+    },
+    {
+      "id": "border-jitter-not-yet",
+      "op": "zoneAt",
+      "note": "between the two points the old zone still holds",
+      "input": {
+        "instant": "2026-12-03T08:30:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-03T08:00:00Z",
+              "geoZone": "Europe/Madrid"
+            },
+            {
+              "t": "2026-12-03T08:20:00Z",
+              "geoZone": "Europe/Lisbon"
+            },
+            {
+              "t": "2026-12-03T08:50:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Madrid",
+        "source": "land"
+      }
+    },
+    {
+      "id": "border-jitter-too-close",
+      "op": "zoneAt",
+      "note": "two points less than 30 min apart do not switch",
+      "input": {
+        "instant": "2026-12-03T08:45:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-03T08:00:00Z",
+              "geoZone": "Europe/Madrid"
+            },
+            {
+              "t": "2026-12-03T08:20:00Z",
+              "geoZone": "Europe/Lisbon"
+            },
+            {
+              "t": "2026-12-03T08:40:00Z",
+              "geoZone": "Europe/Lisbon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Madrid",
+        "source": "land"
+      }
+    },
+    {
+      "id": "sea-day-between-ports",
+      "op": "zoneAt",
+      "note": "a sea day keeps the previous port's clock, not the nautical zone of the position",
+      "input": {
+        "instant": "2026-12-02T14:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-02T12:00:00Z",
+              "geoZone": "Etc/GMT+4"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "cruiseStop",
+              "zone": "America/Puerto_Rico",
+              "fromDate": "2026-12-01",
+              "lastDate": "2026-12-01"
+            },
+            {
+              "kind": "seaDay",
+              "fromDate": "2026-12-02",
+              "lastDate": "2026-12-02"
+            },
+            {
+              "kind": "cruiseStop",
+              "zone": "America/Barbados",
+              "fromDate": "2026-12-03",
+              "lastDate": "2026-12-03"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "America/Puerto_Rico",
+        "source": "ship"
+      }
+    },
+    {
+      "id": "carried-cap",
+      "op": "zoneAt",
+      "note": "evidence eight days old, inside a trip: the home zone, not a carried one",
+      "input": {
+        "instant": "2026-12-10T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "trip",
+              "fromAt": "2026-11-20T00:00:00Z",
+              "untilAt": "2027-01-01T00:00:00Z"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-02T12:00:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Berlin",
+        "source": "home"
+      }
+    },
+    {
+      "id": "carried-cap-within",
+      "op": "zoneAt",
+      "note": "evidence six days old, inside a trip: carried",
+      "input": {
+        "instant": "2026-12-10T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "trip",
+              "fromAt": "2026-11-20T00:00:00Z",
+              "untilAt": "2027-01-01T00:00:00Z"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-04T12:00:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "America/Puerto_Rico",
+        "source": "carried"
+      }
+    },
+    {
+      "id": "carried-needs-a-trip",
+      "op": "zoneAt",
+      "note": "the same six-day-old evidence outside any trip or stay: home",
+      "input": {
+        "instant": "2026-12-10T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-04T12:00:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Berlin",
+        "source": "home"
+      }
+    },
+    {
+      "id": "dst-local-23-25h-berlin-spring",
+      "op": "dayWindows",
+      "note": "Berlin spring-forward day is 23 h",
+      "input": {
+        "date": "2027-03-28",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "Europe/Berlin",
+              "fromAt": "2027-01-01T00:00:00Z",
+              "untilAt": "2027-12-31T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2027-03-27T23:00:00.000Z",
+            "untilAt": "2027-03-28T22:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "dst-local-23-25h-berlin-autumn",
+      "op": "dayWindows",
+      "note": "Berlin fall-back day is 25 h",
+      "input": {
+        "date": "2027-10-31",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "Europe/Berlin",
+              "fromAt": "2027-01-01T00:00:00Z",
+              "untilAt": "2027-12-31T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2027-10-30T22:00:00.000Z",
+            "untilAt": "2027-10-31T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "dst-local-23-25h-new-york-spring",
+      "op": "dayWindows",
+      "note": "New York spring-forward day as the travel zone is 23 h",
+      "input": {
+        "date": "2027-03-14",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "America/New_York"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/New_York",
+              "fromAt": "2027-01-01T00:00:00Z",
+              "untilAt": "2027-12-31T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2027-03-14T05:00:00.000Z",
+            "untilAt": "2027-03-15T04:00:00.000Z",
+            "zone": "America/New_York",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "dst-local-23-25h-new-york-autumn",
+      "op": "dayWindows",
+      "note": "New York fall-back day as the travel zone is 25 h",
+      "input": {
+        "date": "2027-11-07",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "America/New_York"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/New_York",
+              "fromAt": "2027-01-01T00:00:00Z",
+              "untilAt": "2027-12-31T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2027-11-07T04:00:00.000Z",
+            "untilAt": "2027-11-08T05:00:00.000Z",
+            "zone": "America/New_York",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "cairo-midnight-dst",
+      "op": "dayWindows",
+      "note": "Africa/Cairo skips 00:00 on its DST day: the date begins at 01:00 local",
+      "input": {
+        "date": "2027-04-30",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Africa/Cairo"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2027-04-29T22:00:00.000Z",
+            "untilAt": "2027-04-30T21:00:00.000Z",
+            "zone": "Africa/Cairo",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "late-upload-offline-7d-before",
+      "op": "dayWindows",
+      "note": "a ship phone offline: before its points arrive the day is cut by the home zone",
+      "input": {
+        "date": "2026-12-05",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "trip",
+              "fromAt": "2026-11-28T00:00:00Z",
+              "untilAt": "2026-12-12T00:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-04T23:00:00.000Z",
+            "untilAt": "2026-12-05T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "late-upload-offline-7d",
+      "op": "dayWindows",
+      "note": "the zoned points arrive afterwards: the same day is re-cut by where the person was (nothing is frozen)",
+      "input": {
+        "date": "2026-12-05",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "trip",
+              "fromAt": "2026-11-28T00:00:00Z",
+              "untilAt": "2026-12-12T00:00:00Z"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-04T20:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-05T01:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-05T06:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-05T11:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-05T16:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-05T21:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-06T02:00:00Z",
+              "zone": "America/Puerto_Rico"
+            },
+            {
+              "t": "2026-12-06T07:00:00Z",
+              "zone": "America/Puerto_Rico"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-05T04:00:00.000Z",
+            "untilAt": "2026-12-06T04:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "profile-change-after-fact",
+      "op": "dayWindows",
+      "note": "a home zone set on 12-01 leaves 11-20 unchanged",
+      "input": {
+        "date": "2026-11-20",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            },
+            {
+              "fromAt": "2026-12-01T00:00:00Z",
+              "zone": "America/New_York"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-11-19T23:00:00.000Z",
+            "untilAt": "2026-11-20T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "profile-change-after-fact-later",
+      "op": "dayWindows",
+      "note": "and cuts the days from its date on",
+      "input": {
+        "date": "2026-12-10",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            },
+            {
+              "fromAt": "2026-12-01T00:00:00Z",
+              "zone": "America/New_York"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-10T05:00:00.000Z",
+            "untilAt": "2026-12-11T05:00:00.000Z",
+            "zone": "America/New_York",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "recut-seam",
+      "op": "dayWindows",
+      "note": "a re-cut trip's first date: the legacy window ends and the local one begins at B_start, no gap, no overlap",
+      "input": {
+        "date": "2026-11-27",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-11-20T00:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        },
+        "rules": {
+          "cutoverAt": "2026-12-10T00:00:00Z",
+          "recuts": [
+            {
+              "fromAt": "2026-11-27T23:00:00Z",
+              "untilAt": "2026-12-02T23:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-11-26T23:00:00.000Z",
+            "untilAt": "2026-11-27T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "legacy"
+          },
+          {
+            "fromAt": "2026-11-27T23:00:00.000Z",
+            "untilAt": "2026-11-28T04:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-11-27T23:00:00.000Z",
+            "from": "Europe/Berlin",
+            "to": "America/Puerto_Rico"
+          }
+        ]
+      }
+    },
+    {
+      "id": "recut-seam-end",
+      "op": "dayWindows",
+      "note": "its last date: the local window ends at B_end",
+      "input": {
+        "date": "2026-12-02",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-11-20T00:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        },
+        "rules": {
+          "cutoverAt": "2026-12-10T00:00:00Z",
+          "recuts": [
+            {
+              "fromAt": "2026-11-27T23:00:00Z",
+              "untilAt": "2026-12-02T23:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-02T04:00:00.000Z",
+            "untilAt": "2026-12-02T23:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "recut-seam-after",
+      "op": "dayWindows",
+      "note": "the date after B_end is legacy again from the same instant",
+      "input": {
+        "date": "2026-12-03",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-11-20T00:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        },
+        "rules": {
+          "cutoverAt": "2026-12-10T00:00:00Z",
+          "recuts": [
+            {
+              "fromAt": "2026-11-27T23:00:00Z",
+              "untilAt": "2026-12-02T23:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-02T23:00:00.000Z",
+            "untilAt": "2026-12-03T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "legacy"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-02T23:00:00.000Z",
+            "from": "America/Puerto_Rico",
+            "to": "Europe/Berlin"
+          }
+        ]
+      }
+    },
+    {
+      "id": "cutover-seam",
+      "op": "dayWindows",
+      "note": "the account cutover: the legacy window ends and the local one begins at B, the date has two windows",
+      "input": {
+        "date": "2026-12-06",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-12-06T20:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        },
+        "rules": {
+          "cutoverAt": "2026-12-06T23:00:00Z"
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-05T23:00:00.000Z",
+            "untilAt": "2026-12-06T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "legacy"
+          },
+          {
+            "fromAt": "2026-12-06T23:00:00.000Z",
+            "untilAt": "2026-12-07T04:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-06T23:00:00.000Z",
+            "from": "Europe/Berlin",
+            "to": "America/Puerto_Rico"
+          }
+        ]
+      }
+    },
+    {
+      "id": "countryday-totals-cutover",
+      "op": "dayWindows",
+      "note": "country days cut legacy in UTC: both sides of the cutover feed distinct rows and every instant lands in exactly one",
+      "input": {
+        "date": "2026-12-06",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "entries": [
+            {
+              "kind": "lodging",
+              "zone": "America/Puerto_Rico",
+              "fromAt": "2026-12-06T20:00:00Z",
+              "untilAt": "2026-12-20T00:00:00Z"
+            }
+          ]
+        },
+        "rules": {
+          "cutoverAt": "2026-12-06T23:00:00Z"
+        },
+        "legacyCut": "utc"
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-12-06T00:00:00.000Z",
+            "untilAt": "2026-12-06T23:00:00.000Z",
+            "zone": "UTC",
+            "rule": "legacy"
+          },
+          {
+            "fromAt": "2026-12-06T23:00:00.000Z",
+            "untilAt": "2026-12-07T04:00:00.000Z",
+            "zone": "America/Puerto_Rico",
+            "rule": "local"
+          }
+        ],
+        "zoneChanges": [
+          {
+            "at": "2026-12-06T23:00:00.000Z",
+            "from": "UTC",
+            "to": "America/Puerto_Rico"
+          }
+        ]
+      }
+    },
+    {
+      "id": "pre-rollout-flight-only-day",
+      "op": "dayWindows",
+      "note": "a legacy day with only a flight in it keeps its home-zone window",
+      "input": {
+        "date": "2026-11-20",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "flights": [
+            {
+              "semantics": "REAL",
+              "depAt": "2026-11-20T14:00:00Z",
+              "arrAt": "2026-11-20T23:30:00Z",
+              "depZone": "Europe/Berlin",
+              "arrZone": "America/Puerto_Rico"
+            }
+          ]
+        },
+        "rules": {
+          "cutoverAt": "2026-12-01T00:00:00Z"
+        }
+      },
+      "expect": {
+        "windows": [
+          {
+            "fromAt": "2026-11-19T23:00:00.000Z",
+            "untilAt": "2026-11-20T23:00:00.000Z",
+            "zone": "Europe/Berlin",
+            "rule": "legacy"
+          }
+        ],
+        "zoneChanges": []
+      }
+    },
+    {
+      "id": "trip-day-clamp",
+      "op": "tripDay",
+      "note": "N is clamped to 1..M",
+      "input": {
+        "startDate": "2026-11-30",
+        "endDate": "2026-12-06",
+        "todays": ["2026-11-29", "2026-11-30", "2026-12-03", "2026-12-06", "2026-12-07"]
+      },
+      "expect": {
+        "m": 7,
+        "ns": [1, 1, 4, 7, 7]
+      }
+    },
+    {
+      "id": "trip-day-step-back",
+      "op": "tripDay",
+      "note": "a repeated date steps N back once",
+      "input": {
+        "startDate": "2026-11-30",
+        "endDate": "2026-12-06",
+        "todays": ["2026-12-01", "2026-12-02", "2026-12-01"]
+      },
+      "expect": {
+        "m": 7,
+        "ns": [2, 3, 2]
+      }
+    },
+    {
+      "id": "cruise-day-n",
+      "op": "tripDay",
+      "note": "the stop whose stopDate is today; a sea day by its legacy date; stops of one date share a number",
+      "input": {
+        "startDate": "2026-12-01",
+        "endDate": "2026-12-03",
+        "todays": ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-09"],
+        "stops": [
+          {
+            "date": "2026-12-01",
+            "stopDate": "2026-12-01",
+            "dayNumber": 1
+          },
+          {
+            "date": "2026-12-02",
+            "stopDate": null,
+            "isAtSea": true,
+            "dayNumber": 2
+          },
+          {
+            "date": "2026-12-03",
+            "stopDate": "2026-12-03",
+            "dayNumber": 3
+          },
+          {
+            "date": "2026-12-03",
+            "stopDate": "2026-12-03",
+            "dayNumber": 3
+          }
+        ]
+      },
+      "expect": {
+        "ns": [1, 2, 3, null]
+      }
+    },
+    {
+      "id": "unknown-zone-name",
+      "op": "zoneAt",
+      "note": "a zone name the runtime does not know is treated as no zone",
+      "input": {
+        "instant": "2026-12-03T12:00:00Z",
+        "timeline": {
+          "homeSpans": [
+            {
+              "fromAt": null,
+              "zone": "Europe/Berlin"
+            }
+          ],
+          "points": [
+            {
+              "t": "2026-12-03T11:00:00Z",
+              "zone": "Mars/Olympus"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "zone": "Europe/Berlin",
+        "source": "home"
+      }
+    },
+    {
+      "id": "rule-at-before-cutover",
+      "op": "ruleAt",
+      "note": "before the cutover and outside a re-cut: legacy",
+      "input": {
+        "instant": "2026-11-20T12:00:00Z",
+        "rules": {
+          "cutoverAt": "2026-12-10T00:00:00Z",
+          "recuts": [
+            {
+              "fromAt": "2026-11-27T23:00:00Z",
+              "untilAt": "2026-12-02T23:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "rule": "legacy"
+      }
+    },
+    {
+      "id": "rule-at-recut",
+      "op": "ruleAt",
+      "note": "inside a re-cut span: local",
+      "input": {
+        "instant": "2026-11-30T12:00:00Z",
+        "rules": {
+          "cutoverAt": "2026-12-10T00:00:00Z",
+          "recuts": [
+            {
+              "fromAt": "2026-11-27T23:00:00Z",
+              "untilAt": "2026-12-02T23:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "rule": "local"
+      }
+    },
+    {
+      "id": "rule-at-after-cutover",
+      "op": "ruleAt",
+      "note": "from the cutover on: local",
+      "input": {
+        "instant": "2026-12-10T00:00:00Z",
+        "rules": {
+          "cutoverAt": "2026-12-10T00:00:00Z",
+          "recuts": [
+            {
+              "fromAt": "2026-11-27T23:00:00Z",
+              "untilAt": "2026-12-02T23:00:00Z"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "rule": "local"
       }
     }
   ]

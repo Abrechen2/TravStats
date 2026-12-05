@@ -101,7 +101,9 @@ router.put(
           : null;
       await setSmoothing(
         req.userId!,
-        span ? { fromMs: span.from.getTime(), untilMs: span.to.getTime() } : null,
+        span
+          ? { fromMs: span.from.getTime(), untilMs: span.to.getTime(), holes: span.holes }
+          : null,
         body.enabled
       );
       res.json({ scope: body.scope, enabled: body.enabled });

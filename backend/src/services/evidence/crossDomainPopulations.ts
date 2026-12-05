@@ -464,6 +464,7 @@ async function loadRoadtrips(userId: string): Promise<CrossDomainPopulation> {
             select: {
               checkIn: true,
               checkOut: true,
+              stayZone: true,
               lodging: { select: { isoCountryCode: true } },
             },
           },

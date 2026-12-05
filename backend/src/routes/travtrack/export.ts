@@ -46,7 +46,7 @@ router.get(
           "TRAVTRACK_EXPORT_TOO_LONG"
         );
       }
-      const window = { fromMs: span.from.getTime(), untilMs: span.to.getTime() };
+      const window = { fromMs: span.from.getTime(), untilMs: span.to.getTime(), holes: span.holes };
       const built = await buildTravTrackExport(userId, window, parseSafeCursor(q.cursor));
       const name = `travtrack_${stamp(span.from)}_${stamp(new Date(window.untilMs - 1))}`;
       res.setHeader("X-TravTrack-Origin", "travtrack");

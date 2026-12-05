@@ -84,6 +84,7 @@ async function stayRecord(userId: string, now: Date): Promise<DomainRecord | nul
       status: true,
       checkIn: true,
       checkOut: true,
+      stayZone: true,
       datePrecision: true,
       nights: true,
       lodgingId: true,
@@ -148,6 +149,7 @@ async function roadtripRecord(userId: string, now: Date): Promise<DomainRecord |
             select: {
               checkIn: true,
               checkOut: true,
+              stayZone: true,
               datePrecision: true,
               nights: true,
               status: true,

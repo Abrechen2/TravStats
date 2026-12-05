@@ -165,6 +165,7 @@ export async function loadPresence(
       select: {
         checkIn: true,
         checkOut: true,
+        stayZone: true,
         status: true,
         datePrecision: true,
         nights: true,

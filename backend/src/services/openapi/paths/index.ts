@@ -150,6 +150,7 @@ import "./travplanDocuments";
 import "./remotePlans";
 import "./travtrack";
 import "./travtrackDay";
+import "./dayRuleRecut";
 import "./travtrackDaySources";
 import "./travtrackPlaces";
 import "./timeAtPlaces";

@@ -392,7 +392,7 @@
     "excluded": "filename userId"
   },
   "CountryDay": {
-    "details": "id date countryCode source pointCount airportPointCount spanKm partialWindow createdAt updatedAt",
+    "details": "id date dayRule countryCode source pointCount airportPointCount spanKm partialWindow createdAt updatedAt",
     "costs": "",
     "personal": "",
     "photos": "",

@@ -23,6 +23,7 @@ import {
   profileZoneView,
   saveProfileZone,
 } from "../../services/settings/profileZoneSettings";
+import { saveSettingsRow } from "../../services/settings/saveSettingsRow";
 import { isValidZone } from "../../shared/time/zonedParts";
 import { parseSettingsLevel, settingsLevelSchema } from "../../shared/settingsLevel";
 import { calendarFeedEnabled } from "../../services/calendarFeed/feedService";
@@ -735,8 +736,7 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
       updateData.settingsLevel = settingsLevel;
     }
 
-    const saved = await prisma.userSettings.upsert({
-      where: { userId },
+    const saved = await saveSettingsRow(userId, {
       update: updateData,
       create: {
         userId,

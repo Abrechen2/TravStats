@@ -24,4 +24,9 @@ describe("GET /api/v1/version", () => {
     );
     expect(typeof res.body.version).toBe("string");
   });
+
+  it("announces features.travelLocalDay so the Companion can gate its travel-day logic", async () => {
+    const res = await request(app).get("/api/v1/version");
+    expect(res.body.features).toEqual({ travelLocalDay: true });
+  });
 });

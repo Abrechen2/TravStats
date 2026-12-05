@@ -19,7 +19,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { displayParts, localDay, setClockForTests, toLocal, todayIn, type TimeValue } from "..";
+import {
+  displayParts,
+  evaluateTravelVector,
+  localDay,
+  setClockForTests,
+  toLocal,
+  todayIn,
+  type TimeValue,
+} from "..";
 
 interface VectorCase {
   id: string;
@@ -38,7 +46,17 @@ interface VectorFile {
 const VECTORS_PATH = resolve(__dirname, "../../../../../shared/time/vectors.json");
 const vectors = JSON.parse(readFileSync(VECTORS_PATH, "utf8")) as VectorFile;
 
-const WEB_OPS = new Set(["toLocal", "localDay", "todayIn", "display"]);
+const WEB_OPS = new Set([
+  "toLocal",
+  "localDay",
+  "todayIn",
+  "display",
+  "zoneAt",
+  "travelDay",
+  "dayWindows",
+  "tripDay",
+  "ruleAt",
+]);
 const SERVER_ONLY_OPS = new Set(["toInstant", "span", "floatingDate"]);
 
 const forWeb = (c: VectorCase): boolean => c.appliesTo === undefined || c.appliesTo.includes("web");
@@ -60,9 +78,27 @@ function evaluate(c: VectorCase): Record<string, unknown> {
       const parts = displayParts(input.value);
       return parts ? { ...parts } : { error: "VALIDATION_FAILED" };
     }
+    case "zoneAt":
+    case "travelDay":
+    case "dayWindows":
+    case "tripDay":
+    case "ruleAt":
+      return evaluateTravelVector(c.op, c.input);
     default:
       throw new Error(`No web implementation for op ${c.op} (${c.id})`);
   }
+}
+
+const UTC_STRING = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+/** Structured travel results compare with every instant string written the same way (rule 2). */
+function canonical(value: unknown): unknown {
+  if (typeof value === "string" && UTC_STRING.test(value)) return new Date(value).toISOString();
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, canonical(v)]));
+  }
+  return value;
 }
 
 /** An expected `{ error }` must be exactly that stable code (rule 3). */
@@ -78,7 +114,7 @@ function run(c: VectorCase): Record<string, unknown> {
 
 describe("the vector file", () => {
   it("is one this runner understands, on tzdata at least as new as it needs", () => {
-    expect(vectors.version).toBe(2);
+    expect(vectors.version).toBe(3);
     const tz = process.versions.tz;
     expect(tz, "Node reports no tzdata version").toBeTruthy();
     expect((tz as string) >= vectors.minTzdata).toBe(true);
@@ -120,6 +156,6 @@ describe.each(HOST_ZONES)("web vectors with the host in %s", (hostZone, hostOffs
   });
 
   it.each(webCases.map((c) => [c.id, c] as const))("%s", (_id, c) => {
-    expect(run(c)).toEqual(c.expect);
+    expect(canonical(run(c))).toEqual(canonical(c.expect));
   });
 });

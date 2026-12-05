@@ -75,7 +75,10 @@ export function parseSafeCursor(text: string | undefined): SafeCursor | null {
   return m ? { tMs: Number(m[1]), seq: BigInt(m[2]) } : null;
 }
 
-export type Span = { fromMs: number; untilMs: number };
+export type { Span } from "./spanHoles";
+import type { Span } from "./spanHoles";
+export { intervalsOf, pointsInSpan } from "./spanHoles";
+import { pointsInSpan } from "./spanHoles";
 
 export type SafeSpan = {
   /** The stretches, `[tMs, lat, lon, accuracyM]`, every one cut and privacy-cut. */
@@ -124,7 +127,7 @@ async function readPointPages(
   limit: number,
   after: SafeCursor | null
 ): Promise<SafePointRow[]> {
-  const range = { gte: new Date(window.fromMs), lt: new Date(window.untilMs) };
+  const inSpan = pointsInSpan(window);
   const out: SafePointRow[] = [];
   let cursor = after;
   while (out.length < limit) {
@@ -138,7 +141,7 @@ async function readPointPages(
       : {};
     const take = Math.min(POINT_PAGE_SIZE, limit - out.length);
     const page = await prisma.travTrackPoint.findMany({
-      where: { userId, t: range, ...afterWhere },
+      where: { userId, ...inSpan, ...afterWhere },
       orderBy: [{ t: "asc" }, { seq: "asc" }],
       take,
       select: TRAVTRACK_SAFE_SELECT,
@@ -212,6 +215,9 @@ export async function readSafeTravTrack(
   // the resolution judged (an unsupported one, or one a logged entry draws instead).
   const deletedBreaks = [
     ...deleted.map((d): [number, number] => [d.fromMs, d.untilMs]),
+    // The other date's stretch inside a repeated date's envelope: its points are not read, and a
+    // line must not be drawn across the silence they leave (ADR 0004 §5).
+    ...(window.holes ?? []).map((h): [number, number] => [h.fromMs, h.untilMs]),
     ...resolutions.flatMap((r) => [...r.breaks, ...r.bridges]),
   ];
   const devices: DevicePoints[] = [...byDevice.entries()].map(([deviceId, points]) => ({

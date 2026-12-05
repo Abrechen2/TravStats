@@ -30,7 +30,7 @@ import { legacyDay, stayTimeColumns, zoneOfLodging } from "../timeModel/stayColu
 import type { LocalTimeOrigin } from "../../shared/time/instant";
 import { ensureStayCompanions } from "../companions/stayCompanions";
 import { pruneStayFacts } from "../companions/travellerFacts";
-import { dayAnchorNowFor } from "../../shared/time/profileZone";
+import { stayStatusClock } from "./stayStatusClock";
 import { getBaseCurrency } from "../fx/snapshot";
 import { resolveDeadlineColumns } from "../deadlines/bookingDeadlines";
 import {
@@ -167,7 +167,7 @@ export async function buildStayCreateData(
       checkIn: input.checkIn ? new Date(input.checkIn) : null,
       checkOut: input.checkOut ? new Date(input.checkOut) : null,
       current: input.status,
-      now: await dayAnchorNowFor(userId),
+      ...(await stayStatusClock(userId, lodgingZone)),
     }),
     // Likewise derived, not accepted: the overall score follows the three
     // components wherever a stay is written — form, CSV, e-mail/PDF — so
@@ -356,7 +356,7 @@ export async function updateStayRecord(
   );
 
   // Awaited above the transaction: it holds no network or settings read.
-  const statusNow = await dayAnchorNowFor(userId);
+  const statusClock = await stayStatusClock(userId, lodgingZone);
   // One transaction: a shared stay's copies follow the edit or it does not happen.
   return prisma.$transaction(
     async (tx) => {
@@ -382,7 +382,7 @@ export async function updateStayRecord(
             checkIn: effectiveCheckIn,
             checkOut: effectiveCheckOut,
             current: input.status ?? stay.status,
-            now: statusNow,
+            ...statusClock,
           }),
           // Derived from the EFFECTIVE (merged) ratings for the same reason: a
           // PATCH sending one category must score the row that will actually

@@ -1,5 +1,6 @@
 import { prisma } from "../../../db";
 import type { Prisma } from "../../../prisma";
+import { intervalsOf } from "../spanHoles";
 import type { Span } from "../readSafe";
 
 /**
@@ -44,31 +45,45 @@ export async function smoothingChoice(userId: string, window: Span): Promise<Smo
     select: { fromMs: true, untilMs: true, enabled: true },
   });
   const global = rows.find((r) => r.fromMs === null)?.enabled ?? false;
-  const span = rows.find(
-    (r) =>
-      r.fromMs !== null &&
-      r.untilMs !== null &&
-      Number(r.fromMs) <= window.fromMs &&
-      Number(r.untilMs) >= window.untilMs
+  // A day with a repeated date's gap holds one choice row per interval (`setSmoothing`); an
+  // interval with no row of its own inherits the account-wide choice.
+  const perInterval = intervalsOf(window).map((i) =>
+    rows.find(
+      (r) =>
+        r.fromMs !== null &&
+        r.untilMs !== null &&
+        Number(r.fromMs) <= i.fromMs &&
+        Number(r.untilMs) >= i.untilMs
+    )
   );
-  return { global, span: span ? span.enabled : null };
+  const anyOwn = perInterval.some((r) => r !== undefined);
+  return {
+    global,
+    span: anyOwn ? perInterval.every((r) => (r ? r.enabled : global)) : null,
+  };
 }
 
-/** Switch smoothing for the whole account (`span` null) or for one span of days. */
+/**
+ * Switch smoothing for the whole account (`span` null) or for one span of days. A span with
+ * holes (a repeated date) is the union of its intervals: one row per interval, never the
+ * envelope, which would smooth another date's track too.
+ */
 export async function setSmoothing(
   userId: string,
   span: Span | null,
   enabled: boolean
 ): Promise<void> {
-  const where = {
+  const wheres = (span ? intervalsOf(span) : [null]).map((i) => ({
     userId,
     kind: "smooth",
-    fromMs: span ? BigInt(span.fromMs) : null,
-    untilMs: span ? BigInt(span.untilMs) : null,
-  };
+    fromMs: i ? BigInt(i.fromMs) : null,
+    untilMs: i ? BigInt(i.untilMs) : null,
+  }));
   await prisma.$transaction(async (tx) => {
-    await tx.travTrackCleanup.deleteMany({ where });
-    await tx.travTrackCleanup.create({ data: { ...where, enabled } });
+    for (const where of wheres) {
+      await tx.travTrackCleanup.deleteMany({ where });
+      await tx.travTrackCleanup.create({ data: { ...where, enabled } });
+    }
   });
 }
 

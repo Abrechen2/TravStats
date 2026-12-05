@@ -306,7 +306,9 @@ describe("projectMonths", () => {
     await busanWalk(D1);
     await store(at(D2, "06:00:00"), BUSAN);
     await store(at(D2, "06:10:00"), BUSAN_EAST);
-    await store(at("2026-10-31", "23:59:59"), SEOUL);
+    // Midday, not 23:59:59Z: Seoul is already on 1 November then, and a travel-local month
+    // (an account without a cutover) counts that fix there.
+    await store(at("2026-10-31", "12:00:00"), SEOUL);
     await dirty([D1, D2, "2026-10-31"]);
     await countriesDone();
 

@@ -310,7 +310,9 @@ export async function deleteRangePreview(
   userId: string,
   from: Date,
   to: Date,
-  zone: string
+  zone: string,
+  /** The stretch of a repeated date's envelope that belongs to another date. */
+  holes: ReadonlyArray<{ fromMs: number; untilMs: number }> = []
 ): Promise<{
   points: number;
   days: Array<{ date: string; points: number; sources: Record<string, number> }>;
@@ -318,7 +320,19 @@ export async function deleteRangePreview(
   const rows = await prisma.$queryRaw<{ day: Date; origin: string; n: bigint }[]>(Prisma.sql`
     SELECT ((t AT TIME ZONE 'UTC') AT TIME ZONE ${zone})::date AS day, origin, count(*)::bigint AS n
       FROM travtrack_points
-     WHERE user_id = ${userId} AND t >= ${from} AND t < ${to}
+     WHERE user_id = ${userId}
+       AND t >= ${from} AND t < ${to}
+       ${
+         holes.length === 0
+           ? Prisma.empty
+           : Prisma.join(
+               holes.map(
+                 (h) =>
+                   Prisma.sql`AND NOT (t >= ${new Date(h.fromMs)} AND t < ${new Date(h.untilMs)})`
+               ),
+               " "
+             )
+       }
      GROUP BY 1, 2 ORDER BY 1`);
   const byDay = new Map<
     string,

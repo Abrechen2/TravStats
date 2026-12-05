@@ -1,5 +1,18 @@
 // "Now" from the injectable clock (ADR 0002 D6) — the backend mirror reads `new Date()`; same instant, pinnable here.
-import { now as clockNow } from "./time";
+import { isValidZone, now as clockNow } from "./time";
+import { startOfDayMs } from "./time/travelDay";
+
+/**
+ * The instant the DAY an anchor names begins in `zone` (ADR 0004 §6, rule 5): "has it begun / is
+ * it past" is answered on the entry's OWN calendar, never the traveller's current zone and never
+ * a client header. A day anchor is a UTC-midnight `Date`; no zone (or an unknown name) keeps the
+ * anchor itself, the answer before the rule existed.
+ */
+export function dayBeginsIn(anchor: Date, zone: string | null | undefined): Date {
+  if (!zone || !isValidZone(zone)) return anchor;
+  return new Date(startOfDayMs(anchor.toISOString().slice(0, 10), zone));
+}
+
 /**
  * Frontend MIRROR of the lodging half of `backend/src/shared/statusDerivation.ts`,
  * following the same backend/frontend mirror convention as `shared/domains.ts`.
@@ -101,8 +114,12 @@ export function deriveLodgingStatus(input: {
   checkOut: Date | null;
   current: string;
   now?: Date;
+  /** The stay's own zone (else the profile zone): where its days begin. */
+  zone?: string | null;
 }): string {
-  const { checkIn, checkOut, current } = input;
+  const { current } = input;
+  const checkIn = input.checkIn && dayBeginsIn(input.checkIn, input.zone);
+  const checkOut = input.checkOut && dayBeginsIn(input.checkOut, input.zone);
   if ((LODGING_PASSTHROUGH as readonly string[]).includes(current)) return current;
   if (checkIn == null && checkOut == null) return current;
   const nowMs = (input.now ?? clockNow()).getTime();

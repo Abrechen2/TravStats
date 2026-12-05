@@ -1,12 +1,16 @@
 import { daySourceExtras, ensureDayResolved, type DaySourceExtras } from "./bestSource/dayExtras";
 import { dayCleanup, type DayCleanup } from "./cleanup/dayCleanup";
-import { profileZoneOf } from "../../shared/time/profileZone";
 import type { StoredPoint } from "../tripRecording/segments";
 import { dayContext, type DayContextEntry } from "./dayContext";
 import { deriveDay } from "./dayDerivation";
 import { explainingEntries, fillWithEntries, type CoverageEntryRef } from "./dayEntryCoverage";
 import type { Leg, Stop } from "./legs";
-import { dayAfter, midnightOf } from "./range";
+import { travelDayOf, type DayRuleLabel } from "./travelDay/read";
+import type {
+  DayWindow as TravelWindow,
+  ZoneChange,
+  ZoneSource,
+} from "../../shared/time/travelDay";
 import type { SafeSpan, Span } from "./readSafe";
 import {
   explainStationary,
@@ -80,7 +84,16 @@ export type DayContext = DayContextEntry[];
 
 export type TravTrackDay = {
   date: string;
+  /** The zone at the first window's start (the travel zone; the profile zone before the cutover). */
   zone: string;
+  /** Why that zone (ADR 0004 chain): device, flight, land, entry, ship, carried, nautical, home. */
+  zoneSource: ZoneSource;
+  /** The day's instants, ascending; several when the clock went back, empty when the date was skipped. */
+  windows: TravelWindow[];
+  /** Where the zone changed inside the windows. */
+  zoneChanges: ZoneChange[];
+  /** The rule the windows were cut by; `mixed` at a cutover or re-cut seam. */
+  dayRule: DayRuleLabel;
   segments: StoredPoint[][];
   /** The stored point of each vertex, aligned with `segments` (plan T5.3): what a single delete names. */
   pointIds: string[][];
@@ -189,11 +202,11 @@ export async function travTrackDay(
   date: string,
   options: { includeImplausible?: boolean } = {}
 ): Promise<TravTrackDay> {
-  const { zone } = await profileZoneOf(userId);
-  const window = {
-    fromMs: midnightOf(date, zone).getTime(),
-    untilMs: midnightOf(dayAfter(date), zone).getTime(),
-  };
+  const travel = await travelDayOf(userId, date);
+  const { zone } = travel;
+  // The date's instants are the union of its windows (ADR 0004 §5): the envelope less the
+  // `holes` a repeated date leaves between its windows, which belong to the neighbouring date.
+  const window = { fromMs: travel.fromMs, untilMs: travel.untilMs, holes: travel.holes };
   await ensureDayResolved(userId, date);
   const { raw, read, legs, stops } = await deriveDay(
     userId,
@@ -214,6 +227,10 @@ export async function travTrackDay(
     ...extras,
     date,
     zone,
+    zoneSource: travel.zoneSource,
+    windows: travel.windows,
+    zoneChanges: travel.zoneChanges,
+    dayRule: travel.dayRule,
     segments: read.segments,
     pointIds: read.segments.map((s) => s.map((p) => read.rowOf(p)?.id ?? "")),
     pointDetails: pointDetailsOf(read.segments, read.rowOf),

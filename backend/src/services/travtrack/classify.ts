@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { isValidZone } from "../../shared/time/zonedParts";
+
 /**
  * One point of a TravTrack upload, read and judged on its own (TravTrack plan
  * T2; ported from the archived location history, spec 2026-10-20 §10.1,
@@ -39,6 +41,10 @@ export type ParsedPoint = {
   course: number | null;
   motion: string | null;
   purpose: PointPurpose;
+  /** The IANA zone the phone's clock showed at the fix (ADR 0004); null when absent or unusable. */
+  zone: string | null;
+  /** A zone was sent but is not a name this server knows: stored as null, the point is kept. */
+  zoneDropped: string | null;
   /** Distinct, in the order sent. */
   entries: EntryRef[];
 };
@@ -75,6 +81,22 @@ const hasControlChar = (s: string): boolean => [...s].some((c) => c.charCodeAt(0
 function readPurpose(v: unknown): PointPurpose | undefined {
   if (v === undefined || v === null) return "everyday";
   return (POINT_PURPOSES as readonly unknown[]).includes(v) ? (v as PointPurpose) : undefined;
+}
+
+/** Longest zone name a point may carry (the longest IANA name is well under this). */
+export const MAX_ZONE_LENGTH = 64;
+
+/**
+ * `zone`: absent or null is no zone. A name this server's tzdata does not know
+ * (or a non-string, or an over-long one) never costs the point: it is stored
+ * as null and reported back as `zoneDropped`, with the offending text for the log.
+ */
+function readZone(v: unknown): { zone: string | null; dropped: string | null } {
+  if (v === undefined || v === null) return { zone: null, dropped: null };
+  if (typeof v === "string" && v.length <= MAX_ZONE_LENGTH && isValidZone(v)) {
+    return { zone: v, dropped: null };
+  }
+  return { zone: null, dropped: typeof v === "string" ? v.slice(0, MAX_ZONE_LENGTH) : typeof v };
 }
 
 /** `entries`: absent or null is none; one malformed entry makes the point invalid. */
@@ -115,6 +137,7 @@ export function judgePoint(raw: Record<string, unknown>, index: number): Judged 
   const motion = raw.motion === undefined || raw.motion === null ? null : raw.motion;
   const purpose = readPurpose(raw.purpose);
   const entries = readEntries(raw.entries);
+  const { zone, dropped: zoneDropped } = readZone(raw.zone);
   if (
     ref === null ||
     tMs === null ||
@@ -149,6 +172,8 @@ export function judgePoint(raw: Record<string, unknown>, index: number): Judged 
       course,
       motion: motion as string | null,
       purpose,
+      zone,
+      zoneDropped,
       entries,
     },
   };

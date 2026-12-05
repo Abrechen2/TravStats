@@ -57,7 +57,8 @@ import {
 } from "./cities";
 import { lookUpMonthCities } from "./lookup";
 import { monthWindow } from "./window";
-import { addGroundKmByDay, groundKm, inFlightBy, spanDays, vertexDays } from "./values";
+import { dateOfInstantFn, spanOfDays } from "../travelDay/read";
+import { addGroundKmByDay, groundKm, inFlightBy, spanDays, vertexDays, type DayOf } from "./values";
 
 /** Raised when the figures' rules change, so a reader can tell an old row from a new one. */
 export const MONTHS_ALGORITHM = 1;
@@ -126,7 +127,8 @@ async function readMonth(
   userId: string,
   window: { fromMs: number; untilMs: number },
   withCities: boolean,
-  pageSize: number
+  pageSize: number,
+  dayOf: DayOf
 ): Promise<MonthFigures> {
   const flights = await flightWindowsIn(userId, window);
   const figures: MonthFigures = {
@@ -144,10 +146,10 @@ async function readMonth(
     // A page boundary ends each stretch: the one step across it is not
     // counted — an undercount of a step, never a hidden one.
     figures.km += groundKm(read.segments, inFlight);
-    addGroundKmByDay(figures.dayKm, read.segments, inFlight);
-    for (const day of vertexDays(read.segments)) figures.days.add(day);
+    addGroundKmByDay(figures.dayKm, read.segments, inFlight, dayOf);
+    for (const day of vertexDays(read.segments, dayOf)) figures.days.add(day);
     for (const span of read.paused) {
-      for (const day of spanDays(span, window)) figures.paused.add(day);
+      for (const day of spanDays(span, window, dayOf)) figures.paused.add(day);
     }
     if (withCities) {
       for (const c of dwellCells(read.segments, read.circles, inFlight)) cells.set(c.cell, c);
@@ -177,11 +179,17 @@ async function projectMonth(
   month: string,
   deps: MonthsProjectionDeps
 ): Promise<MonthOutcome> {
-  const window = monthWindow(month);
-  const lastDay = dayString(window.untilMs - DAY_MS);
+  const utcMonth = monthWindow(month);
+  const lastDay = dayString(utcMonth.untilMs - DAY_MS);
   return prisma.$transaction(
     async (tx) => {
       await takeTravTrackLock(tx, userId);
+      // Under the lock: an upload cannot move the windows between this read and the acks.
+      // The month's instants are the union of its dates' windows (ADR 0004): under the legacy rule
+      // that is the UTC month as before, from the cutover the travel-local days of the month.
+      const span = await spanOfDays(userId, month, lastDay, { legacyCut: "utc" });
+      const window = { fromMs: span.fromMs, untilMs: span.untilMs, holes: span.holes };
+      const dayOf = await dateOfInstantFn(userId, month, lastDay);
       const pending = await tx.$queryRaw<{ day: Date; version: bigint }[]>`
         SELECT day, version FROM travtrack_dirty_days
          WHERE user_id = ${userId} AND (done & ${MONTHS_BIT}) = 0
@@ -198,8 +206,8 @@ async function projectMonth(
         select: { travtrackCityLookup: true },
       });
       const withCities = settings?.travtrackCityLookup === true;
-      const figures = await readMonth(userId, window, withCities, deps.pageSize ?? PAGE);
-      const monthDate = new Date(window.fromMs);
+      const figures = await readMonth(userId, window, withCities, deps.pageSize ?? PAGE, dayOf);
+      const monthDate = new Date(utcMonth.fromMs);
       let missing: CityCell[] = [];
       if (figures.days.size === 0) {
         await tx.travTrackMonthValue.deleteMany({ where: { userId, month: monthDate } });
@@ -208,7 +216,7 @@ async function projectMonth(
           where: {
             userId,
             source: "travtrack",
-            date: { gte: monthDate, lt: new Date(window.untilMs) },
+            date: { gte: monthDate, lt: new Date(utcMonth.untilMs) },
           },
           distinct: ["countryCode"],
           select: { countryCode: true },

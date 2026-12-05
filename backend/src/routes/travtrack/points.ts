@@ -15,7 +15,8 @@ import {
 } from "../../schemas/travtrack";
 import { travTrackPointDeleteLimiter } from "../../middleware/travTrackViewLimits";
 import { travTrackPointIdSchema } from "../../schemas/travtrackViews";
-import { deleteTravTrackRange } from "../../services/travtrack/deleteRange";
+import { deleteIntervals } from "../../services/travtrack/deleteRange";
+import { pointsInSpan } from "../../services/travtrack/readSafe";
 import { deleteTravTrackPoint } from "../../services/travtrack/deletePoint";
 import { ingestTravTrackPoints } from "../../services/travtrack/ingest";
 import { lastSeen } from "../../services/travtrack/lastSeen";
@@ -189,7 +190,16 @@ router.get(
     const q = travTrackSummaryQuerySchema.parse(req.query);
     const span =
       q.from !== undefined || q.fromDay !== undefined ? await resolveSpan(userId, q) : null;
-    const where = span ? { userId, t: { gte: span.from, lt: span.to } } : { userId };
+    const where = span
+      ? {
+          userId,
+          ...pointsInSpan({
+            fromMs: span.from.getTime(),
+            untilMs: span.to.getTime(),
+            holes: span.holes,
+          }),
+        }
+      : { userId };
     const [agg, devices, deletedRanges, zones] = await Promise.all([
       prisma.travTrackPoint.aggregate({
         where,
@@ -267,8 +277,14 @@ router.delete(
   rejectDemo,
   route(async (req, res) => {
     const userId = req.userId!;
-    const { from, to } = await resolveSpan(userId, travTrackRangeQuerySchema.parse(req.query));
-    const { deleted, gapsClipped } = await deleteTravTrackRange(userId, from, to);
+    const span = await resolveSpan(userId, travTrackRangeQuerySchema.parse(req.query));
+    // The union of a repeated date's windows: one delete per interval, never over the other
+    // date's instants between them (its points, and the tombstone, stay).
+    const { deleted, gapsClipped } = await deleteIntervals(userId, {
+      fromMs: span.from.getTime(),
+      untilMs: span.to.getTime(),
+      holes: span.holes,
+    });
     logger.info({ operation: "travtrack.points.delete", deleted, gapsClipped });
     res.json({ deleted });
   })

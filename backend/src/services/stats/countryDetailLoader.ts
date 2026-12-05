@@ -18,6 +18,7 @@
  * guarantee that is to ask the same questions.
  */
 
+import { collapseCountryDays } from "../countryDays/distinct";
 import { prisma } from "../../db";
 import { buildPassport } from "./passport";
 import { countableFlightWhere } from "../../shared/flightCounting";
@@ -283,6 +284,7 @@ export async function loadCountryDetailInputs(userId: string): Promise<CountryDe
             status: true,
             checkIn: true,
             checkOut: true,
+            stayZone: true,
             datePrecision: true,
             nights: true,
           },
@@ -297,7 +299,7 @@ export async function loadCountryDetailInputs(userId: string): Promise<CountryDe
     // a few thousand rows even for a decade of history.
     prisma.countryDay.findMany({
       where: { userId },
-      select: { date: true, countryCode: true, pointCount: true },
+      select: { date: true, countryCode: true, pointCount: true, source: true },
     }),
     loadHomeIatas(userId),
     // The sixth: roadtrip stations, from the loader the passport reads too.
@@ -362,7 +364,7 @@ export async function loadCountryDetailInputs(userId: string): Promise<CountryDe
       countryVisitKind: lodging.countryVisitKind,
       stays: lodging.stays,
     })),
-    countryDays.map((row) => ({
+    collapseCountryDays(countryDays).map((row) => ({
       date: row.date.toISOString().slice(0, 10),
       countryCode: row.countryCode,
       pointCount: row.pointCount,

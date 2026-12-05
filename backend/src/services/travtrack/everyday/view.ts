@@ -1,5 +1,5 @@
 import { prisma } from "../../../db";
-import { midnightOf } from "../range";
+import { spanOfDays } from "../travelDay/read";
 import { profileZoneOf } from "../../../shared/time/profileZone";
 import { providerIs } from "../../locationProvider/provider";
 import { loadEverydaySummary, type EverydaySummary } from "./load";
@@ -37,13 +37,14 @@ export function everydayView(summary: EverydaySummary): TravTrackYearStats {
   };
 }
 
-/** The calendar `year` on the account's profile clock, as instants `[from, to)`. */
+/**
+ * The calendar `year` as travel-local days (ADR 0004), as instants `[from, to)`: New Year in
+ * the Caribbean counts in the Caribbean; a year before the cutover keeps the profile cut.
+ */
 export async function yearWindow(userId: string, year: number) {
-  const { zone } = await profileZoneOf(userId);
-  return {
-    fromMs: midnightOf(`${String(year).padStart(4, "0")}-01-01`, zone).getTime(),
-    untilMs: midnightOf(`${String(year + 1).padStart(4, "0")}-01-01`, zone).getTime(),
-  };
+  const y = String(year).padStart(4, "0");
+  const r = await spanOfDays(userId, `${y}-01-01`, `${y}-12-31`);
+  return { fromMs: r.fromMs, untilMs: r.untilMs, holes: r.holes };
 }
 
 export async function travTrackYearStats(

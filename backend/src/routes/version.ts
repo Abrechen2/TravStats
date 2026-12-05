@@ -40,6 +40,9 @@ router.get("/version", async (_req, res, next) => {
       // What this server can do that a client may rely on (forgejo#398). A client that
       // does not find a key treats it as false: an older server.
       capabilities: { packingSingleStore: true, offerAcceptLikelyCopyGuard: true },
+      // ADR 0004 (plan §9): windows, zone changes and the current zone are answered. The
+      // Companion gates its travel-day logic on this; an old server lacks the field.
+      features: { travelLocalDay: true },
     });
   } catch (error) {
     next(error);

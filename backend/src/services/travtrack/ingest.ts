@@ -20,7 +20,7 @@ import { clipSpan, parseGaps, type ParsedGap, type RejectedGap } from "./gaps";
 import { addLinks, entryKey, resolveEntries } from "./links";
 import { scheduleVisitRunAfterUpload } from "./visits/backgroundRuns";
 import { scheduleTimeAtPlacesRun } from "../timeAtPlaces/backgroundRuns";
-import { markTravTrackDaysDirty, neighbourDaysOf, utcDaysOf } from "./dirtyDays";
+import { markTravTrackDaysDirty, neighbourDaysOf, utcDaysOf, zoneEvidenceDays } from "./dirtyDays";
 import { takeTravTrackLock } from "./lock";
 
 /**
@@ -49,7 +49,13 @@ import { takeTravTrackLock } from "./lock";
  */
 
 export type PointOutcome =
-  | { index: number; id: string | null; outcome: "stored" | "duplicate" }
+  | {
+      index: number;
+      id: string | null;
+      outcome: "stored" | "duplicate";
+      /** The point's `zone` was not a name this server knows: stored without it (ADR 0004). */
+      zoneDropped?: true;
+    }
   | { index: number; id: string | null; outcome: "dropped"; reason: DropReason };
 
 export type IngestResult = {
@@ -207,7 +213,12 @@ function judgeAll(
     held.byKey.set(key, pointId);
     out.fresh.push({ ...p, pointId });
     out.attach.push({ pointId, entries: p.entries });
-    out.outcomes.push({ index: p.index, id: p.ref, outcome: "stored" });
+    out.outcomes.push({
+      index: p.index,
+      id: p.ref,
+      outcome: "stored",
+      ...(p.zoneDropped !== null ? { zoneDropped: true as const } : {}),
+    });
   }
   return out;
 }
@@ -264,6 +275,30 @@ async function storeGaps(
   if (pieces.length === 0) return 0;
   const { count } = await tx.travTrackGap.createMany({ data: pieces, skipDuplicates: true });
   return count;
+}
+
+/**
+ * One warning per batch for the stored points whose zone name this server does
+ * not know: how many, which names, and the tzdata/ICU this server reads them
+ * with — so a name from a newer phone is visible instead of silently null.
+ */
+function logDroppedZones(
+  fresh: readonly ParsedPoint[],
+  origin: string,
+  uploadId: string | null
+): void {
+  const names = fresh.flatMap((p) => (p.zoneDropped !== null ? [p.zoneDropped] : []));
+  if (names.length === 0) return;
+  logger.warn({
+    operation: "travtrack.points.zoneDropped",
+    message: "Points stored without their zone: the name is not known to this server's tzdata",
+    origin,
+    uploadId,
+    count: names.length,
+    names: [...new Set(names)].slice(0, 5),
+    tzdata: process.versions.tz ?? null,
+    icu: process.versions.icu ?? null,
+  });
 }
 
 /** The work of one upload inside its transaction (`ingestPoints`). */
@@ -339,6 +374,7 @@ async function ingestIn(
         origin,
         originRef: p.ref,
         deviceId,
+        zone: p.zone,
         purpose: p.purpose,
       })),
     });
@@ -350,8 +386,10 @@ async function ingestIn(
   // file import's batches, later OwnTracks/Overland.
   if (judged.fresh.length > 0) {
     const fresh = judged.fresh.map((p) => ({ tMs: p.tMs, deviceId }));
+    // D-1 .. D+8: a fix moves a travel-local day edge and its zone governs up to a week on
+    // (ADR 0004); late uploads re-derive the days they reach, nothing is frozen.
     await markTravTrackDaysDirty(tx, userId, [
-      ...utcDaysOf(fresh.map((p) => p.tMs)),
+      ...zoneEvidenceDays(utcDaysOf(fresh.map((p) => p.tMs))),
       ...(await neighbourDaysOf(tx, userId, fresh)),
     ]);
   }
@@ -371,6 +409,7 @@ async function ingestIn(
     gapsRejected: [...gapsRejected],
     outcomes,
   };
+  logDroppedZones(judged.fresh, origin, uploadId);
   if (unlinked > 0) {
     logger.warn({ operation: "travtrack.points.unlinked", origin, uploadId, unlinked });
   }

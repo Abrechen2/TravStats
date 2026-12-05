@@ -1,14 +1,18 @@
 import { Prisma } from "../../../prisma";
 import { prisma, type DbTransaction } from "../../../db";
-import { localDay } from "../../../shared/time/instant";
-import { profileZoneOf } from "../../../shared/time/profileZone";
 import { inPrivacyZone } from "../classify";
 import { ackDirtyDay, pendingDirtyDays, SOURCES_BIT, utcDayOf } from "../dirtyDays";
 import { noPace, type Pace } from "../imports/importPacing";
 import { privacyCirclesFor } from "../privacyCircles";
-import { dayAfter, midnightOf } from "../range";
+import {
+  DAY_RULE_VERSION,
+  ruleDaysOfUtcDay,
+  travelDayOf,
+  type TravelDayRead,
+} from "../travelDay/read";
 import { travelEntriesIn } from "./entries";
 import { resolveDay, type ReadResolution } from "./resolveDay";
+import { pointsInSpan } from "../spanHoles";
 import type { Bridge, DayResolution, SourcePoint, SourceSegment, Window } from "./types";
 
 /**
@@ -28,23 +32,38 @@ export const SOURCE_DAYS_PER_RUN = 60;
 export const OUTLIER_DECISIONS = ["discard", "keep"] as const;
 export type OutlierDecision = (typeof OUTLIER_DECISIONS)[number];
 
-export type DayWindow = Window & { day: string; zone: string };
+export type DayWindow = Window & {
+  day: string;
+  zone: string;
+  /** What the envelope holds of another date (a repeated date); the day is the envelope less these. */
+  holes?: ReadonlyArray<Window>;
+};
 
-export async function profileDayWindow(userId: string, day: string): Promise<DayWindow> {
-  const { zone } = await profileZoneOf(userId);
+/**
+ * The instants of one travel-local day (ADR 0004), as the envelope of the day's
+ * windows; the read carries the windows themselves. Named for the profile day
+ * it replaced: for a day under the `legacy` rule the answer is identical.
+ */
+export async function profileDayWindow(
+  userId: string,
+  day: string
+): Promise<DayWindow & { read: TravelDayRead }> {
+  const read = await travelDayOf(userId, day);
   return {
     day,
-    zone,
-    fromMs: midnightOf(day, zone).getTime(),
-    untilMs: midnightOf(dayAfter(day), zone).getTime(),
+    zone: read.zone,
+    fromMs: read.fromMs,
+    untilMs: read.untilMs,
+    holes: read.holes,
+    read,
   };
 }
 
 /** The day's points of every origin, privacy zones first (design point 7), time-ordered. */
-async function dayPoints(userId: string, w: Window) {
+async function dayPoints(userId: string, w: Window & { holes?: ReadonlyArray<Window> }) {
   const [rows, circles] = await Promise.all([
     prisma.travTrackPoint.findMany({
-      where: { userId, t: { gte: new Date(w.fromMs), lt: new Date(w.untilMs) } },
+      where: { userId, ...pointsInSpan(w) },
       orderBy: [{ t: "asc" }, { seq: "asc" }],
       take: DAY_SOURCE_CAP + 1,
       select: { id: true, t: true, lat: true, lon: true, accuracyM: true, origin: true },
@@ -137,6 +156,9 @@ export async function deriveDaySource(
     zone: w.zone,
     fromAt: new Date(w.fromMs),
     untilAt: new Date(w.untilMs),
+    windows: json(w.read.windows),
+    zoneChanges: json(w.read.zoneChanges),
+    ruleVersion: DAY_RULE_VERSION,
     segments: json(r.segments),
     scores: json(r.scores),
     outlierIds: json(r.outlierIds),
@@ -162,14 +184,6 @@ export async function deriveDaySource(
   return { changed, resolution: r };
 }
 
-/** The profile days a UTC day touches (one or two). */
-function profileDaysOfUtcDay(utcDay: string, zone: string): string[] {
-  const from = Date.parse(`${utcDay}T00:00:00.000Z`);
-  const first = localDay(new Date(from), zone);
-  const last = localDay(new Date(from + 86_400_000 - 1), zone);
-  return first === last ? [first] : [first, last];
-}
-
 /**
  * One paced run: up to `maxDays` UTC days pending on `SOURCES_BIT`, each
  * resolved through the profile days it touches, then acknowledged for the
@@ -182,11 +196,10 @@ export async function projectDaySources(
   if (maxDays <= 0) return { days: 0, changed: 0 };
   const pending = await pendingDirtyDays(userId, SOURCES_BIT, maxDays);
   if (pending.length === 0) return { days: 0, changed: 0 };
-  const { zone } = await profileZoneOf(userId);
   const done = new Set<string>();
   let changed = 0;
   for (const dirty of pending) {
-    for (const day of profileDaysOfUtcDay(dirty.day, zone)) {
+    for (const day of await ruleDaysOfUtcDay(userId, dirty.day)) {
       if (done.has(day)) continue;
       done.add(day);
       // Paced like the other derivation steps, so a big import's backlog leaves the database

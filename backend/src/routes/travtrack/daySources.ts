@@ -77,9 +77,12 @@ router.get(
   travTrackTier("held"),
   route(async (req, res) => {
     const userId = req.userId!;
-    const { from, to } = await resolveSpan(userId, travTrackRangeQuerySchema.parse(req.query));
+    const { from, to, holes } = await resolveSpan(
+      userId,
+      travTrackRangeQuerySchema.parse(req.query)
+    );
     const { zone } = await profileZoneOf(userId);
-    res.json(await deleteRangePreview(userId, from, to, zone));
+    res.json(await deleteRangePreview(userId, from, to, zone, holes));
   })
 );
 

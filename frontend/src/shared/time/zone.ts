@@ -41,6 +41,9 @@ export interface WallClockParts {
  * list page reads the clock for every row. `null` marks a zone the runtime
  * rejected, so an unusable name is not re-tried on each call.
  */
+/** Far more than the ~600 real zones; a bound, not a tuning knob. */
+const MAX_CACHED_ZONES = 1024;
+
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 
 function formatterFor(zone: string): Intl.DateTimeFormat | null {
@@ -62,7 +65,12 @@ function formatterFor(zone: string): Intl.DateTimeFormat | null {
   } catch {
     formatter = null;
   }
-  formatters.set(zone, formatter);
+  // Only hits are cached: a miss keyed by a client-supplied name would grow the map
+  // without bound, and even hits (case variants) are capped.
+  if (formatter !== null) {
+    if (formatters.size >= MAX_CACHED_ZONES) formatters.clear();
+    formatters.set(zone, formatter);
+  }
   return formatter;
 }
 
