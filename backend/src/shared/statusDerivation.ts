@@ -1,6 +1,20 @@
 import { now as clockNow } from "./time/clock";
 import { rideEndsAt } from "./railClock";
 import { legacyDayOf, startOfDayAt } from "./time/legacyValues";
+import { startOfDayMs } from "./time/travelDay";
+import { isValidZone } from "./time/zonedParts";
+
+/**
+ * The instant the DAY an anchor names begins in `zone` (ADR 0004 §6, rule 5): "has it begun / is
+ * it past" is answered on the entry's OWN calendar, never the traveller's current zone and never
+ * a client header. A day anchor is a UTC-midnight `Date`; no zone (or an unknown name) keeps the
+ * anchor itself, the answer before the rule existed.
+ */
+export function dayBeginsIn(anchor: Date, zone: string | null | undefined): Date {
+  if (!zone || !isValidZone(zone)) return anchor;
+  return new Date(startOfDayMs(anchor.toISOString().slice(0, 10), zone));
+}
+
 /**
  * Single source of truth for temporal status derivation (spec
  * 2026-07-17-status-from-dates). The stored status columns are a CACHE of
@@ -142,8 +156,12 @@ export function deriveLodgingStatus(input: {
   checkOut: Date | null;
   current: string;
   now?: Date;
+  /** The stay's own zone (else the profile zone): where its days begin. */
+  zone?: string | null;
 }): string {
-  const { checkIn, checkOut, current } = input;
+  const { current } = input;
+  const checkIn = input.checkIn && dayBeginsIn(input.checkIn, input.zone);
+  const checkOut = input.checkOut && dayBeginsIn(input.checkOut, input.zone);
   if ((LODGING_PASSTHROUGH as readonly string[]).includes(current)) return current;
   if (checkIn == null && checkOut == null) return current;
   const nowMs = (input.now ?? clockNow()).getTime();
@@ -288,19 +306,27 @@ export function tripDateBounds(
  * record; unioning them would let a stale plan widen a real journey, which is
  * the confusion this ordering exists to avoid.
  *
- * **Days begin in the user's profile zone** (ADR 0002 D4). Flights and rides
- * are instants; stays, cruises, stations and the trip's own dates are DAYS,
- * stored as UTC-midnight anchors. A day anchor is read as the instant that
- * day begins in `zone`, so "has the trip begun" is answered on the user's
- * calendar — a Kiritimati account's trip starts fourteen hours before it
- * would in Greenwich — and the bounds are all instants, comparable with the
- * clock.
+ * **Days begin in the zone of the entry that names them** (ADR 0004 §6, rule 5;
+ * ADR 0002 D4 before it). Flights and rides are instants; stays, cruises,
+ * stations and the trip's own dates are DAYS, stored as UTC-midnight anchors.
+ * A day anchor is read as the instant that day begins in the entry's own zone
+ * — a stay's `stayZone`, a cruise's port, the trip's `start_zone` — else in the
+ * profile (home) zone. A Puerto Rico stay has not begun at 03:30Z on its
+ * first day, although a Berlin profile's calendar says it has. The traveller's
+ * CURRENT zone never enters here, and neither does a client header: the stored
+ * status and the sweep must be the same on every device.
  */
 export function tripStatusBounds(input: {
   flights: Array<{ departureTime: Date | null; arrivalTime: Date | null }>;
-  cruises: Array<{ startDate: Date | null; endDate: Date | null }>;
+  cruises: Array<{
+    startDate: Date | null;
+    endDate: Date | null;
+    /** The zones of the first and last port of call, where known. */
+    startZone?: string | null;
+    endZone?: string | null;
+  }>;
   /** Hotel stays are dated travel too, and a hotel-only trip has nothing else. */
-  lodgingStays?: Array<{ checkIn: Date | null; checkOut: Date | null }>;
+  lodgingStays?: Array<{ checkIn: Date | null; checkOut: Date | null; zone?: string | null }>;
   /** A roadtrip is dated by its stations; a roadtrip-only trip has nothing else. */
   roadtrips?: Array<{ stops: Array<{ startDate: Date | null; endDate: Date | null }> }>;
   /** Train rides (spec 2026-09-25-rail-domain) — dated travel like a flight. */
@@ -309,17 +335,36 @@ export function tripStatusBounds(input: {
   rentals?: Array<{ pickupTime: Date; returnTime: Date }>;
   ownStartDate: Date | null;
   ownEndDate: Date | null;
-  /** The user's profile zone — where a day anchor begins. */
+  /** The zones the trip's own first and last day were typed in (`trips.start_zone/end_zone`). */
+  ownStartZone?: string | null;
+  ownEndZone?: string | null;
+  /** The profile (home) zone — where a day anchor begins when its entry names no zone of its own. */
   zone: string;
 }): { earliestStart: Date | null; latestEnd: Date | null } {
-  const begins = (anchor: Date | null): Date | null =>
-    anchor && startOfDayAt(legacyDayOf(anchor).day, input.zone);
-  const days = (span: { startDate: Date | null; endDate: Date | null }) => ({
-    startDate: begins(span.startDate),
-    endDate: begins(span.endDate),
+  // Rule 5 (ADR 0004 §6): a day begins in the zone of the ENTRY that names it, else in the home
+  // zone in force on that day. Never the traveller's current zone, never a client header.
+  const begins = (anchor: Date | null, entryZone?: string | null): Date | null => {
+    if (!anchor) return null;
+    const day = legacyDayOf(anchor).day;
+    const zone = entryZone && isValidZone(entryZone) ? entryZone : input.zone;
+    return startOfDayAt(day, zone);
+  };
+  const days = (span: {
+    startDate: Date | null;
+    endDate: Date | null;
+    startZone?: string | null;
+    endZone?: string | null;
+  }) => ({
+    startDate: begins(span.startDate, span.startZone),
+    endDate: begins(span.endDate, span.endZone),
   });
   const stays = (input.lodgingStays ?? []).map((s) =>
-    days({ startDate: s.checkIn, endDate: s.checkOut })
+    days({
+      startDate: s.checkIn,
+      endDate: s.checkOut,
+      startZone: s.zone,
+      endZone: s.zone,
+    })
   );
   const stations = (input.roadtrips ?? []).flatMap((r) => r.stops).map(days);
   const cruises = input.cruises.map(days);
@@ -336,7 +381,10 @@ export function tripStatusBounds(input: {
   );
   if (held.earliestStart != null || held.latestEnd != null) return held;
 
-  return { earliestStart: begins(input.ownStartDate), latestEnd: begins(input.ownEndDate) };
+  return {
+    earliestStart: begins(input.ownStartDate, input.ownStartZone),
+    latestEnd: begins(input.ownEndDate, input.ownEndZone),
+  };
 }
 
 export function deriveTripStatus(input: {

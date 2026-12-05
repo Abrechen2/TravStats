@@ -2,6 +2,7 @@ import { profileZoneOf } from "../shared/time/profileZone";
 import { RAIL_CLOCK_SELECT, rideStatusSpan } from "../shared/railClock";
 import { prisma, type DbTransaction } from "../db";
 import { deriveTripStatus, tripStatusBounds } from "../shared/statusDerivation";
+import { CRUISE_ZONE_SELECT, cruiseEndZones } from "./trips/statusZones";
 import { segmentTripSpan } from "./timeModel/tripColumns";
 
 /**
@@ -31,6 +32,8 @@ export async function fillTripDatesFromSegments(tripId: string): Promise<void> {
     select: {
       startDate: true,
       endDate: true,
+      startZone: true,
+      endZone: true,
       flights: {
         select: {
           departureTime: true,
@@ -99,9 +102,11 @@ export async function recomputeTripStatus(
       status: true,
       startDate: true,
       endDate: true,
+      startZone: true,
+      endZone: true,
       flights: { select: { departureTime: true, arrivalTime: true } },
-      cruises: { select: { startDate: true, endDate: true } },
-      lodgingStays: { select: { checkIn: true, checkOut: true } },
+      cruises: { select: { startDate: true, endDate: true, ...CRUISE_ZONE_SELECT } },
+      lodgingStays: { select: { checkIn: true, checkOut: true, stayZone: true } },
       routes: {
         where: { kind: "roadtrip" },
         select: { stops: { select: { startDate: true, endDate: true } } },
@@ -122,8 +127,8 @@ export async function recomputeTripStatus(
   // was created with, for ever (AUD-024).
   const bounds = tripStatusBounds({
     flights: trip.flights,
-    cruises: trip.cruises,
-    lodgingStays: trip.lodgingStays,
+    cruises: trip.cruises.map((c) => ({ ...c, ...cruiseEndZones(c.stops) })),
+    lodgingStays: trip.lodgingStays.map((s) => ({ ...s, zone: s.stayZone })),
     roadtrips: trip.routes,
     // Bus rides carry rail's clock columns and join its bounds (spec 2026-10-07 §8).
     railJourneys: [...trip.railJourneys, ...trip.busJourneys, ...trip.ferryJourneys].map(
@@ -132,6 +137,8 @@ export async function recomputeTripStatus(
     rentals: trip.rentalBookings,
     ownStartDate: trip.startDate,
     ownEndDate: trip.endDate,
+    ownStartZone: trip.startZone,
+    ownEndZone: trip.endZone,
     // Through `client` too: inside a transaction a global read would take a
     // second pool connection while the first holds locks.
     zone: (await profileZoneOf(trip.userId, client)).zone,

@@ -43,6 +43,7 @@ describe("TravTrack — entry writes mark the travel days dirty", () => {
     await prisma.flight.deleteMany({ where: { userId: { in: [userId, bareUserId] } } });
     await prisma.lodging.deleteMany({ where: { userId } });
     await prisma.cruise.deleteMany({ where: { userId } });
+    await prisma.trip.deleteMany({ where: { userId } });
     await prisma.travTrackDirtyDay.deleteMany({ where: { userId: { in: [userId, bareUserId] } } });
     await storePoint(userId, { t: Date.parse("2026-01-01T00:00:00Z"), lat: 1, lon: 1 });
     await storePoint(userId, { t: Date.parse("2027-06-01T00:00:00Z"), lat: 1, lon: 1 });
@@ -171,6 +172,30 @@ describe("TravTrack — entry writes mark the travel days dirty", () => {
     await clear();
     await prisma.cruiseStop.delete({ where: { id: stop.id } });
     expect(await dirty()).toEqual(span("2026-08-05", "2026-08-05"));
+  });
+
+  it("a trip's typed days (startDay/endDay) are evidence of kind trip: create, zone edit and delete mark them", async () => {
+    const trip = await prisma.trip.create({
+      data: {
+        userId,
+        name: "Karibik",
+        startDay: new Date("2026-11-30T00:00:00Z"),
+        endDay: new Date("2026-12-04T00:00:00Z"),
+        startZone: "America/Puerto_Rico",
+      },
+    });
+    expect(await dirty()).toEqual(span("2026-11-30", "2026-12-04"));
+
+    await clear();
+    await prisma.trip.update({ where: { id: trip.id }, data: { endZone: "America/Puerto_Rico" } });
+    expect(await dirty()).toEqual(span("2026-11-30", "2026-12-04"));
+
+    await clear();
+    await prisma.trip.update({ where: { id: trip.id }, data: { name: "Karibik 2026" } });
+    expect(await dirty()).toEqual([]);
+
+    await prisma.trip.delete({ where: { id: trip.id } });
+    expect(await dirty()).toEqual(span("2026-11-30", "2026-12-04"));
   });
 
   it("deleting a lodging marks the days of the stays it takes with it", async () => {

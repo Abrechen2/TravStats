@@ -1,3 +1,4 @@
+import { intervalsOf } from "../spanHoles";
 import type { DbTransaction } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
 import { toDbDate } from "../../../shared/time/localDate";
@@ -16,27 +17,32 @@ import { toDbDate } from "../../../shared/time/localDate";
 export async function refuseTrackOverlap(
   tx: DbTransaction,
   userId: string,
-  span: { fromMs: number; untilMs: number },
+  span: {
+    fromMs: number;
+    untilMs: number;
+    holes?: ReadonlyArray<{ fromMs: number; untilMs: number }>;
+  },
   days: { first: string; last: string } | null
 ): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`track-span:${userId}`}))`;
-  const byMinute = {
-    trackFromAt: { lt: new Date(span.untilMs) },
-    trackUntilAt: { gt: new Date(span.fromMs) },
-  };
+  // The union of the span's intervals, not its envelope: a repeated date's gap belongs to another date.
+  const byMinute = intervalsOf(span).map((i) => ({
+    trackFromAt: { lt: new Date(i.untilMs) },
+    trackUntilAt: { gt: new Date(i.fromMs) },
+  }));
   const clash = await tx.tripRoute.findFirst({
     where: {
       userId,
       OR: days
         ? [
-            byMinute,
+            ...byMinute,
             {
               trackFromAt: null,
               trackFromDay: { lte: toDbDate(days.last) },
               trackToDay: { gte: toDbDate(days.first) },
             },
           ]
-        : [byMinute],
+        : byMinute,
     },
     select: { id: true, kind: true },
   });

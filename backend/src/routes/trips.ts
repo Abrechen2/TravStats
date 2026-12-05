@@ -12,6 +12,7 @@ import { createTripSchema, updateTripSchema, assignFlightsSchema } from "../sche
 import { assertMergedTripDates } from "../services/trip/tripDateOrder";
 import logger from "../utils/logger";
 import { resolveCompanions, linkRowsFor } from "../services/companionService";
+import { tripTravelDays } from "../services/trips/travelDay";
 import { statusFromOwnDates } from "../services/trips/ownDatesStatus";
 
 import { detectTrips } from "../services/tripDetectionService";
@@ -199,9 +200,11 @@ router.get(
       );
       // Every card's cost and the superlative: one load, one rule (forgejo#274).
       const insights = includeInsights ? await tripsPageCosts(userId) : undefined;
+      const travelDays = await tripTravelDays(userId, trips, req.header("x-client-zone") ?? null);
       res.json({
         trips: trips.map((t) => ({
           ...withTripTimes(t),
+          travelDay: travelDays.get(t.id) ?? null,
           // `flights` is capped per trip (TRIPS_LIST_INCLUDE); say so, so the
           // card does not present a partial list as the whole trip.
           flightsTruncated: t._count.flights > t.flights.length,
@@ -401,9 +404,11 @@ router.get(
         ...entry,
         photos: links.map((link) => toPhotoDto(link.tripPhoto)),
       }));
+      const travelDays = await tripTravelDays(userId, [trip], req.header("x-client-zone") ?? null);
       res.json({
         trip: withTripDetailTimes({
           ...tripRow,
+          travelDay: travelDays.get(trip.id) ?? null,
           photos,
           photoCount,
           photosTruncated: photoCount > photos.length,

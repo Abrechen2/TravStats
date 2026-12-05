@@ -65,6 +65,12 @@ describe("projectTravTrackCountryDays", () => {
     await prisma.flight.deleteMany({ where: { userId } });
     await prisma.countryDay.deleteMany({ where: { userId } });
     await prisma.travTrackDirtyDay.deleteMany({ where: { userId } });
+    // These cases are about UTC days: the account's cutover (ADR 0004) lies ahead of every
+    // instant, so each is read under the legacy rule. The travel-local cut has its own suite.
+    await prisma.dayRuleSpan.deleteMany({ where: { userId } });
+    await prisma.dayRuleSpan.create({
+      data: { userId, kind: "cutover", fromAt: new Date("2100-01-01T00:00:00Z") },
+    });
     // The reducer version is current, so a run projects only what is dirty.
     await prisma.travTrackDerivationState.upsert({
       where: { userId },

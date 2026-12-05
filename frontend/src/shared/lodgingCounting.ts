@@ -26,6 +26,11 @@ export interface CountableStay {
    * Absent means "assume DAY", which is what every caller did before.
    */
   datePrecision?: string | null;
+  /**
+   * The zone the stay's days begin in (ADR 0004 §6): its own `stayZone`, else the caller's profile
+   * zone. Absent keeps the day anchor itself, as before the rule.
+   */
+  stayZone?: string | null;
   /** Explicit night count, paired with `datePrecision` by `lodgingTiming`. */
   nights?: number | null;
 }
@@ -46,6 +51,7 @@ export function classifyStay(stay: CountableStay, now?: Date): LodgingCountState
     checkOut: stay.checkOut,
     current: stay.status,
     now,
+    zone: stay.stayZone,
   });
   if (derived === "cancelled") return "excluded";
   if (derived === "completed") return "visited";

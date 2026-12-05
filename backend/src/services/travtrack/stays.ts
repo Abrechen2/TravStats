@@ -1,3 +1,4 @@
+import { intervalsOf } from "./spanHoles";
 import { prisma } from "../../db";
 import { localDay } from "../../shared/time/instant";
 import { staySuggestionsEnabled } from "../settings/suggestionSwitches";
@@ -46,6 +47,8 @@ export type StayQuery = {
   states: readonly StayState[];
   from?: Date;
   to?: Date;
+  /** Instants inside `[from, to)` that belong to other dates (a repeated date's gap, ADR 0004 §5). */
+  holes?: ReadonlyArray<{ fromMs: number; untilMs: number }>;
   cursor?: { startMs: number; id: string };
   limit: number;
 };
@@ -60,6 +63,30 @@ export function parseStayCursor(text: string | undefined): StayQuery["cursor"] {
 
 const dbStatuses = (states: readonly StayState[]) =>
   states.flatMap((s) => (s === "pending" ? ["pending", "accepting"] : [s]));
+
+/**
+ * A stay overlaps the span when it overlaps one of the intervals the span is the UNION of — the
+ * envelope would also take a stay that lies only in the gap of a repeated date.
+ */
+function overlapping(q: StayQuery) {
+  if (!q.from || !q.to) {
+    return {
+      ...(q.to ? { startAt: { lt: q.to } } : {}),
+      ...(q.from ? { endAt: { gte: q.from } } : {}),
+    };
+  }
+  const intervals = intervalsOf({
+    fromMs: q.from.getTime(),
+    untilMs: q.to.getTime(),
+    holes: q.holes,
+  });
+  return {
+    OR: intervals.map((i) => ({
+      startAt: { lt: new Date(i.untilMs) },
+      endAt: { gte: new Date(i.fromMs) },
+    })),
+  };
+}
 
 export async function travTrackStays(
   userId: string,
@@ -83,8 +110,7 @@ export async function travTrackStays(
       where: {
         userId,
         status: { in: dbStatuses(states) },
-        ...(q.to ? { startAt: { lt: q.to } } : {}),
-        ...(q.from ? { endAt: { gte: q.from } } : {}),
+        ...overlapping(q),
         ...after,
       },
       orderBy: [{ startAt: "desc" }, { id: "desc" }],

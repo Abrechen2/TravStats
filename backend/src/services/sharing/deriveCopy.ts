@@ -1,3 +1,4 @@
+import { stayStatusClock } from "../lodging/stayStatusClock";
 import type { DbTransaction } from "../../db";
 import { rideEndsAt } from "../../shared/railClock";
 import {
@@ -42,13 +43,13 @@ export const DERIVE: Readonly<Record<ShareEntity, DeriveCopy>> = {
   async lodgingStay(c, id, recipientId) {
     const s = await c.lodgingStay.findUniqueOrThrow({
       where: { id },
-      select: { status: true, checkIn: true, checkOut: true },
+      select: { status: true, checkIn: true, checkOut: true, stayZone: true },
     });
     const status = deriveLodgingStatus({
       checkIn: s.checkIn,
       checkOut: s.checkOut,
       current: s.status,
-      now: await dayAnchorNowFor(recipientId, c),
+      ...(await stayStatusClock(recipientId, s.stayZone, c)),
     });
     if (status !== s.status) await c.lodgingStay.update({ where: { id }, data: { status } });
   },

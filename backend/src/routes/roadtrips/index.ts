@@ -60,7 +60,7 @@ function sumOverEvery(values: ReadonlyArray<number | null>): number | null {
 /** The instants a takeover's profile days cover. */
 async function daySpanMs(userId: string, days: { fromDay: string; toDay: string }) {
   const r = await resolveSpan(userId, days);
-  return { fromMs: r.from.getTime(), untilMs: r.to.getTime() };
+  return { fromMs: r.from.getTime(), untilMs: r.to.getTime(), holes: r.holes };
 }
 
 /** GET /roadtrips — newest first by the span the stations cover. */

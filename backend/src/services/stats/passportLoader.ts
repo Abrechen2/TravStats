@@ -14,6 +14,7 @@
  * (`visited: false` is a bookmark, not a visit) is named where it is made.
  */
 
+import { collapseCountryDays } from "../countryDays/distinct";
 import type { Prisma } from "../../prisma";
 import { prisma } from "../../db";
 import { getCachedAirports } from "../airportCache";
@@ -345,7 +346,7 @@ export async function loadPassport(
         // between two placeholders, and needs the precision to know.
         city: true,
         stays: {
-          select: { status: true, checkIn: true, checkOut: true, datePrecision: true, nights: true },
+          select: { status: true, checkIn: true, checkOut: true, stayZone: true, datePrecision: true, nights: true },
         },
       },
     }),
@@ -404,7 +405,7 @@ export async function loadPassport(
     listCountryOverrides(userId),
   ]);
 
-  const trackRows = countryDays.map((row) => ({
+  const trackRows = collapseCountryDays(countryDays).map((row) => ({
     date: row.date.toISOString().slice(0, 10),
     countryCode: row.countryCode,
     pointCount: row.pointCount,

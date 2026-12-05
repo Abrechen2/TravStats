@@ -1,4 +1,6 @@
 import { prisma } from "../db";
+import type { Prisma } from "../prisma";
+import { isValidZone } from "../shared/time/zonedParts";
 import logger from "../utils/logger";
 import {
   FLIGHT_ARRIVAL_SLACK_HOURS,
@@ -22,6 +24,7 @@ import {
   rideEndsAt,
   rideStatusSpan,
 } from "../shared/railClock";
+import { CRUISE_ZONE_SELECT, cruiseEndZones } from "./trips/statusZones";
 import { withChangeSource } from "./changeLedger/context";
 
 const H = 60 * 60 * 1000;
@@ -67,7 +70,8 @@ async function profileZoneScopes(): Promise<Array<{ zone: string; scope: UserSco
  */
 async function sweepDayStatuses(
   anchor: Date,
-  scope: UserScope
+  scope: UserScope,
+  homeZoneStays: Prisma.LodgingStayWhereInput
 ): Promise<{ cruises: number; lodging: number }> {
   const cruiseCutoff = new Date(anchor.getTime() - CRUISE_SLACK_HOURS * H);
 
@@ -126,6 +130,23 @@ async function sweepDayStatuses(
     data: { status: "scheduled" },
   });
 
+  const lodgingSwept = await sweepStays(anchor, { ...scope, ...homeZoneStays });
+
+  return {
+    cruises:
+      cruiseLegacy.count +
+      cruiseToInProgress.count +
+      cruiseToCompleted.count +
+      cruiseToScheduled.count,
+    lodging: lodgingSwept,
+  };
+}
+
+/**
+ * Stays swept against ONE zone's wall clock: the home zone for a stay that names no zone of its
+ * own, the stay's `stayZone` for the rest (ADR 0004 §6, rule 5 — each entry in its own zone).
+ */
+async function sweepStays(anchor: Date, where: Prisma.LodgingStayWhereInput): Promise<number> {
   // Lodging stays: the same three-way split as cruises, but with NO slack —
   // a check-out is a calendar fact the user typed, not a revisable estimate,
   // and no legacy one-way flip ever wrote this column, so there is no
@@ -133,7 +154,7 @@ async function sweepDayStatuses(
   // on this table, which is why these queries need no null branches.
   const lodgingToInProgress = await prisma.lodgingStay.updateMany({
     where: {
-      ...scope,
+      ...where,
       status: { in: ["scheduled", "completed"] },
       checkIn: { lte: anchor },
       checkOut: { gt: anchor },
@@ -142,7 +163,7 @@ async function sweepDayStatuses(
   });
   const lodgingToCompleted = await prisma.lodgingStay.updateMany({
     where: {
-      ...scope,
+      ...where,
       status: { in: ["scheduled", "in_progress"] },
       checkOut: { lte: anchor },
     },
@@ -150,21 +171,28 @@ async function sweepDayStatuses(
   });
   const lodgingToScheduled = await prisma.lodgingStay.updateMany({
     where: {
-      ...scope,
+      ...where,
       status: { in: ["in_progress", "completed"] },
       checkIn: { gt: anchor },
     },
     data: { status: "scheduled" },
   });
+  return lodgingToInProgress.count + lodgingToCompleted.count + lodgingToScheduled.count;
+}
 
-  return {
-    cruises:
-      cruiseLegacy.count +
-      cruiseToInProgress.count +
-      cruiseToCompleted.count +
-      cruiseToScheduled.count,
-    lodging: lodgingToInProgress.count + lodgingToCompleted.count + lodgingToScheduled.count,
-  };
+/** The stays that name a zone this server knows; the rest are swept on the home clock. */
+async function ownStayZones(): Promise<string[]> {
+  const rows = await prisma.lodgingStay.findMany({
+    where: { stayZone: { not: null } },
+    distinct: ["stayZone"],
+    select: { stayZone: true },
+  });
+  const names = rows.flatMap((r) => (r.stayZone ? [r.stayZone] : []));
+  const unknown = names.filter((n) => !isValidZone(n));
+  if (unknown.length > 0) {
+    logger.warn({ operation: "status_sweep_unknown_stay_zone", context: { zones: unknown } });
+  }
+  return names.filter(isValidZone);
 }
 
 /**
@@ -255,10 +283,18 @@ async function sweepStatusesUnattributed(
   // Cruises and stays: day columns, asked per profile zone (ADR 0002 D4).
   let cruises = 0;
   let lodging = 0;
+  const ownZones = await ownStayZones();
+  // A stay that names no zone (or one this server does not know) is on the home clock.
+  const homeZoneStays: Prisma.LodgingStayWhereInput = {
+    OR: [{ stayZone: null }, { stayZone: { notIn: ownZones } }],
+  };
   for (const { zone, scope } of await profileZoneScopes()) {
-    const counts = await sweepDayStatuses(dayAnchorNow(zone, now), scope);
+    const counts = await sweepDayStatuses(dayAnchorNow(zone, now), scope, homeZoneStays);
     cruises += counts.cruises;
     lodging += counts.lodging;
+  }
+  for (const zone of ownZones) {
+    lodging += await sweepStays(dayAnchorNow(zone, now), { stayZone: zone });
   }
 
   // Rail journeys: the lodging split over two instants (`deriveRailStatus`).
@@ -376,9 +412,11 @@ async function sweepStatusesUnattributed(
       status: true,
       startDate: true,
       endDate: true,
+      startZone: true,
+      endZone: true,
       flights: { select: { departureTime: true, arrivalTime: true } },
-      cruises: { select: { startDate: true, endDate: true } },
-      lodgingStays: { select: { checkIn: true, checkOut: true } },
+      cruises: { select: { startDate: true, endDate: true, ...CRUISE_ZONE_SELECT } },
+      lodgingStays: { select: { checkIn: true, checkOut: true, stayZone: true } },
       routes: {
         where: { kind: "roadtrip" },
         select: { stops: { select: { startDate: true, endDate: true } } },
@@ -399,8 +437,8 @@ async function sweepStatusesUnattributed(
     // hotel-only or hand-dated trip was invisible to it (AUD-024).
     const bounds = tripStatusBounds({
       flights: trip.flights,
-      cruises: trip.cruises,
-      lodgingStays: trip.lodgingStays,
+      cruises: trip.cruises.map((c) => ({ ...c, ...cruiseEndZones(c.stops) })),
+      lodgingStays: trip.lodgingStays.map((s) => ({ ...s, zone: s.stayZone })),
       roadtrips: trip.routes,
       // Bus rides carry rail's clock columns and join its bounds (spec 2026-10-07 §8).
       railJourneys: [...trip.railJourneys, ...trip.busJourneys, ...trip.ferryJourneys].map(
@@ -409,6 +447,8 @@ async function sweepStatusesUnattributed(
       rentals: trip.rentalBookings,
       ownStartDate: trip.startDate,
       ownEndDate: trip.endDate,
+      ownStartZone: trip.startZone,
+      ownEndZone: trip.endZone,
       zone: zoneOfUser.get(trip.userId) ?? "UTC",
     });
     const derived = deriveTripStatus({ ...bounds, now });

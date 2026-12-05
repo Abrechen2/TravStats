@@ -26,12 +26,17 @@
 
 import { prisma, type DbTransaction } from "../../db";
 import type { CountryDaySource } from "./countryDaySource";
-import type { CountryDayObservation } from "./reduce";
+import type { CountryDayObservation, CountryDayRule } from "./reduce";
 
 /** Half-open, `[startAt, endAtExclusive)`, both at UTC midnight. */
 export interface CountryDayWindow {
   startAt: Date;
   endAtExclusive: Date;
+  /**
+   * Which cut the window's days were made under (`country_days.day_rule`); absent = `utc`.
+   * A replace only ever touches its own rule's rows: the seam day holds one row per rule.
+   */
+  dayRule?: CountryDayRule;
 }
 
 export interface ReplaceCountryDaysResult {
@@ -74,10 +79,13 @@ export async function replaceCountryDays(
   partialDays: ReadonlySet<string> = new Set(),
   tx?: DbTransaction
 ): Promise<ReplaceCountryDaysResult> {
+  const dayRule = window.dayRule ?? "utc";
   const rows = observations
+    .filter((observation) => (observation.dayRule ?? "utc") === dayRule)
     .map((observation) => ({
       userId,
       source,
+      dayRule,
       date: utcMidnight(observation.date),
       countryCode: observation.countryCode,
       pointCount: observation.pointCount,
@@ -94,6 +102,7 @@ export async function replaceCountryDays(
   const where = {
     userId,
     source,
+    dayRule,
     date: { gte: window.startAt, lt: window.endAtExclusive },
   };
   if (tx) {

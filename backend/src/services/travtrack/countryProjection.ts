@@ -32,9 +32,15 @@ import {
   accumulateCountryDays,
   createCountryDayAccumulator,
   drainCountryDays,
+  utcDay,
+  type CountryDayObservation,
+  type CountryDayRule,
+  type DayOf,
   type InFlightTest,
   type KnownAirportTest,
 } from "../countryDays/reduce";
+import { shiftDate } from "../../shared/time/travelDay";
+import { travelDaysOf } from "./travelDay/read";
 import { replaceCountryDays, utcMidnight } from "../countryDays/store";
 import { buildFlightAirTimeTest } from "../countryDays/flightAirTime";
 import { buildKnownAirportTest } from "../countryDays/knownAirports";
@@ -135,7 +141,60 @@ async function resolveDeps(userId: string, deps: CountryProjectionDeps): Promise
   return { countryAt, atKnownAirport, inFlight };
 }
 
-/** One day: read, reduce, replace, ack — one transaction. True when acknowledged. */
+/** One country-day bucket: a date under one cut, and the windows (all of them) that make it up. */
+type Bucket = { date: string; dayRule: CountryDayRule; fromMs: number; untilMs: number };
+
+const LEGACY_RULE = { utc: "legacy", local: "local" } as const;
+
+/**
+ * The buckets the UTC day `day` feeds (ADR 0004 §7). A row is a (date, cut) pair: before the
+ * account's cutover the date is the UTC day, after it the travel-local day, and the seam holds
+ * one row of each — every instant lies in exactly one window, so it feeds exactly one row.
+ * `stale` are the (date, cut) pairs of the neighbourhood that no window forms any more (a
+ * re-cut undone, a zone corrected): their rows go.
+ */
+async function bucketsOf(
+  userId: string,
+  day: string
+): Promise<{
+  buckets: Bucket[];
+  stale: Array<{ date: string; dayRule: CountryDayRule }>;
+  dayOf: DayOf;
+}> {
+  const startMs = Date.parse(`${day}T00:00:00.000Z`);
+  const reads = await travelDaysOf(userId, shiftDate(day, -1), shiftDate(day, 1), {
+    legacyCut: "utc",
+  });
+  const buckets: Bucket[] = [];
+  const stale: Array<{ date: string; dayRule: CountryDayRule }> = [];
+  const cells: Array<{ from: number; until: number; date: string; dayRule: CountryDayRule }> = [];
+  for (const read of reads) {
+    for (const dayRule of ["utc", "local"] as const) {
+      const windows = read.windows
+        .filter((w) => w.rule === LEGACY_RULE[dayRule])
+        .map((w) => ({ from: Date.parse(w.fromAt), until: Date.parse(w.untilAt) }));
+      for (const w of windows) cells.push({ ...w, date: read.date, dayRule });
+      if (windows.length === 0) {
+        stale.push({ date: read.date, dayRule });
+      } else if (windows.some((w) => w.from < startMs + DAY_MS && w.until > startMs)) {
+        buckets.push({
+          date: read.date,
+          dayRule,
+          fromMs: Math.min(...windows.map((w) => w.from)),
+          untilMs: Math.max(...windows.map((w) => w.until)),
+        });
+      }
+    }
+  }
+  cells.sort((a, b) => a.from - b.from);
+  const dayOf: DayOf = (ms) => {
+    const cell = cells.find((c) => c.from <= ms && ms < c.until);
+    return cell ? { date: cell.date, dayRule: cell.dayRule } : { date: utcDay(ms), dayRule: "utc" };
+  };
+  return { buckets, stale, dayOf };
+}
+
+/** One dirty UTC day: read, reduce, replace, ack — one transaction. True when acknowledged. */
 async function projectDay(
   userId: string,
   dirty: DirtyDay,
@@ -143,7 +202,6 @@ async function projectDay(
   deps: CountryProjectionDeps
 ): Promise<boolean> {
   const startAt = utcMidnight(dirty.day);
-  const endAtExclusive = new Date(startAt.getTime() + DAY_MS);
   return prisma.$transaction(
     async (tx) => {
       await takeTravTrackLock(tx, userId);
@@ -153,43 +211,71 @@ async function projectDay(
         select: { version: true, done: true },
       });
       if (!version || (version.done & COUNTRY_DAYS_BIT) !== 0) return true;
-      // The day and its context beyond each edge: the mask judges a run across
-      // midnight as a continuous read would; only the day's rows are written
-      // (`replaceCountryDays` drops every other day's).
-      const read = await readTravTrackDerivation(
-        userId,
-        await contextWindow(userId, startAt, endAtExclusive, tx),
-        {
-          // Between pages: a switch takes effect within the day, not after it.
-          isAllowed: async () => (await travTrackDerivationAllowed(userId)) === "ok",
-          ...(deps.maxPoints === undefined ? {} : { maxPoints: deps.maxPoints }),
-        }
-      );
-      // Rolls the day back whole: its rows and its dirty mark stay.
-      if (read.cancelled) throw new Cancelled();
-      if ((await historyGeneration(tx, userId)) !== read.generation) throw new StaleRead();
-
-      const accumulator = createCountryDayAccumulator();
-      try {
-        accumulateCountryDays(
-          accumulator,
-          read.points.filter((p) => !p.inFlight).map(toTimedPosition),
-          resolved.countryAt,
-          resolved.atKnownAirport,
-          resolved.inFlight
+      const { buckets, stale, dayOf } = await bucketsOf(userId, dirty.day);
+      const keep = new Set(buckets.map((b) => `${b.dayRule} ${b.date}`));
+      let observations: CountryDayObservation[] = [];
+      let truncated = false;
+      if (buckets.length > 0) {
+        // The buckets' windows and each device's context beyond either edge: the mask judges a
+        // run across a window edge as a continuous read would. Only the buckets' rows are
+        // written; a neighbouring date's partial reading is dropped below.
+        const read = await readTravTrackDerivation(
+          userId,
+          await contextWindow(
+            userId,
+            new Date(Math.min(...buckets.map((b) => b.fromMs))),
+            new Date(Math.max(...buckets.map((b) => b.untilMs))),
+            tx
+          ),
+          {
+            // Between pages: a switch takes effect within the day, not after it.
+            isAllowed: async () => (await travTrackDerivationAllowed(userId)) === "ok",
+            ...(deps.maxPoints === undefined ? {} : { maxPoints: deps.maxPoints }),
+          }
         );
-      } catch {
-        throw new ReducerFailure();
+        // Rolls the day back whole: its rows and its dirty mark stay.
+        if (read.cancelled) throw new Cancelled();
+        if ((await historyGeneration(tx, userId)) !== read.generation) throw new StaleRead();
+        const accumulator = createCountryDayAccumulator();
+        try {
+          accumulateCountryDays(
+            accumulator,
+            read.points.filter((p) => !p.inFlight).map(toTimedPosition),
+            resolved.countryAt,
+            resolved.atKnownAirport,
+            resolved.inFlight,
+            dayOf
+          );
+        } catch {
+          throw new ReducerFailure();
+        }
+        observations = drainCountryDays(accumulator).filter((o) =>
+          keep.has(`${o.dayRule ?? "utc"} ${o.date}`)
+        );
+        truncated = read.coverage === "truncated";
       }
-      const partial = read.coverage === "truncated" ? new Set([dirty.day]) : new Set<string>();
-      await replaceCountryDays(
-        userId,
-        "travtrack",
-        { startAt, endAtExclusive },
-        drainCountryDays(accumulator),
-        partial,
-        tx
-      );
+      for (const b of buckets) {
+        const from = utcMidnight(b.date);
+        await replaceCountryDays(
+          userId,
+          "travtrack",
+          { startAt: from, endAtExclusive: new Date(from.getTime() + DAY_MS), dayRule: b.dayRule },
+          observations,
+          truncated ? new Set([b.date]) : new Set<string>(),
+          tx
+        );
+      }
+      for (const s of stale) {
+        const from = utcMidnight(s.date);
+        await replaceCountryDays(
+          userId,
+          "travtrack",
+          { startAt: from, endAtExclusive: new Date(from.getTime() + DAY_MS), dayRule: s.dayRule },
+          [],
+          new Set<string>(),
+          tx
+        );
+      }
       await deps.beforeAck?.(dirty.day);
       return ackDirtyDay(
         tx,

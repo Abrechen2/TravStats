@@ -209,7 +209,14 @@ export async function loadDaysAway(userId: string, scope: DaysAwayScope = {}): P
       },
       // `datePrecision` decides whether this stay can name days at all — a
       // MONTH placeholder spans a whole month while attesting a few nights.
-      select: { checkIn: true, checkOut: true, status: true, datePrecision: true, nights: true },
+      select: {
+        checkIn: true,
+        checkOut: true,
+        stayZone: true,
+        status: true,
+        datePrecision: true,
+        nights: true,
+      },
     }),
     prisma.placeVisit.findMany({
       where: {
@@ -236,6 +243,7 @@ export async function loadDaysAway(userId: string, scope: DaysAwayScope = {}): P
               select: {
                 checkIn: true,
                 checkOut: true,
+                stayZone: true,
                 datePrecision: true,
                 nights: true,
                 status: true,

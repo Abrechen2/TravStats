@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "fs";
 import { join, relative } from "path";
 
 /**
- * Every Prisma write to a flight, a lodging stay or a cruise stop marks the travel days dirty
+ * Every Prisma write to a flight, a lodging stay, a cruise stop or a trip marks the travel days dirty
  * through the `$allOperations` hook (`services/travtrack/entryDirty.ts`). A raw SQL write
  * bypasses that hook, so none may exist unless it names its reason with
  * `// dirty-days-exempt: <reason>` within the three lines above it. Fails on a new raw write.
@@ -10,7 +10,7 @@ import { join, relative } from "path";
 
 const SRC = join(__dirname, "../../..");
 const RAW_WRITE =
-  /(insert\s+into|update|delete\s+from)\s+"?(flights|lodging_stays|cruise_stops|cruises)"?\b/i;
+  /(insert\s+into|update|delete\s+from)\s+"?(flights|lodging_stays|cruise_stops|cruises|trips)"?\b/i;
 const MARK = /\/\/ dirty-days-exempt: \S/;
 
 function sources(dir: string): string[] {

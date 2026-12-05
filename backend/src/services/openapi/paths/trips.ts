@@ -136,7 +136,26 @@ const badInput = { description: "Invalid input", content: errorContent };
  * a client showing N trips does not fetch N detail pages to learn how many
  * sections each has (forgejo#90 — the Companion paid exactly that N+1).
  */
+/** "Tag N von M" on the traveller's wall (ADR 0004 §9): display only, never a status input. */
+export const tripTravelDay = z
+  .object({
+    n: z
+      .number()
+      .int()
+      .min(1)
+      .describe("The day of the trip today, 1..m; may jump or step back at a date line"),
+    m: z.number().int().min(1).describe("Calendar days of the stored span"),
+    today: z.string().describe("The date on the wall where the person is, `YYYY-MM-DD`"),
+    zone: z.string().describe("The zone that date was read in"),
+  })
+  .nullable()
+  .describe(
+    "Null unless the trip is under way on the traveller's calendar. The optional request header " +
+      "`X-Client-Zone` (the device's zone now) sets the zone for this response only."
+  );
+
 const tripListItem = tripResponse.extend({
+  travelDay: tripTravelDay,
   _count: z.object({
     flights: z.number().int(),
     cruises: z.number().int(),
@@ -296,6 +315,7 @@ registry.registerPath({
         "application/json": {
           schema: z.object({
             trip: tripResponse.extend({
+              travelDay: tripTravelDay,
               cost: tripCost.nullable(),
               totalDistanceKm: z
                 .number()

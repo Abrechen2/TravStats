@@ -11,7 +11,8 @@ import { deriveTripStatus, tripStatusBounds } from "../../shared/statusDerivatio
 export async function statusFromOwnDates(
   userId: string,
   startDate: Date | null | undefined,
-  endDate: Date | null | undefined
+  endDate: Date | null | undefined,
+  zones: { startZone?: string | null; endZone?: string | null } = {}
 ): Promise<ReturnType<typeof deriveTripStatus>> {
   const { zone } = await profileZoneOf(userId);
   return deriveTripStatus(
@@ -20,6 +21,8 @@ export async function statusFromOwnDates(
       cruises: [],
       ownStartDate: startDate ?? null,
       ownEndDate: endDate ?? null,
+      ownStartZone: zones.startZone,
+      ownEndZone: zones.endZone,
       zone,
     })
   );

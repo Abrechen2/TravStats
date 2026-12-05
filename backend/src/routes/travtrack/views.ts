@@ -91,6 +91,7 @@ router.get(
         states: q.status,
         from: span?.from,
         to: span?.to,
+        holes: span?.holes,
         cursor: parseStayCursor(q.cursor),
         limit: q.limit,
       })

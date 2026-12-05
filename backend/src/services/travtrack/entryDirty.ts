@@ -1,7 +1,7 @@
 import { dbLogger } from "../../utils/logger";
 
 /**
- * A saved, edited or deleted flight, lodging stay or cruise stop is zone evidence for the
+ * A saved, edited or deleted flight, lodging stay, cruise stop or trip is zone evidence for the
  * travel-local day (ADR 0004 §3, §7): it can move the windows of every date it covers and of the
  * days its evidence carries over. So every write marks the UTC days it covers, plus one day
  * before and eight after (`travtrack_dirty_days`, the same span a stored point marks), dirty.
@@ -43,6 +43,8 @@ const INSTANT_KEYS: Record<string, readonly string[]> = {
   LodgingStay: ["checkInDate", "checkOutDate", "checkInAt", "checkOutAt"],
   CruiseStop: ["date", "stopDate", "arrivalUtc", "departureUtc", "arrivalTime", "departureTime"],
   Cruise: ["startDate", "endDate"],
+  // The days the user typed for a trip, each anchored by a zone: evidence of kind `trip` (§4 row 4).
+  Trip: ["startDay", "endDay"],
   // A lodging carries no instant itself; deleting it deletes its stays with it.
   Lodging: [],
 };
@@ -61,6 +63,7 @@ const EVIDENCE_KEYS: Record<string, readonly string[]> = {
   LodgingStay: ["stayZone", "status"],
   CruiseStop: ["stopZone", "isAtSea"],
   Cruise: ["stops", "stopZone", "isAtSea"],
+  Trip: ["startZone", "endZone"],
   Lodging: [],
 };
 
@@ -70,6 +73,7 @@ const DELEGATE: Record<string, string> = {
   LodgingStay: "lodgingStay",
   CruiseStop: "cruiseStop",
   Cruise: "cruise",
+  Trip: "trip",
   Lodging: "lodging",
 };
 
