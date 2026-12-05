@@ -68,6 +68,9 @@ beforeAll(async () => {
   await walk(otherId, "2026-06-01", null);
   await setLocationProvider(userId, "travtrack");
   await makeFlight(userId);
+  // Saving the flight marked its days dirty (ADR 0004 §7); these figures are read as if the
+  // projection had caught up, which is what the badge test below measures against.
+  await prisma.travTrackDirtyDay.deleteMany({ where: { userId } });
 });
 
 afterAll(async () => {

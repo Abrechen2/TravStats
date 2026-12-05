@@ -127,8 +127,8 @@ export async function suggestForDay(
   day: string,
   aroundMs: number | null
 ): Promise<TourSuggestion> {
-  const { zone, fromMs, untilMs } = await dayEnvelope(userId, day);
-  const window = { fromMs, untilMs };
+  const { zone, fromMs, untilMs, holes } = await dayEnvelope(userId, day);
+  const window = { fromMs, untilMs, holes };
   const { raw, read, stops } = await deriveDay(userId, window);
   if (raw.next !== null) throw new SuggestError("truncated");
   const fixes = fixesOf(read.segments);

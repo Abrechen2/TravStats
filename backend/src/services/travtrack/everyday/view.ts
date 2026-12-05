@@ -44,7 +44,7 @@ export function everydayView(summary: EverydaySummary): TravTrackYearStats {
 export async function yearWindow(userId: string, year: number) {
   const y = String(year).padStart(4, "0");
   const r = await spanOfDays(userId, `${y}-01-01`, `${y}-12-31`);
-  return { fromMs: r.fromMs, untilMs: r.untilMs };
+  return { fromMs: r.fromMs, untilMs: r.untilMs, holes: r.holes };
 }
 
 export async function travTrackYearStats(

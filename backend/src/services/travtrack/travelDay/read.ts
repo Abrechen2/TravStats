@@ -36,7 +36,15 @@ export interface TravelDayRead {
   /** `[fromMs, untilMs)` first window start to last window end; empty for a skipped date. */
   fromMs: number;
   untilMs: number;
+  /**
+   * What the envelope holds that is NOT the date: the stretch between two disjoint windows of a
+   * date the clock repeated (a date-line crossing). The date's instants are the envelope minus
+   * these holes — the union of its windows (ADR 0004 §5), never the envelope itself.
+   */
+  holes: InstantSpan[];
 }
+
+export type InstantSpan = { fromMs: number; untilMs: number };
 
 export type ReadOptions = {
   /** What a `legacy` instant is cut in; day sources use the home zone, country days UTC. */
@@ -76,6 +84,7 @@ function readFrom(
       dayRule: "local",
       fromMs: at,
       untilMs: at,
+      holes: [],
     };
   }
   const first = windows[0];
@@ -89,7 +98,22 @@ function readFrom(
     dayRule: dayRuleLabel(windows),
     fromMs: Date.parse(first.fromAt),
     untilMs: Date.parse(windows[windows.length - 1].untilAt),
+    holes: gapsBetween(
+      windows.map((w) => ({ fromMs: Date.parse(w.fromAt), untilMs: Date.parse(w.untilAt) }))
+    ),
   };
+}
+
+/** The empty stretches between ascending intervals, after merging those that touch or overlap. */
+export function gapsBetween(intervals: readonly InstantSpan[]): InstantSpan[] {
+  const sorted = [...intervals].sort((a, b) => a.fromMs - b.fromMs);
+  const gaps: InstantSpan[] = [];
+  let reach = sorted.length > 0 ? sorted[0].untilMs : 0;
+  for (const next of sorted.slice(1)) {
+    if (next.fromMs > reach) gaps.push({ fromMs: reach, untilMs: next.fromMs });
+    reach = Math.max(reach, next.untilMs);
+  }
+  return gaps;
 }
 
 /** The windows of one date. */
@@ -142,51 +166,75 @@ export async function ruleDaysOfUtcDay(
 /** Dates scanned from each edge of a range for the first and last window (a skipped date has none). */
 const EDGE_SCAN_DAYS = 3;
 
+const windowSpans = (reads: readonly TravelDayRead[]): InstantSpan[] =>
+  reads.flatMap((r) =>
+    r.windows.map((w) => ({ fromMs: Date.parse(w.fromAt), untilMs: Date.parse(w.untilAt) }))
+  );
+
 /**
- * `[fromMs, untilMs)` of the dates `[fromDate, toDate]`: the first window of the
- * first date that has one to the last window of the last. Only the two edges are
- * read, so a year costs two bands, not 365. It equals the union of the dates'
- * windows except where a repeated edge date leaves another date's instants between
- * its two windows (a westward date-line crossing on New Year's night).
+ * The instants of the dates `[fromDate, toDate]` as an envelope `[fromMs, untilMs)` and the
+ * `holes` inside it that belong to other dates: the UNION of the dates' windows (ADR 0004 §5).
+ * Only the edges are read, so a year costs two bands, not 365: a hole needs a repeated date,
+ * and an interior repeated date's hole is filled by a date of the range itself, so the middle
+ * is taken as contiguous. An edge date the clock repeated (a westward date-line crossing on
+ * New Year's night) leaves another date's instants between its two windows — those are holes.
  */
 export async function spanOfDays(
   userId: string,
   fromDate: string,
   toDate: string,
   options: ReadOptions = {}
-): Promise<{ fromMs: number; untilMs: number; fromZone: string }> {
-  const head = await travelDaysOf(
-    userId,
-    fromDate,
-    minDate(shiftDate(fromDate, EDGE_SCAN_DAYS), toDate),
-    options
-  );
-  const tail = await travelDaysOf(
-    userId,
-    maxDate(shiftDate(toDate, -EDGE_SCAN_DAYS), fromDate),
-    toDate,
-    options
-  );
-  const first = head.find((r) => r.windows.length > 0) ?? head[0];
-  const last = [...tail].reverse().find((r) => r.windows.length > 0) ?? tail[tail.length - 1];
+): Promise<{ fromMs: number; untilMs: number; fromZone: string; holes: InstantSpan[] }> {
+  const headEnd = minDate(shiftDate(fromDate, EDGE_SCAN_DAYS), toDate);
+  const tailStart = maxDate(shiftDate(toDate, -EDGE_SCAN_DAYS), fromDate);
+  const overlap = tailStart <= shiftDate(headEnd, 1);
+  const head = await travelDaysOf(userId, fromDate, overlap ? toDate : headEnd, options);
+  const tail = overlap ? [] : await travelDaysOf(userId, tailStart, toDate, options);
+  const spans = windowSpans([...head, ...tail]);
+  if (!overlap) {
+    // Between the scanned edges every date is in the range: bridge them without a hole.
+    const h = head[head.length - 1];
+    const t = tail[0];
+    const from = h.windows.length > 0 ? Date.parse(h.windows[0].untilAt) : h.fromMs;
+    const until =
+      t.windows.length > 0 ? Date.parse(t.windows[t.windows.length - 1].fromAt) : t.fromMs;
+    if (until > from) spans.push({ fromMs: from, untilMs: until });
+  }
+  const firstRead = head.find((r) => r.windows.length > 0) ?? head[0];
+  if (spans.length === 0) {
+    const lastRead = tail.length > 0 ? tail[tail.length - 1] : head[head.length - 1];
+    return {
+      fromMs: firstRead.fromMs,
+      untilMs: Math.max(firstRead.fromMs, lastRead.untilMs),
+      fromZone: firstRead.zone,
+      holes: [],
+    };
+  }
   return {
-    fromMs: first.fromMs,
-    untilMs: Math.max(first.fromMs, last.untilMs),
-    fromZone: first.zone,
+    fromMs: Math.min(...spans.map((s) => s.fromMs)),
+    untilMs: Math.max(...spans.map((s) => s.untilMs)),
+    fromZone: firstRead.zone,
+    holes: gapsBetween(spans),
   };
 }
 
 const minDate = (a: string, b: string) => (a < b ? a : b);
 const maxDate = (a: string, b: string) => (a > b ? a : b);
 
-/** The window a day's projections read: the envelope of the date's windows. */
+/** The window a day's projections read: the envelope of the date's windows, minus its `holes`. */
 export async function dayEnvelope(
   userId: string,
   date: string,
   options: ReadOptions = {}
-): Promise<{ date: string; zone: string; fromMs: number; untilMs: number }> {
+): Promise<{ date: string; zone: string; fromMs: number; untilMs: number; holes: InstantSpan[] }> {
   const read = await travelDayOf(userId, date, options);
-  return { date, zone: read.zone, fromMs: read.fromMs, untilMs: read.untilMs };
+  return {
+    date,
+    zone: read.zone,
+    fromMs: read.fromMs,
+    untilMs: read.untilMs,
+    holes: read.holes,
+  };
 }
 
 export { homeSpansFor };

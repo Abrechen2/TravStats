@@ -23,8 +23,7 @@ import {
   profileZoneView,
   saveProfileZone,
 } from "../../services/settings/profileZoneSettings";
-import { recordHomeZoneIn } from "../../services/settings/homeZoneSpans";
-import { profileZoneFromSettings } from "../../shared/time/profileZone";
+import { saveSettingsRow } from "../../services/settings/saveSettingsRow";
 import { isValidZone } from "../../shared/time/zonedParts";
 import { parseSettingsLevel, settingsLevelSchema } from "../../shared/settingsLevel";
 import { calendarFeedEnabled } from "../../services/calendarFeed/feedService";
@@ -737,38 +736,30 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
       updateData.settingsLevel = settingsLevel;
     }
 
-    const saved = await prisma.$transaction(async (tx) => {
-      const row = await tx.userSettings.upsert({
-        where: { userId },
-        update: updateData,
-        create: {
-          userId,
-          data: merged as Prisma.InputJsonValue,
-          // Initialize auto-update settings with defaults
-          autoUpdateEnabled: payload.autoUpdate?.enabled ?? false,
-          autoUpdateRequireApproval: payload.autoUpdate?.requireApproval ?? true,
-          historicalEnrichmentEnabled: payload.historicalEnrichment?.enabled ?? false,
-          historicalEnrichmentMinConfidence: payload.historicalEnrichment?.minConfidence ?? 60,
-          historicalEnrichmentMaxPerDay: payload.historicalEnrichment?.maxPerDay ?? 50,
-          autoUpdateExpiryHours: payload.autoUpdate?.expiryHours ?? 24,
-          enabledDomains: enabledDomains ?? ["flight"],
-          baseCurrency: baseCurrency ?? "EUR",
-          displayCurrency: displayCurrency ?? null,
-          autoCreateTrips: autoCreateTrips ?? true,
-          ...switches,
-          // null on a fresh row means "follow the instance", which is what an
-          // account that has never opened the setting should do.
-          countryThreshold: countryThreshold ?? null,
-          homeCountry: homeCountry ?? null,
-          // Absent = the column default, `standard`: a fresh account starts simple.
-          ...(settingsLevel !== undefined && { settingsLevel }),
-        },
-      });
-      // ADR 0004: a changed home zone is dated so it never re-cuts the past; one
-      // transaction, so a failed record leaves the old setting in place.
-      const savedZone = profileZoneFromSettings(row.data);
-      if (savedZone.source === "profile") await recordHomeZoneIn(tx, userId, savedZone.zone);
-      return row;
+    const saved = await saveSettingsRow(userId, {
+      update: updateData,
+      create: {
+        userId,
+        data: merged as Prisma.InputJsonValue,
+        // Initialize auto-update settings with defaults
+        autoUpdateEnabled: payload.autoUpdate?.enabled ?? false,
+        autoUpdateRequireApproval: payload.autoUpdate?.requireApproval ?? true,
+        historicalEnrichmentEnabled: payload.historicalEnrichment?.enabled ?? false,
+        historicalEnrichmentMinConfidence: payload.historicalEnrichment?.minConfidence ?? 60,
+        historicalEnrichmentMaxPerDay: payload.historicalEnrichment?.maxPerDay ?? 50,
+        autoUpdateExpiryHours: payload.autoUpdate?.expiryHours ?? 24,
+        enabledDomains: enabledDomains ?? ["flight"],
+        baseCurrency: baseCurrency ?? "EUR",
+        displayCurrency: displayCurrency ?? null,
+        autoCreateTrips: autoCreateTrips ?? true,
+        ...switches,
+        // null on a fresh row means "follow the instance", which is what an
+        // account that has never opened the setting should do.
+        countryThreshold: countryThreshold ?? null,
+        homeCountry: homeCountry ?? null,
+        // Absent = the column default, `standard`: a fresh account starts simple.
+        ...(settingsLevel !== undefined && { settingsLevel }),
+      },
     });
 
     logger.info({

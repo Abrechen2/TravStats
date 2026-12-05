@@ -18,6 +18,12 @@ import { inheritPurposeOnCreate } from "./services/purpose/tripInheritance";
 import { resolvePurposeKeysOnWrite, writtenCustomKey } from "./services/purpose/purposeKeyWrite";
 import { createPrismaClient } from "./prismaClient";
 import { sessionTimeoutsFromEnv } from "./services/db/sessionTimeouts";
+import {
+  markEntryWrite,
+  marksEntryDays,
+  readBefore,
+  type EntryDirtyClient,
+} from "./services/travtrack/entryDirty";
 import { slowQueries } from "./services/runtime/slowLog";
 import {
   captureWrite,
@@ -293,6 +299,26 @@ const queried = basePrisma.$extends({
       // in, so a query that throws is still counted.
       for (const observer of queryObservers) observer({ model, operation });
       const verbose = getLoggingRuntimeFlags().databaseQueries;
+      // A flight, stay or cruise stop is zone evidence for the travel-local day (ADR 0004 §7):
+      // what the write is about to change is read first, and the days it covers are marked
+      // dirty after it, in the write's own transaction when it runs in one.
+      const marksDays = marksEntryDays(model, operation);
+      const dayClient = openTransaction.getStore() ?? basePrisma;
+      const inTransaction =
+        openTransaction.getStore() != null ||
+        (params as { __internalParams?: { transaction?: unknown } }).__internalParams
+          ?.transaction != null;
+      const daysBefore = marksDays
+        ? await runUnfiltered(
+            async () =>
+              await readBefore(
+                dayClient,
+                model as string,
+                operation,
+                (args ?? {}) as Record<string, unknown>
+              )
+          )
+        : [];
 
       try {
         // Edits of travel entries keep their history (the change ledger, spec
@@ -315,6 +341,17 @@ const queried = basePrisma.$extends({
                   ?.transaction != null
               )
             : await query(args);
+        if (marksDays) {
+          await markEntryWrite(
+            dayClient as unknown as EntryDirtyClient,
+            model as string,
+            operation,
+            (args ?? {}) as Record<string, unknown>,
+            daysBefore,
+            raw,
+            inTransaction
+          );
+        }
         const topLevel =
           hiddenVisitPurposes.length > 0
             ? await demoteHiddenOnlyVisited(

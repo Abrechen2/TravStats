@@ -6,6 +6,7 @@ import { invalidateOnHistoryDeleted } from "../locationEvidence/invalidate";
 import type { ZoneCircle } from "./classify";
 import { clipSpan } from "./gaps";
 import { takeTravTrackLock } from "./lock";
+import { intervalsOf, type Span } from "./readSafe";
 import { projectionsOnPointsRemoved } from "./projectionRemoval";
 import { collectRemoved, type RemovedHistory } from "./removedHistory";
 import { narrowOnPointsRemoved } from "./shareNarrow";
@@ -119,6 +120,34 @@ async function clipGaps(tx: DbTransaction, userId: string, from: Date, to: Date)
   );
   if (rest.length > 0) await tx.travTrackGap.createMany({ data: rest, skipDuplicates: true });
   return overlapping.length;
+}
+
+/**
+ * Deletes a span that may hold holes (a repeated date's union of windows): one range delete per
+ * interval in ONE transaction, so the other date's points and its tombstone are never touched.
+ */
+export async function deleteIntervals(
+  userId: string,
+  span: Span
+): Promise<{ deleted: number; gapsClipped: number }> {
+  return prisma.$transaction(
+    async (tx) => {
+      let deleted = 0;
+      let gapsClipped = 0;
+      for (const part of intervalsOf(span)) {
+        const r = await deleteTravTrackRange(
+          userId,
+          new Date(part.fromMs),
+          new Date(part.untilMs),
+          tx
+        );
+        deleted += r.deleted;
+        gapsClipped += r.gapsClipped;
+      }
+      return { deleted, gapsClipped };
+    },
+    { timeout: 60_000 }
+  );
 }
 
 export async function deleteTravTrackRange(

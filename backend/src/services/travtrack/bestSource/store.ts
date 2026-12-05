@@ -12,6 +12,7 @@ import {
 } from "../travelDay/read";
 import { travelEntriesIn } from "./entries";
 import { resolveDay, type ReadResolution } from "./resolveDay";
+import { pointsInSpan } from "../spanHoles";
 import type { Bridge, DayResolution, SourcePoint, SourceSegment, Window } from "./types";
 
 /**
@@ -31,7 +32,12 @@ export const SOURCE_DAYS_PER_RUN = 60;
 export const OUTLIER_DECISIONS = ["discard", "keep"] as const;
 export type OutlierDecision = (typeof OUTLIER_DECISIONS)[number];
 
-export type DayWindow = Window & { day: string; zone: string };
+export type DayWindow = Window & {
+  day: string;
+  zone: string;
+  /** What the envelope holds of another date (a repeated date); the day is the envelope less these. */
+  holes?: ReadonlyArray<Window>;
+};
 
 /**
  * The instants of one travel-local day (ADR 0004), as the envelope of the day's
@@ -43,14 +49,21 @@ export async function profileDayWindow(
   day: string
 ): Promise<DayWindow & { read: TravelDayRead }> {
   const read = await travelDayOf(userId, day);
-  return { day, zone: read.zone, fromMs: read.fromMs, untilMs: read.untilMs, read };
+  return {
+    day,
+    zone: read.zone,
+    fromMs: read.fromMs,
+    untilMs: read.untilMs,
+    holes: read.holes,
+    read,
+  };
 }
 
 /** The day's points of every origin, privacy zones first (design point 7), time-ordered. */
-async function dayPoints(userId: string, w: Window) {
+async function dayPoints(userId: string, w: Window & { holes?: ReadonlyArray<Window> }) {
   const [rows, circles] = await Promise.all([
     prisma.travTrackPoint.findMany({
-      where: { userId, t: { gte: new Date(w.fromMs), lt: new Date(w.untilMs) } },
+      where: { userId, ...pointsInSpan(w) },
       orderBy: [{ t: "asc" }, { seq: "asc" }],
       take: DAY_SOURCE_CAP + 1,
       select: { id: true, t: true, lat: true, lon: true, accuracyM: true, origin: true },

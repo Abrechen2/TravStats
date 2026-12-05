@@ -75,3 +75,7 @@ never a client header. A client's current zone feeds display only.
   span; nothing is rewritten.
 - A Dawarich-sourced country day cannot be re-derived (positions are discarded)
   and stays `utc`, also inside a re-cut trip.
+- Zone-less fixes enter the evidence thinned to one per quarter hour, so a window
+  edge they decide (a zone change inferred from position) can sit up to 15 minutes
+  off the true instant. Accepted: the day is a policy on evidence, and zoned fixes
+  stay exact.

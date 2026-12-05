@@ -204,9 +204,9 @@ export async function travTrackDay(
 ): Promise<TravTrackDay> {
   const travel = await travelDayOf(userId, date);
   const { zone } = travel;
-  // One envelope for the derivation; `windows` names the exact instants. On a date the clock
-  // repeated, the envelope also holds the stretch of the date between its two windows.
-  const window = { fromMs: travel.fromMs, untilMs: travel.untilMs };
+  // The date's instants are the union of its windows (ADR 0004 §5): the envelope less the
+  // `holes` a repeated date leaves between its windows, which belong to the neighbouring date.
+  const window = { fromMs: travel.fromMs, untilMs: travel.untilMs, holes: travel.holes };
   await ensureDayResolved(userId, date);
   const { raw, read, legs, stops } = await deriveDay(
     userId,

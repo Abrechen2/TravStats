@@ -55,7 +55,7 @@ router.get(
         "TRAVTRACK_RANGE_TOO_LONG"
       );
     }
-    const window = { fromMs: span.from.getTime(), untilMs: span.to.getTime() };
+    const window = { fromMs: span.from.getTime(), untilMs: span.to.getTime(), holes: span.holes };
     res.json(await travTrackRange(userId, window, parseSafeCursor(q.cursor)));
   })
 );

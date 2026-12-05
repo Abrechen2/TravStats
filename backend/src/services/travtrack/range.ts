@@ -28,17 +28,24 @@ export const daysIn = (fromDay: string, toDay: string): number =>
 export async function resolveSpan(
   userId: string,
   span: NamedSpan
-): Promise<{ from: Date; to: Date; days: number }> {
+): Promise<{
+  from: Date;
+  to: Date;
+  days: number;
+  /** Instants inside `[from, to)` that belong to other dates (a repeated date's gap): the span is the union. */
+  holes: Array<{ fromMs: number; untilMs: number }>;
+}> {
   if (span.fromDay !== undefined && span.toDay !== undefined) {
-    // Travel-local days (ADR 0004): the first window of the first day to the last of the last.
+    // Travel-local days (ADR 0004): the union of the dates' windows, as an envelope and its holes.
     const r = await spanOfDays(userId, span.fromDay, span.toDay);
     return {
       from: new Date(r.fromMs),
       to: new Date(r.untilMs),
       days: daysIn(span.fromDay, span.toDay),
+      holes: r.holes,
     };
   }
   const from = new Date(span.from!);
   const to = new Date(span.to!);
-  return { from, to, days: (to.getTime() - from.getTime()) / DAY_MS };
+  return { from, to, days: (to.getTime() - from.getTime()) / DAY_MS, holes: [] };
 }

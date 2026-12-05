@@ -188,7 +188,7 @@ async function projectMonth(
       // The month's instants are the union of its dates' windows (ADR 0004): under the legacy rule
       // that is the UTC month as before, from the cutover the travel-local days of the month.
       const span = await spanOfDays(userId, month, lastDay, { legacyCut: "utc" });
-      const window = { fromMs: span.fromMs, untilMs: span.untilMs };
+      const window = { fromMs: span.fromMs, untilMs: span.untilMs, holes: span.holes };
       const dayOf = await dateOfInstantFn(userId, month, lastDay);
       const pending = await tx.$queryRaw<{ day: Date; version: bigint }[]>`
         SELECT day, version FROM travtrack_dirty_days

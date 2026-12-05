@@ -24,6 +24,10 @@ import { homeSpansOf } from "../../settings/homeZoneSpans";
  * every hour-long run of one zone (the device answer holds for six hours, so
  * an hourly heartbeat keeps it exact) and one zone-less fix per quarter hour,
  * given its zone by the geo lookup. Nothing here holds a position afterwards.
+ *
+ * Known imprecision, accepted: the quarter-hour sampling of zone-less fixes moves the evidence
+ * they give (a land switch, a zone change by position) by up to 15 minutes, so a window edge
+ * derived from them can sit up to 15 minutes off the true instant. Zoned fixes are exact.
  */
 
 /** A band's lookback: the longest cap of the chain (`carried`). */
