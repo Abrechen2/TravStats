@@ -123,6 +123,13 @@ jobs:
       - name: File-size ratchet
         run: npm run check:size
 
+      # Owner, 2026-12-05: GitHub carries only the product. Fails on a tracked
+      # internal file (CLAUDE*.md, specs, hand-overs, *.local.*) and on a private
+      # address outside tests. The real-name half needs a local denylist and is
+      # skipped here.
+      - name: Public-tree guard
+        run: npm run check:public
+
   # ---------------------------------------------------------------------
   # forgejo#60. Answers one question: does schema.prisma agree with what the
   # migrations actually build? `--from-migrations` replays them into a shadow

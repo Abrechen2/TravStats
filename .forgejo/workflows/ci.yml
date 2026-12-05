@@ -48,6 +48,8 @@ jobs:
         run: cd frontend && npm run lint
       - name: File-size ratchet
         run: npm run check:size
+      - name: Public-tree guard
+        run: npm run check:public
 
   mcp-package:
     name: travstats-mcp (typecheck, lint, tests, build)
