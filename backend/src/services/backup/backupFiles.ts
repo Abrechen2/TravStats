@@ -101,9 +101,29 @@ export async function writeFinalArchive(
   // error alike into the rejection and tears the other streams down; an
   // unhandled stream error would exit the server instead of failing the backup.
   const done = pipeline(archive, createArchiveEncryptor({ keyHex }), output);
+  // pipeline detaches its listeners once it settles, but archiver keeps working
+  // through its queue and reports a vanished source file (the failed backup's
+  // directory is already being removed) as a late 'error'. With no listener left
+  // that exits the process; the first failure is the one that rejects, so later
+  // ones are only logged. Measured on the CI runner as "Jest worker encountered
+  // 4 child process exceptions".
+  archive.on("error", (err: Error) => {
+    logger.warn({
+      operation: "backup_archive_late_error",
+      message: "Archive error after the backup already failed",
+      error: err.message,
+    });
+  });
   void archive.finalize().catch(() => undefined); // its failure surfaces through pipeline
   // A partial file is removed with the backup directory by createBackup's cleanup.
-  await done;
+  try {
+    await done;
+  } catch (err) {
+    // Stop archiver's queue: its pending source reads would otherwise fail once
+    // that cleanup removes the directory.
+    archive.abort();
+    throw err;
+  }
 }
 
 /**

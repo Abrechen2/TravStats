@@ -33,6 +33,8 @@ jobs:
       - name: Install frontend dependencies
         run: cd frontend && npm ci
       - name: Typecheck backend
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: cd backend && npx tsc --noEmit
       - name: Test typecheck guard
         run: npm run test:typecheck

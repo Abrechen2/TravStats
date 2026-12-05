@@ -67,7 +67,7 @@ jobs:
   # ---------------------------------------------------------------------
   static:
     name: Typecheck + lint (both trees)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -88,6 +88,8 @@ jobs:
         run: cd frontend && npm ci
 
       - name: Typecheck backend
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         run: cd backend && npx tsc --noEmit
 
       # Hand-run verification scripts (backend/scripts/manual) are not in
@@ -145,7 +147,7 @@ jobs:
   # and semantic tests need the backend and run in the backend jobs (which install this package too).
   mcp-package:
     name: travstats-mcp (typecheck, lint, tests, build)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -168,7 +170,7 @@ jobs:
   # install; its replay test signs and answers a call the way the server's contract says.
   plugin-template:
     name: travstats-plugin-template (tests)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -179,7 +181,7 @@ jobs:
 
   schema-drift:
     name: Prisma schema drift
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
@@ -241,7 +243,7 @@ jobs:
   # files, so nothing about isolation changes.
   frontend-tests:
     name: Frontend tests (Vitest ${{ matrix.shard }}/${{ strategy.job-total }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -281,7 +283,7 @@ jobs:
 
   frontend-coverage:
     name: Frontend coverage ratchet
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: frontend-tests
     # Runs whether the shards passed or failed, so the figure is never
     # missing. A shard that died before writing its report fails the count
@@ -356,7 +358,7 @@ jobs:
   frontend-tests-tz:
     name: Frontend tests (Vitest, TZ=${{ matrix.tz }})
     if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.odd_zones) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -491,7 +493,7 @@ jobs:
   # is measured green (and with a timeout chosen for it, not the default).
   backend-tests:
     name: Backend tests (Jest ${{ matrix.shard }}/${{ strategy.job-total }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -579,7 +581,7 @@ jobs:
 
   backend-coverage:
     name: Backend coverage ratchet
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: backend-tests
     # Runs whether the shards passed or failed, so the figure is never
     # missing. A shard that died before writing its report fails the merge
@@ -643,7 +645,7 @@ jobs:
   backend-tests-tz:
     name: Backend tests (Jest ${{ matrix.shard }}/4, TZ=${{ matrix.tz }})
     if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.odd_zones) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -727,7 +729,7 @@ jobs:
   # ---------------------------------------------------------------------
   e2e:
     name: E2E (Playwright, Chromium)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     services:
       postgres:
@@ -832,7 +834,7 @@ jobs:
   # ---------------------------------------------------------------------
   format:
     name: Format check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
