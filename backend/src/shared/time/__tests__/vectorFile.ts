@@ -165,6 +165,15 @@ const visitWriterCase = z.strictObject({
   }),
 });
 
+/**
+ * Travel-local day ops (ADR 0004, vectors v3): inputs are explicit timelines,
+ * so the shapes are the pure functions' own types in `shared/time/travelDay.ts`
+ * and the runner round-trips them through it.
+ */
+const looseRecord = z.record(z.string(), z.unknown());
+const travelCase = <Op extends string>(op: Op) =>
+  z.strictObject({ ...base, op: z.literal(op), input: looseRecord, expect: looseRecord });
+
 export const vectorCase = z.discriminatedUnion("op", [
   toInstantCase,
   toLocalCase,
@@ -176,6 +185,11 @@ export const vectorCase = z.discriminatedUnion("op", [
   legacyDayCase,
   fakeUtcCase,
   visitWriterCase,
+  travelCase("zoneAt"),
+  travelCase("travelDay"),
+  travelCase("dayWindows"),
+  travelCase("tripDay"),
+  travelCase("ruleAt"),
 ]);
 
 export const VECTOR_OPS = [
@@ -189,6 +203,11 @@ export const VECTOR_OPS = [
   "legacyDay",
   "fakeUtc",
   "visitWriter",
+  "zoneAt",
+  "travelDay",
+  "dayWindows",
+  "tripDay",
+  "ruleAt",
 ] as const;
 
 export const vectorFile = z.strictObject({

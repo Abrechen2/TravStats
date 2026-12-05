@@ -257,18 +257,20 @@ model User {
   travTrackDiagnosticUploads TravTrackDiagnosticUpload[]
   travTrackShareSnapshots    TravTrackShareSnapshot[]
 
-  locationSuggestions      LocationSuggestion[]
-  travTrackDirtyDays       TravTrackDirtyDay[]
-  travTrackDaySources      TravTrackDaySource[]
-  travTrackExploredCells   TravTrackExploredCell[]
+  locationSuggestions        LocationSuggestion[]
+  travTrackDirtyDays         TravTrackDirtyDay[]
+  travTrackDaySources        TravTrackDaySource[]
+  homeZoneSpans              HomeZoneSpan[]
+  dayRuleSpans               DayRuleSpan[]
+  travTrackExploredCells     TravTrackExploredCell[]
   travTrackExploredFineCells TravTrackExploredFineCell[]
-  travTrackMonthValues     TravTrackMonthValue[]
-  travTrackYearSummaries   TravTrackYearSummary[]
-  travTrackZoneCells       TravTrackZoneCell[]
-  travTrackDerivationState TravTrackDerivationState?
-  travTrackImports         TravTrackImport[]
-  travTrackDawarichImport  TravTrackDawarichImport?
-  travTrackIngestTokens    TravTrackIngestToken[]
+  travTrackMonthValues       TravTrackMonthValue[]
+  travTrackYearSummaries     TravTrackYearSummary[]
+  travTrackZoneCells         TravTrackZoneCell[]
+  travTrackDerivationState   TravTrackDerivationState?
+  travTrackImports           TravTrackImport[]
+  travTrackDawarichImport    TravTrackDawarichImport?
+  travTrackIngestTokens      TravTrackIngestToken[]
 
   accountArchiveImports AccountArchiveImport[]
 
@@ -788,7 +790,7 @@ model Flight {
   purpose              String?   @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
+  purposeKey           String?   @map("purpose_key")
   /// Bumped by every Prisma write. Read by the statistics ETag (forgejo#50):
   /// without it an edited flight could not be told apart from an unchanged one.
   updatedAt            DateTime  @default(now()) @updatedAt @map("updated_at")
@@ -1780,7 +1782,7 @@ model AdminSettings {
   /// Overpass endpoint for the market-visit catalogue. Null = overpass-api.de.
   marketOverpassUrl     String?   @map("market_overpass_url")
   /// Comma-separated fallback Overpass URLs. Null = overpass.kumi.systems.
-  overpassFallbackUrls String? @map("overpass_fallback_urls")
+  overpassFallbackUrls  String?   @map("overpass_fallback_urls")
   /// An e-mail or URL put into the rail lookup's User-Agent, so Transitous can reach the operator.
   railLookupContact     String?   @map("rail_lookup_contact")
   /// AISStream key (encrypted), the ferry live position.
@@ -2040,8 +2042,9 @@ model DataQualityFlag {
 /// After this table exists the count is a cheap read and catching up costs one
 /// window, which is the whole reason §8.4 asks for it.
 model CountryDay {
-  /// ADR 0002 Q3: a documented exception to the time model — a UTC day,
-  /// because a raw GPS point has no zone of its own. No zone column on purpose.
+  /// ADR 0002 Q3, narrowed by ADR 0004: a UTC day for rows under `day_rule = utc`,
+  /// because a raw GPS point has no zone of its own; rows under `local` are
+  /// travel-local days. No zone column on purpose.
   id          String   @id @default(uuid())
   userId      String   @map("user_id")
   /// The UTC calendar day, at midnight UTC.
@@ -2119,6 +2122,9 @@ model CountryDay {
   /// window recorded as if whole is the measurement that lies, which is why
   /// this column exists rather than a log line.
   partialWindow     Boolean @default(false) @map("partial_window")
+  /// Which cut `date` was made under (ADR 0004): `utc` for every day before the
+  /// rollout and for Dawarich rows, `local` for a travel-local day (CHECK constraint).
+  dayRule           String  @default("utc") @map("day_rule")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -2130,7 +2136,7 @@ model CountryDay {
   /// index that reads a user's days: its `(user_id)` and `(user_id, date)`
   /// prefixes serve both "every day this account has" and "the days in this
   /// window", so a separate index on those columns would only cost writes.
-  @@unique([userId, date, countryCode, source])
+  @@unique([userId, date, countryCode, source, dayRule])
   /// The passport's read: which countries, for this user. Not covered by the
   /// prefix above, because `date` sits between the two columns it needs.
   @@index([userId, countryCode])
@@ -2272,50 +2278,50 @@ model Trip {
 
   // Phase-1 metadata redesign — see migration 20260509120000_trip_metadata.
   // All optional / defaulted so legacy rows stay valid.
-  startDate          DateTime? @map("start_date")
-  endDate            DateTime? @map("end_date")
-  status             String    @default("planned") // planned | in_progress | completed
+  startDate           DateTime? @map("start_date")
+  endDate             DateTime? @map("end_date")
+  status              String    @default("planned") // planned | in_progress | completed
   /// ADR 0002 phase 2 dual-write: the local days of the first departure and
   /// the last arrival (owner decision 2026-09-26, plan open point 1), with the
   /// zone each belongs to. Null zone = a day typed without a place to anchor it.
-  startDay           DateTime? @map("start_day") @db.Date
-  endDay             DateTime? @map("end_day") @db.Date
-  startZone          String?   @map("start_zone")
-  endZone            String?   @map("end_zone")
-  category           String? // vacation | business | weekend | family | other
-  tags               String[]  @default([])
-  companions         String[]  @default([])
-  notes              String? // markdown long-form
-  summary            String? // optional, may be LLM-generated later
+  startDay            DateTime? @map("start_day") @db.Date
+  endDay              DateTime? @map("end_day") @db.Date
+  startZone           String?   @map("start_zone")
+  endZone             String?   @map("end_zone")
+  category            String? // vacation | business | weekend | family | other
+  tags                String[]  @default([])
+  companions          String[]  @default([])
+  notes               String? // markdown long-form
+  summary             String? // optional, may be LLM-generated later
   /// Who wrote `summary` (forgejo#132 item 8): "llm" (POST /trips/:id/summarize)
   /// or "user" (typed on create or PATCH). NULL = unknown — every summary
   /// written before the column existed, which may have been either, and a
   /// trip without a summary. Never back-filled as "user".
-  summarySource      String?   @map("summary_source")
+  summarySource       String?   @map("summary_source")
   /// When the model wrote the current summary; NULL unless `summarySource` is "llm".
-  summaryGeneratedAt DateTime? @map("summary_generated_at")
+  summaryGeneratedAt  DateTime? @map("summary_generated_at")
   /// How many entries (flights, cruises, stays, place visits, stops, journal
   /// entries) the model was given; NULL unless `summarySource` is "llm".
-  summaryEntryCount  Int?      @map("summary_entry_count")
-  originLabel        String?   @map("origin_label")
-  destinationLabel   String?   @map("destination_label")
-  coverImageUrl      String?   @map("cover_image_url")
+  summaryEntryCount   Int?      @map("summary_entry_count")
+  originLabel         String?   @map("origin_label")
+  destinationLabel    String?   @map("destination_label")
+  coverImageUrl       String?   @map("cover_image_url")
   /// Non-destructive crop of the cover, `{x, y, zoom}`: x/y the focal point
   /// (0..1 of the image) that sits in the middle of the frame, zoom >= 1 on
   /// top of the cover fit. NULL = centred, as before the editor existed.
-  coverCrop          Json?     @map("cover_crop")
+  coverCrop           Json?     @map("cover_crop")
   /// Who chose the cover: "manual" or "auto". NULL = a cover that predates the
   /// column (treated as manual). Automatic code only ever fills an EMPTY cover.
-  coverSource        String?   @map("cover_source")
-  icon               String?
-  countries          String[]  @default([])
+  coverSource         String?   @map("cover_source")
+  icon                String?
+  countries           String[]  @default([])
   /// The share group this trip is one member's copy in (trip sharing, S1).
   /// Null = not shared. Each member owns a complete copy; the group only
   /// joins them.
-  shareGroupId       String?   @map("share_group_id")
+  shareGroupId        String?   @map("share_group_id")
   /// What happens to this account's business place visits in the trip's share group (owner,
   /// 2026-12-04): `share` | `never` | `ask`; NULL reads as `ask` — CHECK trips_share_business_visits_check.
-  shareBusinessVisits String?  @map("share_business_visits")
+  shareBusinessVisits String?   @map("share_business_visits")
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -2686,7 +2692,7 @@ model TripRoute {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md), for a
   /// tour or a roadtrip: `private` | `business` | NULL (unknown, never read as private). The
   /// member's own view: never a share fact, so a shared roadtrip's copy starts unknown.
-  purpose String? @map("purpose")
+  purpose    String? @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
   purposeKey String? @map("purpose_key")
@@ -2694,17 +2700,17 @@ model TripRoute {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  trip       Trip?            @relation(fields: [tripId], references: [id], onDelete: Cascade)
-  anchorStop TripStop?        @relation("TourAnchor", fields: [anchorStopId], references: [id], onDelete: SetNull)
-  stops      TripStop[]
-  legs       TripRouteLeg[]
-  tracks     TripRouteTrack[]
-  expenses   TripExpense[]
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip          Trip?            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  anchorStop    TripStop?        @relation("TourAnchor", fields: [anchorStopId], references: [id], onDelete: SetNull)
+  stops         TripStop[]
+  legs          TripRouteLeg[]
+  tracks        TripRouteTrack[]
+  expenses      TripExpense[]
   documents     Document[]
   documentLinks DocumentLink[]
   /// Rental cars this roadtrip was driven in (rental spec §7.2).
-  rentals    RentalBooking[]
+  rentals       RentalBooking[]
 
   @@unique([userId, shareKey])
   @@index([userId, kind])
@@ -3096,11 +3102,11 @@ model Cruise {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  purposeKey String?  @map("purpose_key")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   ship          Ship?               @relation(fields: [shipId], references: [id], onDelete: SetNull)
@@ -3724,11 +3730,11 @@ model LodgingStay {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  purposeKey String?  @map("purpose_key")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   lodging    Lodging            @relation(fields: [lodgingId], references: [id], onDelete: Cascade)
   user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -4154,13 +4160,13 @@ model PlaceVisit {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
+  purposeKey String?  @map("purpose_key")
   /// Trip sharing (2026-11-29): the same key on every member's copy of this visit. Null = never shared.
   shareKey   String?  @map("share_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   place Place @relation(fields: [placeId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -4183,11 +4189,11 @@ model PlaceVisit {
   /// Held back from the trip's share group because it is business (2026-12-04).
   businessHold ShareBusinessHold?
 
+  @@unique([userId, shareKey])
   @@index([placeId])
   @@index([tripId])
   @@index([userId, visitedAt])
   @@index([userId, visitedAtUtc])
-  @@unique([userId, shareKey])
   @@map("place_visits")
 }
 
@@ -4369,15 +4375,15 @@ model PlaceList {
 /// McDonald's at the Trevi Fountain is in "Maccis" and in "Rom" at once, which
 /// a column on `places` could never express.
 model PlaceListEntry {
-  id        String  @id @default(uuid())
-  listId    String  @map("list_id")
-  placeId   String  @map("place_id")
-  sortIdx   Int     @default(0) @map("sort_idx")
+  id             String  @id @default(uuid())
+  listId         String  @map("list_id")
+  placeId        String  @map("place_id")
+  sortIdx        Int     @default(0) @map("sort_idx")
   /// `brandRule` when a smart list's auto-accept added the entry; undo removes only these.
   /// `plugin` when an accepted plugin suggestion added it.
-  createdBy String? @map("created_by")
+  createdBy      String? @map("created_by")
   /// A plugin-fed list's row: `{id, label, fields: {<announced column key>: string}}` from the suggestion.
-  externalFields Json? @map("external_fields")
+  externalFields Json?   @map("external_fields")
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -5219,11 +5225,11 @@ model RailJourney {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  purposeKey String?  @map("purpose_key")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Rail&Fly (owner ruling 2026-11-05): the flight this ride belongs to. Set
@@ -5416,11 +5422,11 @@ model BusJourney {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  purposeKey String?  @map("purpose_key")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   user           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   trip           Trip?                 @relation(fields: [tripId], references: [id], onDelete: SetNull)
@@ -5645,11 +5651,11 @@ model RentalBooking {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  purposeKey String?  @map("purpose_key")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
   trip           Trip?                    @relation(fields: [tripId], references: [id], onDelete: SetNull)
@@ -6473,11 +6479,11 @@ model FerryJourney {
   /// Private or business (docs/superpowers/specs/2026-11-22-private-business-purpose.md):
   /// `private` | `business` | NULL (unknown — every row older than the field; never read as
   /// private). The member's own view: never a share fact, so a copy starts unknown.
-  purpose   String?  @map("purpose")
+  purpose    String?  @map("purpose")
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
-  purposeKey String? @map("purpose_key")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  purposeKey String?  @map("purpose_key")
+  updatedAt  DateTime @updatedAt @map("updated_at")
 
   user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   trip           Trip?                   @relation(fields: [tripId], references: [id], onDelete: SetNull)
@@ -7130,6 +7136,45 @@ model TravTrackConfig {
   @@map("travtrack_config")
 }
 
+/// The history of an account's home zone (ADR 0004): the zone that answers
+/// "where is the person" when nothing else does, dated so a profile change
+/// never re-cuts the past. `fromAt` at the epoch means "since ever" (the seeded
+/// span of an account that existed at the rollout); a later row starts on the
+/// day the user changed the setting.
+model HomeZoneSpan {
+  userId    String   @map("user_id")
+  fromAt    DateTime @map("from_at")
+  zone      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, fromAt])
+  @@map("home_zone_spans")
+}
+
+/// Which cut applies to which time (ADR 0004): one `cutover` per account
+/// (before `fromAt` the day is cut the pre-0004 way) and optional `recut`
+/// spans a user applied to one trip (`[fromAt, untilAt)` is cut travel-local).
+/// A recut is undone by deleting its row. `kind` is CHECK-constrained; a
+/// `cutover` carries no `untilAt` and no trip, and there is one per account.
+model DayRuleSpan {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  kind      String
+  fromAt    DateTime  @map("from_at")
+  untilAt   DateTime? @map("until_at")
+  /// The trip a recut was applied to; no foreign key — a deleted trip leaves its span.
+  tripId    String?   @map("trip_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId], where: raw("kind = 'cutover'"), map: "day_rule_spans_one_cutover_key")
+  @@index([userId, fromAt])
+  @@map("day_rule_spans")
+}
+
 /// Which source a profile-local day of the TravTrack history is drawn and
 /// counted from (`services/travtrack/bestSource/`). Derived per day by the
 /// paced projection; the raw points are never altered by it. `segments`,
@@ -7163,6 +7208,12 @@ model TravTrackDaySource {
   clockOffset     Json?    @map("clock_offset")
   /// The read hit its cap: the scores rest on part of the day.
   truncated       Boolean  @default(false)
+  /// ADR 0004 caches, rebuildable from the points and entries: the day's
+  /// windows `[{fromAt, untilAt, zone, rule}]`, its zone changes and the rule
+  /// version they were derived under. Null / 0 until a projection run fills them.
+  windows         Json?    @map("windows")
+  zoneChanges     Json?    @map("zone_changes")
+  ruleVersion     Int      @default(0) @map("rule_version")
   /// The user's choice of origin for the whole day; null = automatic.
   overrideSource  String?  @map("override_source")
   /// `discard` (outliers stay excluded, acknowledged) | `keep` (drawn again); null = automatic.
@@ -7207,6 +7258,10 @@ model TravTrackPoint {
   originRef String   @map("origin_ref")
   /// The paired device that sent it (`ApiToken.deviceId`).
   deviceId  String?  @map("device_id")
+  /// The IANA zone the phone's clock showed at the fix (ADR 0004): a fact
+  /// that cannot be re-derived (ship time, a manually set zone). Null for old
+  /// points, imports, old apps and a name this server's tzdata does not know.
+  zone      String?
   /// What the phone was recording for when it took the fix:
   /// `everyday | flight | trip` (CHECK constraint). Informational.
   purpose   String   @default("everyday")
@@ -7434,32 +7489,32 @@ model TravTrackStopDismissal {
 /// `TravTrackPlaceSettings`. `window` is `{days, from, until}` in the place's
 /// local zone, or null for "always".
 model TravTrackFixedPlace {
-  id        String   @id @default(uuid())
-  userId    String   @map("user_id")
-  name      String
+  id            String    @id @default(uuid())
+  userId        String    @map("user_id")
+  name          String
   /// "work" | "custom"
-  kind      String
-  lat       Float
-  lon       Float
-  radiusM   Int      @map("radius_m")
-  window    Json?
+  kind          String
+  lat           Float
+  lon           Float
+  radiusM       Int       @map("radius_m")
+  window        Json?
   /// Time at places (spec 2026-11-29-time-at-places): what the place is —
   /// `office` | `customer` | `other`; null on rows older than the field (read
   /// from `kind`: work = office, custom = other). `kind` stays for old clients.
-  category      String?  @map("category")
+  category      String?   @map("category")
   /// The user's own kind ("Werkstatt"), only beside `other`.
-  categoryLabel String?  @map("category_label")
+  categoryLabel String?   @map("category_label")
   /// The geocoder's normalised address the place was picked from; null = typed coordinates.
   address       String?
   /// The geocoder hit's identity, `osm:<type>/<id>`.
-  externalRef   String?  @map("external_ref")
+  externalRef   String?   @map("external_ref")
   /// IANA zone of the coordinates, resolved on save.
   zone          String?
   /// Local dates in the place's zone, inclusive; null = open.
   validFrom     DateTime? @map("valid_from") @db.Date
   validUntil    DateTime? @map("valid_until") @db.Date
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -8243,8 +8298,8 @@ model MailIntakeMessage {
   excludedFrom      String?   @map("excluded_from")
   createdAt         DateTime  @default(now()) @map("created_at")
 
-  source   MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
-  user     User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source       MailIntakeSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  user         User?             @relation(fields: [userId], references: [id], onDelete: Cascade)
   document     Document?         @relation(fields: [documentId], references: [id], onDelete: SetNull)
   importResult MailImportResult?
 
@@ -8317,7 +8372,7 @@ model MailIntakeCandidate {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  source MailIntakeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  source       MailIntakeSource  @relation(fields: [sourceId], references: [id], onDelete: Cascade)
   user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   importResult MailImportResult?
 
@@ -8695,7 +8750,7 @@ model AccountArchiveImport {
   counts              Json
   importedAt          DateTime @default(now()) @map("imported_at")
 
-  user User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
   rows AccountArchiveImportRow[]
 
   @@index([userId])
@@ -9096,12 +9151,12 @@ model TimeAtPlaceDay {
 /// Time at places: per account the rule version and input fingerprint the
 /// stored rows were built with; a change of either rebuilds every day.
 model TimeAtPlaceState {
-  userId      String    @id @map("user_id")
-  ruleVersion Int       @default(0) @map("rule_version")
-  fingerprint String    @default("")
-  lastRunAt   DateTime? @map("last_run_at")
+  userId        String    @id @map("user_id")
+  ruleVersion   Int       @default(0) @map("rule_version")
+  fingerprint   String    @default("")
+  lastRunAt     DateTime? @map("last_run_at")
   /// `database | read` or null; a closed vocabulary, never a message.
-  lastErrorKind String? @map("last_error_kind")
+  lastErrorKind String?   @map("last_error_kind")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

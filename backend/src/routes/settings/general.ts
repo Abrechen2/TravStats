@@ -23,6 +23,8 @@ import {
   profileZoneView,
   saveProfileZone,
 } from "../../services/settings/profileZoneSettings";
+import { recordHomeZone } from "../../services/settings/homeZoneSpans";
+import { profileZoneFromSettings } from "../../shared/time/profileZone";
 import { isValidZone } from "../../shared/time/zonedParts";
 import { parseSettingsLevel, settingsLevelSchema } from "../../shared/settingsLevel";
 import { calendarFeedEnabled } from "../../services/calendarFeed/feedService";
@@ -761,6 +763,11 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
         ...(settingsLevel !== undefined && { settingsLevel }),
       },
     });
+
+    // ADR 0004: a changed home zone is dated so it never re-cuts the past. Idempotent, so
+    // a failure here is healed by the next save, and it is not swallowed.
+    const savedZone = profileZoneFromSettings(saved.data);
+    if (savedZone.source === "profile") await recordHomeZone(userId, savedZone.zone);
 
     logger.info({
       operation: "saved_settings",

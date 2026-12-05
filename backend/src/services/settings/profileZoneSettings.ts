@@ -3,6 +3,7 @@ import type { Prisma } from "../../prisma";
 import { z } from "../../schemas/zod";
 import { profileZoneFromSettings } from "../../shared/time/profileZone";
 import { isValidZone } from "../../shared/time/zonedParts";
+import { recordHomeZone } from "./homeZoneSpans";
 
 /**
  * The profile zone as a setting of its own (ADR 0002 Q1, owner decision
@@ -84,10 +85,14 @@ export async function saveProfileZone(
     },
   };
   const json = next as unknown as Prisma.InputJsonValue;
-  await prisma.userSettings.upsert({
-    where: { userId },
-    create: { userId, data: json },
-    update: { data: json },
+  await prisma.$transaction(async (tx) => {
+    await tx.userSettings.upsert({
+      where: { userId },
+      create: { userId, data: json },
+      update: { data: json },
+    });
+    // ADR 0004: a changed home zone is dated, so it never re-cuts the past.
+    await recordHomeZone(userId, body.zone, tx);
   });
   return profileZoneView(next);
 }

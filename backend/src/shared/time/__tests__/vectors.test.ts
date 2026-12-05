@@ -18,7 +18,7 @@ const file = loadVectors();
 
 describe("shared/time/vectors.json — the format", () => {
   it("carries a version header and a tzdata floor this runtime meets", () => {
-    expect(file.version).toBeGreaterThanOrEqual(1);
+    expect(file.version).toBeGreaterThanOrEqual(3);
     expect(tzdataSatisfies(file.minTzdata)).toBe(true);
   });
 
@@ -41,6 +41,11 @@ describe("shared/time/vectors.json — the format", () => {
         "toLocal",
         "todayIn",
         "visitWriter",
+        "zoneAt",
+        "travelDay",
+        "dayWindows",
+        "tripDay",
+        "ruleAt",
       ].sort()
     );
   });

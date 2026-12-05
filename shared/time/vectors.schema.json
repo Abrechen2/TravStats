@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://travstats.de/schemas/time-vectors.json",
   "title": "TravStats time-model conformance vectors (ADR 0002 D5)",
-  "description": "One file, three implementations: backend/src/shared/time, frontend/src/shared/time and the Companion's lib/time each run every case that applies to them. Rules for a runner: (1) run a case when its appliesTo (default: all three) names the runner AND the runner implements its op — the web mirror is display-only and skips toInstant/span/floatingDate, and the three legacy-reading ops (legacyDay, fakeUtc, visitWriter) are the server's phase-3b backfill rules, so their cases say appliesTo [server]; (2) compare every *utc/*Utc/now field as an instant (parse and compare epoch milliseconds), every other field as an exact string or number; (3) an expected {error} means the call must fail with exactly that stable code; (4) bump `version` on any change to a case or to this format, and a vendored copy whose version lags fails its CI. Formats: utc = RFC 3339 with Z; local input = YYYY-MM-DDTHH:mm[:ss] (no offset); local output = YYYY-MM-DDTHH:mm:ss; offset = +HH:mm / -HH:mm; day and date = YYYY-MM-DD.",
+  "description": "One file, three implementations: backend/src/shared/time, frontend/src/shared/time and the Companion's lib/time each run every case that applies to them. Rules for a runner: (1) run a case when its appliesTo (default: all three) names the runner AND the runner implements its op — the web mirror is display-only and skips toInstant/span/floatingDate, and the three legacy-reading ops (legacyDay, fakeUtc, visitWriter) are the server's phase-3b backfill rules, so their cases say appliesTo [server]; (2) compare every *utc/*Utc/now field as an instant (parse and compare epoch milliseconds), every other field as an exact string or number; (3) an expected {error} means the call must fail with exactly that stable code; (3b) the five travel-local ops (zoneAt, travelDay, dayWindows, tripDay, ruleAt; ADR 0004, version 3) take explicit timelines and compare structured results with every instant string parsed; (4) bump `version` on any change to a case or to this format, and a vendored copy whose version lags fails its CI. Formats: utc = RFC 3339 with Z; local input = YYYY-MM-DDTHH:mm[:ss] (no offset); local output = YYYY-MM-DDTHH:mm:ss; offset = +HH:mm / -HH:mm; day and date = YYYY-MM-DD.",
   "type": "object",
   "required": ["version", "minTzdata", "cases"],
   "additionalProperties": false,
@@ -75,7 +75,12 @@
             "display",
             "legacyDay",
             "fakeUtc",
-            "visitWriter"
+            "visitWriter",
+            "zoneAt",
+            "travelDay",
+            "dayWindows",
+            "tripDay",
+            "ruleAt"
           ]
         },
         "appliesTo": {
@@ -380,6 +385,25 @@
                   "day": { "oneOf": [{ "$ref": "#/$defs/day" }, { "type": "null" }] },
                   "reason": { "type": ["string", "null"] }
                 }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": { "enum": ["zoneAt", "travelDay", "dayWindows", "tripDay", "ruleAt"] }
+            }
+          },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "description": "ADR 0004: an explicit timeline (points, flights, entries, homeSpans), rules and an instant or date; the shapes are the types in shared/time/travelDay.ts"
+              },
+              "expect": {
+                "type": "object",
+                "description": "zoneAt {zone, source}; travelDay {day}; dayWindows {windows [{fromAt, untilAt, zone, rule}], zoneChanges [{at, from, to}]}; tripDay {m, ns}; ruleAt {rule}"
               }
             }
           }
