@@ -20,6 +20,9 @@ export interface WallClockParts {
 }
 
 /** One formatter per zone — building one costs far more than using it. */
+/** Far more than the ~600 real zones; a bound, not a tuning knob. */
+const MAX_CACHED_ZONES = 1024;
+
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 
 function formatterFor(timeZone: string): Intl.DateTimeFormat | null {
@@ -43,7 +46,12 @@ function formatterFor(timeZone: string): Intl.DateTimeFormat | null {
     // failure. Cached as null so the caller decides what an unknown zone means.
     formatter = null;
   }
-  formatters.set(timeZone, formatter);
+  // Only hits are cached: a miss keyed by a client-supplied name would grow the map
+  // without bound, and even hits (case variants) are capped.
+  if (formatter !== null) {
+    if (formatters.size >= MAX_CACHED_ZONES) formatters.clear();
+    formatters.set(timeZone, formatter);
+  }
   return formatter;
 }
 

@@ -105,6 +105,9 @@ const LATEST_OFFSET_MS = 12 * HOUR_MS;
 // Zone primitives (Intl only; never the host zone)
 // ---------------------------------------------------------------------------
 
+/** Far more than the ~600 real zones; a bound, not a tuning knob. */
+const MAX_CACHED_ZONES = 1024;
+
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 
 function formatterFor(zone: string): Intl.DateTimeFormat | null {
@@ -125,7 +128,12 @@ function formatterFor(zone: string): Intl.DateTimeFormat | null {
   } catch {
     made = null; // a zone this runtime does not know is an answer, not a failure
   }
-  formatters.set(zone, made);
+  // Only hits are cached: a miss keyed by a client-supplied name would grow the map
+  // without bound, and even hits (case variants) are capped.
+  if (made !== null) {
+    if (formatters.size >= MAX_CACHED_ZONES) formatters.clear();
+    formatters.set(zone, made);
+  }
   return made;
 }
 
@@ -254,7 +262,7 @@ function prepare(tl: Timeline, lo: number, hi: number): Prepared {
   const points: Pt[] = [];
   for (const p of tl.points ?? []) {
     const t = ms(p.t);
-    if (t < lo || t > hi) continue;
+    if (t <= lo || t > hi) continue;
     points.push({ t, zone: known(p.zone), geo: known(p.geoZone) });
   }
   points.sort((a, b) => a.t - b.t);
@@ -340,13 +348,13 @@ function resolve(p: Prepared, t: number): ZoneAnswer {
     return { zone: device.zone as string, source: "device" };
   }
 
-  // 2 flight
-  for (const f of p.flights) {
-    if (f.dep <= t && t < f.arr) return { zone: f.depZone, source: "flight" };
-    if (f.arrZone && f.arr <= t && t < f.arr + HOLD_CAP_MS) {
-      return { zone: f.arrZone, source: "flight" };
-    }
-  }
+  // 2 flight: one in the air wins; else the latest landing still inside its hold
+  const airborne = p.flights.find((f) => f.dep <= t && t < f.arr);
+  if (airborne) return { zone: airborne.depZone, source: "flight" };
+  const landed = p.flights
+    .filter((f) => f.arrZone && f.arr <= t && t < f.arr + HOLD_CAP_MS)
+    .sort((a, b) => b.arr - a.arr)[0];
+  if (landed) return { zone: landed.arrZone as string, source: "flight" };
 
   // 3 land: a switch needs two points >= 30 min apart in the new zone
   let landZone: string | null = null;
@@ -586,7 +594,7 @@ function resolveBounded(p: Prepared, t: number): ZoneAnswer {
   const lo = t - LOOKBACK_MS;
   const narrowed: Prepared = {
     ...p,
-    points: p.points.filter((x) => x.t >= lo && x.t <= t),
+    points: p.points.filter((x) => x.t > lo && x.t <= t),
   };
   return resolve(narrowed, t);
 }

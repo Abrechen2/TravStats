@@ -31,27 +31,40 @@ export async function homeSpansOf(userId: string, db: Db = prisma): Promise<Home
 }
 
 /**
- * Records the zone a profile now names. No span yet (a new account): it holds
- * since ever, there is no earlier zone to protect. The zone already in force:
- * nothing. Otherwise a span starting now.
+ * Records the zone a profile now names, inside the caller's transaction. A
+ * per-account advisory lock serialises concurrent first writes, so two
+ * requests cannot both write the since-ever span.
+ *
+ * No span yet (a new account): it holds since ever, there is no earlier zone to
+ * protect. The zone already in force: nothing. Otherwise a span starting now.
  */
-export async function recordHomeZone(
+export async function recordHomeZoneIn(
+  tx: DbTransaction,
   userId: string,
   zone: string,
-  db: Db = prisma,
   at: Date = now()
 ): Promise<{ recorded: boolean }> {
-  const latest = await db.homeZoneSpan.findFirst({
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`home_zone:${userId}`}))`;
+  const latest = await tx.homeZoneSpan.findFirst({
     where: { userId, fromAt: { lte: at } },
     orderBy: { fromAt: "desc" },
     select: { zone: true },
   });
   if (latest?.zone === zone) return { recorded: false };
   const fromAt = latest ? at : HOME_ZONE_SINCE_EVER;
-  await db.homeZoneSpan.upsert({
+  await tx.homeZoneSpan.upsert({
     where: { userId_fromAt: { userId, fromAt } },
     create: { userId, fromAt, zone },
     update: { zone },
   });
   return { recorded: true };
+}
+
+/** `recordHomeZoneIn` in a transaction of its own. */
+export function recordHomeZone(
+  userId: string,
+  zone: string,
+  at: Date = now()
+): Promise<{ recorded: boolean }> {
+  return prisma.$transaction((tx) => recordHomeZoneIn(tx, userId, zone, at));
 }

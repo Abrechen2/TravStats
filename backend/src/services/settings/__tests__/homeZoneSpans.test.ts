@@ -36,8 +36,8 @@ describe("home zone spans", () => {
   });
 
   it("holds the first zone since ever and dates a change from the moment it is made", async () => {
-    await recordHomeZone(userId, "Europe/Berlin", prisma, new Date("2026-09-01T10:00:00Z"));
-    await recordHomeZone(userId, "America/New_York", prisma, new Date("2026-12-01T10:00:00Z"));
+    await recordHomeZone(userId, "Europe/Berlin", new Date("2026-09-01T10:00:00Z"));
+    await recordHomeZone(userId, "America/New_York", new Date("2026-12-01T10:00:00Z"));
     expect(await homeSpansOf(userId)).toEqual([
       { fromAt: null, zone: "Europe/Berlin" },
       { fromAt: "2026-12-01T10:00:00.000Z", zone: "America/New_York" },
@@ -45,16 +45,11 @@ describe("home zone spans", () => {
   });
 
   it("leaves the days before a profile change cut as they were, and writes nothing for the same zone", async () => {
-    await recordHomeZone(userId, "Europe/Berlin", prisma, new Date("2026-09-01T10:00:00Z"));
-    const again = await recordHomeZone(
-      userId,
-      "Europe/Berlin",
-      prisma,
-      new Date("2026-10-01T10:00:00Z")
-    );
+    await recordHomeZone(userId, "Europe/Berlin", new Date("2026-09-01T10:00:00Z"));
+    const again = await recordHomeZone(userId, "Europe/Berlin", new Date("2026-10-01T10:00:00Z"));
     expect(again.recorded).toBe(false);
     const before = dayWindows("2026-11-20", { homeSpans: await homeSpansOf(userId) });
-    await recordHomeZone(userId, "America/New_York", prisma, new Date("2026-12-01T10:00:00Z"));
+    await recordHomeZone(userId, "America/New_York", new Date("2026-12-01T10:00:00Z"));
     const after = dayWindows("2026-11-20", { homeSpans: await homeSpansOf(userId) });
     expect(after).toEqual(before);
     expect(after.windows[0].zone).toBe("Europe/Berlin");

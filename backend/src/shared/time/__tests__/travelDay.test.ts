@@ -108,3 +108,40 @@ describe("wallToInstantMs", () => {
 });
 
 afterAll(() => setClockForTests(null));
+
+describe("review fixes", () => {
+  it("drops land evidence exactly when its window breakpoint says so (zoneAt = dayWindows)", () => {
+    const tl: Timeline = {
+      points: [{ t: "2026-12-01T00:00:00Z", geoZone: "Asia/Tokyo" }],
+    };
+    // 7 days after the point the evidence is gone, at the same instant in both functions.
+    const at = "2026-12-08T00:00:00Z";
+    const z = zoneAt(tl, at).zone;
+    const w = dayWindows("2026-12-08", tl).windows;
+    expect(z).toBe("UTC");
+    expect(w[0].zone).toBe("UTC");
+    expect(w[0].fromAt <= at).toBe(true);
+  });
+
+  it("answers the latest landing, not an earlier leg's arrival hold", () => {
+    const tl: Timeline = {
+      flights: [
+        {
+          semantics: "REAL",
+          depAt: "2026-12-01T06:00:00Z",
+          arrAt: "2026-12-01T08:00:00Z",
+          depZone: "Europe/London",
+          arrZone: "Europe/Berlin",
+        },
+        {
+          semantics: "REAL",
+          depAt: "2026-12-01T09:00:00Z",
+          arrAt: "2026-12-01T12:00:00Z",
+          depZone: "Europe/Berlin",
+          arrZone: "Europe/Athens",
+        },
+      ],
+    };
+    expect(zoneAt(tl, "2026-12-01T12:30:00Z").zone).toBe("Europe/Athens");
+  });
+});
