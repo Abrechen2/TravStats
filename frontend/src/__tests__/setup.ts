@@ -34,6 +34,20 @@ vi.mock("../lib/api/entrySuggestions", async (importActual) => {
   };
 });
 
+// The one-time feature notices (`useFeatureNotice`) read which notices the account
+// acknowledged. Existing tests are about the features themselves, so by default every
+// notice counts as acknowledged and no request escapes. A test about the notice mocks this
+// module itself (see `hooks/__tests__/useFeatureNotice.test.tsx`).
+vi.mock("../lib/api/featureNotices", async (importActual) => {
+  const actual = await importActual<typeof import("../lib/api/featureNotices")>();
+  const at = "2026-12-05T00:00:00.000Z";
+  const all = Object.fromEntries(actual.FEATURE_NOTICE_IDS.map((id) => [id, { at }]));
+  return {
+    ...actual,
+    featureNoticesApi: { list: async () => all, acknowledge: async () => all },
+  };
+});
+
 // Every lodging view that labels a rating category asks for the account's categories once
 // (an own category is named there). Same treatment as the chips above: the call stays pending,
 // so the view shows the built-in defaults, and no request escapes. A test about the categories

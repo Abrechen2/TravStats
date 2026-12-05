@@ -11,6 +11,7 @@ import {
   accountServiceUpdateSchema,
   aiConsentBodySchema,
   aiConsentParamsSchema,
+  featureNoticeParamsSchema,
 } from "../../schemas/externalServices";
 import { buildAccountView } from "../../services/externalServices/accountView";
 import { applyAccountUpdate, setAiConsent } from "../../services/externalServices/accountWrite";
@@ -20,6 +21,10 @@ import {
   USE_CONSENT_SERVICES,
   type UseConsentServiceId,
 } from "../../services/externalServices/useConsent";
+import {
+  acknowledgeNotice,
+  listAcknowledgedNotices,
+} from "../../services/externalServices/featureNotices";
 import { AppError } from "../../middleware/errorHandler";
 import { testAccountService } from "../../services/externalServices/testRunner";
 
@@ -71,6 +76,31 @@ router.delete(
       }
       await revokeUseConsent(req.userId!, id as UseConsentServiceId);
       res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/** The one-time feature notices this account acknowledged (a UX step, never a gate). */
+router.get(
+  "/notices",
+  async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.json({ acknowledgedNotices: await listAcknowledgedNotices(req.userId!) });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+router.put(
+  "/notices/:id",
+  async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id } = featureNoticeParamsSchema.parse(req.params);
+      await acknowledgeNotice(req.userId!, id);
+      res.json({ acknowledgedNotices: await listAcknowledgedNotices(req.userId!) });
     } catch (error) {
       next(error);
     }

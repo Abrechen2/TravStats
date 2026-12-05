@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
+import { useFeatureNotice } from "../../../hooks/useFeatureNotice";
 import { useDisplayFormat } from "../../../lib/format";
 import { useIsDemoAccount } from "../../../hooks/useIsDemoAccount";
 import Button from "../../ui/Button";
@@ -40,6 +41,9 @@ export default function CalendarSourcesSection(): JSX.Element {
   const [tests, setTests] = useState<Record<string, TestLine>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [removing, setRemoving] = useState<CalendarSource | null>(null);
+  const notice = useFeatureNotice("calendar", {
+    activeNow: list?.sources.some((x) => x.enabled) === true,
+  });
 
   const load = useCallback(async () => {
     try {
@@ -179,7 +183,9 @@ export default function CalendarSourcesSection(): JSX.Element {
                     id={`cal-on-${source.id}`}
                     checked={source.enabled}
                     disabled={isDemo || busy === source.id}
-                    onChange={(on) => void toggle(source, on)}
+                    onChange={(on) =>
+                      on ? notice.gate(() => toggle(source, on)) : void toggle(source, on)
+                    }
                     label={source.label}
                     sub={
                       source.kind === "ics"
@@ -247,7 +253,7 @@ export default function CalendarSourcesSection(): JSX.Element {
               />
             ) : (
               <div>
-                <Button disabled={isDemo} onClick={() => setAdding(true)}>
+                <Button disabled={isDemo} onClick={() => notice.gate(() => setAdding(true))}>
                   {t(`${NS}.add`)}
                 </Button>
               </div>
@@ -288,6 +294,7 @@ export default function CalendarSourcesSection(): JSX.Element {
           <CalendarRulesEditor sources={list.sources} disabled={isDemo} />
         )}
       </SettingRows>
+      {notice.dialog}
       <ConfirmDialog
         open={removing !== null}
         title={t(`${NS}.removeConfirm.title`, { label: removing?.label ?? "" })}

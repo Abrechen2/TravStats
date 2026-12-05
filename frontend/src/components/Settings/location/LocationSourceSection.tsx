@@ -1,5 +1,6 @@
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
+import { useFeatureNotice } from "../../../hooks/useFeatureNotice";
 import { useIsDemoAccount } from "../../../hooks/useIsDemoAccount";
 import { apiErrorMachineCode } from "../../../lib/apiError";
 import type {
@@ -77,6 +78,7 @@ export default function LocationSourceSection({
   const refresh = useLocationProviderStore((s) => s.refresh);
   const choose = useLocationProviderStore((s) => s.choose);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const notice = useFeatureNotice("location", { activeNow: state?.kind === "travtrack" });
 
   useEffect(() => {
     if (!isDemo) void refresh();
@@ -126,6 +128,7 @@ export default function LocationSourceSection({
   return (
     <SectionCard>
       <SectionTitle title={t("settings:tt.groups.quelle")} />
+      {notice.dialog}
       <SettingRows>
         <SettingItem
           title={t("settings:location.source.name")}
@@ -140,7 +143,9 @@ export default function LocationSourceSection({
                 value={write.value}
                 options={options}
                 label={t("settings:location.source.name")}
-                onChange={write.choose}
+                onChange={(kind) =>
+                  kind === "travtrack" ? notice.gate(() => write.choose(kind)) : write.choose(kind)
+                }
               />
             ) : undefined
           }

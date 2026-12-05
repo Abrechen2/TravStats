@@ -183,3 +183,12 @@ export const disclosureSchema = z.object({
 export const useConsentListResponseSchema = z.object({
   consents: z.array(z.object({ serviceId: z.string(), at: z.string(), target: z.string() })),
 });
+
+export const featureNoticeIdSchema = z.enum(["mail", "calendar", "plugin", "photos", "location"]);
+
+export const featureNoticeParamsSchema = z.object({ id: featureNoticeIdSchema });
+
+/** The one-time notices this account acknowledged, keyed by feature. */
+export const acknowledgedNoticesResponseSchema = z.object({
+  acknowledgedNotices: z.record(z.string(), z.object({ at: z.string() })),
+});

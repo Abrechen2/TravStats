@@ -919,5 +919,25 @@
     "revoked": "Permission revoked – you will be asked again next time.",
     "revokeFailed": "The permission could not be revoked.",
     "loadFailed": "The permissions could not be loaded."
+  },
+  "featureNotice": {
+    "titles": {
+      "mail": "Switch on mail intake",
+      "calendar": "Switch on calendar source",
+      "plugin": "Switch on suggestion plugin",
+      "photos": "Connect photo library",
+      "location": "Switch on location recording"
+    },
+    "texts": {
+      "mail": "TravStats reads mail from this folder, recognises bookings and keeps their original on your server. The sender and subject of every mail it reads are stored. Nothing is passed on, except to an AI service the server has enabled.",
+      "calendar": "TravStats reads the title, time and place of your appointments on every search and does not store them. Only an appointment that matches a suggestion stays attached to it as evidence. Appointment places go to the geocoder only if you switch that on.",
+      "plugin": "For every stop TravStats sends the time, time zone, coordinates (at the precision you chose) and place details (nearest known place, address, your own place name where known) to {{host}}. Account, name and e-mail are never sent. Answers are stored as suggestions.",
+      "photos": "TravStats stores only references to your photos in {{service}}, not the images (except in import mode). Photos can also serve as evidence for stays.",
+      "location": "Every location point is stored on your server until you delete it. Privacy zones are cut out first. Stops, legs and suggestions are built from it."
+    },
+    "confirm": "Understood, switch on",
+    "confirmOpen": "Understood",
+    "cancel": "Cancel",
+    "saveFailed": "The acknowledgement could not be saved."
   }
 }

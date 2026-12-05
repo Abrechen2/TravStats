@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
+import { hostOf } from "./pluginHost";
+import { useFeatureNotice } from "../../../hooks/useFeatureNotice";
 import { useIsDemoAccount } from "../../../hooks/useIsDemoAccount";
 import Button from "../../ui/Button";
 import { Field, Input, Select, Switch } from "../../ui/Field";
@@ -39,6 +41,11 @@ export default function PluginsSection(): JSX.Element {
   const [secret, setSecret] = useState<string | null>(null);
   const [removing, setRemoving] = useState<SuggestionPlugin | null>(null);
   const [busy, setBusy] = useState(false);
+  const inUse = plugins?.find((p) => p.enabled);
+  const notice = useFeatureNotice("plugin", {
+    activeNow: inUse !== undefined,
+    vars: { host: inUse ? hostOf(inUse.url) : "" },
+  });
 
   const load = useCallback(async () => {
     try {
@@ -86,6 +93,7 @@ export default function PluginsSection(): JSX.Element {
 
   return (
     <SectionCard>
+      {notice.dialog}
       <SettingRows>
         <SettingItem title={t(`${NS}.title`)} sub={t(`${NS}.sub`)} help={t(`${NS}.help`)}>
           <div className="flex flex-col" style={{ gap: "var(--ts-space-md)" }}>
@@ -108,7 +116,7 @@ export default function PluginsSection(): JSX.Element {
                 style={{ gap: "var(--ts-space-md)" }}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (name && url && !busy) void add();
+                  if (name && url && !busy) notice.gate(add, { host: hostOf(url) });
                 }}
               >
                 <Field label={t(`${NS}.form.name`)} htmlFor="plugin-name">
