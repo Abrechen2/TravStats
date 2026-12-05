@@ -120,6 +120,12 @@ async function main(): Promise<number> {
   }
   const score = total === 0 ? 0 : hits / total;
   console.log(`\n${hits}/${total} fields correct (${(score * 100).toFixed(1)} %)`);
+  if (total === 0) {
+    // samples.json is empty in the public repo; the real expectations live in
+    // samples.local.json (TravStats-local). Zero checks must not read as a pass.
+    console.log("no sample was evaluated — is samples.local.json beside the images?");
+    return 1;
+  }
   if (failures > 0) {
     console.log(`${failures} sample(s) could not be read`);
     return 1;
