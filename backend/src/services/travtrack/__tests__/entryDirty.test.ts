@@ -45,6 +45,7 @@ describe("TravTrack — entry writes mark the travel days dirty", () => {
     await prisma.cruise.deleteMany({ where: { userId } });
     await prisma.travTrackDirtyDay.deleteMany({ where: { userId: { in: [userId, bareUserId] } } });
     await storePoint(userId, { t: Date.parse("2026-01-01T00:00:00Z"), lat: 1, lon: 1 });
+    await storePoint(userId, { t: Date.parse("2027-06-01T00:00:00Z"), lat: 1, lon: 1 });
     await clear();
   });
 
@@ -170,6 +171,46 @@ describe("TravTrack — entry writes mark the travel days dirty", () => {
     await clear();
     await prisma.cruiseStop.delete({ where: { id: stop.id } });
     expect(await dirty()).toEqual(span("2026-08-05", "2026-08-05"));
+  });
+
+  it("deleting a lodging marks the days of the stays it takes with it", async () => {
+    const lodging = await lodgingId();
+    await prisma.lodgingStay.create({
+      data: {
+        userId,
+        lodgingId: lodging,
+        checkInAt: new Date("2026-12-01T14:00:00Z"),
+        checkOutAt: new Date("2026-12-03T08:00:00Z"),
+      },
+    });
+    await clear();
+
+    await prisma.lodging.delete({ where: { id: lodging } });
+
+    expect(await dirty()).toEqual(span("2026-12-01", "2026-12-03"));
+  });
+
+  it("a bulk delete without a where marks the days of every row it removes", async () => {
+    await makeFlight(userId);
+    await clear();
+
+    await prisma.flight.deleteMany();
+
+    expect(await dirty()).toEqual(span("2026-10-12", "2026-10-12"));
+  });
+
+  it("an entry dated 1900 and 2199 marks a bounded number of days, not centuries", async () => {
+    await prisma.lodgingStay.create({
+      data: {
+        userId,
+        lodgingId: await lodgingId(),
+        checkInAt: new Date("1900-02-01T00:00:00Z"),
+        checkOutAt: new Date("2199-02-01T00:00:00Z"),
+      },
+    });
+
+    // The account's one point is on 2026-01-01: nothing outside its range is worth marking.
+    expect((await dirty()).length).toBeLessThanOrEqual(20);
   });
 
   it("a write inside a transaction is marked in it: a rollback leaves no marks", async () => {

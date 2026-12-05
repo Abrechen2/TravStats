@@ -43,11 +43,17 @@ const INSTANT_KEYS: Record<string, readonly string[]> = {
   LodgingStay: ["checkInDate", "checkOutDate", "checkInAt", "checkOutAt"],
   CruiseStop: ["date", "stopDate", "arrivalUtc", "departureUtc", "arrivalTime", "departureTime"],
   Cruise: ["startDate", "endDate"],
+  // A lodging carries no instant itself; deleting it deletes its stays with it.
+  Lodging: [],
 };
 
 /** The keys an instant is read under, in a row or in nested write data (a cruise carries its stops'). */
 const collectKeys = (model: string): readonly string[] =>
-  model === "Cruise" ? [...INSTANT_KEYS.Cruise, ...INSTANT_KEYS.CruiseStop] : INSTANT_KEYS[model];
+  model === "Cruise"
+    ? [...INSTANT_KEYS.Cruise, ...INSTANT_KEYS.CruiseStop]
+    : model === "Lodging"
+      ? INSTANT_KEYS.LodgingStay
+      : INSTANT_KEYS[model];
 
 /** Further fields whose change moves the evidence: the zones, and what excludes a stay. */
 const EVIDENCE_KEYS: Record<string, readonly string[]> = {
@@ -55,6 +61,7 @@ const EVIDENCE_KEYS: Record<string, readonly string[]> = {
   LodgingStay: ["stayZone", "status"],
   CruiseStop: ["stopZone", "isAtSea"],
   Cruise: ["stops", "stopZone", "isAtSea"],
+  Lodging: [],
 };
 
 /** The prisma delegate name of each model. */
@@ -63,6 +70,7 @@ const DELEGATE: Record<string, string> = {
   LodgingStay: "lodgingStay",
   CruiseStop: "cruiseStop",
   Cruise: "cruise",
+  Lodging: "lodging",
 };
 
 type Row = Record<string, unknown>;
@@ -132,7 +140,7 @@ function touchesEvidence(model: string, operation: string, args: Row): boolean {
   if (operation === "delete" || operation === "deleteMany") return true;
   const written = keysOf([args.data, args.create, args.update]);
   const relevant = [...INSTANT_KEYS[model], ...EVIDENCE_KEYS[model]];
-  if (CREATE_OPERATIONS.has(operation) && model !== "Cruise") return true;
+  if (CREATE_OPERATIONS.has(operation) && model !== "Cruise" && model !== "Lodging") return true;
   return relevant.some((k) => written.has(k));
 }
 
@@ -143,22 +151,27 @@ export async function readBefore(
   operation: string,
   args: Row
 ): Promise<Row[]> {
-  if (CREATE_OPERATIONS.has(operation) || args.where === undefined) return [];
+  if (CREATE_OPERATIONS.has(operation)) return [];
+  // `deleteMany()` / `updateMany(...)` without a `where` change every row of every account.
+  const where = args.where ?? {};
   if (!touchesEvidence(model, operation, args)) return [];
   const delegate = (client as Record<string, Delegate>)[DELEGATE[model]];
   const select: Row = Object.fromEntries(INSTANT_KEYS[model].map((k) => [k, true]));
   if (model === "CruiseStop") select.cruise = { select: { userId: true } };
   else select.userId = true;
+  if (model === "Lodging") {
+    select.stays = { select: Object.fromEntries(INSTANT_KEYS.LodgingStay.map((k) => [k, true])) };
+  }
   if (model === "Cruise") {
     select.stops = {
       select: { date: true, stopDate: true, arrivalUtc: true, departureUtc: true },
     };
   }
   if (SINGLE_OPERATIONS.has(operation)) {
-    const row = await delegate.findUnique({ where: args.where, select });
+    const row = await delegate.findUnique({ where, select });
     return row ? [row] : [];
   }
-  return delegate.findMany({ where: args.where, select });
+  return delegate.findMany({ where, select });
 }
 
 /** The instants of one entry row: its own fields and, for a cruise, its stops'. */
@@ -168,10 +181,31 @@ function instantsOfRow(model: string, row: Row): number[] {
   return out;
 }
 
-const spanOf = (instants: number[]): Span | null => {
+/** Longest covered span marked as one run; a longer one marks the days around each instant instead. */
+const MAX_RUN_DAYS = 380;
+/** Distinct instants marked one by one for a write whose entries are far apart. */
+const MAX_POINT_SPANS = 200;
+
+/**
+ * The spans to mark for an account's instants: one run from the first to the last when they lie
+ * within a year (a lodging stay covers every day between), otherwise the days around each
+ * distinct instant, so a bogus date (1900, 2199) cannot make a series of centuries.
+ */
+function spansOf(instants: number[]): Span[] {
   const valid = instants.filter((ms) => ms >= MIN_MS && ms <= MAX_MS);
-  return valid.length === 0 ? null : { fromMs: Math.min(...valid), untilMs: Math.max(...valid) };
-};
+  if (valid.length === 0) return [];
+  const from = Math.min(...valid);
+  const until = Math.max(...valid);
+  if (until - from <= MAX_RUN_DAYS * DAY_MS) return [{ fromMs: from, untilMs: until }];
+  const days = [...new Set(valid.map((ms) => Math.floor(ms / DAY_MS)))].sort((x, y) => x - y);
+  if (days.length > MAX_POINT_SPANS) {
+    dbLogger.warn({
+      operation: "entry_dirty_clamped",
+      message: `a write names ${days.length} distant days; the first ${MAX_POINT_SPANS} are marked`,
+    });
+  }
+  return days.slice(0, MAX_POINT_SPANS).map((d) => ({ fromMs: d * DAY_MS, untilMs: d * DAY_MS }));
+}
 
 type Owned = { userId: string; instants: number[] };
 
@@ -193,6 +227,7 @@ function connectedCruiseId(data: Row | undefined): unknown {
 async function ownedInstants(
   client: unknown,
   model: string,
+  operation: string,
   args: Row,
   before: Row[],
   result: unknown
@@ -214,7 +249,13 @@ async function ownedInstants(
   }
   // What the write puts in: the new row's values (create/update data, an upsert's both halves).
   const written = [args.data, args.create, args.update].filter((d) => d !== undefined);
-  if (written.length > 0 && operationWrites(args)) {
+  const beforeOwners = [...owned.keys()];
+  if (written.length > 0 && !CREATE_OPERATIONS.has(operation) && beforeOwners.length > 0) {
+    // An update of existing rows (a bulk one may span accounts): the new values land on each owner.
+    const instants: number[] = [];
+    collect(written, collectKeys(model), instants);
+    for (const userId of beforeOwners) add(userId, instants);
+  } else if (written.length > 0 && operationWrites(args)) {
     // A bulk create can hold rows of several accounts: each row is its own entry.
     const entries: Row[] = Array.isArray(args.data) ? (args.data as Row[]) : [args];
     for (const entry of entries) {
@@ -265,7 +306,14 @@ export async function markEntryWrite(
 ): Promise<void> {
   try {
     if (!touchesEvidence(model, operation, args)) return;
-    const { owned, unresolved } = await ownedInstants(client, model, args, before, result);
+    const { owned, unresolved } = await ownedInstants(
+      client,
+      model,
+      operation,
+      args,
+      before,
+      result
+    );
     if (unresolved) {
       dbLogger.error({
         operation: "entry_dirty_owner_unresolved",
@@ -273,8 +321,7 @@ export async function markEntryWrite(
       });
     }
     for (const { userId, instants } of owned) {
-      const span = spanOf(instants);
-      if (span) await markSpanDirty(client, userId, span);
+      for (const span of spansOf(instants)) await markSpanDirty(client, userId, span);
     }
   } catch (error) {
     if (inTransaction) throw error;
@@ -289,8 +336,9 @@ export async function markEntryWrite(
 const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /**
- * Marks the UTC days of `span`, one before and eight after, dirty for every projection — for an
- * account that holds TravTrack points; an account without any has no windows to move.
+ * Marks the UTC days of `span`, one before and eight after, dirty for every projection — only
+ * inside the range the account holds TravTrack points for: a day outside it has no windows to
+ * move, and the clamp bounds the work whatever date an entry carries.
  */
 export async function markSpanDirty(
   client: EntryDirtyClient,
@@ -300,10 +348,15 @@ export async function markSpanDirty(
   const from = dayOf(Math.max(MIN_MS, span.fromMs - DAYS_BEFORE * DAY_MS));
   const to = dayOf(Math.min(MAX_MS, span.untilMs + DAYS_AFTER * DAY_MS));
   await client.$executeRaw`
+    WITH bounds AS (
+      SELECT min(t)::date AS lo, max(t)::date AS hi FROM travtrack_points WHERE user_id = ${userId}
+    )
     INSERT INTO travtrack_dirty_days (user_id, day, version, done)
     SELECT ${userId}, d::date, 1, 0
-      FROM generate_series(${from}::date, ${to}::date, interval '1 day') AS d
-     WHERE EXISTS (SELECT 1 FROM travtrack_points WHERE user_id = ${userId})
+      FROM bounds,
+           generate_series(GREATEST(${from}::date, bounds.lo), LEAST(${to}::date, bounds.hi),
+                           interval '1 day') AS d
+     WHERE bounds.lo IS NOT NULL
     ON CONFLICT (user_id, day)
     DO UPDATE SET version = travtrack_dirty_days.version + 1, done = 0`;
 }

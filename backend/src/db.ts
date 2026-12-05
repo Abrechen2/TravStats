@@ -304,10 +304,9 @@ const queried = basePrisma.$extends({
       // dirty after it, in the write's own transaction when it runs in one.
       const marksDays = marksEntryDays(model, operation);
       const dayClient = openTransaction.getStore() ?? basePrisma;
-      const inTransaction =
-        openTransaction.getStore() != null ||
-        (params as { __internalParams?: { transaction?: unknown } }).__internalParams
-          ?.transaction != null;
+      // Only an interactive transaction carries the marks with the write; a batch
+      // `$transaction([...])` marks on its own connection (none exists in the code today).
+      const inTransaction = openTransaction.getStore() != null;
       const daysBefore = marksDays
         ? await runUnfiltered(
             async () =>

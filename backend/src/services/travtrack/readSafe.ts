@@ -215,6 +215,9 @@ export async function readSafeTravTrack(
   // the resolution judged (an unsupported one, or one a logged entry draws instead).
   const deletedBreaks = [
     ...deleted.map((d): [number, number] => [d.fromMs, d.untilMs]),
+    // The other date's stretch inside a repeated date's envelope: its points are not read, and a
+    // line must not be drawn across the silence they leave (ADR 0004 §5).
+    ...(window.holes ?? []).map((h): [number, number] => [h.fromMs, h.untilMs]),
     ...resolutions.flatMap((r) => [...r.breaks, ...r.bridges]),
   ];
   const devices: DevicePoints[] = [...byDevice.entries()].map(([deviceId, points]) => ({
