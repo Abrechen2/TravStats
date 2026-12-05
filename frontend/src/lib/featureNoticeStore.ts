@@ -43,6 +43,9 @@ export async function ensureLoaded(): Promise<void> {
   await read;
 }
 
+/** The current session generation; an answer that outlives a reset must not be applied. */
+export const currentGeneration = (): number => generation;
+
 /**
  * Forget what was loaded and which notices were shown by themselves: on every
  * session change (logout/login is an SPA navigation, so account B must not inherit

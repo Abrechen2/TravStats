@@ -84,8 +84,16 @@ export function useFeatureNotice(
     if (!id) return;
     setBusy(true);
     setFailed(false);
+    const session = currentGeneration();
     try {
-      setCache(await featureNoticesApi.acknowledge(id));
+      const list = await featureNoticesApi.acknowledge(id);
+      // The session changed while the request ran: it belongs to the previous account.
+      if (session !== currentGeneration()) {
+        setBusy(false);
+        close();
+        return;
+      }
+      setCache(list);
     } catch (err) {
       logger.error("Could not store the feature notice acknowledgement", err);
       setFailed(true);

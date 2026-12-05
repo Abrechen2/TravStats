@@ -95,6 +95,20 @@ describe("useFeatureNotice", () => {
   });
 });
 
+describe("useFeatureNotice session change", () => {
+  it("an acknowledgement that finishes after a logout is not applied and runs nothing", async () => {
+    let finish: (v: object) => void = () => {};
+    notices.acknowledge.mockReturnValue(new Promise((r) => (finish = r)));
+    render(<Probe />);
+    await userEvent.click(screen.getByText("switch on"));
+    await userEvent.click(await screen.findByTestId("feature-notice-confirm"));
+    resetFeatureNoticeStore();
+    finish({ mail: { at: "2026-12-05T00:00:00.000Z" } });
+    await waitFor(() => expect(screen.queryByTestId("feature-notice-text")).toBeNull());
+    expect(action).not.toHaveBeenCalled();
+  });
+});
+
 describe("feature notice copy", () => {
   it.each(FEATURE_NOTICE_IDS)("%s has a title and a text in German and English", (id) => {
     for (const locale of [de, en]) {
