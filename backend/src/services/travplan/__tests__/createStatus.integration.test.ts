@@ -46,7 +46,6 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
-
 /**
  * A plan's trip is born with explicit zones (`settings.timezone`). Its first status used to be the
  * literal "planned" whatever the dates said; it is now the status of its own days read in that

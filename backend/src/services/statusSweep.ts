@@ -59,7 +59,8 @@ async function homeSpansByUser(): Promise<Map<string, HomeSpan[]>> {
   const byUser = new Map<string, HomeSpan[]>();
   for (const row of rows) {
     const span = {
-      fromAt: row.fromAt.getTime() <= HOME_ZONE_SINCE_EVER.getTime() ? null : row.fromAt.toISOString(),
+      fromAt:
+        row.fromAt.getTime() <= HOME_ZONE_SINCE_EVER.getTime() ? null : row.fromAt.toISOString(),
       zone: row.zone,
     };
     byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), span]);
@@ -100,7 +101,14 @@ async function sweepZonedCruises(
 ): Promise<number> {
   const cruises = await prisma.cruise.findMany({
     where: { stops: { some: { stopZone: { not: null } } } },
-    select: { id: true, userId: true, status: true, startDate: true, endDate: true, ...CRUISE_ZONE_SELECT },
+    select: {
+      id: true,
+      userId: true,
+      status: true,
+      startDate: true,
+      endDate: true,
+      ...CRUISE_ZONE_SELECT,
+    },
   });
   let changed = 0;
   for (const cruise of cruises) {

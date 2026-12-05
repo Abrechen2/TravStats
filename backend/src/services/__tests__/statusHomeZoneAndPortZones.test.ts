@@ -44,7 +44,10 @@ describe("rule 5 — dated home zone and port zones in every status writer", () 
   };
 
   // Entry day 25 Nov begins 24 Nov 23:00Z in Berlin (the zone then) but 25 Nov 05:00Z in New York.
-  const OWN = { startDate: new Date("2026-11-25T00:00:00Z"), endDate: new Date("2026-11-25T00:00:00Z") };
+  const OWN = {
+    startDate: new Date("2026-11-25T00:00:00Z"),
+    endDate: new Date("2026-11-25T00:00:00Z"),
+  };
   const NOW_BETWEEN = new Date("2026-11-25T02:00:00Z");
 
   it("a profile zone change after the fact does not move an old trip's recomputed status", async () => {

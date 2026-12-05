@@ -218,11 +218,16 @@ async function replaceInferred(
   const clear = async (from: Date, to: Date) => {
     if (to.getTime() <= from.getTime()) return;
     for (const dayRule of rules) {
-      await replaceCountryDays(userId, "travtrack-inferred", {
-        startAt: from,
-        endAtExclusive: to,
-        dayRule,
-      }, []);
+      await replaceCountryDays(
+        userId,
+        "travtrack-inferred",
+        {
+          startAt: from,
+          endAtExclusive: to,
+          dayRule,
+        },
+        []
+      );
     }
   };
   if (silences.length === 0) {
@@ -231,9 +236,7 @@ async function replaceInferred(
   }
   const firstDay = new Date(Math.min(...silences.map((s) => s.fromMs))).toISOString().slice(0, 10);
   const lastDay = new Date(Math.max(...silences.map((s) => s.untilMs))).toISOString().slice(0, 10);
-  const rangeFrom = new Date(
-    Math.max(startAt.getTime(), utcMidnight(firstDay).getTime() - DAY_MS)
-  );
+  const rangeFrom = new Date(Math.max(startAt.getTime(), utcMidnight(firstDay).getTime() - DAY_MS));
   const rangeTo = new Date(
     Math.min(endAtExclusive.getTime(), utcMidnight(lastDay).getTime() + 2 * DAY_MS)
   );
