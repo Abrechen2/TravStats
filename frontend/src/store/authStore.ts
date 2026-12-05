@@ -4,6 +4,7 @@ import type { User } from "../types";
 import { authApi } from "../lib/api";
 import { logger } from "../lib/logger";
 import { useDashboardCountsStore } from "./dashboardCountsStore";
+import { resetFeatureNoticeStore } from "../lib/featureNoticeStore";
 import { forgetQuotaRefusals } from "../lib/bulkRefreshRefusal";
 import { clearStopIdentityCache } from "../lib/travtrackStopIdentity";
 import { clearAllStationDrafts } from "../lib/roadtrip/stationDraftStore";
@@ -46,6 +47,8 @@ export const useAuthStore = create<AuthState>()(
         setHasHydrated: (value) => set({ _hasHydrated: value }),
         setAuth: (user) => {
           // JWT is now stored in HttpOnly cookie (more secure)
+          // A new session never inherits the previous account's acknowledged notices.
+          if (get().user?.id !== user.id) resetFeatureNoticeStore();
           set({ user });
         },
         // Drops the local session without calling the server. Used when the
@@ -63,6 +66,7 @@ export const useAuthStore = create<AuthState>()(
         // of the 2026-09-17 alex-design-feedback task 2 fix).
         clearSession: () => {
           useDashboardCountsStore.getState().reset();
+          resetFeatureNoticeStore();
           // Same reason as the counts store above, and the same SPA
           // navigation: a 403 the server gave THIS account must not follow
           // the next one into the same tab (review, 2026-09-19).
@@ -86,6 +90,7 @@ export const useAuthStore = create<AuthState>()(
           } finally {
             // Clear local user state regardless of API result
             useDashboardCountsStore.getState().reset();
+            resetFeatureNoticeStore();
             forgetQuotaRefusals();
             clearStopIdentityCache();
             if (!options.keepLocalDrafts) {

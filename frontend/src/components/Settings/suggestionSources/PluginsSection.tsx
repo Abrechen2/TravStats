@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
+import { hostOf } from "./pluginHost";
 import { useFeatureNotice } from "../../../hooks/useFeatureNotice";
 import { useIsDemoAccount } from "../../../hooks/useIsDemoAccount";
 import Button from "../../ui/Button";
@@ -19,15 +20,6 @@ import SecretOnce from "./SecretOnce";
 import InlineError from "../../ui/InlineError";
 
 const NS = "suggestionSources:plugins";
-
-/** The host a plugin URL points at; the raw text when it does not parse. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
 const MAX_PLUGINS = 5;
 
 /**

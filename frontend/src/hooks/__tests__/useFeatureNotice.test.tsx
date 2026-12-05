@@ -15,7 +15,8 @@ vi.mock("../../lib/api/featureNotices", async (importOriginal) => ({
   featureNoticesApi: notices,
 }));
 
-import { useFeatureNotice, resetFeatureNoticeStore } from "../useFeatureNotice";
+import { useFeatureNotice } from "../useFeatureNotice";
+import { resetFeatureNoticeStore } from "../../lib/featureNoticeStore";
 import { FEATURE_NOTICE_IDS } from "../../lib/api/featureNotices";
 
 const action = vi.fn();

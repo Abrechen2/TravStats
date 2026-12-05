@@ -931,7 +931,7 @@
     "texts": {
       "mail": "TravStats liest Mails aus diesem Ordner, erkennt Buchungen und bewahrt deren Original auf deinem Server auf. Absender und Betreff jeder gelesenen Mail werden gespeichert. Es geht nichts weiter, außer an einen KI-Dienst, den der Server freigegeben hat.",
       "calendar": "TravStats liest Titel, Zeit und Ort deiner Termine bei jedem Suchlauf und speichert sie nicht. Nur ein Termin, der zu einem Vorschlag passt, bleibt als Beleg daran hängen. Terminorte werden nur dann an den Geocoder geschickt, wenn du das einschaltest.",
-      "plugin": "Für jeden Halt schickt TravStats Zeit, Zeitzone, gerundete Koordinaten und Ortsangaben (nächster bekannter Ort, Adresse, ggf. dein Ortsname) an {{host}}. Konto, Name und E-Mail gehen nie mit. Antworten werden als Vorschläge gespeichert.",
+      "plugin": "Für jeden Halt schickt TravStats Zeit, Zeitzone, Koordinaten (in der von dir gewählten Genauigkeit) und Ortsangaben (nächster bekannter Ort, Adresse, ggf. dein Ortsname) an {{host}}. Konto, Name und E-Mail gehen nie mit. Antworten werden als Vorschläge gespeichert.",
       "photos": "TravStats speichert nur Verweise auf deine Fotos in {{service}}, keine Bilder (außer im Import-Modus). Fotos können auch als Beleg für Aufenthalte dienen.",
       "location": "Jeder Standortpunkt wird auf deinem Server gespeichert, bis du ihn löschst. Schutzzonen werden vorher herausgeschnitten. Daraus entstehen Halte, Fahrten und Vorschläge."
     },

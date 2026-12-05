@@ -34,7 +34,7 @@ vi.mock("../../../../lib/api/calendarSources", async (importOriginal) => ({
 }));
 
 import CalendarSourcesSection from "../CalendarSourcesSection";
-import { resetFeatureNoticeStore } from "../../../../hooks/useFeatureNotice";
+import { resetFeatureNoticeStore } from "../../../../lib/featureNoticeStore";
 
 const SOURCE = {
   id: "s1",

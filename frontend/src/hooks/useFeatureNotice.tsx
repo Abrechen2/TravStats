@@ -7,11 +7,9 @@ import {
   type ReactNode,
 } from "react";
 import FeatureNoticeDialog from "../components/ExternalServices/FeatureNoticeDialog";
-import {
-  featureNoticesApi,
-  type AcknowledgedNotices,
-  type FeatureNoticeId,
-} from "../lib/api/featureNotices";
+import { featureNoticesApi, type FeatureNoticeId } from "../lib/api/featureNotices";
+import { autoShown, ensureLoaded, setCache, snapshot, subscribe } from "../lib/featureNoticeStore";
+export { resetFeatureNoticeStore } from "../lib/featureNoticeStore";
 import { logger } from "../lib/logger";
 
 type Vars = { host?: string; service?: string };
@@ -32,46 +30,6 @@ type Vars = { host?: string; service?: string };
  * `dialog` is rendered by the caller. This is a UX step: it never replaces the
  * server-side gates or `useServiceUseConfirm`.
  */
-/**
- * One shared copy of the acknowledged notices, so every card or section that
- * asks about the same feature agrees, loads it once, and a notice that is
- * shown by itself is shown once per page load, not once per card.
- */
-let cache: AcknowledgedNotices | null = null;
-let inflight: Promise<void> | null = null;
-const autoShown = new Set<FeatureNoticeId>();
-const listeners = new Set<() => void>();
-const setCache = (next: AcknowledgedNotices) => {
-  cache = next;
-  listeners.forEach((l) => l());
-};
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
-const snapshot = () => cache;
-
-async function ensureLoaded(): Promise<void> {
-  if (cache || inflight) return;
-  inflight = (async () => {
-    try {
-      setCache(await featureNoticesApi.list());
-    } catch (err) {
-      logger.warn("Could not load the acknowledged feature notices", err);
-    } finally {
-      inflight = null;
-    }
-  })();
-  await inflight;
-}
-
-/** For tests: forget what was loaded and which notices were shown by themselves. */
-export function resetFeatureNoticeStore(): void {
-  cache = null;
-  inflight = null;
-  autoShown.clear();
-}
-
 export function useFeatureNotice(
   id: FeatureNoticeId | null,
   options: { activeNow?: boolean; vars?: Vars } = {}

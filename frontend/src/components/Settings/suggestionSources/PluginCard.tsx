@@ -14,6 +14,8 @@ import {
 } from "../../../lib/api/suggestionPlugins";
 import SecretOnce from "./SecretOnce";
 import PluginMaintenanceDialog from "./PluginMaintenanceDialog";
+import { hostOf } from "./pluginHost";
+import { useFeatureNotice } from "../../../hooks/useFeatureNotice";
 import PluginListSwitch from "./PluginListSwitch";
 import type { PluginListState } from "../../../lib/api/suggestionPlugins";
 import InlineError from "../../ui/InlineError";
@@ -106,6 +108,7 @@ export default function PluginCard({
     }
   };
 
+  const notice = useFeatureNotice("plugin");
   const update = (patch: Parameters<typeof suggestionPluginsApi.update>[1]) =>
     run(async () => {
       await suggestionPluginsApi.update(plugin.id, patch);
@@ -172,11 +175,16 @@ export default function PluginCard({
       }}
       data-testid="suggestion-plugin"
     >
+      {notice.dialog}
       <Switch
         id={`plugin-on-${plugin.id}`}
         checked={plugin.enabled}
         disabled={disabled || busy}
-        onChange={(on) => void update({ enabled: on })}
+        onChange={(on) =>
+          on
+            ? notice.gate(() => update({ enabled: on }), { host: hostOf(plugin.url) })
+            : void update({ enabled: on })
+        }
         label={plugin.name}
         sub={plugin.url}
       />
