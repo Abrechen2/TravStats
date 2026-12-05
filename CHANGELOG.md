@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-05
+
 **Upgrading to 2.8.0-rc.70.** No migration. A short notice now appears the first time you switch on a feature that reads personal data; accounts that already use a feature see it once when they open that feature's settings.
 
 ### Changed
