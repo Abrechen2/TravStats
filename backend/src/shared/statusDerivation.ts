@@ -12,7 +12,28 @@ import { isValidZone } from "./time/zonedParts";
  */
 export function dayBeginsIn(anchor: Date, zone: string | null | undefined): Date {
   if (!zone || !isValidZone(zone)) return anchor;
-  return new Date(startOfDayMs(anchor.toISOString().slice(0, 10), zone));
+  return new Date(dayStartMemo(anchor.toISOString().slice(0, 10), zone));
+}
+
+/**
+ * `startOfDayMs` scans a day in 15-minute steps (~0.25 ms); the stats read it once per stay and
+ * answer, so /stats/passport and /stats/hero went from 0.2 s to 2 s on an account with a few
+ * thousand stays. The answer is a pure function of (date, zone), so it is memoised — in a
+ * bounded map (oldest entry out), because an unbounded one is a memory lever (security review).
+ */
+const DAY_START_MEMO_MAX = 20_000;
+const dayStartMemoMap = new Map<string, number>();
+function dayStartMemo(date: string, zone: string): number {
+  const key = `${zone}|${date}`;
+  const hit = dayStartMemoMap.get(key);
+  if (hit !== undefined) return hit;
+  const ms = startOfDayMs(date, zone);
+  if (dayStartMemoMap.size >= DAY_START_MEMO_MAX) {
+    const oldest = dayStartMemoMap.keys().next().value;
+    if (oldest !== undefined) dayStartMemoMap.delete(oldest);
+  }
+  dayStartMemoMap.set(key, ms);
+  return ms;
 }
 
 /**

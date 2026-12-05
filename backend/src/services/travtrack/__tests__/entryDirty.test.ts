@@ -1,4 +1,5 @@
 import { prisma } from "../../../db";
+import { dbLogger } from "../../../utils/logger";
 import { makeUser, storePoint, wipeTravTrack, makeFlight } from "./fixtures";
 
 /**
@@ -259,6 +260,51 @@ describe("TravTrack — entry writes mark the travel days dirty", () => {
     ).rejects.toThrow("rollback");
 
     expect(await dirty()).toEqual([]);
+  });
+
+  it("a status sweep over zero-match zones logs nothing and marks nothing; a live-to-live status flip marks nothing", async () => {
+    const stay = await prisma.lodgingStay.create({
+      data: {
+        userId,
+        lodgingId: await lodgingId(),
+        checkInAt: new Date("2026-12-01T14:00:00Z"),
+        checkOutAt: new Date("2026-12-20T08:00:00Z"),
+        stayZone: "Europe/Lisbon",
+      },
+    });
+    await clear();
+    const errors = jest.spyOn(dbLogger, "error");
+    const warns = jest.spyOn(dbLogger, "warn");
+    try {
+      const none = await prisma.lodgingStay.updateMany({
+        where: { stayZone: "Nowhere/Zone", status: { in: ["scheduled"] } },
+        data: { status: "in_progress" },
+      });
+      expect(none.count).toBe(0);
+      await prisma.lodgingStay.updateMany({
+        where: { id: stay.id, status: "scheduled" },
+        data: { status: "in_progress" },
+      });
+      expect(errors).not.toHaveBeenCalled();
+      expect(warns).not.toHaveBeenCalled();
+      expect(await dirty()).toEqual([]);
+
+      // Cancelling (and un-cancelling) changes the evidence: still marked.
+      await prisma.lodgingStay.updateMany({
+        where: { id: stay.id },
+        data: { status: "cancelled" },
+      });
+      expect(await dirty()).toEqual(span("2026-12-01", "2026-12-20"));
+      await clear();
+      await prisma.lodgingStay.updateMany({
+        where: { id: stay.id },
+        data: { status: "scheduled" },
+      });
+      expect(await dirty()).toEqual(span("2026-12-01", "2026-12-20"));
+    } finally {
+      errors.mockRestore();
+      warns.mockRestore();
+    }
   });
 
   it("an account without TravTrack points gets no dirty rows", async () => {

@@ -163,6 +163,8 @@ export async function readBefore(
   const select: Row = Object.fromEntries(INSTANT_KEYS[model].map((k) => [k, true]));
   if (model === "CruiseStop") select.cruise = { select: { userId: true } };
   else select.userId = true;
+  // The status of a stay decides whether it is evidence at all (`cancelled` is not); see `statusOnlyKeepsEvidence`.
+  if (model === "LodgingStay") select.status = true;
   if (model === "Lodging") {
     select.stays = { select: Object.fromEntries(INSTANT_KEYS.LodgingStay.map((k) => [k, true])) };
   }
@@ -176,6 +178,33 @@ export async function readBefore(
     return row ? [row] : [];
   }
   return delegate.findMany({ where, select });
+}
+
+/** The statuses the evidence reader keeps: it excludes a stay only when it is `cancelled`. */
+const LIVE_STAY_STATUSES: ReadonlySet<string> = new Set(["scheduled", "in_progress", "completed"]);
+const UPDATE_OPERATIONS: ReadonlySet<string> = new Set(["update", "updateMany"]);
+
+/**
+ * A write that sets only a stay's `status`, from one live status to another, moves no day: the
+ * travel-day timeline reads `status != cancelled` and nothing else of it. The status sweep does
+ * exactly this every five minutes; marking dirty days for it re-derived the account's days for
+ * nothing. A write into or out of `cancelled` still marks.
+ */
+function statusOnlyKeepsEvidence(
+  model: string,
+  operation: string,
+  args: Row,
+  before: Row[]
+): boolean {
+  if (model !== "LodgingStay" || !UPDATE_OPERATIONS.has(operation)) return false;
+  const data = args.data as Row | undefined;
+  if (!data || Object.keys(data).join() !== "status") return false;
+  const next =
+    typeof data.status === "string" ? data.status : (data.status as Row | undefined)?.set;
+  if (typeof next !== "string" || !LIVE_STAY_STATUSES.has(next)) return false;
+  return before.every(
+    (row) => typeof row.status === "string" && LIVE_STAY_STATUSES.has(row.status)
+  );
 }
 
 /** The instants of one entry row: its own fields and, for a cruise, its stops'. */
@@ -310,6 +339,9 @@ export async function markEntryWrite(
 ): Promise<void> {
   try {
     if (!touchesEvidence(model, operation, args)) return;
+    // An update that matched no row changes nothing: no owner to find, nothing to mark.
+    if (UPDATE_OPERATIONS.has(operation) && before.length === 0) return;
+    if (statusOnlyKeepsEvidence(model, operation, args, before)) return;
     const { owned, unresolved } = await ownedInstants(
       client,
       model,
@@ -319,7 +351,7 @@ export async function markEntryWrite(
       result
     );
     if (unresolved) {
-      dbLogger.error({
+      dbLogger.warn({
         operation: "entry_dirty_owner_unresolved",
         message: `${model}.${operation}: the account of the written entry is unknown`,
       });
