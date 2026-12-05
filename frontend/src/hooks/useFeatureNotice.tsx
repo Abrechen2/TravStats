@@ -8,7 +8,14 @@ import {
 } from "react";
 import FeatureNoticeDialog from "../components/ExternalServices/FeatureNoticeDialog";
 import { featureNoticesApi, type FeatureNoticeId } from "../lib/api/featureNotices";
-import { autoShown, ensureLoaded, setCache, snapshot, subscribe } from "../lib/featureNoticeStore";
+import {
+  autoShown,
+  currentGeneration,
+  ensureLoaded,
+  setCache,
+  snapshot,
+  subscribe,
+} from "../lib/featureNoticeStore";
 export { resetFeatureNoticeStore } from "../lib/featureNoticeStore";
 import { logger } from "../lib/logger";
 
