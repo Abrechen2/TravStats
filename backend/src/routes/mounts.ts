@@ -80,6 +80,7 @@ import accountArchiveRoutes from "./accountArchive";
 import lifeBookRoutes from "./lifeBook";
 import setupRoutes from "./setup";
 import versionRoutes from "./version";
+import timeCurrentZoneRoutes from "./timeCurrentZone";
 import adminRoutes from "./admin";
 import backupRoutes from "./backup";
 import pendingUpdatesRoutes from "./pendingUpdates";
@@ -259,6 +260,7 @@ export const apiMounts: ApiMount[] = [
   { id: "openapi", base: "/api/v1", router: openapiRoutes },
   // Public and unauthenticated, like the spec: the About section reads it before login.
   { id: "version", base: "/api/v1", router: versionRoutes },
+  { id: "time-current-zone", base: "/api/v1/time", router: timeCurrentZoneRoutes },
   { id: "dawarichStays", base: "/api/v1/dawarich-stays", router: dawarichStayRoutes },
   { id: "inboxBulk", base: "/api/v1/inbox", router: inboxBulkRoutes },
   // What location history asks the user: country (E6) and journey (E7) questions.

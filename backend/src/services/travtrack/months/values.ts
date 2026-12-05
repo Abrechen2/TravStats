@@ -70,32 +70,40 @@ export function groundKm(stretches: readonly StoredPoint[][], inFlight: InFlight
 export function addGroundKmByDay(
   into: Map<string, number>,
   stretches: readonly StoredPoint[][],
-  inFlight: InFlight
+  inFlight: InFlight,
+  dayOf: DayOf = utcDayOf
 ): void {
-  for (const day of vertexDays(stretches)) if (!into.has(day)) into.set(day, 0);
+  for (const day of vertexDays(stretches, dayOf)) if (!into.has(day)) into.set(day, 0);
   for (const step of groundSteps(stretches, inFlight)) {
-    const day = utcDayOf(step.atMs);
+    const day = dayOf(step.atMs);
     into.set(day, (into.get(day) ?? 0) + step.km);
   }
 }
 
-/** The distinct UTC days the stretches' vertices fall on. */
-export function vertexDays(stretches: readonly StoredPoint[][]): Set<string> {
+/** The day an instant belongs to: the UTC day, or the travel-local day from the cutover (ADR 0004). */
+export type DayOf = (ms: number) => string;
+
+/** The distinct days (`dayOf`, UTC by default) the stretches' vertices fall on. */
+export function vertexDays(
+  stretches: readonly StoredPoint[][],
+  dayOf: DayOf = utcDayOf
+): Set<string> {
   const days = new Set<string>();
-  for (const stretch of stretches) for (const p of stretch) days.add(utcDayOf(p[0]));
+  for (const stretch of stretches) for (const p of stretch) days.add(dayOf(p[0]));
   return days;
 }
 
-/** The UTC days of `[fromMs, untilMs)` a span touches, clipped to the month. */
+/** The days (`dayOf`, UTC by default) of `[fromMs, untilMs)` a span touches, clipped to the month. */
 export function spanDays(
   span: { fromMs: number; untilMs: number },
-  month: { fromMs: number; untilMs: number }
+  month: { fromMs: number; untilMs: number },
+  dayOf: DayOf = utcDayOf
 ): string[] {
   const from = Math.max(span.fromMs, month.fromMs);
   const until = Math.min(span.untilMs, month.untilMs);
-  const out: string[] = [];
-  for (let ms = from; ms < until; ms = Date.parse(`${utcDayOf(ms)}T00:00:00.000Z`) + 86_400_000) {
-    out.push(utcDayOf(ms));
-  }
-  return out;
+  const out = new Set<string>();
+  // A step of an hour is finer than any zone's day edge, so no date between is missed.
+  for (let ms = from; ms < until; ms += 3_600_000) out.add(dayOf(ms));
+  if (until > from) out.add(dayOf(until - 1));
+  return [...out];
 }

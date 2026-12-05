@@ -20,7 +20,7 @@ import { clipSpan, parseGaps, type ParsedGap, type RejectedGap } from "./gaps";
 import { addLinks, entryKey, resolveEntries } from "./links";
 import { scheduleVisitRunAfterUpload } from "./visits/backgroundRuns";
 import { scheduleTimeAtPlacesRun } from "../timeAtPlaces/backgroundRuns";
-import { markTravTrackDaysDirty, neighbourDaysOf, utcDaysOf } from "./dirtyDays";
+import { markTravTrackDaysDirty, neighbourDaysOf, utcDaysOf, zoneEvidenceDays } from "./dirtyDays";
 import { takeTravTrackLock } from "./lock";
 
 /**
@@ -386,8 +386,10 @@ async function ingestIn(
   // file import's batches, later OwnTracks/Overland.
   if (judged.fresh.length > 0) {
     const fresh = judged.fresh.map((p) => ({ tMs: p.tMs, deviceId }));
+    // D-1 .. D+8: a fix moves a travel-local day edge and its zone governs up to a week on
+    // (ADR 0004); late uploads re-derive the days they reach, nothing is frozen.
     await markTravTrackDaysDirty(tx, userId, [
-      ...utcDaysOf(fresh.map((p) => p.tMs)),
+      ...zoneEvidenceDays(utcDaysOf(fresh.map((p) => p.tMs))),
       ...(await neighbourDaysOf(tx, userId, fresh)),
     ]);
   }

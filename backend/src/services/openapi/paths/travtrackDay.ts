@@ -24,9 +24,49 @@ const storedPoint = z
   .tuple([z.number().int(), z.number(), z.number(), z.number().nullable()])
   .describe("`[tMs, lat, lon, accuracyM]`");
 
+const ZONE_SOURCES = [
+  "device",
+  "flight",
+  "land",
+  "entry",
+  "ship",
+  "carried",
+  "nautical",
+  "home",
+] as const;
+
+export const dayWindowSchema = z.object({
+  fromAt: z.string().describe("Start instant, ISO 8601 UTC, inclusive"),
+  untilAt: z.string().describe("End instant, ISO 8601 UTC, exclusive"),
+  zone: z.string().describe("The IANA zone the date was cut in over this window"),
+  rule: z
+    .enum(["legacy", "local"])
+    .describe("The cut: before the account's cutover or travel-local"),
+});
+
 const day = z.object({
   date: z.string().describe("The day asked for, `YYYY-MM-DD`"),
-  zone: z.string().describe("The profile zone the day is read on"),
+  zone: z
+    .string()
+    .describe(
+      "The zone at the first window's start: where the person was (ADR 0004), the profile " +
+        "zone before the account's cutover"
+    ),
+  zoneSource: z
+    .enum(ZONE_SOURCES)
+    .describe("Why that zone: the chain's winning source (device, flight, land, entry, …, home)"),
+  windows: z
+    .array(dayWindowSchema)
+    .describe(
+      "The day's instants, ascending. Several when the clock went back past midnight, empty " +
+        "when the date was skipped (a westward date-line crossing)"
+    ),
+  zoneChanges: z
+    .array(z.object({ at: z.string(), from: z.string(), to: z.string() }))
+    .describe("Where the zone changed inside the windows"),
+  dayRule: z
+    .enum(["legacy", "local", "mixed"])
+    .describe("The rule the windows were cut by; `mixed` on the day of a cutover or re-cut seam"),
   segments: z
     .array(z.array(storedPoint))
     .describe("Stretches cut at gaps, deleted spans and reported pauses; privacy-cut"),
@@ -210,7 +250,7 @@ registry.registerPath({
   path: "/travtrack/day",
   summary: "One day of the TravTrack history",
   description:
-    "On the profile clock: the lines, what the phone did and did not record, and the day " +
+    "On the travel-local day (ADR 0004; the profile clock before the account's cutover): the lines, what the phone did and did not record, and the day " +
     "labelled from TravStats — its entries, trips, home stretches, open TravTrack questions and " +
     "the moving stretches no entry covers. Only while TravTrack is on.",
   tags: ["TravTrack"],
@@ -219,6 +259,35 @@ registry.registerPath({
     200: { description: "The day", content: { "application/json": { schema: day } } },
     400: { description: "VALIDATION_FAILED: not a day", content: errorContent },
     403: disabled,
+  },
+});
+
+const currentZone = z
+  .object({
+    zone: z.string().describe("The IANA zone the person is in now"),
+    source: z.enum(ZONE_SOURCES).describe("Why: the chain's winning source"),
+    since: z
+      .string()
+      .nullable()
+      .describe("When this zone began, if the server can tell; null otherwise"),
+    today: z.string().describe("The calendar date on that zone's wall, `YYYY-MM-DD`"),
+    homeZone: z.string().describe("The home zone in force now"),
+  })
+  .openapi("CurrentZone");
+
+registry.registerPath({
+  method: "get",
+  path: "/time/current-zone",
+  summary: "The zone the person is in now, and today's date there",
+  description:
+    "ADR 0004. The optional header `X-Client-Zone` (the device's zone now) is source 1 for " +
+    "this response's display fields only; it is never stored and no status reads it.",
+  tags: ["TravTrack"],
+  responses: {
+    200: {
+      description: "The current zone",
+      content: { "application/json": { schema: currentZone } },
+    },
   },
 });
 

@@ -92,6 +92,53 @@ export async function markAllPointDaysDirty(tx: DbTransaction, userId: string): 
     DO UPDATE SET version = travtrack_dirty_days.version + 1, done = 0`;
 }
 
+/** Days after a point's UTC day its zone evidence can govern (the 7-day `carried` cap, plus a day). */
+export const ZONE_EVIDENCE_AFTER_DAYS = 8;
+/** Days before: a travel-local day overlaps up to three UTC days (UTC-12 .. UTC+14). */
+export const ZONE_EVIDENCE_BEFORE_DAYS = 1;
+
+/**
+ * Every UTC day a stored or removed point (or any evidence of the zone timeline) can change the
+ * travel-local windows of (ADR 0004): D-1 .. D+8 for each named day D. A superset is cheap, a
+ * missing day is a stale window.
+ */
+export function zoneEvidenceDays(days: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const day of days) {
+    if (!DAY.test(day)) continue;
+    const ms = Date.parse(`${day}T00:00:00.000Z`);
+    for (let k = -ZONE_EVIDENCE_BEFORE_DAYS; k <= ZONE_EVIDENCE_AFTER_DAYS; k++) {
+      out.add(utcDayOf(ms + k * DAY_MS));
+    }
+  }
+  return [...out].sort();
+}
+
+/**
+ * Marks every UTC day from `fromMs` on that holds a point dirty: a new home zone re-cuts the
+ * days from its `fromAt` and never the days before it.
+ */
+export async function markPointDaysDirtyFrom(
+  tx: DbTransaction,
+  userId: string,
+  fromMs: number
+): Promise<number> {
+  const from = new Date(Math.max(0, fromMs - DAY_MS));
+  return tx.$executeRaw`
+    WITH RECURSIVE days(day) AS (
+      SELECT (SELECT min(t)::date FROM travtrack_points WHERE user_id = ${userId} AND t >= ${from})
+      UNION ALL
+      SELECT (SELECT p.t::date FROM travtrack_points p
+               WHERE p.user_id = ${userId} AND p.t >= (days.day + 1)::timestamp
+               ORDER BY p.t LIMIT 1)
+        FROM days WHERE days.day IS NOT NULL
+    )
+    INSERT INTO travtrack_dirty_days (user_id, day, version, done)
+    SELECT ${userId}, day, 1, 0 FROM days WHERE day IS NOT NULL
+    ON CONFLICT (user_id, day)
+    DO UPDATE SET version = travtrack_dirty_days.version + 1, done = 0`;
+}
+
 /**
  * The days a removal of `days` makes unusable: the days themselves and both
  * neighbours, whose projection read the removed points as edge context

@@ -315,18 +315,31 @@ describe("TravTrack — GPX import", () => {
         ]),
         { batchSize: 2 }
       );
+      // Since ADR 0004 each stored fix also marks D-1 .. D+8: its zone governs the days after it.
+      const week = (first: string, last: string, version: number) => {
+        const out: Array<[string, number, number]> = [];
+        for (let ms = Date.parse(first); ms <= Date.parse(last); ms += 86_400_000) {
+          out.push([new Date(ms).toISOString().slice(0, 10), version, 0]);
+        }
+        return out;
+      };
       expect(await dirty()).toEqual([
+        ["2026-10-11", 1, 0],
         ["2026-10-12", 2, 0],
         ["2026-10-13", 2, 0],
+        ...week("2026-10-14", "2026-10-20", 2),
+        ["2026-10-21", 1, 0],
       ]);
       await prisma.travTrackDirtyDay.updateMany({ where: { userId }, data: { done: 1 } });
       // A file of the 13th only: that day again, and both neighbours — the
       // 13th holds fewer than the context fixes on either side of it.
       await importFile(gpxFile([minuteFixes("2026-10-13T05:00:00Z", 2, 37.7)]));
       const marked = [
+        ["2026-10-11", 1, 1],
         ["2026-10-12", 3, 0],
         ["2026-10-13", 3, 0],
-        ["2026-10-14", 1, 0],
+        ...week("2026-10-14", "2026-10-20", 3),
+        ["2026-10-21", 2, 0],
       ];
       expect(await dirty()).toEqual(marked);
       // A file that stores nothing new marks nothing.
@@ -432,7 +445,12 @@ describe("TravTrack — GPX import", () => {
         orderBy: { day: "asc" },
       });
       expect(days.filter((d) => d.done === 0).map((d) => d.day.toISOString().slice(0, 10))).toEqual(
-        ["2026-10-11", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15"]
+        [
+          "2026-10-11",
+          ...["12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22"].map(
+            (d) => `2026-10-${d}`
+          ),
+        ]
       );
       // The 13th neighbours both removed days: its rows read their points as
       // edge context and go with them, to be re-derived (Codex review of E5/E6).

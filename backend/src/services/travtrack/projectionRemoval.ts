@@ -14,7 +14,7 @@
  */
 import type { DbTransaction } from "../../db";
 import type { PointsRemovedCause } from "./deleteRange";
-import { markTravTrackDaysDirty, removalDays } from "./dirtyDays";
+import { markTravTrackDaysDirty, removalDays, zoneEvidenceDays } from "./dirtyDays";
 import { exploredOnHistoryDeleted } from "./explored/project";
 import { monthsOnHistoryDeleted } from "./months/project";
 import { monthsOnZoneChanged } from "./months/zoneChange";
@@ -49,7 +49,8 @@ export async function projectionsOnHistoryDeleted(
   await exploredOnHistoryDeleted(tx, userId, days);
   // The monthly values of their months (L3), likewise.
   await monthsOnHistoryDeleted(tx, userId, days);
-  await markTravTrackDaysDirty(tx, userId, affected);
+  // A removed fix was zone evidence too: its days and the week it governed re-derive.
+  await markTravTrackDaysDirty(tx, userId, [...affected, ...zoneEvidenceDays(days)]);
 }
 
 /** The removal hook (`onPointsRemoved`): every cause names the days it emptied. */

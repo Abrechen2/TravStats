@@ -1,8 +1,7 @@
 import { prisma } from "../../../db";
 import { Prisma } from "../../../prisma";
-import { profileZoneOf } from "../../../shared/time/profileZone";
 import { DIAGNOSTICS_RETENTION_DAYS } from "../../../schemas/travtrackDiagnostics";
-import { dayAfter, midnightOf } from "../range";
+import { dayEnvelope } from "../travelDay/read";
 import {
   analyseGaps,
   type CarriedState,
@@ -170,10 +169,11 @@ export async function diagnosticsDay(
   wantedDevice: string | undefined,
   nowMs: number = Date.now()
 ): Promise<DiagnosticsDay> {
-  const { zone } = await profileZoneOf(userId);
-  const fromMs = midnightOf(date, zone).getTime();
+  const envelope = await dayEnvelope(userId, date);
+  const zone = envelope.zone;
+  const fromMs = envelope.fromMs;
   // A day still running ends now: the hours to come are not a gap.
-  const untilMs = Math.min(midnightOf(dayAfter(date), zone).getTime(), nowMs);
+  const untilMs = Math.min(envelope.untilMs, nowMs);
   const devices = untilMs > fromMs ? await devicesOf(userId, fromMs, untilMs) : [];
   const deviceId = wantedDevice ?? devices[0]?.deviceId ?? null;
   const empty: DiagnosticsDay = {

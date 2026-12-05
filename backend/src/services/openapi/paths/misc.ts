@@ -576,6 +576,18 @@ const versionInfo = registry.register(
             ),
         })
         .describe("What this server does that a client may rely on; a missing key means false"),
+      features: z
+        .object({
+          travelLocalDay: z
+            .boolean()
+            .describe(
+              "The travel-local day (ADR 0004): `GET /travtrack/day` answers `windows`, " +
+                "`zoneChanges` and `zoneSource`, and `GET /time/current-zone` exists"
+            ),
+        })
+        .describe(
+          "Feature flags a client gates new behaviour on; the field is absent on old servers"
+        ),
     })
     .openapi("VersionInfo")
 );

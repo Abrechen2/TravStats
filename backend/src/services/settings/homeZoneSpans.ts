@@ -1,6 +1,7 @@
 import { prisma, type DbTransaction } from "../../db";
 import { now } from "../../shared/time/clock";
 import type { HomeSpan } from "../../shared/time/travelDay";
+import { markPointDaysDirtyFrom } from "../travtrack/dirtyDays";
 
 /**
  * The dated history of an account's home zone (ADR 0004): the zone that
@@ -57,6 +58,9 @@ export async function recordHomeZoneIn(
     create: { userId, fromAt, zone },
     update: { zone },
   });
+  // A new home zone re-cuts the days from `fromAt` on, never the days before it; a first span
+  // (a new account) changes no answer, the profile zone already stood in for it.
+  if (latest) await markPointDaysDirtyFrom(tx, userId, fromAt.getTime());
   return { recorded: true };
 }
 

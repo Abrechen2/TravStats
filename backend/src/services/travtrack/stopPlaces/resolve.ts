@@ -4,7 +4,6 @@ import { deriveDay } from "../dayDerivation";
 import { clipStops } from "../legs";
 import { daysOf, type LegSpan } from "../legs/setMode";
 import type { Stop } from "../legs/types";
-import { dayAfter, midnightOf } from "../range";
 
 /**
  * Which stop a stop write means. The client sends exactly the (clipped) span the day
@@ -30,11 +29,8 @@ export async function resolveStays(userId: string, span: LegSpan): Promise<Resol
   let part: Stop | null = null;
   let stay: Stop | null = null;
   let share = 0;
-  for (const { day, zone } of await daysOf(userId, span)) {
-    const window = {
-      fromMs: midnightOf(day, zone).getTime(),
-      untilMs: midnightOf(dayAfter(day), zone).getTime(),
-    };
+  for (const { fromMs, untilMs } of await daysOf(userId, span)) {
+    const window = { fromMs, untilMs };
     const derived = await deriveDay(userId, window);
     for (const w of derived.whole) {
       all.set(`${w.fromMs}-${w.untilMs}`, w);

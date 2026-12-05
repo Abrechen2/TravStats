@@ -208,6 +208,7 @@
     "trips/tripPhotos.ts",
     "trips/tripRecording.ts",
     "trips/tripStops.ts",
+    "timeCurrentZone.ts",
     "version.ts"
   ],
   "enveloped": [

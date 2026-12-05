@@ -7,7 +7,7 @@ import { deriveDay, DAY_POINT_CAP } from "../dayDerivation";
 import { PREVIEW_MAX_DAYS } from "../roadtrip/load";
 import { withoutBadVertices } from "../drawnFixes";
 import { privacyCirclesFor } from "../privacyCircles";
-import { dayAfter, midnightOf } from "../range";
+import { dayEnvelope } from "../travelDay/read";
 import { readSafeTravTrack } from "../readSafe";
 import {
   findOutings,
@@ -127,11 +127,8 @@ export async function suggestForDay(
   day: string,
   aroundMs: number | null
 ): Promise<TourSuggestion> {
-  const { zone } = await profileZoneOf(userId);
-  const window = {
-    fromMs: midnightOf(day, zone).getTime(),
-    untilMs: midnightOf(dayAfter(day), zone).getTime(),
-  };
+  const { zone, fromMs, untilMs } = await dayEnvelope(userId, day);
+  const window = { fromMs, untilMs };
   const { raw, read, stops } = await deriveDay(userId, window);
   if (raw.next !== null) throw new SuggestError("truncated");
   const fixes = fixesOf(read.segments);
