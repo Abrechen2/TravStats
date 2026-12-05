@@ -94,7 +94,7 @@ export default function UserMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t("dashboard:userMenu.label", { defaultValue: "Account menu" })}
-        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-sm transition-colors"
+        className="flex items-center gap-1 rounded-full py-1 pl-1 pr-1.5 text-sm transition-colors sm:gap-2 sm:pr-2"
         style={{ border: "1px solid var(--color-border)", color: "var(--text-primary)" }}
       >
         {profilePicture ? (

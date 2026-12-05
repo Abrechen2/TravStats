@@ -247,6 +247,15 @@ export function SecretControl({
   );
 }
 
+const ACTION_WRAP_STYLE = {
+  maxWidth: "100%",
+  height: "auto",
+  minHeight: "var(--ts-size-button-secondary)",
+  paddingBlock: 6,
+  whiteSpace: "normal",
+  textAlign: "center",
+} as const;
+
 export function ActionControl({
   label,
   onClick,
@@ -272,6 +281,9 @@ export function ActionControl({
       aria-disabled={locked || undefined}
       aria-describedby={describedBy}
       aria-busy={busy || undefined}
+      // A long label ("Wiederherstellungsschlüssel anzeigen") wraps inside its row instead of
+      // pushing the page past a 320 px window; a short one is unchanged.
+      style={ACTION_WRAP_STYLE}
     >
       {label}
     </Button>

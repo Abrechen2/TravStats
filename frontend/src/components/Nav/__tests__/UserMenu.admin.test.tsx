@@ -53,3 +53,18 @@ describe("UserMenu — admin link (T4)", () => {
     expect(screen.queryByRole("menuitem", { name: "dashboard:admin" })).not.toBeInTheDocument();
   });
 });
+
+describe("UserMenu — 320 px header", () => {
+  it("keeps the button tight on a phone so the attention dot cannot widen the page past 320 px", () => {
+    // jsdom has no layout; e2e/layout.noHorizontalOverflow.spec.ts measures it. The attention dot
+    // (readiness) made the right cluster 327 px wide with gap-2; tight below `sm` it fits.
+    render(
+      <MemoryRouter>
+        <UserMenu user={user} onLogout={vi.fn()} />
+      </MemoryRouter>
+    );
+    const cls = screen.getByRole("button").className;
+    expect(cls).toMatch(/(^|\s)gap-1(\s|$)/);
+    expect(cls).toMatch(/(^|\s)sm:gap-2(\s|$)/);
+  });
+});

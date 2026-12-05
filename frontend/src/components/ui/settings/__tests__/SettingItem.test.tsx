@@ -341,3 +341,19 @@ describe("the frame blocks", () => {
     expect(button).not.toHaveAttribute("aria-busy");
   });
 });
+
+describe("the action control at 320 px", () => {
+  it("lets a long label wrap inside its row instead of widening the page (327 px in 320 px)", () => {
+    // jsdom has no layout; e2e/layout.noHorizontalOverflow.spec.ts measures it. The recovery-key
+    // button ("Wiederherstellungsschlüssel anzeigen") is nowrap by default and ran 322 px wide.
+    render(
+      <SettingItem
+        title="Schlüssel"
+        control={<ActionControl label="Wiederherstellungsschlüssel anzeigen" onClick={vi.fn()} />}
+      />
+    );
+    const button = screen.getByRole("button", { name: "Wiederherstellungsschlüssel anzeigen" });
+    expect(button.style.whiteSpace).toBe("normal");
+    expect(button.style.maxWidth).toBe("100%");
+  });
+});
