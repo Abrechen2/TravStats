@@ -48,7 +48,7 @@ const item: PendingItem = {
   id: "i1",
   tripId: "t1",
   tripName: "Florida 2009",
-  actor: { id: "u-n", username: "norbert", displayName: "Norbert" },
+  actor: { id: "u-n", username: "herbert", displayName: "Herbert" },
   remoteActor: null,
   createdAt: "2026-11-28T10:00:00.000Z",
   updatedAt: "2026-11-28T10:05:00.000Z",

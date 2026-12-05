@@ -18,7 +18,7 @@ import { loadStayLinks } from "./companionStays";
 
 /**
  * Settings → Mitreisende: the caller's companion catalogue, kept tidy by hand.
- * Three spellings of one person ("Norbert", "Norber", "Norbert Wittke") were
+ * Three spellings of one person ("Herbert", "Herber", "Herbert Muster") were
  * three rows with three sets of entries; rename and merge make them one.
  *
  * Every lookup is scoped to the caller — another account's companion answers

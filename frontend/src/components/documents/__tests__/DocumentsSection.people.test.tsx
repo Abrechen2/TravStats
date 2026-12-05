@@ -64,7 +64,7 @@ function doc(over: Partial<TravelDocument> = {}): TravelDocument {
 }
 const traveller = (over: Partial<EntryTraveller> = {}): EntryTraveller => ({
   companionId: "c1",
-  displayName: "Norbert Nord",
+  displayName: "Herbert Nord",
   position: 0,
   facts: {
     seatNumber: null,
@@ -122,7 +122,7 @@ describe("DocumentsSection — people (D7)", () => {
 
   it("names the person and that a parsed name set it", async () => {
     api.listForEntry.mockResolvedValue([
-      doc({ forCompanion: { id: "c1", displayName: "Norbert Nord" }, forSource: "auto" }),
+      doc({ forCompanion: { id: "c1", displayName: "Herbert Nord" }, forSource: "auto" }),
     ]);
     render(<DocumentsSection entry={FLIGHT} />, { wrapper: MemoryRouter });
     const person = await screen.findByTestId("document-person");
@@ -183,7 +183,7 @@ describe("DocumentsSection — people (D7)", () => {
       ]);
       render(<DocumentsSection entry={FLIGHT} />, { wrapper: MemoryRouter });
       const panel = await screen.findByTestId("travellers-panel");
-      expect(panel).toHaveTextContent("Norbert Nord");
+      expect(panel).toHaveTextContent("Herbert Nord");
       const facts = within(panel).getByTestId("traveller-facts");
       expect(facts).toHaveTextContent("12A");
       expect(facts).toHaveTextContent("ABC123");

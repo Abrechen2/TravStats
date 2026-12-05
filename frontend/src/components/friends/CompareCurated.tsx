@@ -17,7 +17,7 @@ interface Props {
   year: number | null;
 }
 
-/** Progress through the standard lists: "Welterbe: Du 23 / 1.199 · Norbert 41", counts only. */
+/** Progress through the standard lists: "Welterbe: Du 23 / 1.199 · Herbert 41", counts only. */
 export default function CompareCurated({ self, friend, year }: Props): JSX.Element | null {
   const { t, i18n } = useTranslation(["comparison", "common"]);
   const { colorOf } = useDomainColors();

@@ -45,7 +45,7 @@ describe("trip detection — committed trips carry their date range", () => {
         {
           userId,
           flightNumber: "LH506",
-          bookingReference: "9VLVKC",
+          bookingReference: "7QWZMD",
           depIata: "FRA",
           arrIata: "GRU",
           ...COORDS,
@@ -55,7 +55,7 @@ describe("trip detection — committed trips carry their date range", () => {
         {
           userId,
           flightNumber: "G31402",
-          bookingReference: "9VLVKC",
+          bookingReference: "7QWZMD",
           depIata: "GRU",
           arrIata: "GIG",
           ...COORDS,
@@ -65,7 +65,7 @@ describe("trip detection — committed trips carry their date range", () => {
         {
           userId,
           flightNumber: "LH507",
-          bookingReference: "9VLVKC",
+          bookingReference: "7QWZMD",
           depIata: "GIG",
           arrIata: "FRA",
           ...COORDS,

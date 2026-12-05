@@ -23,9 +23,9 @@ vi.mock("../PassportRow", () => ({ default: () => null })); // its own tests
  */
 const PROFILE = {
   username: "dennis",
-  email: "d@example.com",
-  firstName: "Dennis",
-  lastName: "Wittke",
+  email: "e@example.com",
+  firstName: "Erika",
+  lastName: "Muster",
   birthdate: "1980-01-01",
 };
 const save = vi.fn();
@@ -100,7 +100,7 @@ describe("ProfileSection", () => {
     expect(first.value).toBe("Denis");
     expect(screen.getByRole("alert")).toHaveTextContent("settings:blocks.save.failed");
     expect(setProfile).toHaveBeenLastCalledWith(
-      expect.objectContaining({ firstName: "Dennis", email: "d@example.com" })
+      expect.objectContaining({ firstName: "Erika", email: "e@example.com" })
     );
   });
 
@@ -117,7 +117,7 @@ describe("ProfileSection", () => {
         target: { value: "Denis" },
       });
       fireEvent.change(screen.getByLabelText("settings:profile.birthdate"), {
-        target: { value: "1981-02-03" },
+        target: { value: "1984-07-15" },
       });
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "settings:profile.save" }));
@@ -174,13 +174,13 @@ describe("ProfileSection", () => {
     try {
       renderSection();
       fireEvent.change(screen.getByLabelText("settings:profile.birthdate"), {
-        target: { value: "1981-02-03" },
+        target: { value: "1984-07-15" },
       });
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "settings:profile.save" }));
       });
       expect(setProfile).toHaveBeenLastCalledWith(
-        expect.objectContaining({ birthdate: "1981-02-03", firstName: "Dennis" })
+        expect.objectContaining({ birthdate: "1984-07-15", firstName: "Erika" })
       );
     } finally {
       spy.mockRestore();
@@ -197,12 +197,10 @@ describe("ProfileSection", () => {
   it("shows the display name friends see, built from the names as typed", () => {
     renderSection();
     expect(screen.getByText("settings:profile.display.name")).toBeInTheDocument();
-    expect(screen.getAllByText("Dennis Wittke").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Erika Muster").length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText("settings:profile.lastName"), {
       target: { value: "Test" },
     });
-    expect(
-      screen.getByText("Dennis Test", { selector: "[data-status-value]" })
-    ).toBeInTheDocument();
+    expect(screen.getByText("Erika Test", { selector: "[data-status-value]" })).toBeInTheDocument();
   });
 });

@@ -41,7 +41,7 @@ const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 /** The Aztec of a real Lufthansa Wallet pass: LH117, MUC-FRA, day 242, seat 8C. */
-const BCBP = "M1WITTKE/DENNIS       E9VLVKC MUCFRALH 0117 242C008C0077 377>8320 M    BLH";
+const BCBP = "M1MUSTER/ERIKA        E7QWZMD MUCFRALH 0117 242C008C0077 377>8320 M    BLH";
 
 /** What OCR alone made of the same card before any of this: nothing usable. */
 const OCR_EMPTY = {

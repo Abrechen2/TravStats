@@ -36,8 +36,8 @@ const mockedBarcode = {
 };
 const mockedOcr = parseBoardingPass as jest.Mock;
 
-/** A real Lufthansa Wallet pass: LH117, MUC-FRA, day 242, seat 8C, PNR 9VLVKC. */
-const BCBP = "M1WITTKE/DENNIS       E9VLVKC MUCFRALH 0117 242C008C0077 377>8320 M    BLH";
+/** A real Lufthansa Wallet pass: LH117, MUC-FRA, day 242, seat 8C, PNR 7QWZMD. */
+const BCBP = "M1MUSTER/ERIKA        E7QWZMD MUCFRALH 0117 242C008C0077 377>8320 M    BLH";
 
 const ocrResult = (flight: Record<string, unknown>) => ({
   flights: [flight],
@@ -72,7 +72,7 @@ describe("readBoardingPass — where each field comes from", () => {
       departureCode: "MUC",
       arrivalCode: "FRA",
       seat: "8C",
-      pnr: "9VLVKC",
+      pnr: "7QWZMD",
     });
   });
 

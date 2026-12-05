@@ -37,7 +37,7 @@ const api = vi.mocked(companionsApi);
 
 const row = (over: Partial<ManagedCompanion>): ManagedCompanion => ({
   id: "c1",
-  name: "Norber",
+  name: "Herber",
   linkedUser: null,
   uses: { flight: 2, trip: 0 },
   hiddenUses: 0,
@@ -46,8 +46,8 @@ const row = (over: Partial<ManagedCompanion>): ManagedCompanion => ({
   inUse: true,
   ...over,
 });
-const norber = row({});
-const norbert = row({ id: "c2", name: "Norbert", uses: { flight: 1, trip: 1 } });
+const herber = row({});
+const herbert = row({ id: "c2", name: "Herbert", uses: { flight: 1, trip: 1 } });
 const unused = row({ id: "c3", name: "Nobody", uses: { flight: 0, trip: 0 }, inUse: false });
 
 const renderSection = () =>
@@ -63,7 +63,7 @@ describe("CompanionsSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.manage.mockResolvedValue({
-      companions: [norber, norbert, unused],
+      companions: [herber, herbert, unused],
       kinds: ["flight", "trip"],
     });
   });
@@ -119,12 +119,12 @@ describe("CompanionsSection", () => {
     api.rename.mockRejectedValue({
       response: {
         status: 409,
-        data: { code: "COMPANION_NAME_TAKEN", companionId: "c2", companionName: "Norbert" },
+        data: { code: "COMPANION_NAME_TAKEN", companionId: "c2", companionName: "Herbert" },
       },
     });
     api.mergePreview.mockResolvedValue({
-      source: { id: "c1", name: "Norber", linkedUser: null },
-      target: { id: "c2", name: "Norbert", linkedUser: null },
+      source: { id: "c1", name: "Herber", linkedUser: null },
+      target: { id: "c2", name: "Herbert", linkedUser: null },
       entries: { flight: { entries: 2, shared: 1 } },
       hiddenEntries: 0,
       expensesPaid: 1,
@@ -138,7 +138,7 @@ describe("CompanionsSection", () => {
     await userEvent.click(used.getByRole("button", { name: "companions:manage.actions.rename" }));
     const input = screen.getByLabelText("companions:manage.rename.label");
     await userEvent.clear(input);
-    await userEvent.type(input, "Norbert");
+    await userEvent.type(input, "Herbert");
     await userEvent.click(screen.getByRole("button", { name: "companions:manage.rename.submit" }));
     await userEvent.click(
       await screen.findByRole("button", { name: "companions:manage.rename.mergeInstead" })
@@ -151,8 +151,8 @@ describe("CompanionsSection", () => {
 
   it("explains a link conflict and keeps the merge button off", async () => {
     api.mergePreview.mockResolvedValue({
-      source: { id: "c1", name: "Norber", linkedUser: null },
-      target: { id: "c2", name: "Norbert", linkedUser: null },
+      source: { id: "c1", name: "Herber", linkedUser: null },
+      target: { id: "c2", name: "Herbert", linkedUser: null },
       entries: {},
       hiddenEntries: 0,
       expensesPaid: 0,

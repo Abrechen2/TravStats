@@ -104,7 +104,7 @@ describe("Text Parsers", () => {
           To: LUX (Luxembourg)
           Departure: 2025-11-18T11:00
           Arrival: 2025-11-18T12:55
-          PNR: 9RFAA7
+          PNR: 4XKTB8
           Seat: 26F
           Terminal: 2
         `;
@@ -113,7 +113,7 @@ describe("Text Parsers", () => {
 
         expect(result).toHaveLength(1);
         expect(result[0].flightNumber).toBe("LH103");
-        expect(result[0].pnr).toBe("9RFAA7");
+        expect(result[0].pnr).toBe("4XKTB8");
         expect(result[0].seat).toBe("26F");
       });
 
@@ -128,7 +128,7 @@ describe("Text Parsers", () => {
           LUX → MUC
           2025-11-20T09:30 - 2025-11-20T10:35
 
-          PNR: 9RFAA7
+          PNR: 4XKTB8
         `;
 
         const result = await parser.parseEmail(subject, text);
@@ -217,7 +217,7 @@ describe("Text Parsers", () => {
             <body>
               <p>Flight: LH103</p>
               <p>From: MUC to LUX</p>
-              <p>PNR: 9RFAA7</p>
+              <p>PNR: 4XKTB8</p>
             </body>
           </html>
         `;
@@ -225,7 +225,7 @@ describe("Text Parsers", () => {
         const result = await parser.parseEmail(subject, text, html);
 
         expect(result).toHaveLength(1);
-        expect(result[0].pnr).toBe("9RFAA7");
+        expect(result[0].pnr).toBe("4XKTB8");
       });
 
       it("should parse German date format", async () => {

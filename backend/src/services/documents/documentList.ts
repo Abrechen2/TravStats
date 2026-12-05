@@ -20,7 +20,7 @@ export async function listOwnDocuments(
   }>;
   total: number;
 }> {
-  // Plan D7: "for Norbert" is a property of a link, so the filter is on links.
+  // Plan D7: "for Herbert" is a property of a link, so the filter is on links.
   const where = {
     userId,
     ...(page.companionId && { links: { some: { companionId: page.companionId } } }),

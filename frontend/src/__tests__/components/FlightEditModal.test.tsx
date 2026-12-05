@@ -363,15 +363,15 @@ describe("FlightEditModal", () => {
         `input[placeholder="flights:form.placeholders.${key}"]`
       ) as HTMLInputElement;
 
-    fireEvent.change(byPlaceholder("bookingReference"), { target: { value: "9RFAA7" } });
-    fireEvent.change(byPlaceholder("ticketNumber"), { target: { value: "2202236084346" } });
+    fireEvent.change(byPlaceholder("bookingReference"), { target: { value: "4XKTB8" } });
+    fireEvent.change(byPlaceholder("ticketNumber"), { target: { value: "2209876543210" } });
 
     fireEvent.click(getByText("flights:edit.saveChanges"));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     const [, updates] = onSave.mock.calls[0];
-    expect(updates.bookingReference).toBe("9RFAA7");
-    expect(updates.ticketNumber).toBe("2202236084346");
+    expect(updates.bookingReference).toBe("4XKTB8");
+    expect(updates.ticketNumber).toBe("2209876543210");
   });
 
   // Phase 2 Task 2 — the three fields the parser fills and no form ever

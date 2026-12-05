@@ -15,15 +15,15 @@ const member = (over: Partial<RemoteMember> = {}): RemoteMember =>
   ({
     id: "m1",
     remoteId: "r1",
-    displayName: "Norbert Wittke",
-    username: "norbert",
+    displayName: "Herbert Muster",
+    username: "herbert",
     origin: "https://trav.example",
     state: "active",
     stateReason: null,
     stateSince: "2026-11-24T00:00:00Z",
     delivery: { state: "delivered", stateSince: null, reason: null, field: null, label: null },
     companion: null,
-    nameMatches: [{ id: "c1", name: "Norbert Wittke", onTrip: true }],
+    nameMatches: [{ id: "c1", name: "Herbert Muster", onTrip: true }],
     ...over,
   }) as RemoteMember;
 
@@ -51,7 +51,7 @@ describe("RemoteCompanionLink — one person, one companion", () => {
     render(
       <RemoteCompanionLink
         tripId="t1"
-        member={member({ companion: { id: "c1", name: "Norbert" }, nameMatches: [] })}
+        member={member({ companion: { id: "c1", name: "Herbert" }, nameMatches: [] })}
         busy={false}
         run={run}
       />

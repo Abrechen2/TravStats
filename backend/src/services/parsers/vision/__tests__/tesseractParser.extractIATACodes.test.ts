@@ -37,7 +37,7 @@ const LUFTHANSA_WALLET_OCR = [
   "LH117",
   "30AUG26",
   "PASSAGIER",
-  "WITTKE, DENNIS MR",
+  "MUSTER, ERIKA MR",
   "FTL LH*S",
 ].join("\n");
 
@@ -93,7 +93,7 @@ const WALLET_OCR_WITH_BARCODE_RUBBLE = [
   "FLUG DATUM BOARDING GATE SCHLIESST",
   "LH117  30AUG26 18:30 18:45",
   "PASSAGIER KLASSE STATUS",
-  "WITTKE, DENNISMR ~~ Business FTL LH*S",
+  "MUSTER, ERIKAMR ~~ Business FTL LH*S",
   "yt I",
   "ol i kan 24",
   "r ple Tr",

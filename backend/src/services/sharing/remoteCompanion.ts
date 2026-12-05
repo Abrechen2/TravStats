@@ -1,7 +1,7 @@
 /**
  * One person, one companion (2026-11-24). A trip shared with someone on another server showed
- * them twice: the companion the owner had typed ("Norbert Wittke", no link) and the remote
- * member the share brought (norbert@…). A companion can now BE that remote person
+ * them twice: the companion the owner had typed ("Herbert Muster", no link) and the remote
+ * member the share brought (herbert@…). A companion can now BE that remote person
  * (`Companion.linkedRemoteId`), and every surface lists a linked person once.
  *
  * The link is the owner's decision. A matching name (`personMatchKey`: case, diacritics, word

@@ -199,7 +199,7 @@ function valuesOf(input: PlainInput, locale: string, t: Translate): [string, str
   return [here, there];
 }
 
-/** "Hans" → "Hans'" / "Norberts", "Ben's" in English: the name of the other side as an owner. */
+/** "Hans" → "Hans'" / "Herberts", "Ben's" in English: the name of the other side as an owner. */
 export function possessive(name: string, language: string): string {
   if (language.startsWith("en")) return name.endsWith("s") ? `${name}'` : `${name}'s`;
   return /[sßxz]$/i.test(name) ? `${name}'` : `${name}s`;

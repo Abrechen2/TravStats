@@ -278,7 +278,7 @@ export default function DocumentsSection({
     [t]
   );
 
-  // "Für: Norbert" lives on the link to THIS entry (plan D7). The answer is the truth,
+  // "Für: Herbert" lives on the link to THIS entry (plan D7). The answer is the truth,
   // and the people list is re-read because the panel shows their documents.
   const handlePerson = useCallback(
     async (doc: TravelDocument, companionId: string | null): Promise<void> => {

@@ -238,7 +238,7 @@ export function PersonMenu({
     <OverflowMenu
       entries={entries}
       label={
-        // Two "Norbert Wittke" on two servers must not share one button name (sharing UAT 2).
+        // Two "Herbert Muster" on two servers must not share one button name (sharing UAT 2).
         account?.kind === "remote"
           ? t(`${NS}.menu.labelRemote`, { name: person.name, server: originHost(account.origin) })
           : t(`${NS}.menu.label`, { name: person.name })

@@ -20,11 +20,11 @@ const lines = (...l: string[]): Buffer => Buffer.from(l.join(CRLF));
 const QUOTED_PRINTABLE_MAIL = lines(
   "From: Lufthansa <noreply@booking-lufthansa.com>",
   "To: Dennis <dennis@example.org>",
-  "Subject: =?UTF-8?Q?Ihre_Buchungsbest=C3=A4tigung_M4UXDO?=",
+  "Subject: =?UTF-8?Q?Ihre_Buchungsbest=C3=A4tigung_K7TQZE?=",
   "Date: Tue, 21 Sep 2021 10:14:00 +0200",
   "MIME-Version: 1.0",
   'Content-Type: multipart/mixed; boundary="b1"',
-  "X-TravStats-Detached: 4-20210921_WITTKE_M4UXDO.pdf; sha256=abc",
+  "X-TravStats-Detached: 4-20210921_MUSTER_K7TQZE.pdf; sha256=abc",
   "",
   "--b1",
   "Content-Type: text/plain; charset=utf-8",
@@ -112,10 +112,10 @@ describe("GET /documents/:id/file?view=text", () => {
     expect(res.headers["content-disposition"]).toBeUndefined();
     expect(res.text).toContain("Von: Lufthansa <noreply@booking-lufthansa.com>");
     expect(res.text).toContain("Datum: Tue, 21 Sep 2021 10:14:00 +0200");
-    expect(res.text).toContain("Betreff: Ihre Buchungsbestätigung M4UXDO");
+    expect(res.text).toContain("Betreff: Ihre Buchungsbestätigung K7TQZE");
     expect(res.text).toContain("LH2460 München 08:35 → Helsinki 12:00");
     expect(res.text).toContain("- termin.ics");
-    expect(res.text).toContain("- 4-20210921_WITTKE_M4UXDO.pdf (separat abgelegt)");
+    expect(res.text).toContain("- 4-20210921_MUSTER_K7TQZE.pdf (separat abgelegt)");
   });
 
   it("reads an HTML-only mail as its text and drops what would run or load", async () => {

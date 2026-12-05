@@ -56,8 +56,8 @@ describe("extractFlightDataFromText — booking reference", () => {
   });
 
   it("reads an unlabelled reference that could not be a word", () => {
-    expect(extractFlightDataFromText("9RFAA7").pnr).toBe("9RFAA7");
-    expect(extractFlightDataFromText("85LMUN").pnr).toBe("85LMUN");
+    expect(extractFlightDataFromText("4XKTB8").pnr).toBe("4XKTB8");
+    expect(extractFlightDataFromText("63KPWE").pnr).toBe("63KPWE");
   });
 
   it("does not carve a reference out of a longer number", () => {

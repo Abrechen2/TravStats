@@ -152,25 +152,25 @@ describe("FlightCompleteStep booking field wiring (Phase 2 Task 2)", () => {
     );
 
     fireEvent.change(byPlaceholder(container, "bookingReference"), {
-      target: { value: "9rfaa7" },
+      target: { value: "4xktb8" },
     });
     fireEvent.change(byPlaceholder(container, "ticketNumber"), {
-      target: { value: "2202236084346" },
+      target: { value: "2209876543210" },
     });
 
-    expect(setBookingReference).toHaveBeenCalledWith("9RFAA7");
-    expect(setTicketNumber).toHaveBeenCalledWith("2202236084346");
+    expect(setBookingReference).toHaveBeenCalledWith("4XKTB8");
+    expect(setTicketNumber).toHaveBeenCalledWith("2209876543210");
   });
 
   it("renders the current prop values into both inputs", () => {
     const { container } = render(
       <FlightCompleteStep
-        {...baseProps({ bookingReference: "9RFAA7", ticketNumber: "2202236084346" })}
+        {...baseProps({ bookingReference: "4XKTB8", ticketNumber: "2209876543210" })}
       />
     );
 
-    expect(byPlaceholder(container, "bookingReference").value).toBe("9RFAA7");
-    expect(byPlaceholder(container, "ticketNumber").value).toBe("2202236084346");
+    expect(byPlaceholder(container, "bookingReference").value).toBe("4XKTB8");
+    expect(byPlaceholder(container, "ticketNumber").value).toBe("2209876543210");
   });
 
   // The departure day reaches the trip select, which preselects the one trip

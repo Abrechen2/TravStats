@@ -59,7 +59,7 @@ const FIELDS: readonly FieldSpec[] = [
   { key: "gate", placeholder: "A12" },
   { key: "boardingGroup", placeholder: "1" },
   { key: "pnr", placeholder: "ABC123" },
-  { key: "ticketNumber", placeholder: "2202236084346" },
+  { key: "ticketNumber", placeholder: "2209876543210" },
 ];
 
 const SEAT_CLASSES: ReadonlyArray<{ value: string; label: string }> = [

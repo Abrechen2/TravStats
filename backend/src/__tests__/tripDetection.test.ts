@@ -87,14 +87,14 @@ describe("tripDetectionService heuristics", () => {
       expect(spanDays(flights)).toBeGreaterThan(30);
     });
 
-    it("WITTKE-style frequent-flyer-id span exceeds 30 days", () => {
+    it("MUSTER-style frequent-flyer-id span exceeds 30 days", () => {
       // Reproduces the actual finding from the user's xlsx import:
-      // 'WITTKE' on 10 unrelated flights spread across a year.
+      // 'MUSTER' on 10 unrelated flights spread across a year.
       const flights = [
-        f({ id: "1", bookingReference: "WITTKE", departureTime: new Date("2024-03-07T00:00:00Z") }),
-        f({ id: "2", bookingReference: "WITTKE", departureTime: new Date("2024-12-09T00:00:00Z") }),
+        f({ id: "1", bookingReference: "MUSTER", departureTime: new Date("2024-03-07T00:00:00Z") }),
+        f({ id: "2", bookingReference: "MUSTER", departureTime: new Date("2024-12-09T00:00:00Z") }),
       ];
-      const group = groupByPnr(flights).get("WITTKE")!;
+      const group = groupByPnr(flights).get("MUSTER")!;
       expect(spanDays(group)).toBeGreaterThan(30);
     });
   });
@@ -348,10 +348,10 @@ describe("tripDetectionService heuristics", () => {
     });
   });
 
-  describe("Chain-coherent same-day sort (Norbert RAK regression, issue #104)", () => {
+  describe("Chain-coherent same-day sort (Herbert RAK regression, issue #104)", () => {
     // DB sorts findMany() results by departureTime asc. For DATE_ONLY
     // round-trips entered manually, both endpoints get default 10:00 / 12:00
-    // UTC stamps that don't reflect within-day chain order. Norberts
+    // UTC stamps that don't reflect within-day chain order. Herberts
     // 2009-09-21 return-day has RAK→MAD (dep 12:00) ordered AFTER MAD→MUC
     // (dep 10:00) by raw timestamp, breaking the home-loop walk and
     // orphaning the return leg. chainCoherentSort re-sorts same-day

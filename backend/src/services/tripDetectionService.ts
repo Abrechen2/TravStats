@@ -13,7 +13,7 @@
  * Heuristic stack (in order — first match wins per flight):
  *   1. PNR cluster — flights sharing `bookingReference`, group span <= 30
  *      days. The 30-day cap drops frequent-flyer-IDs (e.g. literal
- *      "WITTKE" appearing on a year of unrelated bookings) that the
+ *      "MUSTER" appearing on a year of unrelated bookings) that the
  *      original /flights/batch heuristic would falsely glue together.
  *      → AUTO-LINK (intent is unambiguous: shared PNR = shared booking).
  *
@@ -443,7 +443,7 @@ function findContinuityClusters(flights: FlightLite[]): FlightLite[][] {
  * `findMany` orders by `departureTime asc`, which is correct when the
  * timestamps are accurate. For DATE_ONLY rows, manually entered
  * round-trips can have default times that don't reflect the within-day
- * chain — e.g. Norberts MUC↺RAK on 2009-09-21 stores RAK→MAD with
+ * chain — e.g. Herberts MUC↺RAK on 2009-09-21 stores RAK→MAD with
  * `dep=12:00 UTC` and MAD→MUC with `dep=10:00 UTC`, so a raw timestamp
  * sort puts the connecting anchor BEFORE the return leg. The home-loop
  * walker then closes the loop early and orphans the return (issue #104).

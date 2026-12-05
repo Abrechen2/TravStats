@@ -299,7 +299,7 @@ export async function linkInTx(
     await queueRoster(tx, groupId);
     // No companion is put on the other account's EXISTING trip: it is theirs, and a
     // companion they took off must not come back because someone linked a copy (rc46
-    // UAT, "Robin Wittke" reappeared). The trip's people section asks them instead.
+    // UAT, "Robin Muster" reappeared). The trip's people section asks them instead.
   }
   // Also for additions alone: the notice is where the undo finds what this link added (Codex P2).
   if (joining || result.linked > 0 || added.length > 0) {

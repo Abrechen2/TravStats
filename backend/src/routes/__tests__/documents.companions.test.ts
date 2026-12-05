@@ -32,7 +32,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
   let strangerId: string;
   let ownerCookie: string;
   let strangerCookie: string;
-  let norbert: string;
+  let herbert: string;
   let erika: string;
   let strangerCompanion: string;
   const ids: Record<string, string> = {};
@@ -80,11 +80,11 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     ).id;
     ownerCookie = `auth_token=${generateToken(ownerId)}`;
     strangerCookie = `auth_token=${generateToken(strangerId)}`;
-    const people = await resolveCompanions(ownerId, ["Norbert Nord", "Erika Muster"]);
-    norbert = people[0].id;
+    const people = await resolveCompanions(ownerId, ["Herbert Nord", "Erika Muster"]);
+    herbert = people[0].id;
     erika = people[1].id;
-    strangerCompanion = (await resolveCompanions(strangerId, ["Norbert Nord"]))[0].id;
-    const both = linkRowsFor([norbert, erika]);
+    strangerCompanion = (await resolveCompanions(strangerId, ["Herbert Nord"]))[0].id;
+    const both = linkRowsFor([herbert, erika]);
 
     ids.flight = (await prisma.flight.create({ data: flightData() })).id;
     ids.rail = (await prisma.railJourney.create({ data: { userId: ownerId, ...station } })).id;
@@ -119,7 +119,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
           userId: ownerId,
           checkIn: new Date("2024-05-01T15:00:00Z"),
           checkOut: new Date("2024-05-02T11:00:00Z"),
-          companions: ["Norbert Nord", "Erika Muster"],
+          companions: ["Herbert Nord", "Erika Muster"],
         },
       })
     ).id;
@@ -202,11 +202,11 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     it.each(cases)(
       "%s: one companion's facts round trip and stay apart from the other",
       async (type, key, body) => {
-        const put = await facts(type, ids[key], norbert, body);
+        const put = await facts(type, ids[key], herbert, body);
         expect(put.status).toBe(200);
         const list = await api("get", `/entry-travellers?entryType=${type}&entryId=${ids[key]}`);
         expect(list.status).toBe(200);
-        const [n, e] = [norbert, erika].map((id) =>
+        const [n, e] = [herbert, erika].map((id) =>
           list.body.data.find((r: { companionId: string }) => r.companionId === id)
         );
         expect(n.facts).toMatchObject(body);
@@ -217,44 +217,44 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     );
 
     it("clears a fact with null or an empty string", async () => {
-      await facts("flight", ids.flight, norbert, { seatNumber: "", loyaltyNumber: null });
+      await facts("flight", ids.flight, herbert, { seatNumber: "", loyaltyNumber: null });
       const list = await api("get", `/entry-travellers?entryType=flight&entryId=${ids.flight}`);
-      const n = list.body.data.find((r: { companionId: string }) => r.companionId === norbert);
+      const n = list.body.data.find((r: { companionId: string }) => r.companionId === herbert);
       expect(n.facts.seatNumber).toBeNull();
       expect(n.facts.loyaltyNumber).toBeNull();
       expect(n.facts.ticketNumber).toBe("T-1");
     });
 
     it("a field the entry type does not have is refused", async () => {
-      const res = await facts("cruise", ids.cruise, norbert, { seatNumber: "1" });
+      const res = await facts("cruise", ids.cruise, herbert, { seatNumber: "1" });
       expect(res.status).toBe(400);
       expect(res.body.code).toBe("TRAVELLER_FACT_INVALID");
     });
 
     it("keeps a person's facts when an unrelated edit re-sends the companions (the rows used to be rewritten)", async () => {
-      await facts("flight", ids.flight, norbert, { seatNumber: "12A" });
+      await facts("flight", ids.flight, herbert, { seatNumber: "12A" });
       await prisma.$transaction((tx) =>
-        syncCompanionLinks(tx, "flight", ids.flight, [erika, norbert])
+        syncCompanionLinks(tx, "flight", ids.flight, [erika, herbert])
       );
       const rows = await prisma.flightCompanion.findMany({
         where: { flightId: ids.flight },
         orderBy: { position: "asc" },
       });
-      expect(rows.map((r) => r.companionId)).toEqual([erika, norbert]);
+      expect(rows.map((r) => r.companionId)).toEqual([erika, herbert]);
       expect(rows[1].seatNumber).toBe("12A");
       // A person taken off the entry loses their row, and the facts with it.
-      await prisma.$transaction((tx) => syncCompanionLinks(tx, "flight", ids.flight, [norbert]));
+      await prisma.$transaction((tx) => syncCompanionLinks(tx, "flight", ids.flight, [herbert]));
       expect(await prisma.flightCompanion.count({ where: { flightId: ids.flight } })).toBe(1);
       await prisma.$transaction((tx) =>
-        syncCompanionLinks(tx, "flight", ids.flight, [norbert, erika])
+        syncCompanionLinks(tx, "flight", ids.flight, [herbert, erika])
       );
     });
 
     it("the rail/bus/ferry edit path keeps a person's facts when the same list is re-sent", async () => {
-      await facts("railJourney", ids.rail, norbert, { seatNumber: "44" });
+      await facts("railJourney", ids.rail, herbert, { seatNumber: "44" });
       await replaceCompanionLinks(prisma.railJourneyCompanion, "railJourneyId", ids.rail, [
         { id: erika },
-        { id: norbert },
+        { id: herbert },
       ]);
       const rows = await prisma.railJourneyCompanion.findMany({
         where: { railJourneyId: ids.rail },
@@ -262,7 +262,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       });
       expect(rows.map((r) => [r.companionId, r.position])).toEqual([
         [erika, 0],
-        [norbert, 1],
+        [herbert, 1],
       ]);
       expect(rows[1].seatNumber).toBe("44");
     });
@@ -281,7 +281,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       expect(asStranger.status).toBe(404);
       expect(
         (
-          await api("put", `/entry-travellers/${norbert}`, strangerCookie).send({
+          await api("put", `/entry-travellers/${herbert}`, strangerCookie).send({
             entry: { type: "flight", id: ids.flight },
             facts: { seatNumber: "99" },
           })
@@ -290,7 +290,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       expect(
         (
           await prisma.flightCompanion.findFirstOrThrow({
-            where: { flightId: ids.flight, companionId: norbert },
+            where: { flightId: ids.flight, companionId: herbert },
           })
         ).seatNumber
       ).toBe("12A");
@@ -305,12 +305,12 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       await prisma.$transaction((tx) => pruneStayFacts(tx, ownerId, ids.stay));
       expect(
         await prisma.lodgingStayCompanion.count({
-          where: { lodgingStayId: ids.stay, companionId: norbert },
+          where: { lodgingStayId: ids.stay, companionId: herbert },
         })
       ).toBe(0);
       await prisma.lodgingStay.update({
         where: { id: ids.stay },
-        data: { companions: ["Norbert Nord", "Erika Muster"] },
+        data: { companions: ["Herbert Nord", "Erika Muster"] },
       });
     });
   });
@@ -325,22 +325,22 @@ describe("documents for a person and per-traveller facts (D7)", () => {
 
       const put = await api("put", `/documents/${doc.id}/links/companion`).send({
         entry: { type: "flight", id: ids.flight },
-        companionId: norbert,
+        companionId: herbert,
       });
       expect(put.status).toBe(200);
-      expect(put.body.data).toEqual({ companionId: norbert, companionSource: "user" });
+      expect(put.body.data).toEqual({ companionId: herbert, companionSource: "user" });
 
       const onFlight = await api("get", `/flights/${ids.flight}/documents`);
       const row = onFlight.body.data.find((d: { id: string }) => d.id === doc.id);
-      expect(row.forCompanion).toMatchObject({ id: norbert, displayName: "Norbert Nord" });
+      expect(row.forCompanion).toMatchObject({ id: herbert, displayName: "Herbert Nord" });
       const onRail = await api("get", `/rail/${ids.rail}/documents`);
       expect(onRail.body.data.find((d: { id: string }) => d.id === doc.id).forCompanion).toBeNull();
 
-      const forNorbert = await api("get", `/documents?companionId=${norbert}`);
-      expect(forNorbert.body.data.documents.map((d: { id: string }) => d.id)).toEqual([doc.id]);
-      expect(forNorbert.body.data.total).toBe(1);
-      expect(forNorbert.body.data.documents[0].people).toEqual([
-        { id: norbert, displayName: "Norbert Nord" },
+      const forHerbert = await api("get", `/documents?companionId=${herbert}`);
+      expect(forHerbert.body.data.documents.map((d: { id: string }) => d.id)).toEqual([doc.id]);
+      expect(forHerbert.body.data.total).toBe(1);
+      expect(forHerbert.body.data.documents[0].people).toEqual([
+        { id: herbert, displayName: "Herbert Nord" },
       ]);
       expect((await api("get", `/documents?companionId=${erika}`)).body.data.total).toBe(0);
 
@@ -348,7 +348,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       const t = await api("get", `/entry-travellers?entryType=flight&entryId=${ids.flight}`);
       expect(
         t.body.data
-          .find((r: { companionId: string }) => r.companionId === norbert)
+          .find((r: { companionId: string }) => r.companionId === herbert)
           .documents.map((d: { id: string }) => d.id)
       ).toEqual([doc.id]);
 
@@ -357,7 +357,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
         companionId: null,
       });
       expect(off.body.data).toEqual({ companionId: null, companionSource: "user" });
-      expect((await api("get", `/documents?companionId=${norbert}`)).body.data.total).toBe(0);
+      expect((await api("get", `/documents?companionId=${herbert}`)).body.data.total).toBe(0);
     });
 
     it("another account's companion, document or an unlinked entry is refused", async () => {
@@ -372,8 +372,8 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       const foreign = await put(body(strangerCompanion));
       expect(foreign.status).toBe(404);
       expect(foreign.body.code).toBe("COMPANION_NOT_FOUND");
-      expect((await put(body(norbert), strangerCookie)).status).toBe(404);
-      const unlinked = await put(body(norbert, "railJourney", ids.rail));
+      expect((await put(body(herbert), strangerCookie)).status).toBe(404);
+      const unlinked = await put(body(herbert, "railJourney", ids.rail));
       expect(unlinked.body.code).toBe("DOCUMENT_LINK_NOT_FOUND");
       expect(
         (await prisma.documentLink.findFirstOrThrow({ where: { documentId: doc.id } })).companionId
@@ -387,7 +387,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
         ferry: [],
         roadtrips: [],
         documents: [
-          { key: "d1", file: "documents/d1.pdf", name: "ticket.pdf", companion: "Norbert Nord" },
+          { key: "d1", file: "documents/d1.pdf", name: "ticket.pdf", companion: "Herbert Nord" },
         ],
       } as unknown as TripFile;
       expect(scopeFileForRemoteMember(file).documents).toEqual([]);
@@ -425,11 +425,11 @@ describe("documents for a person and per-traveller facts (D7)", () => {
         where: { flightId: ids.flight, companionId: erika },
         data: { seatNumber: null, seatClass: null, bookingReference: null, factsSource: null },
       });
-      const doc = await parsed("auto-match", reading("NORD/NORBERT MR"));
+      const doc = await parsed("auto-match", reading("NORD/HERBERT MR"));
       await addLinks(ownerId, doc.id, [{ entry: { type: "flight", id: ids.flight } }]);
-      expect(await link(doc.id)).toMatchObject({ companionId: norbert, companionSource: "auto" });
+      expect(await link(doc.id)).toMatchObject({ companionId: herbert, companionSource: "auto" });
       const row = await prisma.flightCompanion.findFirstOrThrow({
-        where: { flightId: ids.flight, companionId: norbert },
+        where: { flightId: ids.flight, companionId: herbert },
       });
       // What the user typed stays (seat 12A, booking ABC123); a parse never overwrites.
       expect(row.seatNumber).toBe("12A");
@@ -458,7 +458,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     });
 
     it("several people named is a group document: nobody is picked", async () => {
-      const doc = await parsed("auto-group", reading(["Norbert Nord", "Erika Muster"]));
+      const doc = await parsed("auto-group", reading(["Herbert Nord", "Erika Muster"]));
       await addLinks(ownerId, doc.id, [{ entry: { type: "flight", id: ids.flight } }]);
       expect(await link(doc.id)).toMatchObject({ companionId: null, companionSource: null });
     });
@@ -476,9 +476,9 @@ describe("documents for a person and per-traveller facts (D7)", () => {
         userId: ownerId,
         documentId: doc.id,
         parsedDomain: "flight",
-        parsedPayload: reading("Nord Norbert"),
+        parsedPayload: reading("Nord Herbert"),
       });
-      expect(await link(doc.id)).toMatchObject({ companionId: norbert, companionSource: "auto" });
+      expect(await link(doc.id)).toMatchObject({ companionId: herbert, companionSource: "auto" });
     });
 
     it("never overrules a user decision, even when the document is parsed again", async () => {
@@ -492,7 +492,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
         userId: ownerId,
         documentId: doc.id,
         parsedDomain: "flight",
-        parsedPayload: reading("Norbert Nord"),
+        parsedPayload: reading("Herbert Nord"),
       });
       expect(await link(doc.id)).toMatchObject({ companionId: erika, companionSource: "user" });
     });
@@ -550,16 +550,16 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     it("get a catalogue row once, without a duplicate, so facts and the picker reach them", async () => {
       const stay = await prisma.lodgingStay.update({
         where: { id: ids.stay },
-        data: { companions: ["Norbert Nord", "Tessa Text", "  tessa   TEXT "] },
+        data: { companions: ["Herbert Nord", "Tessa Text", "  tessa   TEXT "] },
       });
       const before = await prisma.companion.count({ where: { userId: ownerId } });
       expect(await backfillStayCompanions()).toBeGreaterThanOrEqual(1);
       expect(await backfillStayCompanions()).toBe(0);
       expect(await prisma.companion.count({ where: { userId: ownerId } })).toBe(before + 1);
-      // Norbert keeps his spelling and id: nothing was upserted over him.
+      // Herbert keeps his spelling and id: nothing was upserted over him.
       expect(
-        (await prisma.companion.findUniqueOrThrow({ where: { id: norbert } })).displayName
-      ).toBe("Norbert Nord");
+        (await prisma.companion.findUniqueOrThrow({ where: { id: herbert } })).displayName
+      ).toBe("Herbert Nord");
 
       const list = await api("get", `/entry-travellers?entryType=lodgingStay&entryId=${stay.id}`);
       const tessa = list.body.data.find(
@@ -573,7 +573,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       expect(put.status).toBe(200);
       await prisma.lodgingStay.update({
         where: { id: ids.stay },
-        data: { companions: ["Norbert Nord", "Erika Muster"] },
+        data: { companions: ["Herbert Nord", "Erika Muster"] },
       });
     });
 
@@ -590,14 +590,14 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     it("a stale read of an empty row does not let the auto write win", async () => {
       const flight = await prisma.flight.create({ data: flightData() });
       await prisma.flightCompanion.create({
-        data: { flightId: flight.id, companionId: norbert, position: 0 },
+        data: { flightId: flight.id, companionId: herbert, position: 0 },
       });
       await prisma.$transaction(async (tx) => {
         // The auto pass read the row while it was empty ...
         const stale = {
           findFirst: async () => ({
             flightId: flight.id,
-            companionId: norbert,
+            companionId: herbert,
             seatNumber: null,
             factsSource: null,
           }),
@@ -606,7 +606,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
         };
         // ... and the user saved 9Z before it wrote.
         await tx.flightCompanion.updateMany({
-          where: { flightId: flight.id, companionId: norbert },
+          where: { flightId: flight.id, companionId: herbert },
           data: { seatNumber: "9Z", factsSource: "user" },
         });
         const wrapped = new Proxy(tx, {
@@ -616,7 +616,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
           wrapped,
           ownerId,
           { type: "flight", id: flight.id },
-          norbert,
+          herbert,
           { seatNumber: "1A", bookingReference: "AUTO1" },
           "auto"
         );
@@ -650,7 +650,7 @@ describe("documents for a person and per-traveller facts (D7)", () => {
       }
       const managed = await listManagedCompanions(ownerId);
       expect(managed.companions.find((c) => c.id === person)?.documents).toBe(1);
-      expect(managed.companions.find((c) => c.id === norbert)?.documents).toBeGreaterThanOrEqual(0);
+      expect(managed.companions.find((c) => c.id === herbert)?.documents).toBeGreaterThanOrEqual(0);
     });
   });
 });

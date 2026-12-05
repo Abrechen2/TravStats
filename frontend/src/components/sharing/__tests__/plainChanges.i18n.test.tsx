@@ -94,7 +94,7 @@ describe("plainChanges", () => {
   });
 
   it("possessive of a name", () => {
-    expect(possessive("Norbert", "de")).toBe("Norberts");
+    expect(possessive("Herbert", "de")).toBe("Herberts");
     expect(possessive("Hans", "de")).toBe("Hans'");
     expect(possessive("Ben", "en")).toBe("Ben's");
   });
@@ -142,7 +142,7 @@ const item = (changes: PendingChange[], over: Partial<PendingItem> = {}): Pendin
   id: "i",
   tripId: "t",
   tripName: "USA",
-  actor: { id: "u", username: "n", displayName: "Norbert" },
+  actor: { id: "u", username: "n", displayName: "Herbert" },
   remoteActor: null,
   createdAt: "2026-11-29T10:00:00.000Z",
   updatedAt: "2026-11-29T10:00:00.000Z",
@@ -203,7 +203,7 @@ describe("conflict notice", () => {
     createdAt: "2026-11-29T10:00:00.000Z",
     readAt: null,
     undoneAt: null,
-    actor: { id: "u", username: "n", displayName: "Norbert" },
+    actor: { id: "u", username: "n", displayName: "Herbert" },
     remoteActor: null,
     after: { label: "Washington Plaza", tripId: "t" },
     changes: [
@@ -230,7 +230,7 @@ describe("conflict notice", () => {
     await userEvent.click(screen.getByRole("button", { name: "Meine behalten (Washington)" }));
     expect(onResolve).toHaveBeenCalledWith("mine");
     await userEvent.click(
-      screen.getByRole("button", { name: "Norberts übernehmen (Washington, D.C.)" })
+      screen.getByRole("button", { name: "Herberts übernehmen (Washington, D.C.)" })
     );
     expect(onResolve).toHaveBeenCalledWith("theirs");
     const row = screen.getByTestId("share-conflict");

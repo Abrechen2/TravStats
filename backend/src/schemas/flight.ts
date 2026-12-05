@@ -405,7 +405,7 @@ const requirePairedTimezone = (
  *    arrivalLocal are supplied (and the wall-clock strings parse), arrival
  *    must not precede departure. Previously only `flown` and `scheduled`
  *    were checked; v1.5.0-rc.3 extends this to `historical` because the
- *    Norbert UAT (issue #99) surfaced an ATL→MUC 1986 row with arr 8 h
+ *    Herbert UAT (issue #99) surfaced an ATL→MUC 1986 row with arr 8 h
  *    BEFORE dep that the handler had silently accepted. NULL `arrivalLocal`
  *    remains legal for `historical` (legitimate date-only bulk imports).
  *

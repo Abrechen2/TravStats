@@ -37,7 +37,7 @@ const show = (self: LeaderboardRow, friend: LeaderboardRow) =>
   render(
     <CompareRows
       self={self}
-      friend={{ name: "Norbert", row: friend }}
+      friend={{ name: "Herbert", row: friend }}
       year={null}
       domains={null}
       isEnabled={(d) => d === "flight" || d === "poi"}
@@ -130,7 +130,7 @@ describe("yearly totals are drawn only when both sides opted in", () => {
     render(
       <CompareRows
         self={withYears(row("self", { flightKm: 400 }, "self"), years)}
-        friend={{ name: "Norbert", row: withYears(row("n", { flightKm: 300 }), theirs, version) }}
+        friend={{ name: "Herbert", row: withYears(row("n", { flightKm: 300 }), theirs, version) }}
         year={null}
         domains={null}
         isEnabled={(d) => d === "flight"}

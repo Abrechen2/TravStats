@@ -78,7 +78,7 @@ describe("Ollama text parser price extraction", () => {
         departureTime: "2026-08-28T22:05",
         arrivalTime: "2026-08-29T05:25",
         airline: "Lufthansa",
-        pnr: "9VLVKC",
+        pnr: "7QWZMD",
         ...overrides,
       };
     }

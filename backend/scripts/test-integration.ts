@@ -11,7 +11,7 @@ const TEST_EMAIL_TEXT = `Sehr geehrter Herr Müller,
 
 Ihre Buchung wurde erfolgreich abgeschlossen!
 
-Buchungscode: 9RFAA7
+Buchungscode: 4XKTB8
 Preis: 513,47 EUR
 
 Hinflug:

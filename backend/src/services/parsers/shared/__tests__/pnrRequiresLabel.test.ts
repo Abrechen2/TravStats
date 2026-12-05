@@ -30,11 +30,11 @@ describe("booking reference extraction", () => {
   });
 
   it.each([
-    ["Buchungsreferenz: 9RFAA7", "9RFAA7"],
-    ["Booking reference 85LMUN", "85LMUN"],
-    ["Ihre Buchungsnummer K6CH9R finden Sie hier", "K6CH9R"],
-    ["PNR: 7RH6NS", "7RH6NS"],
-    ["Confirmation code 9C2R2U", "9C2R2U"],
+    ["Buchungsreferenz: 4XKTB8", "4XKTB8"],
+    ["Booking reference 63KPWE", "63KPWE"],
+    ["Ihre Buchungsnummer P3DX7W finden Sie hier", "P3DX7W"],
+    ["PNR: 4TJ8VB", "4TJ8VB"],
+    ["Confirmation code 5F8M3Q", "5F8M3Q"],
     ["Record locator XY12AB", "XY12AB"],
   ])("still reads a labelled reference out of %j", (text, expected) => {
     const result = extractFlightDataFromText(text.toUpperCase());
@@ -45,7 +45,7 @@ describe("booking reference extraction", () => {
   it("takes the labelled code, not the first six-letter word before it", () => {
     // The discriminating case: both are present, and the old pattern would
     // have grabbed the wrong one because it appears first.
-    const text = "LEIDER ausgebucht. Buchungsreferenz: 9RFAA7";
-    expect(extractFlightDataFromText(text.toUpperCase()).pnr).toBe("9RFAA7");
+    const text = "LEIDER ausgebucht. Buchungsreferenz: 4XKTB8";
+    expect(extractFlightDataFromText(text.toUpperCase()).pnr).toBe("4XKTB8");
   });
 });

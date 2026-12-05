@@ -15,7 +15,7 @@
  * Why this exists
  * ---------------
  * Hosts that already have manually-entered DATE_ONLY flights (jay-tau,
- * nowi57, Norbert) need:
+ * nowi57, Herbert) need:
  *   - Their existing "Iberia" / "Lufthansa" rows to gain IATA/ICAO so the
  *     airline-filter sidebar groups them properly.
  *   - The display layer to stop reporting fictional 0 / -120 / +120 min

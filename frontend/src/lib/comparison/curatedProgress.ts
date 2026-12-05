@@ -22,7 +22,7 @@ export function curatedProgress(
 
 export const CURATED_KEYS: readonly string[] = CURATED_LIST_METRICS.map((m) => m.key);
 
-/** "Norbert has seen 18 more" — only between two real answers; null otherwise. */
+/** "Herbert has seen 18 more" — only between two real answers; null otherwise. */
 export function curatedLead(
   mine: CuratedProgress | null,
   theirs: CuratedProgress | null

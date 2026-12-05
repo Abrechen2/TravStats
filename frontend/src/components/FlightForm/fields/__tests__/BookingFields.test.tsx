@@ -9,8 +9,8 @@ vi.mock("../../../../hooks/useTranslation", () => ({
 }));
 
 const VALUE: BookingFieldsValue = {
-  bookingReference: "9RFAA7",
-  ticketNumber: "2202236084346",
+  bookingReference: "4XKTB8",
+  ticketNumber: "2209876543210",
   bookingClassLetter: "Y",
   baggageAllowance: "23 kg",
   frequentFlyerNumber: "992223334",
@@ -26,8 +26,8 @@ describe("BookingFields", () => {
   it("renders all five booking inputs with their values", () => {
     const { container } = render(<BookingFields value={VALUE} onChange={() => {}} />);
 
-    expect(byPlaceholder(container, "bookingReference").value).toBe("9RFAA7");
-    expect(byPlaceholder(container, "ticketNumber").value).toBe("2202236084346");
+    expect(byPlaceholder(container, "bookingReference").value).toBe("4XKTB8");
+    expect(byPlaceholder(container, "ticketNumber").value).toBe("2209876543210");
     expect(byPlaceholder(container, "bookingClassLetter").value).toBe("Y");
     expect(byPlaceholder(container, "baggageAllowance").value).toBe("23 kg");
     expect(byPlaceholder(container, "frequentFlyerNumber").value).toBe("992223334");
@@ -49,9 +49,9 @@ describe("BookingFields", () => {
     const { container } = render(<BookingFields value={VALUE} onChange={onChange} />);
 
     fireEvent.change(byPlaceholder(container, "bookingReference"), {
-      target: { value: "9rfaa7" },
+      target: { value: "4xktb8" },
     });
-    expect(onChange).toHaveBeenCalledWith({ ...VALUE, bookingReference: "9RFAA7" });
+    expect(onChange).toHaveBeenCalledWith({ ...VALUE, bookingReference: "4XKTB8" });
 
     fireEvent.change(byPlaceholder(container, "bookingClassLetter"), {
       target: { value: "j" },

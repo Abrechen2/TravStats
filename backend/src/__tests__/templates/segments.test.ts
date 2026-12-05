@@ -155,7 +155,7 @@ const LH_NEW_COMPACT = [
 ].join("\n");
 
 const LH_NEW_LABELLED = [
-  "Buchungscode: 9RFAA7",
+  "Buchungscode: 4XKTB8",
   "Buchungsübersicht",
   "18.09.2025 - 08:25",
   "Datum der Abreise 18.09.2025 Abflugzeit 08:25",

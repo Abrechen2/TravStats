@@ -46,7 +46,7 @@ describe("flight batch import — trip auto-creation", () => {
   const legs = (): Array<Record<string, unknown>> => [
     {
       flightNumber: "LH506",
-      bookingReference: "9VLVKC",
+      bookingReference: "7QWZMD",
       departure: { iata: "FRA", lat: 50.0379, lon: 8.5622 },
       arrival: { iata: "GRU", lat: -23.4356, lon: -46.4731 },
       departureLocal: "2026-08-28T22:05",
@@ -57,7 +57,7 @@ describe("flight batch import — trip auto-creation", () => {
     },
     {
       flightNumber: "LH507",
-      bookingReference: "9VLVKC",
+      bookingReference: "7QWZMD",
       departure: { iata: "GRU", lat: -23.4356, lon: -46.4731 },
       arrival: { iata: "FRA", lat: 50.0379, lon: 8.5622 },
       departureLocal: "2026-09-06T18:15",
@@ -108,7 +108,7 @@ describe("flight batch import — trip auto-creation", () => {
       expect(f.tripId).toBeNull();
       expect(f.bookingId).toBeNull();
       // The PNR must survive so "detect trips" can still group later.
-      expect(f.bookingReference).toBe("9VLVKC");
+      expect(f.bookingReference).toBe("7QWZMD");
     }
   });
 

@@ -87,8 +87,8 @@ describe("useFlightForm booking fields (#197)", () => {
       result.current.setArrival(makeAirport("JFK"));
       result.current.setDepartureDate("2026-07-01");
       result.current.setArrivalDate("2026-07-01");
-      result.current.setBookingReference("9RFAA7");
-      result.current.setTicketNumber("2202236084346");
+      result.current.setBookingReference("4XKTB8");
+      result.current.setTicketNumber("2209876543210");
     });
 
     await act(async () => {
@@ -97,8 +97,8 @@ describe("useFlightForm booking fields (#197)", () => {
 
     expect(mocks.onSubmit).toHaveBeenCalledTimes(1);
     const payload = mocks.onSubmit.mock.calls[0][0];
-    expect(payload.bookingReference).toBe("9RFAA7");
-    expect(payload.ticketNumber).toBe("2202236084346");
+    expect(payload.bookingReference).toBe("4XKTB8");
+    expect(payload.ticketNumber).toBe("2209876543210");
   });
 
   it("omits both fields from the payload when left empty", async () => {
@@ -179,7 +179,7 @@ describe("useFlightForm booking fields (#197)", () => {
       result.current.setArrival(makeAirport("JFK"));
       result.current.setDepartureDate("2026-07-01");
       result.current.setArrivalDate("2026-07-01");
-      result.current.setBookingReference("9RFAA7");
+      result.current.setBookingReference("4XKTB8");
     });
 
     await act(async () => {
@@ -188,7 +188,7 @@ describe("useFlightForm booking fields (#197)", () => {
 
     // Return-leg prep swaps airports but keeps booking-stable fields —
     // the return flight belongs to the same PNR.
-    expect(result.current.bookingReference).toBe("9RFAA7");
+    expect(result.current.bookingReference).toBe("4XKTB8");
     expect(result.current.departure?.iata).toBe("JFK");
     expect(result.current.arrival?.iata).toBe("FRA");
   });

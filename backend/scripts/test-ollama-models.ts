@@ -17,7 +17,7 @@ const TEST_EMAILS = [
 
 Ihre Buchung wurde erfolgreich abgeschlossen!
 
-Buchungscode: 9RFAA7
+Buchungscode: 4XKTB8
 Preis: 513,47 EUR
 
 Hinflug:
@@ -41,7 +41,7 @@ Ankunft: 10:35 Uhr
 Mit freundlichen Grüßen
 Lufthansa Team`,
     expected: 2, // Number of flights
-    expectedFields: ["LH103", "LH442", "MUC", "LUX", "9RFAA7", "26F"],
+    expectedFields: ["LH103", "LH442", "MUC", "LUX", "4XKTB8", "26F"],
   },
   {
     name: "Ryanair One Way",
@@ -113,7 +113,7 @@ Output format:
     "departureCode": "MUC",
     "arrivalCode": "LUX",
     "departureTime": "2025-11-18T11:00",
-    "pnr": "9RFAA7",
+    "pnr": "4XKTB8",
     "seat": "26F"
   }
 ]

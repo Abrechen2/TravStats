@@ -290,18 +290,18 @@ describe("PeopleSection", () => {
     await waitFor(() => expect(share.answerConsent).toHaveBeenCalledWith("in1", "decline"));
   });
 
-  // Sharing UAT 2: the owner's companion "Norbert Wittke", linked to his father's account on
+  // Sharing UAT 2: the owner's companion "Herbert Muster", linked to his father's account on
   // another server, was listed twice — "kein Konto" and the connection.
   it("shows a companion linked to a person on another server as ONE row", async () => {
     beta.add("federatedTripSharing");
     setup({
-      companions: [companion({ name: "Norbert", linkedRemoteId: "cn9" })],
+      companions: [companion({ name: "Herbert", linkedRemoteId: "cn9" })],
       connections: [
         {
           id: "cn9",
           origin: "https://far.example.org",
-          username: "norbert",
-          displayName: "Norbert W.",
+          username: "herbert",
+          displayName: "Herbert W.",
           state: "active",
           mine: {
             plans: false,
@@ -320,10 +320,10 @@ describe("PeopleSection", () => {
         },
       ],
     });
-    expect(await screen.findByText("Norbert")).toBeTruthy();
-    expect(screen.queryByText("Norbert W.")).toBeNull();
+    expect(await screen.findByText("Herbert")).toBeTruthy();
+    expect(screen.queryByText("Herbert W.")).toBeNull();
     expect(
-      screen.getAllByRole("listitem").filter((li) => li.textContent?.includes("Norbert"))
+      screen.getAllByRole("listitem").filter((li) => li.textContent?.includes("Herbert"))
     ).toHaveLength(1);
     expect(screen.getByText(/friends\.account\.remote/)).toBeTruthy();
     // Two people of one name on two servers get distinct menu names (sharing UAT 2).

@@ -387,7 +387,7 @@ export const PATTERNS = {
    *
    * Kept the digit rule, because it is the superset: "NSCHEN" and "ANGEBO" carry
    * no digit and are still refused, so main's cases hold, while a pass that
-   * prints a bare "E9VLVKC" is still read. Both suites are run against this —
+   * prints a bare "E7QWZMD" is still read. Both suites are run against this —
    * `pnrRequiresLabel.test.ts` from main and `fieldPatterns.test.ts` from here.
    *
    * The shared reason survives either way: `findExistingFlight` treats the PNR as
@@ -555,7 +555,7 @@ IMPORTANT FIELDS (extract if visible - these are often present):
 - gate: Gate number (e.g., "B45", "A12", "G32", "B08", "G28", "029", "E06", "K18", "G29", "G35")
   * Look for labels like "Gate", "Gate:", "Boarding Gate", "GATE", or similar
   * May be numeric only (e.g., "029") or alphanumeric (e.g., "B08", "G32")
-- pnr: Booking reference/PNR (usually 6 alphanumeric characters, e.g., "9RFAA7", "85LMUN", "7RH6NS", "K6CH9R", "9C2R2U")
+- pnr: Booking reference/PNR (usually 6 alphanumeric characters, e.g., "4XKTB8", "63KPWE", "4TJ8VB", "P3DX7W", "5F8M3Q")
   * Look for labels like "Booking Reference", "PNR", "Confirmation", "Reservation Code", "Buchungsreferenz", or similar
   * Usually 6 characters, may be all letters, all numbers, or mixed
 - boardingGroup: Boarding group/zone (e.g., "1", "2", "3", "A", "Zone 3", "Group 5")
@@ -657,7 +657,7 @@ CRITICAL FIELDS (must be extracted from booking emails):
 
 IMPORTANT FIELDS (extract if present in email):
 - airline: Full airline name (e.g., "Lufthansa", "Ryanair")
-- pnr: Booking code/PNR (usually 6 alphanumeric characters, e.g., "7RH6NS", "K6CH9R"). Usually SAME for all flights in one booking.
+- pnr: Booking code/PNR (usually 6 alphanumeric characters, e.g., "4TJ8VB", "P3DX7W"). Usually SAME for all flights in one booking.
 - bookingReference: Same as PNR (use same value)
 - seat: Seat assignment if pre-selected (e.g., "16F", "24A"). May differ per flight leg.
 

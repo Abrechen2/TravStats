@@ -285,7 +285,7 @@ export function entryReminderMessage(
   return { title: `${entry.label}: ${c[domain](hours)}`, body };
 }
 
-/** "Norbert hat die Reise „Antarktis 2027“ mit dir geteilt" — arrived or waiting for an answer. */
+/** "Herbert hat die Reise „Antarktis 2027“ mit dir geteilt" — arrived or waiting for an answer. */
 export function tripSharedMessage(
   share: { state: "accepted" | "pending"; tripName: string; from: string },
   locale: Locale

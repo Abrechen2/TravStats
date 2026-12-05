@@ -956,7 +956,7 @@ describe("StayEditor — companion hint for a multi-person booking", () => {
       <StayEditor
         mode="edit"
         lodgingId="lodging-1"
-        stay={stayFor(2, ["Norbert"])}
+        stay={stayFor(2, ["Herbert"])}
         onClose={vi.fn()}
         onSaved={vi.fn()}
       />

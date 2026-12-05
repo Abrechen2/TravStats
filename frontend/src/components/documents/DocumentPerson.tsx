@@ -9,7 +9,7 @@ import type { EntryTraveller } from "../../lib/api/entryTravellers";
 import type { TravelDocument } from "../../lib/api/documents";
 
 /**
- * Who a document is for at THIS entry (plan D7): "Für: Norbert", with the provenance when a
+ * Who a document is for at THIS entry (plan D7): "Für: Herbert", with the provenance when a
  * parsed passenger name set it. An undecided document says so instead of pretending it is the
  * owner's. The row shows only this status (owner, 2026-11-22); the choice is made in the row
  * menu's "Für Person …" (`DocumentPersonSelect`, in a dialog).

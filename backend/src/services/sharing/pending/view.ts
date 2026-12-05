@@ -9,7 +9,7 @@ import { isMootUpdate } from "./moot";
 
 /**
  * The pending items as the inbox shows them (owner, 2026-11-28): one per trip and sender —
- * „Norbert hat 3 Änderungen an „Florida 2009“" — with a readable line per entry and fact group.
+ * „Herbert hat 3 Änderungen an „Florida 2009“" — with a readable line per entry and fact group.
  */
 
 export type PendingChangeKind = "update" | "create" | "delete";

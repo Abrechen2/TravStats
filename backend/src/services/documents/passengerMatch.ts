@@ -5,7 +5,7 @@ import { canonicalizeCompanionName, searchableCompanionName } from "../../utils/
  * docs/superpowers/specs/2026-11-21-document-links.md. Pure: names in, a
  * verdict out, so the parse hook and the tests share one rule.
  *
- * The rule abstains rather than guesses (a wrong "für: Norbert" on a ticket is
+ * The rule abstains rather than guesses (a wrong "für: Herbert" on a ticket is
  * worse than none): exactly ONE distinct person named, and exactly ONE
  * candidate (the owner or one companion) fits that name.
  */

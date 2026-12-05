@@ -15,7 +15,7 @@ vi.mock("../../../../store/toastStore", () => ({
 
 const person = (documents?: number): ManagedCompanion => ({
   id: "c1",
-  name: "Norbert",
+  name: "Herbert",
   linkedUser: null,
   uses: {},
   hiddenUses: 0,

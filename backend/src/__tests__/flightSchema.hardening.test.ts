@@ -1,6 +1,6 @@
 /**
  * Schema hardening for v1.5.0-rc.3 — locks in the validation gaps that
- * Norberts UAT (issue #99) surfaced:
+ * Herberts UAT (issue #99) surfaced:
  *  - chronological order applies to ALL statuses, not just flown/scheduled
  *  - historical / flown can't have a future departureLocal
  *  - the same chronological refine now applies to update payloads too

@@ -96,8 +96,8 @@ describe("TripHead — the travellers under the country flags", () => {
       members: [
         {
           id: "m1",
-          displayName: "Norbert",
-          username: "norbert",
+          displayName: "Herbert",
+          username: "herbert",
           origin: "https://trav.example",
           state: "active",
           companion: { id: "c1", name: "Ben" },
@@ -109,7 +109,7 @@ describe("TripHead — the travellers under the country flags", () => {
     const shared = await screen.findByTestId("traveller-shared");
     const row = screen.getByTestId("trip-head-travellers");
     expect(within(row).getAllByText("Ben")).toHaveLength(1);
-    expect(shared.closest("li")).toHaveTextContent("norbert@trav.example");
+    expect(shared.closest("li")).toHaveTextContent("herbert@trav.example");
     expect(within(row).getByText("Anna Beck")).toBeInTheDocument();
   });
 
