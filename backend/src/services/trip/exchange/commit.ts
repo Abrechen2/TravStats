@@ -29,6 +29,7 @@ import { addMissingLinksInTx } from "../../documents/documentEntryLinks";
 import { DOCUMENT_KINDS, type DocumentKind } from "../../documents/documentFormats";
 import { removeDisplayRendition, writeDisplayRendition } from "../../photos/displayRendition";
 import { recomputeTripStatus } from "../../tripStatusService";
+import { statusFromOwnDates } from "../../trips/ownDatesStatus";
 import { lodgingIndex, pickHouse, type LodgingIndex } from "../package/matching";
 import type { HouseIdentity } from "../../sharing/facts/lodgingStay";
 import {
@@ -43,6 +44,7 @@ import {
   stayRow,
   tripRow,
   IMPORT_SOURCE,
+  type ResolvedContext,
 } from "./commitRows";
 import type { EntityKind, TripFile } from "./format";
 import { buildTripFileProposal, journalIdentity } from "./proposal";
@@ -247,6 +249,33 @@ export async function commitTripFile(
   };
 }
 
+/**
+ * A new trip row is born with the status its OWN dates and zones give (ADR 0004 §6 rule 5, the
+ * dated home zone) — not the file's `status ?? "planned"`, which a failing final recompute would
+ * leave on the row for good. A trip with no days keeps the file's word.
+ */
+async function createTrip(
+  tx: DbTransaction,
+  userId: string,
+  trip: TripFile["trip"],
+  name: string,
+  color: string,
+  ctx: ResolvedContext
+): Promise<string> {
+  const row = tripRow(userId, trip, name, color, ctx);
+  const derived = await statusFromOwnDates(
+    userId,
+    (row.startDate as Date | null | undefined) ?? null,
+    (row.endDate as Date | null | undefined) ?? null,
+    { startZone: row.startZone, endZone: row.endZone }
+  );
+  const created = await tx.trip.create({
+    data: { ...row, status: derived ?? row.status },
+    select: { id: true },
+  });
+  return created.id;
+}
+
 async function writeAll(
   tx: DbTransaction,
   userId: string,
@@ -274,13 +303,7 @@ async function writeAll(
     roadtrip: new Map(),
   };
   const tripId =
-    proposal.trip.id ??
-    (
-      await tx.trip.create({
-        data: tripRow(userId, file.trip, proposal.trip.name, color, ctx),
-        select: { id: true },
-      })
-    ).id;
+    proposal.trip.id ?? (await createTrip(tx, userId, file.trip, proposal.trip.name, color, ctx));
   ids.trip.set("trip", tripId);
 
   for (const b of proposal.bookings) {
