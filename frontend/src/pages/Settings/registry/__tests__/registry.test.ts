@@ -22,10 +22,7 @@ interface DesignPage {
 
 /** The settings v3 page model, read from the repository: the registry must not drift from it. */
 const design = JSON.parse(
-  readFileSync(
-    resolve(process.cwd(), "../docs/superpowers/specs/2026-11-11-settings-v3/settings-data.json"),
-    "utf8"
-  )
+  readFileSync(resolve(process.cwd(), "../design/settings-v3/settings-data.json"), "utf8")
 ) as { pages: DesignPage[] };
 
 describe("the settings registry follows the settings v3 page model", () => {

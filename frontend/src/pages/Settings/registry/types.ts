@@ -5,7 +5,7 @@ import type { SettingsLevel } from "../../../store/settingsLevelStore";
 /**
  * The settings registry: every setting the area can show, as data. Pages,
  * groups (`sections` here) and rows come from the settings v3 page model,
- * `docs/superpowers/specs/2026-11-11-settings-v3/settings-data.json`, through
+ * `design/settings-v3/settings-data.json`, through
  * `frontend/scripts/generate-settings-registry.mjs`; nothing in `data/` is
  * edited by hand.
  *

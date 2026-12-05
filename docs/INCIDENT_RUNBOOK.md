@@ -91,6 +91,6 @@ ssh root@<SERVER_IP> "cd /opt/travstats && \
 
 ## 4. After the Incident
 
-- Record the root cause in `docs/LEARNINGS.md`
+- Record the root cause next to the fix (commit body, issue)
 - If data was lost: backup restore via `scripts/backup.sh`
 - Add CI tests that cover the weakness

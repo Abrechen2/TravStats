@@ -91,7 +91,7 @@ npm run dev:backend
 npm run dev:frontend
 ```
 
-Full developer reference: [CLAUDE.md](CLAUDE.md).
+Architecture decisions: [`docs/adr/`](docs/adr/).
 
 ---
 

@@ -460,7 +460,7 @@ npm run test:frontend   # Vitest (backend tests need Postgres)
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, Prettier, the file-size and
 schema-drift checks and the Vitest and Jest suites; `security.yml` runs `npm audit`
 and Trivy. [`.pre-commit-config.yaml`](.pre-commit-config.yaml) runs the same
-checks locally (`pre-commit install`). Developer reference: [CLAUDE.md](CLAUDE.md).
+checks locally (`pre-commit install`). Architecture decisions: [`docs/adr/`](docs/adr/).
 
 ---
 

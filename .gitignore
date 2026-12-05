@@ -18,17 +18,24 @@ node_modules/
 Agent.md
 CLAUDE.local.md
 
-# All markdown files except root README.md, CHANGELOG.md, CLAUDE.md, CONTRIBUTING.md, ROADMAP.md, SECURITY.md, docs/**/*.md
+# All markdown files except the public ones listed below. Public docs are an
+# allow-list on purpose: a blanket `!docs/**/*.md` once pulled every internal
+# spec, plan and audit into the public repository (owner, 2026-12-05).
 *.md
 !README.md
 !CHANGELOG.md
-!CLAUDE.md
 !CONTRIBUTING.md
 !ROADMAP.md
 !SECURITY.md
-!docs/**/*.md
+!docs/adr/*.md
+!docs/features/*.md
+!docs/ops/*.md
+!docs/deps/*.md
+!docs/unraid/*.md
+!docs/design/*.md
+!docs/FEDERATION_*.md
+!docs/INCIDENT_RUNBOOK.md
 !design/**/*.md
-!ClaudeDesign/**/*.md
 !backend/OLLAMA_OPTIMIZATION.md
 # Provenance of the seeded catalogs. The POI spec REQUIRES the source and
 # licence of any bulk-derived catalog to be recorded next to the data, so this
@@ -145,7 +152,6 @@ backend/data/.cache/
 .playwright-mcp/
 .superpowers/
 screenshots/
-!ClaudeDesign/screenshots/
 
 # Loose screenshots / lab renders / demo PNGs that accumulate at the
 # repo root during sessions. Tracked PNGs (docs/images/, frontend/public/,
@@ -193,15 +199,6 @@ test-samples/boarding-passes/
 # a commit this way.
 .travstats-data/
 
-# Playwright artefacts from an audit round. The findings, their probe scripts,
-# the measured JSON and the screenshots ARE versioned (docs/audit-*/), because
-# they are the evidence a finding rests on. Traces are not: the 2026-09-09 round
-# produced 134 MB of trace.zip across two directories, every byte of it
-# regenerable by re-running the spec, and none of it readable without the
-# viewer. Keep the evidence, drop the byproduct.
-docs/audit-*/block*-e2e-artifacts/
-docs/audit-*/block*-e2e-production-artifacts/
-
 # Prisma 7's generated client. `prisma-client` (the generator that replaced
 # `prisma-client-js`) emits plain TypeScript to a required `output` path
 # instead of writing into node_modules, so the client now looks like source
@@ -218,3 +215,34 @@ backend/scripts/demo/.cache/
 
 # Temporary local preview profile from the initial UI verification.
 /frontend/travplan.preview.config.ts
+
+# Forgejo only: internal process files live in the companion repo
+# TravStats-local (../TravStats-local, sync-local-mirror.sh), never here.
+# Owner, 2026-12-05: GitHub carries only the product. These rules keep a moved
+# file from being re-added by accident; scripts/check-public-tree.mjs
+# (npm run check:public) fails if one is tracked anyway.
+CLAUDE*.md
+CLAUDE.local.md.example
+AGENTS.md
+docs/claude-md-history.md
+docs/superpowers/
+docs/audit-*/
+docs/handoff/
+docs/implementation/
+docs/release/
+docs/release-readiness-*.md
+docs/ui-copy-audit-*.md
+docs/V2_PROMOTION_CHECKLIST.md
+docs/RELEASE_WORKFLOW.md
+docs/LEARNINGS.md
+ClaudeDesign/
+handovers/
+.planning/
+.serena/
+PENTEST*
+*UEBERGABE*
+*.local.*
+!*.local.test.ts
+!*.local.test.tsx
+# The real names the check looks for — never in the repository.
+.public-tree-denylist
