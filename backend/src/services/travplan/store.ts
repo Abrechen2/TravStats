@@ -38,6 +38,7 @@ import { scheduleRoute } from "./routeSchedule";
 import { suggestDriveSplits } from "./routeSplit";
 import { compareVariants } from "./variants";
 import { todayIn } from "../../shared/time/clock";
+import { statusFromOwnDates } from "../trips/ownDatesStatus";
 import { isValidZone } from "../../shared/time/zonedParts";
 import { applyHandover, applyWithdraw, handoverStation, withdrawStation } from "./routeHandover";
 import { prepareExecution, synchronizeExecution, type PreparedExecution } from "./execution";
@@ -271,7 +272,15 @@ async function createPlanRow(userId: string, input: unknown): Promise<PlanView> 
             userId,
             name: body.name,
             color,
-            status: "planned",
+            // Born on its own days in its own zone (ADR 0004 §6): a plan dated in the past is not
+            // "planned", and one starting in a far zone has not begun on the home clock's day.
+            status:
+              (await statusFromOwnDates(
+                userId,
+                body.settings.startDay ? new Date(body.settings.startDay + "T00:00:00Z") : null,
+                body.settings.endDay ? new Date(body.settings.endDay + "T00:00:00Z") : null,
+                { startZone: body.settings.timezone, endZone: body.settings.timezone }
+              )) ?? "planned",
             destinationLabel: body.settings.destination,
             startDate: body.settings.startDay
               ? new Date(body.settings.startDay + "T00:00:00Z")

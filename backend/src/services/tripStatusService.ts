@@ -1,4 +1,5 @@
 import { profileZoneOf } from "../shared/time/profileZone";
+import { homeSpansOf } from "./settings/homeZoneSpans";
 import { RAIL_CLOCK_SELECT, rideStatusSpan } from "../shared/railClock";
 import { prisma, type DbTransaction } from "../db";
 import { deriveTripStatus, tripStatusBounds } from "../shared/statusDerivation";
@@ -93,7 +94,7 @@ export async function fillTripDatesFromSegments(tripId: string): Promise<void> {
  */
 export async function recomputeTripStatus(
   tripId: string,
-  client: Pick<DbTransaction, "trip" | "userSettings"> = prisma
+  client: Pick<DbTransaction, "trip" | "userSettings" | "homeZoneSpan"> = prisma
 ): Promise<void> {
   const trip = await client.trip.findUnique({
     where: { id: tripId },
@@ -142,6 +143,8 @@ export async function recomputeTripStatus(
     // Through `client` too: inside a transaction a global read would take a
     // second pool connection while the first holds locks.
     zone: (await profileZoneOf(trip.userId, client)).zone,
+    // Dated, so a profile change after the fact never moves an old entry (ADR 0004 §6).
+    homeSpans: await homeSpansOf(trip.userId, client),
   });
   const derived = deriveTripStatus(bounds);
   if (derived == null || derived === trip.status) return;

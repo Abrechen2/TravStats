@@ -9,13 +9,17 @@ import {
   CRUISE_SLACK_HOURS,
   CRUISE_COMPLETED,
   CRUISE_LEGACY_COMPLETED,
+  dayBeginsAt,
   deriveBusStatus,
+  deriveCruiseStatus,
   deriveRailStatus,
   deriveRentalStatus,
   deriveTripStatus,
   tripStatusBounds,
 } from "../shared/statusDerivation";
 import { dayAnchorNow, now as clockNow } from "../shared/time/clock";
+import { HOME_ZONE_SINCE_EVER } from "./settings/homeZoneSpans";
+import type { HomeSpan } from "../shared/time/travelDay";
 import { profileZoneFromSettings } from "../shared/time/profileZone";
 import {
   CLOCKLESS_PRECISIONS,
@@ -46,6 +50,23 @@ async function profileZonesByUser(): Promise<Map<string, string>> {
   return new Map(rows.map((row) => [row.userId, profileZoneFromSettings(row.data).zone]));
 }
 
+/** Every account's dated home zones, ascending — the fallback zone of a day anchor (ADR 0004 §6). */
+async function homeSpansByUser(): Promise<Map<string, HomeSpan[]>> {
+  const rows = await prisma.homeZoneSpan.findMany({
+    orderBy: [{ userId: "asc" }, { fromAt: "asc" }],
+    select: { userId: true, fromAt: true, zone: true },
+  });
+  const byUser = new Map<string, HomeSpan[]>();
+  for (const row of rows) {
+    const span = {
+      fromAt: row.fromAt.getTime() <= HOME_ZONE_SINCE_EVER.getTime() ? null : row.fromAt.toISOString(),
+      zone: row.zone,
+    };
+    byUser.set(row.userId, [...(byUser.get(row.userId) ?? []), span]);
+  }
+  return byUser;
+}
+
 async function profileZoneScopes(): Promise<Array<{ zone: string; scope: UserScope }>> {
   const rows = await prisma.userSettings.findMany({ select: { userId: true, data: true } });
   const byZone = new Map<string, string[]>();
@@ -59,6 +80,45 @@ async function profileZoneScopes(): Promise<Array<{ zone: string; scope: UserSco
     ...[...byZone.entries()].map(([zone, ids]) => ({ zone, scope: { userId: { in: ids } } })),
     { zone: "UTC", scope: { userId: { notIn: listed } } },
   ];
+}
+
+/**
+ * Cruises whose ports name no zone: swept per profile zone below. A cruise with a zoned port
+ * is swept by `sweepZonedCruises`, each end on its own port's clock (ADR 0004 §6, rule 5).
+ */
+const UNZONED_CRUISE = { stops: { none: { stopZone: { not: null } } } } as const;
+
+/**
+ * Cruises with a zoned port: derived row by row from the days their first and last port begin
+ * in — the same instants `tripStatusBounds` reads — so a trip's status and its cruise's never
+ * disagree. An end whose port names no zone begins on the owner's home clock.
+ */
+async function sweepZonedCruises(
+  now: Date,
+  zoneOfUser: Map<string, string>,
+  spansOfUser: Map<string, HomeSpan[]>
+): Promise<number> {
+  const cruises = await prisma.cruise.findMany({
+    where: { stops: { some: { stopZone: { not: null } } } },
+    select: { id: true, userId: true, status: true, startDate: true, endDate: true, ...CRUISE_ZONE_SELECT },
+  });
+  let changed = 0;
+  for (const cruise of cruises) {
+    const home = zoneOfUser.get(cruise.userId) ?? "UTC";
+    const spans = spansOfUser.get(cruise.userId);
+    const ends = cruiseEndZones(cruise.stops);
+    const derived = deriveCruiseStatus({
+      startDate: dayBeginsAt(cruise.startDate, ends.startZone, spans, home),
+      endDate: dayBeginsAt(cruise.endDate, ends.endZone, spans, home),
+      current: cruise.status,
+      now,
+    });
+    if (derived !== cruise.status) {
+      await prisma.cruise.update({ where: { id: cruise.id }, data: { status: derived } });
+      changed++;
+    }
+  }
+  return changed;
 }
 
 /**
@@ -104,6 +164,7 @@ async function sweepDayStatuses(
   const cruiseToInProgress = await prisma.cruise.updateMany({
     where: {
       ...scope,
+      ...UNZONED_CRUISE,
       status: { in: ["scheduled", CRUISE_COMPLETED] },
       startDate: { not: null, lte: anchor },
       endDate: { not: null, gte: cruiseCutoff },
@@ -113,6 +174,7 @@ async function sweepDayStatuses(
   const cruiseToCompleted = await prisma.cruise.updateMany({
     where: {
       ...scope,
+      ...UNZONED_CRUISE,
       status: { in: ["scheduled", "in_progress"] },
       OR: [
         { endDate: { not: null, lt: cruiseCutoff } },
@@ -124,6 +186,7 @@ async function sweepDayStatuses(
   const cruiseToScheduled = await prisma.cruise.updateMany({
     where: {
       ...scope,
+      ...UNZONED_CRUISE,
       status: { in: [CRUISE_COMPLETED, "in_progress"] },
       startDate: { gt: anchor },
     },
@@ -296,6 +359,7 @@ async function sweepStatusesUnattributed(
   for (const zone of ownZones) {
     lodging += await sweepStays(dayAnchorNow(zone, now), { stayZone: zone });
   }
+  cruises += await sweepZonedCruises(now, await profileZonesByUser(), await homeSpansByUser());
 
   // Rail journeys: the lodging split over two instants (`deriveRailStatus`).
   // No slack for the same reason as lodging — no legacy writer ever set this
@@ -403,6 +467,7 @@ async function sweepStatusesUnattributed(
   // Trips: recompute from segment date bounds, update diffs only. A trip's
   // days begin in its owner's profile zone (ADR 0002 D4, `tripStatusBounds`).
   const zoneOfUser = await profileZonesByUser();
+  const spansOfUser = await homeSpansByUser();
   const trips = await prisma.trip.findMany({
     where: tripScope === "open" ? { status: { not: "completed" } } : undefined,
     orderBy: { id: "asc" },
@@ -450,6 +515,7 @@ async function sweepStatusesUnattributed(
       ownStartZone: trip.startZone,
       ownEndZone: trip.endZone,
       zone: zoneOfUser.get(trip.userId) ?? "UTC",
+      homeSpans: spansOfUser.get(trip.userId),
     });
     const derived = deriveTripStatus({ ...bounds, now });
     if (derived != null && derived !== trip.status) {

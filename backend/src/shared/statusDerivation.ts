@@ -1,7 +1,7 @@
 import { now as clockNow } from "./time/clock";
 import { rideEndsAt } from "./railClock";
 import { legacyDayOf, startOfDayAt } from "./time/legacyValues";
-import { startOfDayMs } from "./time/travelDay";
+import { startOfDayMs, type HomeSpan } from "./time/travelDay";
 import { isValidZone } from "./time/zonedParts";
 
 /**
@@ -281,6 +281,43 @@ export function tripDateBounds(
 }
 
 /**
+ * The home zone in force when `day` begins (ADR 0004 §6). A span starts at an instant, so the
+ * day's start is read in the zone in force at the day's UTC midnight and, if a span began
+ * between that midnight and the day's real start there, in the newer zone — one step settles it.
+ */
+function homeZoneFor(day: string, spans: HomeSpan[] | undefined, fallback: string): string {
+  if (!spans || spans.length === 0) return fallback;
+  const inForce = (atMs: number): string => {
+    let zone = fallback;
+    for (const span of spans) {
+      const from = span.fromAt == null ? -Infinity : Date.parse(span.fromAt);
+      if (from <= atMs) zone = span.zone;
+    }
+    return zone;
+  };
+  const first = inForce(Date.parse(`${day}T00:00:00.000Z`));
+  const begin = startOfDayAt(day, first).getTime();
+  return inForce(begin);
+}
+
+/**
+ * The instant the day a UTC-midnight anchor names begins (ADR 0004 §6, rule 5): in the zone of
+ * the entry that names it, else in the home zone in force on that day. Shared by
+ * `tripStatusBounds` and the hourly sweep of cruises so the two cannot disagree.
+ */
+export function dayBeginsAt(
+  anchor: Date | null,
+  entryZone: string | null | undefined,
+  homeSpans: HomeSpan[] | undefined,
+  homeZone: string
+): Date | null {
+  if (!anchor) return null;
+  const day = legacyDayOf(anchor).day;
+  if (entryZone && isValidZone(entryZone)) return startOfDayAt(day, entryZone);
+  return startOfDayAt(day, homeZoneFor(day, homeSpans, homeZone));
+}
+
+/**
  * The span a trip's STATUS should be derived from.
  *
  * `tripDateBounds` answers "when did this trip's segments happen", which is the
@@ -340,15 +377,17 @@ export function tripStatusBounds(input: {
   ownEndZone?: string | null;
   /** The profile (home) zone — where a day anchor begins when its entry names no zone of its own. */
   zone: string;
+  /**
+   * The dated home zones (`home_zone_spans`). When given they decide the fallback zone: the one
+   * in force at the instant the day begins, so a profile change after the fact never moves an
+   * old entry's status. Absent, `zone` answers for every day.
+   */
+  homeSpans?: HomeSpan[];
 }): { earliestStart: Date | null; latestEnd: Date | null } {
   // Rule 5 (ADR 0004 §6): a day begins in the zone of the ENTRY that names it, else in the home
   // zone in force on that day. Never the traveller's current zone, never a client header.
-  const begins = (anchor: Date | null, entryZone?: string | null): Date | null => {
-    if (!anchor) return null;
-    const day = legacyDayOf(anchor).day;
-    const zone = entryZone && isValidZone(entryZone) ? entryZone : input.zone;
-    return startOfDayAt(day, zone);
-  };
+  const begins = (anchor: Date | null, entryZone?: string | null): Date | null =>
+    dayBeginsAt(anchor, entryZone, input.homeSpans, input.zone);
   const days = (span: {
     startDate: Date | null;
     endDate: Date | null;

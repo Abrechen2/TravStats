@@ -1,4 +1,5 @@
 import { profileZoneOf } from "../../shared/time/profileZone";
+import { homeSpansOf } from "../settings/homeZoneSpans";
 import { deriveTripStatus, tripStatusBounds } from "../../shared/statusDerivation";
 
 /**
@@ -24,6 +25,7 @@ export async function statusFromOwnDates(
       ownStartZone: zones.startZone,
       ownEndZone: zones.endZone,
       zone,
+      homeSpans: await homeSpansOf(userId),
     })
   );
 }
