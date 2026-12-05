@@ -1175,8 +1175,9 @@
       "notFound": "This trip no longer exists.",
       "forbidden": "You do not have permission for this.",
       "rateLimited": "Too many requests. Wait a moment and try again.",
-      "generic": "That did not work. Nothing was changed.",
-      "network": "No connection to the server. Nothing was changed."
+      "generic": "That did not work. Use “Try again” to check what is saved.",
+      "nothingToUndo": "There is nothing to undo.",
+      "network": "No connection to the server. Use “Try again” to check what is saved."
     }
   },
   "menu": {

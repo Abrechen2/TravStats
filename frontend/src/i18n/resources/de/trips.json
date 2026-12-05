@@ -1175,8 +1175,9 @@
       "notFound": "Diese Reise gibt es nicht mehr.",
       "forbidden": "Dafür fehlt dir die Berechtigung.",
       "rateLimited": "Zu viele Anfragen. Warte einen Moment und versuche es erneut.",
-      "generic": "Das hat nicht geklappt. Es wurde nichts geändert.",
-      "network": "Keine Verbindung zum Server. Es wurde nichts geändert."
+      "generic": "Das hat nicht geklappt. Prüfe mit „Erneut versuchen“, was gespeichert ist.",
+      "nothingToUndo": "Es gibt nichts zurückzunehmen.",
+      "network": "Keine Verbindung zum Server. Prüfe mit „Erneut versuchen“, was gespeichert ist."
     }
   },
   "menu": {

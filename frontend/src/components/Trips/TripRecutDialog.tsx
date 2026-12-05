@@ -40,7 +40,10 @@ export default function TripRecutDialog({
   onChanged,
 }: {
   tripId: string;
-  /** The server says this trip carries a re-cut: undo is offered from the start. */
+  /**
+   * The server says this trip carries a re-cut. The contract has no such flag yet; an EMPTY
+   * preview offers undo regardless, because a trip that is already re-cut has nothing left to cut.
+   */
   alreadyRecut?: boolean;
   onClose: () => void;
   /** The trip's days moved (applied or undone): reload what shows them. */
@@ -94,7 +97,11 @@ export default function TripRecutDialog({
       setPhase({ kind: "undone" });
       onChanged();
     } catch (err) {
-      setPhase({ kind: "failed", errorKey: recutErrorKey(err) });
+      const none = (err as { response?: { status?: number } } | null)?.response?.status === 404;
+      setPhase({
+        kind: "failed",
+        errorKey: none ? "trips:recut.errors.nothingToUndo" : recutErrorKey(err),
+      });
     } finally {
       setBusy(false);
     }
@@ -129,7 +136,7 @@ export default function TripRecutDialog({
       title={t("trips:recut.title")}
       footer={
         <>
-          {canUndo && phase.kind !== "loading" && (
+          {(canUndo || phase.kind === "empty") && phase.kind !== "loading" && (
             <Button variant="secondary" disabled={busy} onClick={() => void undo()}>
               {t("trips:recut.undo")}
             </Button>
