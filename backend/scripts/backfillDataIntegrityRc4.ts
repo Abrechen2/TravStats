@@ -29,7 +29,7 @@
  * Usage
  * -----
  *   # Local dev:
- *   DATABASE_URL=postgresql://flights_dev:dev_password_change_me_123@localhost:5433/flights_dev \
+ *   DATABASE_URL=postgresql://flights_dev:${DEV_DB_PASSWORD}@localhost:5433/flights_dev \
  *     npx tsx backend/scripts/backfillDataIntegrityRc4.ts
  *
  *   # On a host (prod / an external NAS / …):

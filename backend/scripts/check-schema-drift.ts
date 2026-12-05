@@ -99,9 +99,9 @@ async function main(): Promise<void> {
     fail(
       "DATABASE_URL is not set.",
       "Point it at a fully migrated Postgres database. Locally:\n" +
-        "  cd backend && DATABASE_URL=postgresql://flights_dev:dev_password_change_me_123@localhost:5433/flights_dev \\\n" +
+        "  cd backend && DATABASE_URL=postgresql://flights_dev:${DEV_DB_PASSWORD}@localhost:5433/flights_dev \\\n" +
         "    npx prisma migrate deploy\n" +
-        "  DATABASE_URL=postgresql://flights_dev:dev_password_change_me_123@localhost:5433/flights_dev \\\n" +
+        "  DATABASE_URL=postgresql://flights_dev:${DEV_DB_PASSWORD}@localhost:5433/flights_dev \\\n" +
         "    npm run check:drift"
     );
   }

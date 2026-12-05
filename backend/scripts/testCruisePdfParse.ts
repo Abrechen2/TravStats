@@ -4,7 +4,7 @@
  * against a real Ollama and the dev DB. Prints what would be POSTed to /cruises.
  *
  * Usage:
- *   DATABASE_URL=postgresql://flights_dev:dev_password_change_me_123@localhost:5433/flights_dev \
+ *   DATABASE_URL=postgresql://flights_dev:${DEV_DB_PASSWORD}@localhost:5433/flights_dev \
  *   OLLAMA_URL=http://<ollama-host>:11434 \
  *   npx tsx scripts/testCruisePdfParse.ts <path-to-pdf>
  */

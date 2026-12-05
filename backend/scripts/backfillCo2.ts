@@ -20,7 +20,7 @@
  * Usage
  * -----
  *   # Locally (dev DB):
- *   DATABASE_URL=postgresql://flights_dev:dev_password_change_me_123@localhost:5433/flights_dev \
+ *   DATABASE_URL=postgresql://flights_dev:${DEV_DB_PASSWORD}@localhost:5433/flights_dev \
  *     npx tsx backend/scripts/backfillCo2.ts
  *
  *   # On a host (…), the script ships inside the image:

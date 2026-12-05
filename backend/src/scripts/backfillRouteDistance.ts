@@ -19,7 +19,7 @@
  * Usage
  * -----
  *   # Locally (dev DB):
- *   DATABASE_URL=postgresql://flights_dev:dev_password_change_me_123@localhost:5433/flights_dev  *     npx tsx backend/src/scripts/backfillRouteDistance.ts --dry-run
+ *   DATABASE_URL=postgresql://flights_dev:${DEV_DB_PASSWORD}@localhost:5433/flights_dev  *     npx tsx backend/src/scripts/backfillRouteDistance.ts --dry-run
  *
  *   # In the production container — the script is COMPILED into the image
  *   # (dist/scripts/), because the image carries neither tsx nor the
