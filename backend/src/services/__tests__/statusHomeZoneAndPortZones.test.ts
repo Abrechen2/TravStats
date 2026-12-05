@@ -25,6 +25,8 @@ describe("rule 5 — dated home zone and port zones in every status writer", () 
   beforeEach(async () => {
     setClockForTests(null);
     await prisma.cruise.deleteMany({ where: { userId } });
+    await prisma.lodgingStay.deleteMany({ where: { userId } });
+    await prisma.lodging.deleteMany({ where: { userId } });
     await prisma.trip.deleteMany({ where: { userId } });
     await prisma.homeZoneSpan.deleteMany({ where: { userId } });
     await prisma.userSettings.deleteMany({ where: { userId } });
@@ -78,6 +80,26 @@ describe("rule 5 — dated home zone and port zones in every status writer", () 
     await movedToNewYork();
     setClockForTests(NOW_BETWEEN);
     expect(await statusFromOwnDates(userId, OWN.startDate, OWN.endDate)).toBe("completed");
+  });
+
+  it("the hourly sweep of a stay without its own zone reads the dated home zone, not the profile's", async () => {
+    await movedToNewYork();
+    setClockForTests(NOW_BETWEEN);
+    const lodging = await prisma.lodging.create({ data: { userId, name: "Hotel" } });
+    const stay = await prisma.lodgingStay.create({
+      data: {
+        userId,
+        lodgingId: lodging.id,
+        checkIn: new Date("2026-11-20T00:00:00Z"),
+        checkOut: OWN.endDate,
+        status: "in_progress",
+      },
+    });
+    await sweepStatuses(NOW_BETWEEN);
+    // 25 Nov began in Berlin (the home zone then) at 24 Nov 23:00Z; New York would say 05:00Z.
+    expect((await prisma.lodgingStay.findUniqueOrThrow({ where: { id: stay.id } })).status).toBe(
+      "completed"
+    );
   });
 
   it("the cruise sweep begins a day on its first port's clock, not the profile's", async () => {

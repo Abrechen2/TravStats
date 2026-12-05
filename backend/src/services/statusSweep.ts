@@ -130,11 +130,7 @@ async function sweepCruises(
  * account completes when check-out day begins there, fourteen hours before
  * it begins in UTC.
  */
-async function sweepDayStatuses(
-  anchor: Date,
-  scope: UserScope,
-  homeZoneStays: Prisma.LodgingStayWhereInput
-): Promise<{ cruises: number; lodging: number }> {
+async function sweepDayStatuses(scope: UserScope): Promise<{ cruises: number }> {
   /**
    * Hourly convergence sweep (spec 2026-07-17-status-from-dates): makes the
    * stored temporal statuses agree with the dates. Generalizes and replaces
@@ -162,16 +158,19 @@ async function sweepDayStatuses(
   });
   // The date rules of a cruise live in `sweepCruises`: each end on its own port's clock.
 
-  const lodgingSwept = await sweepStays(anchor, { ...scope, ...homeZoneStays });
-
-  return { cruises: cruiseLegacy.count, lodging: lodgingSwept };
+  return { cruises: cruiseLegacy.count };
 }
 
 /**
  * Stays swept against ONE zone's wall clock: the home zone for a stay that names no zone of its
  * own, the stay's `stayZone` for the rest (ADR 0004 §6, rule 5 — each entry in its own zone).
  */
-async function sweepStays(anchor: Date, where: Prisma.LodgingStayWhereInput): Promise<number> {
+async function sweepStays(
+  anchor: Date,
+  where: Prisma.LodgingStayWhereInput,
+  /** A stay surely begun/over at `lo` and surely not begun/over at `hi`; one zone: both = anchor. */
+  bounds: { lo: Date; hi: Date } = { lo: anchor, hi: anchor }
+): Promise<number> {
   // Lodging stays: the same three-way split as cruises, but with NO slack —
   // a check-out is a calendar fact the user typed, not a revisable estimate,
   // and no legacy one-way flip ever wrote this column, so there is no
@@ -181,8 +180,8 @@ async function sweepStays(anchor: Date, where: Prisma.LodgingStayWhereInput): Pr
     where: {
       ...where,
       status: { in: ["scheduled", "completed"] },
-      checkIn: { lte: anchor },
-      checkOut: { gt: anchor },
+      checkIn: { lte: bounds.lo },
+      checkOut: { gt: bounds.hi },
     },
     data: { status: "in_progress" },
   });
@@ -190,7 +189,7 @@ async function sweepStays(anchor: Date, where: Prisma.LodgingStayWhereInput): Pr
     where: {
       ...where,
       status: { in: ["scheduled", "in_progress"] },
-      checkOut: { lte: anchor },
+      checkOut: { lte: bounds.lo },
     },
     data: { status: "completed" },
   });
@@ -198,11 +197,65 @@ async function sweepStays(anchor: Date, where: Prisma.LodgingStayWhereInput): Pr
     where: {
       ...where,
       status: { in: ["in_progress", "completed"] },
-      checkIn: { gt: anchor },
+      checkIn: { gt: bounds.hi },
     },
     data: { status: "scheduled" },
   });
   return lodgingToInProgress.count + lodgingToCompleted.count + lodgingToScheduled.count;
+}
+
+/**
+ * A day begins anywhere between 12 h before and 14 h after its UTC midnight, so a stay dated two
+ * days or more from now is settled whatever zone its day is read in.
+ */
+const HOME_STAY_SETTLED_MS = 48 * 3_600_000;
+
+/**
+ * Stays that name no zone: each day begins on the home clock IN FORCE THEN (`home_zone_spans`,
+ * ADR 0004 §6 rule 5) — never the zone the profile names today, which would move an old stay's
+ * status after a profile change. Settled stays go through SQL; only the ones within two days of
+ * now are read per row.
+ */
+async function sweepHomeZoneStays(
+  now: Date,
+  where: Prisma.LodgingStayWhereInput,
+  zoneOfUser: Map<string, string>,
+  spansOfUser: Map<string, HomeSpan[]>
+): Promise<number> {
+  const lo = new Date(now.getTime() - HOME_STAY_SETTLED_MS);
+  const hi = new Date(now.getTime() + HOME_STAY_SETTLED_MS);
+  let changed = await sweepStays(lo, where, { lo, hi });
+  const near = await prisma.lodgingStay.findMany({
+    where: {
+      ...where,
+      status: { in: ["scheduled", "in_progress", "completed"] },
+      OR: [{ checkIn: { gt: lo, lte: hi } }, { checkOut: { gt: lo, lte: hi } }],
+    },
+    select: { id: true, userId: true, status: true, checkIn: true, checkOut: true },
+  });
+  const ids: Record<"scheduled" | "in_progress" | "completed", string[]> = {
+    scheduled: [],
+    in_progress: [],
+    completed: [],
+  };
+  for (const stay of near) {
+    const home = zoneOfUser.get(stay.userId) ?? "UTC";
+    const spans = spansOfUser.get(stay.userId);
+    const began = dayBeginsAt(stay.checkIn, null, spans, home);
+    const over = dayBeginsAt(stay.checkOut, null, spans, home);
+    const status =
+      over && over <= now ? "completed" : began && began <= now ? "in_progress" : "scheduled";
+    if (status !== stay.status) ids[status].push(stay.id);
+  }
+  for (const status of ["scheduled", "in_progress", "completed"] as const) {
+    if (ids[status].length === 0) continue;
+    const { count } = await prisma.lodgingStay.updateMany({
+      where: { id: { in: ids[status] } },
+      data: { status },
+    });
+    changed += count;
+  }
+  return changed;
 }
 
 /** The stays that name a zone this server knows; the rest are swept on the home clock. */
@@ -313,15 +366,17 @@ async function sweepStatusesUnattributed(
   const homeZoneStays: Prisma.LodgingStayWhereInput = {
     OR: [{ stayZone: null }, { stayZone: { notIn: ownZones } }],
   };
-  for (const { zone, scope } of await profileZoneScopes()) {
-    const counts = await sweepDayStatuses(dayAnchorNow(zone, now), scope, homeZoneStays);
+  for (const { scope } of await profileZoneScopes()) {
+    const counts = await sweepDayStatuses(scope);
     cruises += counts.cruises;
-    lodging += counts.lodging;
   }
+  const homeZones = await profileZonesByUser();
+  const homeSpans = await homeSpansByUser();
+  lodging += await sweepHomeZoneStays(now, homeZoneStays, homeZones, homeSpans);
   for (const zone of ownZones) {
     lodging += await sweepStays(dayAnchorNow(zone, now), { stayZone: zone });
   }
-  cruises += await sweepCruises(now, await profileZonesByUser(), await homeSpansByUser());
+  cruises += await sweepCruises(now, homeZones, homeSpans);
 
   // Rail journeys: the lodging split over two instants (`deriveRailStatus`).
   // No slack for the same reason as lodging — no legacy writer ever set this
