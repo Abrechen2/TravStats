@@ -32,6 +32,10 @@ import { useTripSummaryAction } from "./useTripSummaryAction";
  * each decide for their own entries, exactly where the old buttons and cards
  * decided. The panel, keyboard and touch sizing are `ui/OverflowMenu`.
  */
+/** The re-cut entry: for a trip that began before the cutover, or one that already carries a re-cut. */
+const canRecut = (rule: Trip["dayRule"]): boolean =>
+  rule !== undefined && (rule.startsBeforeCutover || rule.recut);
+
 export default function TripMoreMenu({
   trip,
   language,
@@ -122,9 +126,10 @@ export default function TripMoreMenu({
       hint: t("trips:menu.purposeHint"),
       onSelect: () => setPanel("purpose"),
     },
-    // `travelDay` is on the trip only when the server knows the travel-local day (ADR 0004); on an
-    // older one there is nothing to re-cut, so the entry is absent rather than failing on click.
-    ...(!isSharedDemo && trip.travelDay !== undefined && trip.startDate
+    // `dayRule` is on the trip only when the server knows the travel-local day (ADR 0004). A trip
+    // that began after the cutover is already on the traveller's calendar: nothing to re-cut, and
+    // nothing to undo unless a re-cut exists. On an older server the entry is absent.
+    ...(!isSharedDemo && canRecut(trip.dayRule) && trip.startDate
       ? [
           {
             key: "recut",
@@ -198,7 +203,12 @@ export default function TripMoreMenu({
         </TripPanelDialog>
       )}
       {panel === "recut" && (
-        <TripRecutDialog tripId={trip.id} onClose={() => setPanel(null)} onChanged={onChanged} />
+        <TripRecutDialog
+          tripId={trip.id}
+          alreadyRecut={trip.dayRule?.recut === true}
+          onClose={() => setPanel(null)}
+          onChanged={onChanged}
+        />
       )}
       {panel === "unlink" && (
         <TripUnlinkModal

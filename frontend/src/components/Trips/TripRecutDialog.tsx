@@ -41,8 +41,8 @@ export default function TripRecutDialog({
 }: {
   tripId: string;
   /**
-   * The server says this trip carries a re-cut. The contract has no such flag yet; an EMPTY
-   * preview offers undo regardless, because a trip that is already re-cut has nothing left to cut.
+   * The server says this trip carries a re-cut (`trip.dayRule.recut`). Undo is offered only then,
+   * or after this dialog applied one: an empty preview alone proves nothing was ever cut.
    */
   alreadyRecut?: boolean;
   onClose: () => void;
@@ -136,7 +136,7 @@ export default function TripRecutDialog({
       title={t("trips:recut.title")}
       footer={
         <>
-          {(canUndo || phase.kind === "empty") && phase.kind !== "loading" && (
+          {canUndo && phase.kind !== "loading" && (
             <Button variant="secondary" disabled={busy} onClick={() => void undo()}>
               {t("trips:recut.undo")}
             </Button>

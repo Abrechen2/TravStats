@@ -361,4 +361,37 @@ describe("TripMoreMenu — the AI summary entry", () => {
     fireEvent.click(entry("trips:menu.summaryNone")!);
     await waitFor(() => expect(addToast).toHaveBeenCalledWith("error", "trips:summary.disabled"));
   });
+
+  describe("the re-cut entry follows the server's dayRule (ADR 0004)", () => {
+    const RECUT = "trips:menu.recuttrips:menu.recutHint";
+    const dated = { startDate: "2026-11-01T00:00:00.000Z" } as Partial<Trip>;
+
+    it("is offered for a trip that began before the cutover", () => {
+      renderMenu({ ...dated, dayRule: { recut: false, startsBeforeCutover: true } });
+      open();
+      expect(entry(RECUT)).not.toBeNull();
+    });
+
+    it("is offered for a trip that already carries a re-cut, so it can be undone", () => {
+      renderMenu({ ...dated, dayRule: { recut: true, startsBeforeCutover: false } });
+      open();
+      expect(entry(RECUT)).not.toBeNull();
+    });
+
+    it("is absent for a trip that began after the cutover and was never re-cut", () => {
+      renderMenu({
+        ...dated,
+        travelDay: null,
+        dayRule: { recut: false, startsBeforeCutover: false },
+      });
+      open();
+      expect(entry(RECUT)).toBeNull();
+    });
+
+    it("is absent on a server that sends no dayRule, even with a travelDay", () => {
+      renderMenu({ ...dated, travelDay: null });
+      open();
+      expect(entry(RECUT)).toBeNull();
+    });
+  });
 });

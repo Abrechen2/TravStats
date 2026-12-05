@@ -132,10 +132,17 @@ describe("TripDayBadge", () => {
 });
 
 describe("TripRecutDialog undo after reopening", () => {
-  it("offers undo on an empty preview, so an applied re-cut can be taken back later", async () => {
+  it("offers no undo on an empty preview of a trip that was never re-cut", async () => {
+    preview.mockResolvedValue({ changed: 0, fingerprint: "fp0", dates: [] });
+    render(<TripRecutDialog tripId="t1" onClose={vi.fn()} onChanged={vi.fn()} />);
+    expect(await screen.findByTestId("recut-empty")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "trips:recut.undo" })).toBeNull();
+  });
+
+  it("offers undo when the server says the trip carries a re-cut, so it can be taken back later", async () => {
     preview.mockResolvedValue({ changed: 0, fingerprint: "fp0", dates: [] });
     undo.mockResolvedValue(undefined);
-    render(<TripRecutDialog tripId="t1" onClose={vi.fn()} onChanged={vi.fn()} />);
+    render(<TripRecutDialog tripId="t1" alreadyRecut onClose={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: "trips:recut.undo" }));
     expect(await screen.findByTestId("recut-undone")).toBeTruthy();
   });
@@ -143,7 +150,7 @@ describe("TripRecutDialog undo after reopening", () => {
   it("says there is nothing to undo when the server finds no re-cut", async () => {
     preview.mockResolvedValue({ changed: 0, fingerprint: "fp0", dates: [] });
     undo.mockRejectedValue({ response: { status: 404, data: {} } });
-    render(<TripRecutDialog tripId="t1" onClose={vi.fn()} onChanged={vi.fn()} />);
+    render(<TripRecutDialog tripId="t1" alreadyRecut onClose={vi.fn()} onChanged={vi.fn()} />);
     await userEvent.click(await screen.findByRole("button", { name: "trips:recut.undo" }));
     expect((await screen.findByTestId("recut-error")).textContent).toBe(
       "trips:recut.errors.nothingToUndo"
