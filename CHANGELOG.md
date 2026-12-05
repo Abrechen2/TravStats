@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+**Upgrading to 2.8.0-rc.70.** No migration. A short notice now appears the first time you switch on a feature that reads personal data; accounts that already use a feature see it once when they open that feature's settings.
+
+### Changed
+
+- **A one-time notice when you switch on a data source.** For the incoming calendar, mail intake, a suggestion plugin, a photo library connection and TravTrack recording, a short dialog says what is read, where it is stored and what leaves the server. Cancelling switches nothing on; the confirmation is remembered per account. The existing confirmations for sending location data out are unchanged and not asked twice.
+- **The README has a "Privacy and responsibility" section**, and the wiki has a matching page: what each source stores, for how long, what leaves the server and what the operator must take care of.
+
 **Upgrading to 2.8.0-rc.69.** One new migration, additive: how many automatic pre-upgrade dumps are kept. On the first start with this version the setting does not exist yet, so the default of 2 applies once.
 
 ### Changed
