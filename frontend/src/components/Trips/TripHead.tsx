@@ -19,6 +19,7 @@ import { countryName } from "../../shared/geo/countryCode";
 import { statusPillStyle } from "../table/statusPillStyle";
 import Button from "../ui/Button";
 import CoverSuggestPrompt from "./CoverSuggestPrompt";
+import TripDayBadge from "./TripDayBadge";
 import TripMoreMenu from "./TripMoreMenu";
 import TripTravellers from "./TripTravellers";
 
@@ -131,6 +132,7 @@ export default function TripHead({
               <span className="ts-status-pill" style={statusPillStyle(STATUS_TONE[trip.status])}>
                 {t(`trips:status.${trip.status}`)}
               </span>
+              <TripDayBadge trip={trip} />
               <RememberedMarker entry={trip} />
               {meta.length > 0 && (
                 <span className="t-caption" style={{ fontFamily: "var(--ts-font-mono)" }}>

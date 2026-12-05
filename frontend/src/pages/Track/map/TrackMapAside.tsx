@@ -7,6 +7,8 @@ import { token } from "../../../components/ui/tokens";
 import { useCoarsePointer } from "../../../hooks/useCoarsePointer";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { formatDayLong } from "../../../shared/time/calendar";
+import { isSkippedDay, zoneAtOf } from "../../../lib/travelDayZones";
+import TrackDayZones from "../TrackDayZones";
 import TrackCoverageBar from "../TrackCoverageBar";
 import TrackLegList from "../TrackLegList";
 import TrackTimeline from "../TrackTimeline";
@@ -118,9 +120,12 @@ export default function TrackMapAside({
   }, [docked, selection]);
   const multi = span.kind !== "day";
   // In a week, a day with nothing recorded and nothing known is one name in a line, not a card.
-  const isQuiet = (r: Loaded) => r.day.pointCount === 0 && r.day.context.length === 0;
+  // A date the clock skipped (date line) is not "nothing recorded": it never happened.
+  const skipped = multi ? loaded.filter((r) => isSkippedDay(r.day)) : [];
+  const isQuiet = (r: Loaded) =>
+    r.day.pointCount === 0 && r.day.context.length === 0 && !isSkippedDay(r.day);
   const quiet = loaded.filter(isQuiet);
-  const busy = loaded.filter((r) => !isQuiet(r));
+  const busy = loaded.filter((r) => !isQuiet(r) && !skipped.includes(r));
   const days = multi ? busy : loaded;
   const hasLegs = loaded.some((r) => (r.day.legs?.length ?? 0) + (r.day.stops?.length ?? 0) > 0);
   const list = (
@@ -149,6 +154,17 @@ export default function TrackMapAside({
           })}
         </p>
       )}
+      {skipped.length > 0 && (
+        <p className="t-caption" data-testid="track-skipped-days">
+          {t("track:map.skippedDays", {
+            days: skipped
+              .map((r) =>
+                formatDayLong(r.date, i18n.language, { weekday: "short", day: "numeric" })
+              )
+              .join(", "),
+          })}
+        </p>
+      )}
       {tab === "legs" && !long && !hasLegs && (
         <p className="t-caption" data-testid="track-no-legs">
           {t("track:map.dayCard.noLegs")}
@@ -157,8 +173,13 @@ export default function TrackMapAside({
       {days.map((r) => (
         <section key={r.date} className="flex flex-col gap-3">
           {multi && <h2 className="t-card-title">{formatDayLong(r.date, i18n.language)}</h2>}
+          <TrackDayZones day={r.day} />
           {multi && (
-            <TrackCoverageBar coverage={r.day.coverage} zone={r.day.zone} context={r.day.context} />
+            <TrackCoverageBar
+              coverage={r.day.coverage}
+              zone={zoneAtOf(r.day)}
+              context={r.day.context}
+            />
           )}
           {tab === "legs" && (
             <TrackDayCleanup day={r.day} onChanged={() => onStopPlaceChanged?.(r.date)} />
@@ -167,7 +188,7 @@ export default function TrackMapAside({
             (r.day.legs?.length ?? 0) + (r.day.stops?.length ?? 0) > 0 && (
               <TrackLegList
                 date={r.date}
-                zone={r.day.zone}
+                zone={zoneAtOf(r.day)}
                 legs={r.day.legs ?? []}
                 stops={r.day.stops ?? []}
                 selection={selection}

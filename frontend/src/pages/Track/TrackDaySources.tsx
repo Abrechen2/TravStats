@@ -1,3 +1,4 @@
+import { zoneAtOf } from "../../lib/travelDayZones";
 import { useState } from "react";
 import type { JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -57,7 +58,8 @@ export default function TrackDaySources({ day, onChanged }: Props): JSX.Element 
       setBusy(false);
     }
   };
-  const clock = (ms: number) => formatTime(ms, { timeZone: day.zone });
+  const zoneAt = zoneAtOf(day);
+  const clock = (ms: number) => formatTime(ms, { timeZone: zoneAt(ms) });
   const label = (source: string) =>
     sourceLabel(t, source, kindOf(day, source), nameOf(day, source));
   const used =

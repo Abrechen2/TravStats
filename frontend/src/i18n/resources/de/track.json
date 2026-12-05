@@ -33,6 +33,30 @@
     "phonePaused": "Telefon pausiert",
     "piece": "{{state}}, {{from}}–{{to}}"
   },
+  "travelDay": {
+    "title": "Zeitzone des Tages",
+    "chipSubject": "Zeitzone",
+    "chipHelp": "Der Tag endet um Mitternacht dort, wo du warst – nicht in der Heimatzone.",
+    "skipped": "Übersprungen",
+    "skippedNote": "Dieses Datum gab es auf deiner Reise nicht.",
+    "skippedHelp": "Die Datumsgrenze wurde nach Westen überquert: Die Uhr sprang über dieses Datum.",
+    "windows": "Dieses Datum gilt für: {{windows}}",
+    "change": "Zeitzonenwechsel: {{fromClock}} in {{fromZone}} = {{toClock}} in {{toZone}}.",
+    "source": {
+      "device": "Zeit vom Handy",
+      "flight": "aus dem Flug",
+      "land": "nach dem Ort",
+      "entry": "aus einem Eintrag",
+      "ship": "vom Schiff",
+      "carried": "übernommen",
+      "nautical": "nach der Position auf See",
+      "home": "Heimatzone"
+    },
+    "rule": {
+      "legacy": "Alter Tagesschnitt (Heimatzone)",
+      "mixed": "Tagesschnitt wechselt an diesem Tag"
+    }
+  },
   "timeline": {
     "stationaryHome": "Zuhause (keine Bewegung aufgezeichnet)",
     "stationary": "{{label}} (keine Bewegung aufgezeichnet)",
@@ -536,6 +560,7 @@
       "all": "Alle Werte",
       "fewer": "Weniger Werte"
     },
+    "skippedDays": "Übersprungen (das Datum gab es nicht): {{days}}",
     "quietDays": "Ohne Aufzeichnung und ohne Eintrag: {{days}}",
     "rangeLoading": "Wird in Teilen geladen … {{parts}} Teile, {{percent}} %",
     "rangeProgress": "Ladefortschritt",

@@ -1,3 +1,4 @@
+import { resolveZone, type ZoneOrAt } from "../../../lib/travelDayZones";
 import { formatTime } from "../../../lib/format";
 import type { TravTrackLeg } from "../../../lib/api/travtrackLegs";
 import { localDay } from "../../../shared/time";
@@ -62,10 +63,12 @@ export function legModeLabel(leg: TravTrackLeg, t: Translate): string {
  * logbook timeline says, not at the next day's 00:00. The end is the day's
  * edge when the zone's calendar day turns over exactly there.
  */
-export function spanText(fromMs: number, untilMs: number, zone: string, t: Translate): string {
-  const endsDay = localDay(untilMs - 1, zone) !== localDay(untilMs, zone);
+export function spanText(fromMs: number, untilMs: number, zone: ZoneOrAt, t: Translate): string {
+  const zoneFrom = resolveZone(zone, fromMs);
+  const zoneUntil = resolveZone(zone, untilMs);
+  const endsDay = localDay(untilMs - 1, zoneUntil) !== localDay(untilMs, zoneUntil);
   return t("track:timeline.span", {
-    from: formatTime(fromMs, { timeZone: zone }),
-    to: endsDay ? t("track:timeline.endOfDay") : formatTime(untilMs, { timeZone: zone }),
+    from: formatTime(fromMs, { timeZone: zoneFrom }),
+    to: endsDay ? t("track:timeline.endOfDay") : formatTime(untilMs, { timeZone: zoneUntil }),
   });
 }
