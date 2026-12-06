@@ -15,6 +15,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 ### Added
 
 - **Days are counted in the local time of the place you were.** Across the whole history, a flight landing after midnight in Tokyo counts toward the next Japanese day, not the UTC date. Country days, TravTrack days, trip status and the statistics all follow the same rule. The web shows the day window and the zone on each row, a clock per row where the zone differs from yours, and the travel day on every trip.
+- **The Companion app gets every figure from the server.** Trips, cruises, road trips and stays carry their day of the journey, nights, length and countdown; flights carry their phase (including "on the way to the airport" with progress and arrival estimate); photos and tours carry their time in the place's zone; the statistics add rail stations, ports, bus stops, delayed flights, days aboard per calendar year and a per-year poster (`GET /stats/poster`); widgets get a seven-day timeline; account hints come with their text in German or English and fixed snooze choices. The app computes none of these itself any more, so web and app always show the same number.
+
+### Changed
+
+- **Changing your password from the Companion keeps that phone paired.** Every other device and token is signed out, as before. A change made in the web, or with a personal API token, still signs out every token, and a read-only token can no longer change the password.
 
 ### Fixed
 
