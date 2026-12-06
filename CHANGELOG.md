@@ -6,6 +6,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-06
+
+**Upgrading to 2.9.0-rc.1.** One new migration, additive: the facts the travel-local day needs (home-zone spans, the day-rule cutover, a zone per TravTrack point, a day rule on country days). Every account gets one home span in the zone its profile names today and a cutover at the end of the current day: every day before it keeps exactly the count it had, from it on days are cut in local time. No day row is rewritten.
+
+### Added
+
+- **Days are counted in the local time of the place you were.** From the cutover on, a flight landing after midnight in Tokyo counts toward the next Japanese day, not the UTC date. Country days, TravTrack days, trip status and the statistics all follow the same rule. The web shows the day window and the zone on each row, a clock per row where the zone differs from yours, and the travel day on every trip.
+- **Re-cut a past trip.** A trip from before the cutover can be switched to the local-time rule: a preview lists every day that would change, applying is one step, and undo restores the earlier state exactly.
+
+### Fixed
+
+- **An imported trip starts with the status its own dates give**, not the "planned" written in the file.
+- **Trip status uses the home zone that applied at the time**, not today's profile zone, also for stays without their own zone and for cruises on port clocks.
+- **The page no longer gets wider than the screen at 320 px** because of the account button or long action labels.
+- **Accessibility:** the overflow menu is named by its visible word, and domain captions keep full contrast.
+- **A failed backup archive no longer crashes the server.** A late read error after the cleanup had no listener.
+
+### Security
+
+- bcrypt 6 (existing password hashes keep working), updated dompurify, pinned cross-spawn and effect; the npm audit gate is green again.
+
 ## [2.8.0] - 2026-12-05
 
 **Upgrading to 2.8.0-rc.70.** No migration. A short notice now appears the first time you switch on a feature that reads personal data; accounts that already use a feature see it once when they open that feature's settings.
