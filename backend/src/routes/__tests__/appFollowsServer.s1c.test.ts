@@ -519,6 +519,79 @@ describe("app follows server, S1c", () => {
     });
   });
 
+  describe("/upcoming reads the injected clock; a cruise's days7 is the row's own day", () => {
+    it("a trip that began before the pinned clock is not upcoming, one after it is (real now is earlier)", async () => {
+      for (const [name, from] of [
+        ["Vorbei", "2099-05-12"],
+        ["Kommt", "2099-06-05"],
+      ]) {
+        await prisma.trip.create({
+          data: {
+            userId,
+            name,
+            status: "planned",
+            startDate: day(from),
+            endDate: day(from),
+            startDay: day(from),
+            endDay: day(from),
+          },
+        });
+      }
+      setClockForTests(new Date("2099-06-01T12:00:00Z"));
+      const res = await get("/api/v1/upcoming");
+      const names = res.body.data.entries.map((e: { primary: string }) => e.primary);
+      expect(names).toEqual(["Kommt"]);
+    });
+
+    it("days7.travelDay of a cruise equals the cruise row's travelDay on that day (n = stop dayNumber)", async () => {
+      const cruise = await prisma.cruise.create({
+        data: {
+          userId,
+          startDate: day("2099-05-12"),
+          endDate: day("2099-05-16"),
+          startDay: day("2099-05-12"),
+          endDay: day("2099-05-16"),
+          status: "booked",
+        },
+      });
+      // The cruise's own numbering skips 2: day 3 falls on the third stop's date, not list position.
+      for (const [dayNumber, date] of [
+        [1, "2099-05-12"],
+        [3, "2099-05-14"],
+        [4, "2099-05-15"],
+      ] as const) {
+        await prisma.cruiseStop.create({
+          data: {
+            cruiseId: cruise.id,
+            dayNumber,
+            date: day(date),
+            stopDate: day(date),
+            isAtSea: true,
+          },
+        });
+      }
+      setClockForTests(new Date("2099-05-09T10:01:00Z")); // 2099-05-10 00:01 in Kiritimati
+      const up = await get("/api/v1/upcoming");
+      const entry = up.body.data.entries.find((e: { domain: string }) => e.domain === "cruise");
+      for (const [i, date] of [
+        [2, "2099-05-12"],
+        [4, "2099-05-14"],
+        [5, "2099-05-15"],
+      ] as const) {
+        const row = (rowIndex: number) => rowIndex; // keep the index readable below
+        void row;
+        // The same day, read by the cruise row itself: pin the clock to that date's start.
+        setClockForTests(new Date(Date.parse(`${date}T00:00:00Z`) - 14 * 3_600_000 + 60_000));
+        const list = await get("/api/v1/cruises");
+        const rowDay = list.body.data[0].travelDay;
+        expect(rowDay).not.toBeNull();
+        expect(entry.days7[i].travelDay).toEqual({ n: rowDay.n, m: rowDay.m });
+      }
+      // And the skip is real: the 14th is day 3, not 3 by position of the date alone.
+      expect(entry.days7[4].travelDay.n).toBe(3);
+    });
+  });
+
   describe("/stats/lodging?year= already carries topCities", () => {
     it("geography.topCities follows the year", async () => {
       const lodging = await prisma.lodging.create({

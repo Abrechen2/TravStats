@@ -8,7 +8,7 @@ jest.mock("../../services/emailService", () => ({
 
 import app from "../../index";
 import { prisma } from "../../db";
-import { hashPassword } from "../../utils/password";
+import { comparePassword, hashPassword } from "../../utils/password";
 import { generateApiToken } from "../../utils/apiTokens";
 import { generateToken, verifyToken } from "../../utils/jwt";
 import { JWT_SECRET } from "../../utils/jwtSecret";
@@ -67,7 +67,7 @@ describe("password changes revoke API tokens (forgejo#412 M1)", () => {
     expect(await liveTokens(userId)).toBe(0);
   });
 
-  it("a change authenticated by an API token keeps that token and revokes every other one", async () => {
+  it("a change from a paired-device token keeps that token and revokes every other one", async () => {
     const caller = await generateApiToken();
     const callerRow = await prisma.apiToken.create({
       data: {
@@ -99,6 +99,35 @@ describe("password changes revoke API tokens (forgejo#412 M1)", () => {
       .set("Authorization", `Bearer ${caller.plaintext}`)
       .send({ oldPassword: "oldpassword1", newPassword: "otherpassword1" });
     expect(again.status).toBe(401);
+  });
+
+  it("a read-scope token cannot change the password: 403, nothing changes", async () => {
+    const t = await generateApiToken();
+    await prisma.apiToken.create({
+      data: { userId, label: "ro", lookupHash: t.lookupHash, hash: t.hash, scope: "read" },
+    });
+    const live = await liveTokens(userId);
+    const res = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Authorization", `Bearer ${t.plaintext}`)
+      .send({ oldPassword: "oldpassword1", newPassword: "newpassword1" });
+    expect(res.status).toBe(403);
+    expect(await liveTokens(userId)).toBe(live);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    expect(await comparePassword("oldpassword1", user.passwordHash)).toBe(true);
+  });
+
+  it("a personal token without a device is revoked with all the others, like a cookie call", async () => {
+    const t = await generateApiToken();
+    await prisma.apiToken.create({
+      data: { userId, label: "pat", lookupHash: t.lookupHash, hash: t.hash, scope: "write" },
+    });
+    const res = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Authorization", `Bearer ${t.plaintext}`)
+      .send({ oldPassword: "oldpassword1", newPassword: "newpassword1" });
+    expect(res.status).toBe(200);
+    expect(await liveTokens(userId)).toBe(0);
   });
 
   it("a cookie change still revokes every token, push registration included", async () => {

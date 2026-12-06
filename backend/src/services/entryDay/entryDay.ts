@@ -116,17 +116,22 @@ type CruiseDaySource = DaySpan & {
   }>;
 };
 
-/** `travelDay` and `daysUntil` of a cruise row (additive fields of GET /cruises, /cruises/:id). */
-export function cruiseDayFields(
-  cruise: CruiseDaySource,
-  today: TodayValue
-): { travelDay: EntryTravelDay | null; daysUntil: number | null; nights: number | null } {
-  const stops = cruise.stops.map((s) => ({
+/** A cruise's stops in the shape `cruiseDay` reads: the ONE mapping the row and `days7` share. */
+export function cruiseStopDays(stops: CruiseDaySource["stops"]): CruiseStopDay[] {
+  return stops.map((s) => ({
     date: dayOf(s.date) ?? "",
     stopDate: dayOf(s.stopDate),
     dayNumber: s.dayNumber,
     isAtSea: s.isAtSea,
   }));
+}
+
+/** `travelDay` and `daysUntil` of a cruise row (additive fields of GET /cruises, /cruises/:id). */
+export function cruiseDayFields(
+  cruise: CruiseDaySource,
+  today: TodayValue
+): { travelDay: EntryTravelDay | null; daysUntil: number | null; nights: number | null } {
+  const stops = cruiseStopDays(cruise.stops);
   const start = dayOf(cruise.startDay) ?? dayOf(cruise.startDate);
   return {
     travelDay: entryTravelDay(cruise, today, stops),
@@ -233,15 +238,26 @@ export const WIDGET_DAYS = 7;
 export function widgetDays(
   today: TodayValue,
   startDay: string | null | undefined,
-  endDay: string | null | undefined
+  endDay: string | null | undefined,
+  /** A cruise's stops: its day n is then the stop's `dayNumber`, as on the cruise row. */
+  stops?: readonly CruiseStopDay[]
 ): DayRow[] {
   return Array.from({ length: WIDGET_DAYS }, (_, i) => {
     const date = shiftDate(today.date, i);
-    const inSpan = startDay && endDay && date >= startDay && date <= endDay;
+    const asDay = (d: string) => new Date(`${d}T00:00:00Z`);
+    // The row's own function, so "day N of this entry" has one answer.
+    const day =
+      startDay && endDay
+        ? entryTravelDay(
+            { startDay: asDay(startDay), endDay: asDay(endDay) },
+            { date, zone: today.zone },
+            stops
+          )
+        : null;
     return {
       fromUtc: new Date(startOfDayMs(date, today.zone)).toISOString(),
       daysUntil: daysUntilDay(startDay, date),
-      travelDay: inSpan ? tripDay({ startDate: startDay, endDate: endDay, today: date }) : null,
+      travelDay: day ? { n: day.n, m: day.m } : null,
     };
   });
 }

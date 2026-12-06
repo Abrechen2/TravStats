@@ -1,3 +1,4 @@
+import { now as clockNow } from "../shared/time/clock";
 import { Router, Response, NextFunction } from "express";
 import { prisma } from "../db";
 import { authenticate, AuthRequest } from "../middleware/auth";
@@ -8,7 +9,13 @@ import type { DomainKey } from "../shared/domains";
 import { loadVisibleDomains } from "../services/domainVisibility";
 import { CLOCKLESS_PRECISIONS, endHasClock, rideEndsAt } from "../shared/railClock";
 import { groupRailLegs } from "../shared/railJourneyGrouping";
-import { dayOf, daysUntilDay, todayFor, widgetDays } from "../services/entryDay/entryDay";
+import {
+  cruiseStopDays,
+  dayOf,
+  daysUntilDay,
+  todayFor,
+  widgetDays,
+} from "../services/entryDay/entryDay";
 import { localDateOf } from "../shared/time/travelDay";
 import { nextBus } from "../services/bus/upcoming";
 import { nextFerry } from "../services/ferry/upcoming";
@@ -86,6 +93,8 @@ export interface UpcomingEntry {
   endDay?: string | null;
   /** Internal, never sent: the stored first local day of a stay, in the same calendar as `endDay`. */
   spanStartDay?: string | null;
+  /** Internal, never sent: a cruise's stops, so `days7` counts its days like the cruise row. */
+  cruiseStops?: Parameters<typeof cruiseStopDays>[0];
 }
 
 function iso(date: Date | null): string | null {
@@ -94,7 +103,7 @@ function iso(date: Date | null): string | null {
 
 async function nextFlight(userId: string): Promise<UpcomingEntry | null> {
   const flight = await prisma.flight.findFirst({
-    where: { userId, status: { not: "cancelled" }, departureTime: { gte: new Date() } },
+    where: { userId, status: { not: "cancelled" }, departureTime: { gte: clockNow() } },
     orderBy: [{ departureTime: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -147,12 +156,13 @@ async function nextFlight(userId: string): Promise<UpcomingEntry | null> {
 
 async function nextCruise(userId: string): Promise<UpcomingEntry | null> {
   const cruise = await prisma.cruise.findFirst({
-    where: { userId, status: { not: "cancelled" }, startDate: { gte: new Date() } },
+    where: { userId, status: { not: "cancelled" }, startDate: { gte: clockNow() } },
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
     select: {
       id: true,
       startDate: true,
       endDate: true,
+      stops: { select: { dayNumber: true, date: true, stopDate: true, isAtSea: true } },
       tripId: true,
       cruiseLine: true,
       shipNameOverride: true,
@@ -170,6 +180,7 @@ async function nextCruise(userId: string): Promise<UpcomingEntry | null> {
     detailId: cruise.id,
     startsAt,
     endDay: dayOf(cruise.endDate),
+    cruiseStops: cruise.stops,
     tripId: cruise.tripId,
     tripName: cruise.trip?.name ?? null,
     primary: cruise.ship?.name ?? cruise.shipNameOverride ?? cruise.cruiseLine ?? "—",
@@ -191,7 +202,7 @@ async function nextStay(userId: string): Promise<UpcomingEntry | null> {
   // day's UTC midnight had already dropped it. One day covers every zone: the
   // extremes are UTC-12 and UTC+14, and the eastern side needs no margin
   // because a later stored day sorts in anyway.
-  const windowStart = new Date();
+  const windowStart = clockNow();
   windowStart.setUTCHours(0, 0, 0, 0);
   windowStart.setUTCDate(windowStart.getUTCDate() - 1);
   const stays = await prisma.lodgingStay.findMany({
@@ -214,7 +225,7 @@ async function nextStay(userId: string): Promise<UpcomingEntry | null> {
     },
   });
 
-  const now = Date.now();
+  const now = clockNow().getTime();
   const upcoming = stays
     .filter((s): s is (typeof stays)[number] & { checkIn: Date } => s.checkIn !== null)
     .map((s) => ({
@@ -324,7 +335,7 @@ async function findNextRail(userId: string, now: Date) {
  * days and never shows the midnight as a departure time.
  */
 async function nextRail(userId: string): Promise<UpcomingEntry | null> {
-  const ride = await findNextRail(userId, new Date());
+  const ride = await findNextRail(userId, clockNow());
   if (!ride) return null;
   const legs = await remainingRideLegs(userId, ride);
   const trains = legs
@@ -402,7 +413,7 @@ async function remainingRideLegs(userId: string, next: NextRailLeg): Promise<Nex
  */
 async function nextRental(userId: string): Promise<UpcomingEntry | null> {
   const rental = await prisma.rentalBooking.findFirst({
-    where: { userId, status: { not: "cancelled" }, pickupTime: { gte: new Date() } },
+    where: { userId, status: { not: "cancelled" }, pickupTime: { gte: clockNow() } },
     orderBy: [{ pickupTime: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -430,7 +441,7 @@ async function nextRental(userId: string): Promise<UpcomingEntry | null> {
 
 async function nextTrip(userId: string): Promise<UpcomingEntry | null> {
   const trip = await prisma.trip.findFirst({
-    where: { userId, status: { not: "cancelled" }, startDate: { gte: new Date() } },
+    where: { userId, status: { not: "cancelled" }, startDate: { gte: clockNow() } },
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
     select: { id: true, name: true, startDate: true, endDate: true, destinationLabel: true },
   });
@@ -495,7 +506,7 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
       success: true,
       data: {
         today,
-        entries: entries.map(({ endDay, spanStartDay, ...e }) => {
+        entries: entries.map(({ endDay, spanStartDay, cruiseStops, ...e }) => {
           const startDay = e.times?.departure
             ? e.times.departure.local.slice(0, 10)
             : e.domain === "trip" || e.domain === "cruise"
@@ -506,7 +517,12 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
           return {
             ...e,
             daysUntil: daysUntilDay(startDay, today.date),
-            days7: widgetDays(today, spanStartDay ?? startDay, endDay),
+            days7: widgetDays(
+              today,
+              spanStartDay ?? startDay,
+              endDay,
+              cruiseStops && cruiseStopDays(cruiseStops)
+            ),
           };
         }),
       },

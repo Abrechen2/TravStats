@@ -26,7 +26,12 @@ import { verifyReauthAssertion } from "../services/webauthn/reauth";
 import { removeAccount } from "../services/account/removeAccount";
 import { decryptSecret, verifyCode } from "../services/twoFactor/totpService";
 import { consumeRecoveryCode } from "../services/twoFactor/recoveryCodeService";
-import { authenticate, requireBrowserSession, AuthRequest } from "../middleware/auth";
+import {
+  authenticate,
+  requireBrowserSession,
+  requireWriteScope,
+  AuthRequest,
+} from "../middleware/auth";
 import { rejectDemo } from "../middleware/demoGuard";
 import { isSharedDemoAccount } from "../utils/sharedDemo";
 import { getInstanceSettings } from "../services/instanceSettingsService";
@@ -472,6 +477,7 @@ router.post("/logout", async (req: Request, res: Response, next: NextFunction) =
 router.post(
   "/change-password",
   authenticate,
+  requireWriteScope,
   rejectDemo,
   authLimiter,
   async (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -511,9 +517,9 @@ router.post(
           where: { passwordHash: user.passwordHash },
           error: () => new AppError("Current password is incorrect", 401),
         },
-        // A call authenticated by an API token (the Companion) keeps that one token and
-        // revokes every other; a cookie call revokes them all, as before.
-        req.apiToken?.id
+        // A paired-device token (the Companion, `deviceId` set) is "this phone": it stays and every
+        // other token goes. A personal token without a device, like a cookie call, revokes all.
+        req.apiToken?.deviceId ? req.apiToken.id : undefined
       );
 
       // The caller keeps theirs: they just proved the old password and are sitting
