@@ -1,5 +1,7 @@
 import type { ParsedTrack } from "../tour/tracks/parseGpx";
 import { StravaError } from "./stravaErrors";
+import { serializeTime, type TimeValue } from "../../shared/time/wire";
+import { zoneOf } from "../../shared/time/zoneOf";
 
 /**
  * The Strava HTTP API — only the four calls the integration needs.
@@ -32,6 +34,32 @@ export interface StravaActivitySummary {
   ascentM: number | null;
   /** False for an indoor workout — nothing to draw, nothing to import. */
   hasRoute: boolean;
+  /**
+   * When the activity started, at the place it started. The zone comes from
+   * the start coordinates (`zoneOf`), never from the phone or the profile; an
+   * indoor workout has none, and then the value says so (zone null, precision
+   * `unknown`) instead of passing the UTC reading off as a wall clock.
+   */
+  times: { start: TimeValue | null };
+}
+
+/** One page of the athlete's activities; `nextPage` null when Strava has no more. */
+export interface StravaActivityPage {
+  activities: StravaActivitySummary[];
+  nextPage: number | null;
+}
+
+/** Strava's own page size for the list; a full page means there may be another. */
+export const STRAVA_PAGE_SIZE = 50;
+
+/** `start_date` (UTC) placed in the zone of `start_latlng`; see `StravaActivitySummary.times`. */
+function startTime(startDate: unknown, latlng: unknown): TimeValue | null {
+  if (typeof startDate !== "string") return null;
+  const at = new Date(startDate);
+  if (Number.isNaN(at.getTime())) return null;
+  const [lat, lon] = Array.isArray(latlng) ? latlng : [];
+  const zone = typeof lat === "number" && typeof lon === "number" ? zoneOf({ lat, lon }) : null;
+  return serializeTime(at, zone, zone ? "minute" : "unknown");
 }
 
 async function call(url: string, init: RequestInit = {}): Promise<Response> {
@@ -130,12 +158,13 @@ export async function deauthorize(accessToken: string): Promise<void> {
   }
 }
 
-/** Activities in a window, newest first, one page of up to 50. */
+/** Activities in a window, newest first, one page of up to 50 (`page` is Strava's, 1-based). */
 export async function listActivities(
   accessToken: string,
-  window: { after?: Date; before?: Date }
-): Promise<StravaActivitySummary[]> {
-  const params = new URLSearchParams({ per_page: "50" });
+  window: { after?: Date; before?: Date; page?: number }
+): Promise<StravaActivityPage> {
+  const page = window.page ?? 1;
+  const params = new URLSearchParams({ per_page: String(STRAVA_PAGE_SIZE), page: String(page) });
   if (window.after) params.set("after", String(Math.floor(window.after.getTime() / 1000)));
   if (window.before) params.set("before", String(Math.floor(window.before.getTime() / 1000)));
   const res = await call(`${API}/athlete/activities?${params}`, {
@@ -144,7 +173,8 @@ export async function listActivities(
   const body = await readJson(res);
   if (!Array.isArray(body))
     throw new StravaError("protocol", "Strava's activity list is not a list");
-  return body.filter(isRecord).map((a) => {
+  const records = body.filter(isRecord);
+  const activities = records.map((a) => {
     const map = isRecord(a.map) ? a.map : null;
     return {
       id: String(a.id),
@@ -155,8 +185,12 @@ export async function listActivities(
       movingSeconds: typeof a.moving_time === "number" ? a.moving_time : 0,
       ascentM: typeof a.total_elevation_gain === "number" ? a.total_elevation_gain : null,
       hasRoute: typeof map?.summary_polyline === "string" && map.summary_polyline.length > 0,
+      times: { start: startTime(a.start_date, a.start_latlng) },
     };
   });
+  // Counted on what Strava sent, not on what survived the filter above: a
+  // full page that held a malformed row still has a successor.
+  return { activities, nextPage: body.length >= STRAVA_PAGE_SIZE ? page + 1 : null };
 }
 
 /**

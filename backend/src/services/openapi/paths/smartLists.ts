@@ -66,6 +66,15 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
+  path: "/place-lists/smart/defaults",
+  summary: "The values a new chain rule starts with",
+  description: `${SMART} The same constants the server applies, so a rule editor pre-fills from here and sends the whole object back to PUT /place-lists/smart/{listId}/rule.`,
+  tags,
+  responses: { 200: envelope(settings) },
+});
+
+registry.registerPath({
+  method: "get",
   path: "/place-lists/smart/{listId}/rule",
   summary: "The chain rule of a list (null: an ordinary list)",
   description: SMART,

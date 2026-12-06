@@ -628,8 +628,38 @@ registry.registerPath({
   method: "get",
   path: "/place-lists/curated",
   summary: "The shipped checklists on offer",
+  description:
+    "Enveloped. Copy travels in DE and EN (`name`/`nameEn`, `description`/`descriptionEn`); " +
+    "`itemCount` is the catalogue's size, `tickedCount` the caller's visited targets, " +
+    "`listId`/`color` the caller's subscription (null while not subscribed).",
   tags: placesTag,
-  responses: { 200: { description: "Catalogue" } },
+  responses: {
+    200: {
+      description: "Catalogue",
+      content: {
+        "application/json": {
+          schema: z.object({
+            success: z.literal(true),
+            data: z.array(
+              z.object({
+                key: z.string(),
+                name: z.string(),
+                nameEn: z.string().nullable(),
+                description: z.string().nullable(),
+                descriptionEn: z.string().nullable(),
+                icon: z.string().nullable(),
+                itemCount: z.number().int(),
+                tickedCount: z.number().int(),
+                subscribed: z.boolean(),
+                listId: uuid.nullable(),
+                color: z.string().nullable(),
+              })
+            ),
+          }),
+        },
+      },
+    },
+  },
 });
 
 registry.registerPath({

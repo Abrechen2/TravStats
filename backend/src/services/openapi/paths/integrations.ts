@@ -497,14 +497,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: "post",
-  path: "/uploads/receipt",
-  summary: "Upload a receipt",
-  tags: miscTag,
-  responses: { 201: { description: "Uploaded" }, 400: badInput },
-});
-
-registry.registerPath({
   method: "get",
   path: "/uploads/receipts/{filename}/content",
   summary: "Fetch a receipt",

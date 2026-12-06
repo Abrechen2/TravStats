@@ -24,40 +24,44 @@ import { ImmichError } from "../immich/types";
 import { WebdavSyncError } from "../webdavSync/errors";
 import logger from "../../utils/logger";
 
-export type JobKind =
-  | "backup.create"
-  | "backup.restore"
-  | "backup.cloudSync"
-  | "backup.cloudDownload"
-  | "xlsx.import"
-  | "photoJourneys.scan"
-  | "dawarichStays.scan"
-  | "travtrack.visitSuggestions"
-  | "journal.weather"
-  | "timeModel.backfill"
-  | "timeZones.reResolveDryRun"
-  | "timeZones.reResolveApply"
-  | "placeImport.resolve"
-  | "bus.routeStraight"
-  | "rail.rerouteLocalTransit"
-  | "routing.rerouteAll"
-  | "webdavSync.run"
-  | "travtrack.fileImport"
-  | "travtrack.dawarichImport"
-  | "placeVisitPhotos.immichLink"
-  | "placeVisitPhotos.autoLink"
-  | "placeVisitPhotos.trim"
-  | "dawarich.countryDaySweep"
-  | "documentLinks.pass"
-  | "accountArchive.export"
-  | "accountArchive.import"
-  | "lifeBook.export"
-  | "demo.recreate"
-  | "plugins.backfill"
-  | "stats.wrapped"
-  | "mailIntake.scan"
-  | "mailIntake.import"
-  | "mailIntake.results";
+/** Every job kind, once — the OpenAPI enum of `GET /jobs/{id}` reads this list. */
+export const JOB_KINDS = [
+  "backup.create",
+  "backup.restore",
+  "backup.cloudSync",
+  "backup.cloudDownload",
+  "xlsx.import",
+  "photoJourneys.scan",
+  "dawarichStays.scan",
+  "travtrack.visitSuggestions",
+  "journal.weather",
+  "timeModel.backfill",
+  "timeZones.reResolveDryRun",
+  "timeZones.reResolveApply",
+  "placeImport.resolve",
+  "bus.routeStraight",
+  "rail.rerouteLocalTransit",
+  "routing.rerouteAll",
+  "webdavSync.run",
+  "travtrack.fileImport",
+  "travtrack.dawarichImport",
+  "placeVisitPhotos.immichLink",
+  "placeVisitPhotos.autoLink",
+  "placeVisitPhotos.trim",
+  "dawarich.countryDaySweep",
+  "documentLinks.pass",
+  "accountArchive.export",
+  "accountArchive.import",
+  "lifeBook.export",
+  "demo.recreate",
+  "plugins.backfill",
+  "stats.wrapped",
+  "mailIntake.scan",
+  "mailIntake.import",
+  "mailIntake.results",
+] as const;
+
+export type JobKind = (typeof JOB_KINDS)[number];
 
 export type JobStatus = "running" | "succeeded" | "failed";
 

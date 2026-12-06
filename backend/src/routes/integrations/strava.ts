@@ -194,6 +194,7 @@ router.delete(
 const windowSchema = z.object({
   after: z.coerce.date().optional(),
   before: z.coerce.date().optional(),
+  page: z.coerce.number().int().min(1).max(1000).optional(),
 });
 
 router.get(
@@ -204,7 +205,7 @@ router.get(
     try {
       const window = windowSchema.parse(req.query);
       const token = await getStravaAccessToken(req.userId!);
-      res.json({ activities: await listActivities(token, window) });
+      res.json(await listActivities(token, window));
     } catch (error) {
       sendStravaError(error, res, next);
     }

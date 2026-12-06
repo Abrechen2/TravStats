@@ -1,5 +1,7 @@
 import { timeValueSchema } from "../shared/time/wire";
 import { z } from "./zod";
+import { timeValueSchema } from "../shared/time/wire";
+import { NO_ACTION_CODES, READINESS_ACTION_CODES } from "../services/readiness/actionCodes";
 
 /**
  * Zod schemas of `/api/v1/readiness` (setup & readiness, spec 2026-11-14 §11).
@@ -10,6 +12,12 @@ const noteActionSchema = z.union([
   z.object({ kind: z.literal("check"), checkId: z.string() }),
   z.object({ kind: z.literal("address"), address: z.string() }),
 ]);
+
+const readinessTextSchema = z.object({
+  title: z.string().nullable(),
+  description: z.string().nullable(),
+  actionLabel: z.string().nullable().describe("The button's words; null when there is no button."),
+});
 
 export const readinessItemSchema = z.object({
   id: z.string(),
@@ -34,6 +42,27 @@ export const readinessItemSchema = z.object({
       z.object({ kind: z.literal("optedOut") }),
     ])
     .nullable(),
+  text: readinessTextSchema.describe(
+    "The words the web renders, chosen by Accept-Language (`de` | `en`, default `de`): title, " +
+      "consequence as `description`, and the button label (`actionKey`'s copy with the count " +
+      "filled in, else the generic one). Show as it comes; the `*Key` fields are the web's."
+  ),
+  actionCode: z
+    .enum(READINESS_ACTION_CODES)
+    .nullable()
+    .describe(
+      "What the button does, as a stable code beside the web path in `action`. Null exactly " +
+        "when `action` is null (blocked by an admin item). `reviewEntries`: fetch " +
+        "`GET /readiness/items/{id}/entries`. A code the client does not know: show the item without a button."
+    ),
+  times: z.object({
+    checkedAt: timeValueSchema
+      .nullable()
+      .describe("`checkedAt` in the profile zone (the traveller's); null when never checked."),
+    until: timeValueSchema
+      .nullable()
+      .describe("End of a snooze in the profile zone; null when the item is not snoozed."),
+  }),
 });
 
 export const readinessNoteSchema = z.object({
@@ -46,6 +75,18 @@ export const readinessNoteSchema = z.object({
   noActionReason: z.string().nullable(),
   acknowledged: z.boolean(),
   open: z.boolean(),
+  text: readinessTextSchema.describe(
+    "`title` is what changed (the old behaviour), `description` what it is now; `actionLabel` " +
+      "is set exactly when `action` is. Chosen by Accept-Language (`de` | `en`, default `de`)."
+  ),
+  noActionCode: z
+    .enum(NO_ACTION_CODES)
+    .nullable()
+    .describe("Why there is no button (stable); null when the note has an action."),
+  noActionText: z
+    .string()
+    .nullable()
+    .describe("`noActionCode` in the requested language; null when it is."),
 });
 
 export const readinessResponseSchema = z.object({

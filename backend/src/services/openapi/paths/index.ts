@@ -103,6 +103,7 @@ import "./accountArchive";
 import "./lifeBook";
 import "./changeHistory";
 import "./integrations";
+import "./receiptUpload";
 import "./lodgingImport";
 import "./galleryDays";
 import "./photoJourneys";

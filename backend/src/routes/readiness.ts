@@ -25,6 +25,7 @@ import {
 import { now as clockNow } from "../shared/time/clock";
 import { todayFor } from "../services/entryDay/entryDay";
 import { snoozeOptionsFor, snoozeUntil } from "../services/readiness/snoozeOptions";
+import { localizeReadinessView, readinessLanguageOf } from "../services/readiness/localize";
 import { ENTRY_LIST_LIMIT, problemRuleOf } from "../services/readiness/problemEntries";
 
 /**
@@ -65,9 +66,13 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
   try {
     const userId = req.userId!;
     const view = await buildReadinessView(userId, await callerIsAdmin(req));
+    // `text`/`times` follow Accept-Language and the traveller's zone (the same zone the snooze
+    // choices are cut in); the keys stay for the web.
+    const clientZone = req.header("x-client-zone") ?? null;
+    const { zone } = await todayFor(userId, clientZone);
     res.json({
-      ...view,
-      snoozeOptions: await snoozeOptionsFor(userId, req.header("x-client-zone") ?? null),
+      ...localizeReadinessView(view, readinessLanguageOf(req), zone),
+      snoozeOptions: await snoozeOptionsFor(userId, clientZone),
     });
   } catch (error) {
     next(error);

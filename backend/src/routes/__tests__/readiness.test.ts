@@ -119,6 +119,33 @@ describe("Readiness API", () => {
     expect(own.some((id) => id.startsWith("admin."))).toBe(false);
   });
 
+  it("sends each item its words by Accept-Language, its action code and times in the profile zone (the app computes and words none of it)", async () => {
+    await prisma.userSettings.upsert({
+      where: { userId },
+      create: { userId, data: { display: { timezone: "Asia/Tokyo" } } },
+      update: { data: { display: { timezone: "Asia/Tokyo" } } },
+    });
+    type Wire = Item & {
+      text: { title: string; description: string; actionLabel: string | null };
+      actionCode: string | null;
+      times: { checkedAt: { zone: string } | null; until: unknown };
+    };
+    const read = async (language?: string) => {
+      const req = request(app).get(PATH).set("Cookie", userCookie);
+      return (await (language ? req.set("Accept-Language", language) : req)).body.items as Wire[];
+    };
+    const [de, en, fallback] = [await read("de"), await read("en"), await read("fr")];
+    expect(de.length).toBeGreaterThan(0);
+    for (const row of de) {
+      expect(row.text.title).toEqual(expect.any(String));
+      expect(row.text.title).not.toMatch(/^checks\./);
+      expect(row.actionCode === null).toBe(row.action === null);
+      if (row.times.checkedAt) expect(row.times.checkedAt.zone).toBe("Asia/Tokyo");
+    }
+    expect(en.map((r) => r.text.title)).not.toEqual(de.map((r) => r.text.title));
+    expect(fallback.map((r) => r.text.title)).toEqual(de.map((r) => r.text.title));
+  });
+
   it("answers 404 for an admin item to an ordinary account, like an unknown id", async () => {
     for (const verb of [
       request(app).post(`${PATH}/items/admin.smtp/snooze`).set("Cookie", userCookie).send({}),

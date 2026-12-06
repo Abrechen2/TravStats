@@ -52,6 +52,16 @@ describe("Smart lists API", () => {
     listId = (await prisma.placeList.create({ data: { userId, name: "Maccis" } })).id;
   });
 
+  it("serves the defaults of a new rule from the server's own constants, so an app hard-codes none", async () => {
+    const { DEFAULT_RULE_SETTINGS } = await import("../../services/places/brandRules");
+    const res = await get(`${BASE}/defaults`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual(DEFAULT_RULE_SETTINGS);
+    // Those defaults are a rule the server itself accepts.
+    const brands = [{ brandWikidataId: "Q38076", brandName: "McDonald's" }];
+    expect((await put(`${BASE}/${listId}/rule`, { brands, ...res.body.data })).status).toBe(200);
+  });
+
   it("stores the rule, reads it back, and refuses a window whose maximum is below its minimum", async () => {
     expect((await put(`${BASE}/${listId}/rule`, RULE)).status).toBe(200);
     const read = await get(`${BASE}/${listId}/rule`);

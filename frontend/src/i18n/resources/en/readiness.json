@@ -363,5 +363,10 @@
       "evaluatorError": "The check itself reported an error."
     },
     "hint": "The other checks are not affected. The server log has the details."
+  },
+  "noActionReasons": {
+    "behaviourFixed": "The removed switches have no replacement choice; the behaviour is now fixed.",
+    "mergedAutomatically": "Merged automatically on upgrade; nothing shared so far is lost.",
+    "recutAutomatically": "Re-cut automatically on upgrade for the whole history; there is nothing to decide."
   }
 }

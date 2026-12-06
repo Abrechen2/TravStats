@@ -1,0 +1,372 @@
+{
+  "loading": "Loading …",
+  "error": {
+    "title": "The status could not be loaded.",
+    "body": "This is not an all-clear: whether anything is missing is unknown right now. Check the connection to the server and try again.",
+    "retry": "Try again"
+  },
+  "writeFailed": "That could not be saved. Please try again.",
+  "empty": "Nothing to do. Everything that applies to you is ready.",
+  "summary": {
+    "required": "Required",
+    "new": "New in {{line}}",
+    "recommended": "Recommended",
+    "blocked": "Needs the admin",
+    "ready": "Ready"
+  },
+  "group": {
+    "required": "Required",
+    "new": "New in {{line}}",
+    "recommended": "Recommended",
+    "blocked": "Needs the admin",
+    "ready": "Ready",
+    "parked": "Snoozed or not used"
+  },
+  "unchecked": "unchecked",
+  "neverChecked": "Not checked yet.",
+  "checkedAt": "Checked on {{time}}",
+  "checkNow": "Check now",
+  "openAction": "Open",
+  "scope": {
+    "server": "Server"
+  },
+  "snooze": "Remind me tomorrow",
+  "optOut": "I do not use this",
+  "showAgain": "Show again",
+  "note": {
+    "ack": "Got it"
+  },
+  "blockedHint": "Only this server's admin can change this.",
+  "title": "Setup & status",
+  "checks": {
+    "adminSmtp": {
+      "title": "E-mail sending is not set up",
+      "consequence": "Without a mail server TravStats cannot send invitations, password resets or reminders by e-mail."
+    },
+    "adminPublicUrl": {
+      "title": "Check the public address",
+      "consequence": "Without a valid address that is reachable from outside, links in mails, pairing QR codes and sharing lead nowhere."
+    },
+    "adminBackup": {
+      "title": "Automatic backup",
+      "consequence": "Without a recent backup a disk failure loses everything stored on this server."
+    },
+    "adminDisk": {
+      "title": "Disk space",
+      "consequence": "When the disk is full, backups, uploads and the database itself fail."
+    },
+    "adminOffsite": {
+      "title": "Copy off site",
+      "consequence": "A backup on the same machine does not survive losing that machine."
+    },
+    "adminRecoveryKey": {
+      "title": "Recovery key not saved",
+      "consequence": "Your backups hold API keys, tokens and the SMTP password only in encrypted form. Without this server's recovery key they cannot be read after the server is lost.",
+      "action": "Save the key"
+    },
+    "adminKeySwapInterrupted": {
+      "title": "Key swap during a restore was interrupted",
+      "consequence": "A restore with a recovery key was interrupted while the server replaced its key. Stored credentials may no longer match the key. Nothing was changed automatically: the server log (restore_key_swap_interrupted) names the file holding the previous key. If the restore did not finish, copy it over encryption.key; then delete encryption.key.restore-pending and restart the server."
+    },
+    "adminProviderKeys": {
+      "title": "Data service keys",
+      "consequence": "Without a valid key, flight search and live data return nothing, and nobody notices."
+    },
+    "adminBookingMailbox": {
+      "title": "Booking mailbox",
+      "consequence": "When the mailbox is unreachable, forwarded bookings never arrive."
+    },
+    "userDomains": {
+      "title": "Choose your travel types",
+      "consequence": "Without chosen travel types TravStats shows only empty pages."
+    },
+    "userHome": {
+      "title": "Set your home",
+      "consequence": "Without a home TravTrack knows neither the way home nor departure places, and recognises stays less well."
+    },
+    "userPhonePaired": {
+      "title": "Pair a phone",
+      "consequence": "Without a paired phone the Companion app records and syncs nothing."
+    },
+    "userFirstPosition": {
+      "title": "Receive the first position",
+      "consequence": "The phone is paired, but no position has arrived yet."
+    },
+    "userApiKeys": {
+      "title": "Check your own keys",
+      "consequence": "An expired key of your own makes lookups fail without a word."
+    },
+    "userMailForwarding": {
+      "title": "Set up the forwarding address",
+      "consequence": "Without forwarding and an allowed sender, no booking mail reaches you."
+    },
+    "userNotificationEmail": {
+      "title": "E-mail for reminders",
+      "consequence": "Reminders by e-mail need an address to go to."
+    },
+    "adminRailRouter": {
+      "title": "Rail journeys drawn as straight lines",
+      "title_one": "{{count}} rail journey as a straight line",
+      "title_other": "{{count}} rail journeys as straight lines",
+      "consequence": "Without a rail router the map draws every journey as a straight line across the country, and the distances are off.",
+      "action": "Set up rail routing"
+    },
+    "adminRailReroute": {
+      "title": "Re-route rail journeys",
+      "title_one": "{{count}} rail journey still a straight line",
+      "title_other": "{{count}} rail journeys still straight lines",
+      "consequence": "A rail router is set up, but these journeys are still stored as straight lines. One pass redraws them along the tracks.",
+      "action": "Re-route rail journeys"
+    },
+    "adminRailRerouteMissed": {
+      "title": "Journeys without a found route",
+      "title_one": "Routing could not find {{count}} journey",
+      "title_other": "Routing could not find {{count}} journeys",
+      "consequence": "The last pass found no route for these journeys, or the router reported an error. They stay straight lines until you draw the route yourself or repeat the pass after changing the router.",
+      "action": "Open rail routing"
+    },
+    "adminRoadRouting": {
+      "title": "Road legs drawn as straight lines",
+      "title_one": "{{count}} leg as a straight line",
+      "title_other": "{{count}} legs as straight lines",
+      "consequence": "No routing service is active for roadtrips, tours, ferries and coaches, so distances and driving times are only estimates.",
+      "action": "Set up a routing service"
+    },
+    "adminRoutingKeyUnused": {
+      "title": "Road routing is off although a key is stored",
+      "consequence": "A key for OpenRouteService or GraphHopper is stored, but the routing provider is set to \"Off\" or the chosen provider cannot answer, so every leg stays a straight line.",
+      "action": "Choose a routing provider"
+    },
+    "adminRoutingProviderDown": {
+      "title": "Routing provider is not answering",
+      "consequence": "The routing provider refused the last requests (key refused or no longer valid) or is down. New legs are therefore drawn as straight lines.",
+      "action": "Check the routing provider"
+    },
+    "adminRoutingProviderEmpty": {
+      "title": "Routing provider empty although a key is stored",
+      "consequence": "The routing provider is set to \"Automatic\", and no provider with a stored key answers right now. Choose the provider whose key you stored.",
+      "action": "Use the provider with a key"
+    },
+    "adminTwoFactor": {
+      "title": "Admin account without a second factor",
+      "consequence": "Whoever guesses your password runs the whole server. A second factor or a passkey stops that.",
+      "action": "Set up a second factor"
+    },
+    "adminDemoAccount": {
+      "title": "Demo account is active",
+      "consequence": "Anyone with the public demo credentials can sign in to this server.",
+      "action": "Remove the demo account"
+    },
+    "userRailStraight": {
+      "title": "Rail journeys drawn as straight lines",
+      "title_one": "{{count}} rail journey as a straight line",
+      "title_other": "{{count}} rail journeys as straight lines",
+      "consequence": "Your map shows them as straight lines and their distances are estimates. The admin sets up the rail router.",
+      "action": "Set up rail routing"
+    },
+    "userRoadStraight": {
+      "title": "Legs drawn as straight lines",
+      "title_one": "{{count}} leg as a straight line",
+      "title_other": "{{count}} legs as straight lines",
+      "consequence": "Roadtrips, tours and coach rides without a routing service show straight lines and estimated driving times.",
+      "action": "Add your own routing key"
+    },
+    "userTravtrackSilent": {
+      "title": "No position from the phone for over a day",
+      "consequence": "TravTrack is recording but nothing arrives. The Companion app may have been closed, location access denied, or the phone unpaired.",
+      "action": "Check the phone"
+    },
+    "userVisitScanBacklog": {
+      "title": "Place search disrupted",
+      "title_one": "Place search disrupted – {{count}} day waiting",
+      "title_other": "Place search disrupted – {{count}} days waiting",
+      "consequence": "The stops of these days have not been searched for visited places yet, usually because the place service does not answer. Suggestions are missing until then.",
+      "action": "Open place detection"
+    },
+    "userTravtrackDerivation": {
+      "title": "History is being prepared",
+      "title_one": "History is being prepared – {{count}} day left",
+      "title_other": "History is being prepared – {{count}} days left",
+      "consequence": "After an import TravStats works through every recorded day: countries, months and explored areas. Until it is done those days are missing from the calendar and statistics. It runs on its own; there is nothing to do.",
+      "action": "See progress"
+    },
+    "userTravtrackQuestionableDays": {
+      "title": "Questionable tracks",
+      "title_one": "Questionable tracks – {{count}} day",
+      "title_other": "Questionable tracks – {{count}} days",
+      "consequence": "On these days the sources disagree, the quality is low or there are outliers. TravStats picks the best source automatically; check the days and decide yourself where the choice is wrong.",
+      "action": "Check the days"
+    },
+    "userFlightsNoTimes": {
+      "title": "Flights without a time",
+      "title_one": "{{count}} flight without a time",
+      "title_other": "{{count}} flights without a time",
+      "consequence": "Without a departure time the duration, the order and the day in your statistics are missing.",
+      "action": "Add the time from the boarding pass or booking"
+    },
+    "userFlightsNoArrival": {
+      "title": "Flights without an arrival time",
+      "title_one": "{{count}} flight without an arrival time",
+      "title_other": "{{count}} flights without an arrival time",
+      "consequence": "Without an arrival the flight time can only be estimated.",
+      "action": "Add the arrival from the boarding pass or booking"
+    },
+    "userFlightsLegacyTime": {
+      "title": "Flights with an old import time",
+      "title_one": "{{count}} flight with an old import time",
+      "title_other": "{{count}} flights with an old import time",
+      "consequence": "An earlier import stored the time as a placeholder. It can be hours off.",
+      "action": "Add the time from the boarding pass or booking"
+    },
+    "userFlightsMidnightPlaceholder": {
+      "title": "Flights at exactly midnight",
+      "title_one": "{{count}} flight at exactly midnight",
+      "title_other": "{{count}} flights at exactly midnight",
+      "consequence": "00:00 local time looks exact but is usually a placeholder for “time unknown”. Duration and day may be wrong.",
+      "action": "Add the real time"
+    },
+    "userFlightsDateOnly": {
+      "title": "Flights with a date only",
+      "title_one": "{{count}} flight with a date only",
+      "title_other": "{{count}} flights with a date only",
+      "consequence": "The date is right, the time is missing. The flight time needs one.",
+      "action": "Add the time"
+    },
+    "userStaysNoCoords": {
+      "title": "Stays without a location",
+      "title_one": "{{count}} stay without a location",
+      "title_other": "{{count}} stays without a location",
+      "consequence": "They are missing from the map and count in no country.",
+      "action": "Set the location"
+    },
+    "userDuplicateVisits": {
+      "title": "Duplicate visits",
+      "title_one": "{{count}} place visited twice on the same day",
+      "title_other": "{{count}} places visited twice on the same day",
+      "consequence": "Two visits to the same place on the same day count twice in statistics and lists.",
+      "action": "Delete the duplicate visit"
+    },
+    "userTripCountryMismatch": {
+      "title": "Trip countries contradict the entries",
+      "title_one": "{{count}} trip with a wrong country list",
+      "title_other": "{{count}} trips with a wrong country list",
+      "consequence": "The stored country list leaves out a country one of the trip's entries is in. The list wins, so the country is missing.",
+      "action": "Correct the trip's country list"
+    },
+    "userPackageDoublePriced": {
+      "title": "Package priced twice",
+      "title_one": "{{count}} trip with a doubled price",
+      "title_other": "{{count}} trips with a doubled price",
+      "consequence": "Two bookings on the same trip carry the same price or booking number, so the cost counts twice.",
+      "action": "Remove the duplicate booking"
+    },
+    "userZoneMismatch": {
+      "title": "Time zone does not match the place",
+      "title_one": "{{count}} entry with a wrong time zone",
+      "title_other": "{{count}} entries with a wrong time zone",
+      "consequence": "The stored time zone of a stay or visit does not belong to its place, so its times show shifted. An admin can re-resolve the zones under Maintenance › Time model.",
+      "action": "Re-resolve the zones"
+    },
+    "userCompanionDuplicates": {
+      "title": "Travellers listed twice",
+      "title_one": "{{count}} person listed twice on a shared trip",
+      "title_other": "{{count}} people listed twice on shared trips",
+      "consequence": "A companion typed in by hand and the same person the trip is shared with stand side by side. Link them in the trip's share dialog and the person is listed once.",
+      "action": "Link the companion"
+    },
+    "userMailAutoAttach": {
+      "title": "Mailbox without an authserv-id",
+      "consequence": "Without an authserv-id TravStats attaches no mail originals to entries on its own."
+    },
+    "userTripPurposes": {
+      "title": "Trip suggestions on, but no kind chosen",
+      "consequence": "Neither private nor business is on: no trip suggestions arrive."
+    },
+    "userCalendarNoRule": {
+      "title": "Calendar without a rule",
+      "consequence": "Without a rule appointments carry no purpose and back no business trip."
+    },
+    "userSourcesFailing": {
+      "title": "Sources report an error",
+      "title_one": "{{count}} source reports an error",
+      "title_other": "{{count}} sources report an error",
+      "consequence": "A source whose last read failed delivers nothing new."
+    }
+  },
+  "notes": {
+    "v280SettingsRemoved": {
+      "before": "Some settings are gone: log size and count, the old country threshold and the OpenSky credentials.",
+      "after": "They are removed, TravStats keeps running on fixed values."
+    },
+    "v280BackupsAlwaysOn": {
+      "before": "Automatic backups could be switched off.",
+      "after": "They now always run."
+    },
+    "v280RetentionScheduledOnly": {
+      "before": "Retention also deleted backups made by hand.",
+      "after": "It now deletes only what the schedule created; everything else stays until you delete it."
+    },
+    "v280FriendsMerged": {
+      "before": "Friends and connections to other servers were separate.",
+      "after": "Each friend is now one connection on the Friends page."
+    },
+    "v280ExternalServicesMoved": {
+      "before": "Services were configured through server environment variables.",
+      "after": "The values were copied into the settings on first start and are managed there."
+    },
+    "v280OwnServersPublic": {
+      "before": "Your own Immich or Dawarich server could be reached on the home network.",
+      "after": "An ordinary account's connection must now point at a public address."
+    },
+    "v290TravelLocalDay": {
+      "before": "Country days and travel days were counted in UTC or in your home zone.",
+      "after": "Your whole history is re-cut once to the traveller's local time. Country days, passport and statistics can shift once because of it; Dawarich days stay on UTC."
+    }
+  },
+  "invitation": {
+    "label": "Setup & status",
+    "title": "There is something to review",
+    "reason": {
+      "update": "The update changed something you should check.",
+      "required": "Something you need still has a setup step missing."
+    },
+    "view": "View now",
+    "snoozeFailed": "The reminder could not be saved. Please try again."
+  },
+  "banner": {
+    "text_one": "{{count}} server setup item needs you.",
+    "text_other": "{{count}} server setup items need you.",
+    "link": "Open setup"
+  },
+  "attention": {
+    "heading": "Needs your attention",
+    "menuLine_one": "{{count}} item needs your attention",
+    "menuLine_other": "{{count}} items need your attention",
+    "menuLine": "items need your attention",
+    "badgeProblem": "{{count}} problems",
+    "badgeWarning": "{{count}} hints",
+    "dot": "{{count}} open items in Setup & status"
+  },
+  "entries": {
+    "show": "Show entries",
+    "hide": "Hide entries",
+    "loading": "Loading entries …",
+    "error": "The entries could not be loaded.",
+    "more": "{{shown}} of {{total}} shown",
+    "zoneFix": "Re-resolve zones (maintenance)"
+  },
+  "failed": {
+    "pill": "failed",
+    "line": "Check failed: {{reason}}",
+    "reason": {
+      "factsUnavailable": "The data it needs could not be read.",
+      "evaluatorError": "The check itself reported an error."
+    },
+    "hint": "The other checks are not affected. The server log has the details."
+  },
+  "noActionReasons": {
+    "behaviourFixed": "The removed switches have no replacement choice; the behaviour is now fixed.",
+    "mergedAutomatically": "Merged automatically on upgrade; nothing shared so far is lost.",
+    "recutAutomatically": "Re-cut automatically on upgrade for the whole history; there is nothing to decide."
+  }
+}

@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
+import { timeValueSchema } from "../../../shared/time/wire";
 import { errorContent } from "./shared";
 
 const stravaError = {
@@ -53,6 +54,15 @@ const activity = registry.register(
       movingSeconds: z.number(),
       ascentM: z.number().nullable(),
       hasRoute: z.boolean().describe("False for an indoor workout — nothing to import"),
+      times: z.object({
+        start: timeValueSchema
+          .nullable()
+          .describe(
+            "Start of the activity as a TimeValue in the zone of its start coordinates. " +
+              "An activity without a start position has zone null and precision `unknown` " +
+              "(date only, `local` is then the UTC reading). Display `local`; `startDate` is the legacy UTC mirror."
+          ),
+      }),
     })
     .openapi("StravaActivity")
 );
@@ -173,12 +183,29 @@ registry.registerPath({
     query: z.object({
       after: z.string().datetime().optional(),
       before: z.string().datetime().optional(),
+      page: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Strava's page number (1-based, 50 per page); pass the previous `nextPage`."),
     }),
   },
   responses: {
     200: {
       description: "Activities",
-      content: { "application/json": { schema: z.object({ activities: z.array(activity) }) } },
+      content: {
+        "application/json": {
+          schema: z.object({
+            activities: z.array(activity),
+            nextPage: z
+              .number()
+              .int()
+              .nullable()
+              .describe("The `page` to ask for next; null when Strava has no further page."),
+          }),
+        },
+      },
     },
     409: { description: "Not connected", ...stravaError },
     429: { description: "Strava's rate limit is spent", ...stravaError },
