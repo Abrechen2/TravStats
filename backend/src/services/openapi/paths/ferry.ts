@@ -187,10 +187,23 @@ registry.registerPath({
   summary: "Edit a ferry crossing",
   request: {
     params,
+    // Both forms are read by `requestedBaseVersion`; naming both differently is a 400. The header is
+    // the one rail and rentals use; the body field stays for installed apps.
+    headers: z.object({
+      "If-Match": z
+        .string()
+        .optional()
+        .describe("The version (`updatedAt`) the edit started from; same as body `baseVersion`."),
+    }),
     body: {
       content: json(
         updateFerryJourneySchema.and(
-          z.object({ baseVersion: z.iso.datetime({ offset: true }).optional() })
+          z.object({
+            baseVersion: z.iso
+              .datetime({ offset: true })
+              .optional()
+              .describe("Legacy form of `If-Match`, kept for installed apps."),
+          })
         )
       ),
     },

@@ -29,12 +29,26 @@ const emptyStringToNull = z
 // no timezone suffix: timezone is conveyed in the paired *Timezone field so
 // the server (not the browser) does the IANA conversion to UTC.
 const LOCAL_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+/**
+ * The runtime schema stays strict: `dayOnlyToWallClock` turns a bare day into the noon anchor
+ * BEFORE parsing, and only when the matching semantics is `DATE_ONLY`, so a day without it is
+ * still refused here. The PUBLISHED pattern names both forms (the OpenAPI override below), or a
+ * client validating against /api/v1/openapi.json could never send a day-only flight.
+ */
+export const PUBLISHED_LOCAL_PATTERN = "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2})?)?$";
 const localDateTime = z
   .string()
   .regex(
     LOCAL_DATETIME_REGEX,
     "Expected YYYY-MM-DDTHH:mm or YYYY-MM-DDTHH:mm:ss (a bare YYYY-MM-DD only with DATE_ONLY semantics)"
-  );
+  )
+  .openapi({
+    pattern: PUBLISHED_LOCAL_PATTERN,
+    description:
+      "Wall clock at the airport, `YYYY-MM-DDTHH:mm[:ss]`; or a bare `YYYY-MM-DD` when the " +
+      "matching `depTimeSemantics`/`arrTimeSemantics` is `DATE_ONLY` (stored at noon). A bare " +
+      "day without DATE_ONLY is a 400.",
+  });
 
 const LOCAL_DAY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 /** The wall clock a date-only flight is stored at — the form's noon (forgejo#273). */
@@ -227,8 +241,16 @@ const baseFlightSchema = z.object({
     ),
   departureFold: foldField,
   arrivalFold: foldField,
-  depTimeSemantics: z.enum(["UTC", "DATE_ONLY", "UNKNOWN"]).optional(),
-  arrTimeSemantics: z.enum(["UTC", "DATE_ONLY", "UNKNOWN"]).optional(),
+  depTimeSemantics: z
+    .enum(["UTC", "DATE_ONLY", "UNKNOWN"])
+    .optional()
+    .describe(
+      "`UTC`: a real instant (the default). `DATE_ONLY`: only the day is known; `departureLocal` may be a bare `YYYY-MM-DD`. `UNKNOWN`: legacy / unresolvable."
+    ),
+  arrTimeSemantics: z
+    .enum(["UTC", "DATE_ONLY", "UNKNOWN"])
+    .optional()
+    .describe("As `depTimeSemantics`, for `arrivalLocal`."),
   datePrecision: z
     .enum(["year", "month"])
     .optional()
