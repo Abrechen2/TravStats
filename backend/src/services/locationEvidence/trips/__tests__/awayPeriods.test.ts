@@ -1,4 +1,5 @@
 import { prisma } from "../../../../db";
+import type { StationaryPlace } from "../../../travtrack/silence/stationary";
 import { travTrackSwitches } from "../../../travtrack/__tests__/switches";
 import {
   AWAY_KM,
@@ -220,7 +221,7 @@ describe("homeBySilence — a quiet day at home (inferred stationary home)", () 
   });
   const place = { id: "home", name: "Zuhause", kind: "home" as const, ...HOME, radiusM: 150 };
   // Berlin local days in October are UTC+2: 10-11 runs 10-10T22:00Z..10-11T22:00Z.
-  const silence = (from: string, until: string, at = place) => ({
+  const silence = (from: string, until: string, at: StationaryPlace = place) => ({
     fromMs: Date.parse(from),
     untilMs: Date.parse(until),
     place: at,

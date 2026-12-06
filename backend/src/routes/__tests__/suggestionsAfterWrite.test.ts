@@ -32,14 +32,14 @@ beforeEach(() => {
 });
 
 describe("suggestion reconcile after a write (forgejo#439)", () => {
-  it.each([
+  it.each<["post" | "patch" | "delete" | "put", string]>([
     ["post", "/api/v1/places/p1/visits"],
     ["patch", "/api/v1/places/visits/v1"],
     ["delete", "/api/v1/places/visits/v1"],
     ["post", "/api/v1/lodging/l1/stays"],
     ["put", "/api/v1/flights/f1"],
     ["patch", "/api/v1/trips/t1"],
-  ] as const)("queues a run after %s %s", async (method, path) => {
+  ])("queues a run after %s %s", async (method, path) => {
     await request(makeApp(200))[method](path).send({});
     await settle();
     expect(queueSuggestionReconcile).toHaveBeenCalledWith("u1");

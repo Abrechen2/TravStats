@@ -185,7 +185,7 @@ describe(`migration ${NEW} — documents get links`, () => {
       );
     for (const [column, table] of OWNER_COLUMNS) {
       // An expense belongs to exactly one trip or section (`trip_expenses_one_scope`).
-      const extra =
+      const extra: Record<string, string> =
         table === "trip_expenses"
           ? { trip_id: await insertMinimal(db, "trips", "e-expense-trip") }
           : {};

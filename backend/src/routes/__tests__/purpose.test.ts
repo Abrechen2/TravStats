@@ -21,7 +21,7 @@ describe("purpose: private or business", () => {
     ids.push(user.id);
     return user.id;
   };
-  const hide = (visibility: unknown) =>
+  const hide = (visibility: string | object) =>
     request(app).put("/api/v1/purpose/visibility").set("Cookie", cookie).send(visibility);
 
   const flight = (extra: Record<string, unknown> = {}) =>

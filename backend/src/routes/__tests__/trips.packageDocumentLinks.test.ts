@@ -1,4 +1,5 @@
 import request from "supertest";
+import { Prisma } from "../../prisma";
 import app from "../../index";
 import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
@@ -13,11 +14,11 @@ import { loadDrafts, matchInput } from "../../services/trip/package/__tests__/dr
  */
 const stamp = Date.now();
 
-const invoiceReading = (): Record<string, unknown> => {
+const invoiceReading = (): Prisma.InputJsonObject => {
   const [invoice] = loadDrafts();
   const parsed = parsePackageText(matchInput(invoice), [invoice]);
   if (!parsed.reading) throw new Error("the invoice draft did not read");
-  return parsed.reading as unknown as Record<string, unknown>;
+  return parsed.reading as unknown as Prisma.InputJsonObject;
 };
 
 describe("package commit links the booking document to what it covers", () => {

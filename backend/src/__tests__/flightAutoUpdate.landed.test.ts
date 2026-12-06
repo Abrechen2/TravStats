@@ -125,7 +125,7 @@ describe("flightAutoUpdate — a reported landing ends 'scheduled'", () => {
 
   it("does not propose the same change again after the user rejected it", async () => {
     const report = {
-      source: "aeroapi",
+      source: "aeroapi" as const,
       departureTime: depAt.toISOString(),
       arrivalTime: arrAt.toISOString(),
       actualDeparture: new Date(depAt.getTime() + 5 * MIN).toISOString(),

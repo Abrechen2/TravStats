@@ -15,7 +15,7 @@ describe("purpose: tours and roadtrips", () => {
   let tripId: string;
 
   const get = (path: string) => request(app).get(path).set("Cookie", cookie);
-  const post = (path: string, body: unknown) =>
+  const post = (path: string, body: string | object) =>
     request(app).post(path).set("Cookie", cookie).send(body);
 
   beforeAll(async () => {

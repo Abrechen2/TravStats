@@ -2,14 +2,14 @@ import { describe, expect, it } from "@jest/globals";
 
 import { buildCalendarDays, CALENDAR_DAYS_MAX, CALENDAR_EVENTS_PER_DAY } from "../calendarDays";
 import type { CalendarDisplayEvent } from "../calendarEvidenceCache";
-import type { TripSuggestionMember } from "../types";
+import type { SuggestionMember } from "../types";
 
 /**
  * The calendar strip (owner 2026-12-05): a card shows the trip's days with the business events
  * and the entries it would attach, instead of "7 Kalendertermine Kunden".
  */
 
-const member = (key: string, startDay: string, endDay = startDay): TripSuggestionMember => ({
+const member = (key: string, startDay: string, endDay = startDay): SuggestionMember => ({
   key,
   domain: "place",
   id: key,

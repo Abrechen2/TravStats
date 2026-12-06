@@ -19,8 +19,22 @@ describe("smoothedSegments", () => {
   };
   const low = lowSources({
     sources: [
-      { source: "gpx:google", kind: "import", score: 0.3, points: 5, accuracyKnownShare: 0 },
-      { source: "companion:phone", kind: "phone", score: 0.9, points: 5, accuracyKnownShare: 1 },
+      {
+        source: "gpx:google",
+        name: "Google",
+        kind: "import",
+        score: 0.3,
+        points: 5,
+        accuracyKnownShare: 0,
+      },
+      {
+        source: "companion:phone",
+        name: "Phone",
+        kind: "phone",
+        score: 0.9,
+        points: 5,
+        accuracyKnownShare: 1,
+      },
     ],
   });
 

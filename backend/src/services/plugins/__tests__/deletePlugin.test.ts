@@ -1,3 +1,4 @@
+import { Prisma } from "../../../prisma";
 import { prisma } from "../../../db";
 import { hashPassword } from "../../../utils/password";
 import { encryptApiKey } from "../../../utils/encryption";
@@ -35,7 +36,7 @@ describe("deletePlugin leaves nothing that names the plugin", () => {
         precision: "100m",
       },
     });
-  const finding = (fingerprint: string, evidence: Record<string, unknown>) =>
+  const finding = (fingerprint: string, evidence: Prisma.InputJsonObject) =>
     prisma.dawarichStay.create({
       data: {
         userId,

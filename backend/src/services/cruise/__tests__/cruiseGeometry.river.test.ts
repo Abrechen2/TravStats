@@ -28,6 +28,7 @@ const port = (
   timezone: "Africa/Cairo",
   region,
   isUserAdded: false,
+  carriedFrom: null,
 });
 
 const LUXOR = port(1, "Luxor", 25.6872, 32.6396);

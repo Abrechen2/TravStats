@@ -20,7 +20,7 @@ describe("openapi onlyRecorded parameter", () => {
   });
 
   it("declares one shared boolean parameter component defaulting to false", () => {
-    const param = doc.components?.parameters?.onlyRecorded as Record<string, unknown>;
+    const param = doc.components?.parameters?.onlyRecorded as unknown as Record<string, unknown>;
     expect(param).toMatchObject({
       name: "onlyRecorded",
       in: "query",

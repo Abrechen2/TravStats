@@ -22,7 +22,7 @@ const via: Array<[number, number]> = [
   [21.5, 59.9],
   [20.9, 59.95],
 ];
-const lineAB = [[galtby.lon, galtby.lat], ...via, [langnas.lon, langnas.lat]];
+const lineAB: [number, number][] = [[galtby.lon, galtby.lat], ...via, [langnas.lon, langnas.lat]];
 const chord = {
   waypoints: [lineAB[0], lineAB[3]],
   protectedPrefixCount: 0,

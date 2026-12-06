@@ -27,29 +27,29 @@ describe("services/transport helpers (forgejo#382)", () => {
     // Stateful fake: the rows a parent holds, so a person who stays is found by findMany.
     const rows: Array<{ companionId: string; position: number; rideId: string }> = [];
     const delegate = {
-      deleteMany: async (a: { where: { rideId: string; companionId?: { notIn: string[] } } }) => {
-        const notIn = a.where.companionId?.notIn;
-        calls.push(`delete ${a.where.rideId}${notIn ? ` notIn ${notIn.join(",")}` : ""}`);
+      deleteMany: async (a: { where: Record<string, unknown> }) => {
+        const where = a.where as { rideId: string; companionId?: { notIn: string[] } };
+        const notIn = where.companionId?.notIn;
+        calls.push(`delete ${where.rideId}${notIn ? ` notIn ${notIn.join(",")}` : ""}`);
         for (let i = rows.length - 1; i >= 0; i--) {
-          if (rows[i].rideId === a.where.rideId && (!notIn || !notIn.includes(rows[i].companionId)))
+          if (rows[i].rideId === where.rideId && (!notIn || !notIn.includes(rows[i].companionId)))
             rows.splice(i, 1);
         }
       },
-      findMany: async (a: { where: { rideId: string } }) =>
+      findMany: async (a: { where: Record<string, unknown>; select: { companionId: true } }) =>
         rows
           .filter((r) => r.rideId === a.where.rideId)
           .map((r) => ({ companionId: r.companionId })),
-      updateMany: async (a: {
-        where: { rideId: string; companionId: string };
-        data: { position: number };
-      }) => {
-        calls.push(`update ${a.where.companionId}@${a.data.position}:${a.where.rideId}`);
+      updateMany: async (a: { where: Record<string, unknown>; data: { position: number } }) => {
+        const where = a.where as { rideId: string; companionId: string };
+        calls.push(`update ${where.companionId}@${a.data.position}:${where.rideId}`);
         for (const r of rows)
-          if (r.rideId === a.where.rideId && r.companionId === a.where.companionId)
+          if (r.rideId === where.rideId && r.companionId === where.companionId)
             r.position = a.data.position;
       },
       createMany: async (a: {
         data: Array<{ companionId: string; position: number; rideId: string }>;
+        skipDuplicates: true;
       }) => {
         calls.push(
           `create ${a.data.map((r) => `${r.companionId}@${r.position}:${r.rideId}`).join(",")}`

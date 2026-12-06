@@ -37,7 +37,10 @@ describe("gap calendar", () => {
       .query({ year: String(y) })
       .set("Cookie", c);
 
-  type Body = { runs: Array<{ from: string; to: string; state: string }>; [k: string]: unknown };
+  type Body = {
+    runs: Array<{ from: string; to: string; state: string; inferred?: boolean }>;
+    [k: string]: unknown;
+  };
   const stateOf = (body: Body, day: string) =>
     body.runs.find((r) => r.from <= day && day <= r.to)?.state;
 

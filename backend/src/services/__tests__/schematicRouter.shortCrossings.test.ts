@@ -26,8 +26,8 @@ describe("sea routes of short crossings (forgejo#428)", () => {
   it("routes Amalfi -> Capri near its 33 km chord, not as a 102 km loop around Capri", async () => {
     setCoarseMaskForTesting(null);
     await loadCoarseMask(); // the real land mask
-    const dep = { id: "amalfi", lat: 40.6342, lon: 14.6025 };
-    const arr = { id: "capri", lat: 40.5603, lon: 14.2415 };
+    const dep = { id: 1, lat: 40.6342, lon: 14.6025 };
+    const arr = { id: 2, lat: 40.5603, lon: 14.2415 };
     const chord = haversineKm(dep, arr);
     const r = await computeSchematicRoute(dep, arr);
     expect(km(r.waypoints)).toBeLessThanOrEqual(chord * 1.3);
@@ -37,8 +37,8 @@ describe("sea routes of short crossings (forgejo#428)", () => {
 
   it("leaves a long route that legitimately detours unchanged (Kiel -> Oslo around Denmark)", async () => {
     await loadCoarseMask();
-    const dep = { id: "kiel", lat: 54.3233, lon: 10.1394 };
-    const arr = { id: "oslo", lat: 59.9, lon: 10.74 };
+    const dep = { id: 3, lat: 54.3233, lon: 10.1394 };
+    const arr = { id: 4, lat: 59.9, lon: 10.74 };
     const chord = haversineKm(dep, arr);
     const r = await computeSchematicRoute(dep, arr);
     expect(r.routed).toBe(true);
@@ -49,8 +49,8 @@ describe("sea routes of short crossings (forgejo#428)", () => {
 
   it("keeps Genoa -> Venice round Italy: a high ratio alone never turns a route into a chord", async () => {
     await loadCoarseMask();
-    const dep = { id: "genoa", lat: 44.4, lon: 8.93 };
-    const arr = { id: "venice", lat: 45.43, lon: 12.33 };
+    const dep = { id: 5, lat: 44.4, lon: 8.93 };
+    const arr = { id: 6, lat: 45.43, lon: 12.33 };
     const chord = haversineKm(dep, arr);
     const r = await computeSchematicRoute(dep, arr);
     expect(r.routed).toBe(true);

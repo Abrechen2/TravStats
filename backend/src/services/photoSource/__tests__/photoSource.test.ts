@@ -22,6 +22,8 @@ function sourceWithPages(pages: PhotoSourceAsset[][], truncatedAtEnd = false): P
     listAlbums: unused,
     streamThumbnail: unused,
     streamOriginal: unused,
+    searchAssetsByTime: unused,
+    listPeople: unused,
     listAlbumAssets: async (_albumId, page) => ({
       assets: pages[page] ?? [],
       nextPage: page + 1 < pages.length ? page + 1 : null,

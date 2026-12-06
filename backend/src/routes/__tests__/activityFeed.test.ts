@@ -244,7 +244,8 @@ describe("GET /api/v1/activity/feed", () => {
   it("shows a flight's day on the departure airport's clock", async () => {
     const data = await all();
     const f = data.items.find(
-      (i: { title: string }) => i.title === "MUC → VIE" && !i.planned && i.sortAt
+      (i: { title: string; planned: boolean; sortAt: string | null }) =>
+        i.title === "MUC → VIE" && !i.planned && i.sortAt
     );
     expect(f.date).toMatchObject({ precision: "day" });
   });

@@ -85,7 +85,7 @@ describe("linking another account's trip needs that account's decision (Codex P1
     const bensFlight = await prisma.flight.findUniqueOrThrow({ where: { id: bens.flight.id } });
     expect(bensTrip.shareGroupId).toBeNull();
     expect(bensFlight.shareKey).toBeNull();
-    expect(bensFlight.departureTime.toISOString()).toBe("2025-05-01T08:30:00.000Z");
+    expect(bensFlight.departureTime?.toISOString()).toBe("2025-05-01T08:30:00.000Z");
   });
 
   it("B cannot read A's trip either without A's own decision", async () => {

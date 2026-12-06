@@ -123,7 +123,7 @@ function makeExistingFlight(overrides: Partial<Flight> = {}): Flight {
     tripId: null,
     bookingId: null,
     ...overrides,
-  };
+  } as Flight;
 }
 
 describe("buildFlightMergePatch", () => {

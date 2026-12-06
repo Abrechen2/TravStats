@@ -151,14 +151,19 @@ describe("documents for a person and per-traveller facts (D7)", () => {
     await prisma.user.deleteMany({ where: { id: { in: [ownerId, strangerId] } } });
   });
 
-  const facts = (type: string, entryId: string, companionId: string, body: object) =>
+  const facts = (
+    type: string,
+    entryId: string,
+    companionId: string,
+    body: Record<string, unknown>
+  ) =>
     api("put", `/entry-travellers/${companionId}`).send({
       entry: { type, id: entryId },
       facts: body,
     });
 
   describe("per-traveller facts, every domain", () => {
-    const cases: Array<[string, string, object]> = [
+    const cases: Array<[string, string, Record<string, unknown>]> = [
       [
         "flight",
         "flight",

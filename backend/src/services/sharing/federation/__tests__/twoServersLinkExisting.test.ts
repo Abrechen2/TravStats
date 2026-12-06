@@ -130,7 +130,7 @@ it("linking keys the matches, creates nothing — not even when A's entries arri
   const homeFlight = await a.prisma.flight.findUniqueOrThrow({ where: { id: annasFlight.id } });
   expect(linkedFlight.shareKey).toBe(homeFlight.shareKey);
   // "theirs": A's departure is Ben's now.
-  expect(linkedFlight.departureTime.toISOString()).toBe("2030-06-01T08:00:00.000Z");
+  expect(linkedFlight.departureTime?.toISOString()).toBe("2030-06-01T08:00:00.000Z");
   expect(await b.offerInbox.listReceivedOffers(ben)).toHaveLength(0);
 
   // A later change at the home reaches Ben's own (linked) flight.
@@ -146,7 +146,7 @@ it("'mine' sends Ben's departure to the home as an ordinary fact update", async 
   await a.outbox.runDeliveries();
   await b.outbox.runDeliveries();
   const homeFlight = await a.prisma.flight.findUniqueOrThrow({ where: { id: annasFlight.id } });
-  expect(homeFlight.departureTime.toISOString()).toBe("2030-06-01T08:30:00.000Z");
+  expect(homeFlight.departureTime?.toISOString()).toBe("2030-06-01T08:30:00.000Z");
 });
 
 it("before the consent with Anna is accepted, the dry run holds nothing of hers", async () => {

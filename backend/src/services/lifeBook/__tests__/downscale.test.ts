@@ -48,16 +48,16 @@ afterAll(() => shutdownDownscalePool());
 
 describe("life book photo downscaling", () => {
   it("shrinks a large JPEG to the longest edge and never enlarges a small one", async () => {
-    const big = await downscaleToJpeg(jpegOf(1800, 1200, [200, 30, 30]), "image/jpeg", 900)!;
+    const big = (await downscaleToJpeg(jpegOf(1800, 1200, [200, 30, 30]), "image/jpeg", 900))!;
     expect(dims(big.data)).toEqual({ w: 900, h: 600 });
     expect(big.data.length).toBeLessThan(jpegOf(1800, 1200, [200, 30, 30]).length * 2);
-    const small = await downscaleToJpeg(jpegOf(300, 200, [1, 2, 3]), "image/jpeg", 900)!;
+    const small = (await downscaleToJpeg(jpegOf(300, 200, [1, 2, 3]), "image/jpeg", 900))!;
     expect(dims(small.data)).toEqual({ w: 300, h: 200 });
   });
 
   it("turns a phone portrait (EXIF 6) upright instead of embedding it sideways", async () => {
     const sideways = withOrientation(jpegOf(400, 200, [10, 200, 10]), 6);
-    const out = await downscaleToJpeg(sideways, "image/jpeg", 900)!;
+    const out = (await downscaleToJpeg(sideways, "image/jpeg", 900))!;
     expect(dims(out.data)).toEqual({ w: 200, h: 400 });
   });
 
@@ -69,7 +69,7 @@ describe("life book photo downscaling", () => {
       png.data[i * 4 + 2] = 0;
       png.data[i * 4 + 3] = i < 4 ? 255 : 0;
     }
-    const out = await downscaleToJpeg(PNG.sync.write(png), "image/png", 900)!;
+    const out = (await downscaleToJpeg(PNG.sync.write(png), "image/png", 900))!;
     const decoded = jpeg.decode(out.data, { useTArray: true });
     expect(decoded.data[0]).toBeLessThan(40); // opaque black stays black
     expect(decoded.data[4 * 4]).toBeGreaterThan(215); // transparent row is white

@@ -28,7 +28,7 @@ describe("previewPage", () => {
     let page: number | null = 0;
     while (page !== null) {
       const reply = previewPage(entries, page);
-      if (reply.status !== "ok") throw new Error("expected a page");
+      if (!("status" in reply) || reply.status !== "ok") throw new Error("expected a page");
       seen += reply.entries.length;
       page = reply.next ?? null;
     }
