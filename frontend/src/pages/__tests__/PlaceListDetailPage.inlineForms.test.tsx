@@ -150,7 +150,9 @@ describe("PlaceListDetailPage — inline forms", () => {
   it("keeps common actions visible and reveals appearance and export through More", async () => {
     renderPage();
     await screen.findByTestId("place-list-more");
-    expect(screen.getByLabelText("Ort hinzufügen")).toBeVisible();
+    // PageTransition fades the page in from opacity 0, and toBeVisible reads opacity: asserted at
+    // once, the verdict depends on whether the fade's first frame has run yet.
+    await waitFor(() => expect(screen.getByLabelText("Ort hinzufügen")).toBeVisible());
     expect(screen.queryByText("Datei laden")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Bearbeiten" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "#f0a947" })).not.toBeInTheDocument();
@@ -161,7 +163,7 @@ describe("PlaceListDetailPage — inline forms", () => {
     ).toBe(true);
     fireEvent.click(screen.getByTestId("place-list-more"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Datei laden" }));
-    expect(screen.getByTestId("place-list-export")).toBeVisible();
+    await waitFor(() => expect(screen.getByTestId("place-list-export")).toBeVisible());
   });
 
   // UAT rc.45 retest D24: deleting a list sits last and red in the ⋯ menu, not as a red button.
