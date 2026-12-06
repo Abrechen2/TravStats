@@ -191,6 +191,10 @@ describe("TrackMapView docked split view", () => {
   it("landscape: the list stays beside the map with a leg selected (was: the detail card replaced the list)", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    // The day's legs and stops arrive after the map: asserting before them measured an
+    // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
+    await screen.findAllByTestId("track-leg-row");
+    await screen.findAllByTestId("track-stop-row");
     const dock = screen.getByTestId("track-dock");
     expect(within(dock).getByTestId("track-leg-row")).toBeInTheDocument();
 
@@ -205,6 +209,10 @@ describe("TrackMapView docked split view", () => {
   it("a click on the map highlights the row, a click on a row highlights the map: one selection", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    // The day's legs and stops arrive after the map: asserting before them measured an
+    // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
+    await screen.findAllByTestId("track-leg-row");
+    await screen.findAllByTestId("track-stop-row");
     fireEvent.click(screen.getByRole("button", { name: "pick-stop" }));
     expect(screen.getByTestId("track-stop-row")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("track-leg-row")).toHaveAttribute("aria-pressed", "false");
@@ -219,6 +227,10 @@ describe("TrackMapView docked split view", () => {
     viewport.docked = false;
     renderDay();
     await screen.findByTestId("map-stub");
+    // The day's legs and stops arrive after the map: asserting before them measured an
+    // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
+    await screen.findAllByTestId("track-leg-row");
+    await screen.findAllByTestId("track-stop-row");
     expect(screen.queryByTestId("track-dock")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("track-leg-row"));
     expect(screen.getByTestId("track-leg-card")).toBeInTheDocument();
@@ -228,6 +240,10 @@ describe("TrackMapView docked split view", () => {
   it("rotating to portrait keeps the selection and the chosen tab (was: the card was rebuilt empty)", async () => {
     const { rerender } = renderDay();
     await screen.findByTestId("map-stub");
+    // The day's legs and stops arrive after the map: asserting before them measured an
+    // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
+    await screen.findAllByTestId("track-leg-row");
+    await screen.findAllByTestId("track-stop-row");
     fireEvent.click(screen.getByRole("tab", { name: "track:map.dayCard.log" }));
     fireEvent.click(screen.getByRole("tab", { name: "track:map.dayCard.legs" }));
     fireEvent.click(screen.getByTestId("track-leg-row"));
@@ -261,6 +277,10 @@ describe("TrackMapView docked split view", () => {
     );
     renderDay();
     await screen.findByTestId("map-stub");
+    // The day's legs and stops arrive after the map: asserting before them measured an
+    // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
+    await screen.findAllByTestId("track-leg-row");
+    await screen.findAllByTestId("track-stop-row");
     expect(screen.getByTestId("track-stop-coverage-figures")).toHaveTextContent(
       "track:stop.coverage.figures"
     );
