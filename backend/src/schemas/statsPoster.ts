@@ -7,13 +7,10 @@ import { z } from "./zod";
  */
 
 export const posterSeaSchema = z.object({
-  cruises: z
-    .number()
-    .int()
-    .openapi({
-      description:
-        "Sailed cruises that DEPARTED in the year; `ports`, `countries`, `atSea`, `km`, `ship` and `topPort` count these cruises only.",
-    }),
+  cruises: z.number().int().openapi({
+    description:
+      "Sailed cruises that DEPARTED in the year; `ports`, `countries`, `atSea`, `km`, `ship` and `topPort` count these cruises only.",
+  }),
   daysAboard: z
     .number()
     .int()
