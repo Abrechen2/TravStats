@@ -171,6 +171,8 @@ export const NON_TRAVEL_RELATIONS = [
   // The dated home zone and day-rule spans describe this server's account, not a record.
   "homeZoneSpans",
   "dayRuleSpans",
+  // The upgrade's one-time whole-history re-cut: this server's job state, not a record.
+  "travelDayRecut",
   // The change history stays on this server and never travels to a peer (spec 2026-11-22).
   "changeLedgerEntries",
   "comparisonDevices",
