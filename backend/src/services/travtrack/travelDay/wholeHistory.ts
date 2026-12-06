@@ -26,12 +26,12 @@ import { takeTravTrackLock } from "../lock";
 
 /** The sources whose rows depend on the cut: Dawarich's and the rest are UTC and never move. */
 const RULE_DEPENDENT_SOURCES = ["travtrack", "travtrack-inferred"];
-/** A re-cut still `marked` after this long (TravTrack switched off meanwhile) is closed with what it has. */
+/** A re-cut still `marked` after this long is logged as stalled; it is never closed with a guess. */
 export const STALL_MS = 14 * 24 * 60 * 60_000;
 /** Accounts advanced per run; the rest wait for the next one. */
 export const ACCOUNTS_PER_RUN = 20;
 
-export type RecutStep = "waiting" | "skipped" | "marked" | "done" | "none";
+export type RecutStep = "waiting" | "marked" | "done" | "none";
 
 async function pairsOf(userId: string): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ pair: string }[]>`
@@ -56,15 +56,10 @@ async function mark(userId: string): Promise<RecutStep> {
     where: { userId },
     select: { locationProvider: true },
   });
-  if (settings?.locationProvider !== "travtrack") {
-    // An account that switched away is never recomputed (owner rule 2026-10-25): nothing moves.
-    await prisma.travelDayRecut.update({
-      where: { userId },
-      data: { status: "done", daysChanged: 0, finishedAt: new Date() },
-    });
-    logger.info({ operation: "travelDayRecut.skipped", userId, daysChanged: 0 });
-    return "skipped";
-  }
+  // An account on another provider is never recomputed (owner rule 2026-10-25), so its row stays
+  // `pending` and is marked the day it returns to TravTrack: closing it now would leave the old
+  // UTC rows beside local-time reads for good.
+  if (settings?.locationProvider !== "travtrack") return "waiting";
   if (!(await travTrackInstanceOn())) return "waiting";
   const before = await pairsOf(userId);
   await prisma.$transaction(
@@ -97,7 +92,7 @@ async function finish(
   const [owed, state] = await Promise.all([
     prisma.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM travtrack_dirty_days
-       WHERE user_id = ${userId} AND day < ${startedDay}::date
+       WHERE user_id = ${userId} AND day <= ${startedDay}::date
          AND (done & ${ALL_PROJECTION_BITS}) <> ${ALL_PROJECTION_BITS}`,
     prisma.travTrackDerivationState.findUnique({
       where: { userId },
@@ -106,13 +101,17 @@ async function finish(
   ]);
   const stalled = now.getTime() - startedAt.getTime() > STALL_MS;
   const pending = Number(owed[0]?.n ?? 0n) > 0 || state?.inferredRebuildDue === true;
-  if (pending && !stalled) return "waiting";
+  if (pending) {
+    // Switched off or failing projections: the baseline stays, so the count is true once they run.
+    if (stalled) logger.warn({ operation: "travelDayRecut.stalled", userId });
+    return "waiting";
+  }
   const daysChanged = changedDates(before, await pairsOf(userId));
   await prisma.travelDayRecut.update({
     where: { userId },
     data: { status: "done", daysChanged, before: Prisma.DbNull, finishedAt: now },
   });
-  logger.info({ operation: "travelDayRecut.done", userId, daysChanged, stalled });
+  logger.info({ operation: "travelDayRecut.done", userId, daysChanged });
   return "done";
 }
 
@@ -132,12 +131,18 @@ export async function advanceWholeHistoryRecut(
 export async function runWholeHistoryRecut(
   now: Date = new Date()
 ): Promise<{ accounts: number; stillOpen: number }> {
-  const rows = await prisma.travelDayRecut.findMany({
+  const open = await prisma.travelDayRecut.findMany({
     where: { status: { not: "done" } },
-    orderBy: [{ status: "desc" }, { userId: "asc" }],
-    select: { userId: true },
-    take: ACCOUNTS_PER_RUN,
+    select: { userId: true, status: true },
   });
+  // Marked accounts only cost a few queries; the marking itself is the heavy step, so a run
+  // takes a random few of them and a failing account cannot starve the others.
+  const marked = open.filter((r) => r.status === "marked");
+  const pending = open
+    .filter((r) => r.status === "pending")
+    .sort(() => Math.random() - 0.5)
+    .slice(0, ACCOUNTS_PER_RUN);
+  const rows = [...marked, ...pending];
   for (const { userId } of rows) {
     try {
       await advanceWholeHistoryRecut(userId, now);

@@ -160,23 +160,27 @@ describe("the whole-history re-cut", () => {
     expect(await advanceWholeHistoryRecut(userId)).toBe("marked");
   });
 
-  it("closes an account that switched away from TravTrack without touching it", async () => {
+  it("keeps an account that switched away from TravTrack pending, and marks it when it returns", async () => {
     await legacyThenMigrate();
     await setLocationProvider(userId, "none");
-    expect(await advanceWholeHistoryRecut(userId)).toBe("skipped");
+    expect(await advanceWholeHistoryRecut(userId)).toBe("waiting");
     expect(await dates()).toEqual(["2026-11-30"]);
-    expect((await prisma.travelDayRecut.findUniqueOrThrow({ where: { userId } })).daysChanged).toBe(
-      0
+    expect((await prisma.travelDayRecut.findUniqueOrThrow({ where: { userId } })).status).toBe(
+      "pending"
     );
+    await setLocationProvider(userId, "travtrack");
+    expect(await advanceWholeHistoryRecut(userId)).toBe("marked");
   });
 
-  it("closes a re-cut that stays owed past the stall limit, and a run covers every open account", async () => {
+  it("never closes a stalled re-cut with a guess: the baseline stays until the days are re-derived", async () => {
     await legacyThenMigrate();
     await advanceWholeHistoryRecut(userId);
     const later = new Date(Date.now() + STALL_MS + 60_000);
-    expect(await advanceWholeHistoryRecut(userId, later)).toBe("done");
-    await prisma.travelDayRecut.update({ where: { userId }, data: { status: "pending" } });
-    const run = await runWholeHistoryRecut();
-    expect(run.accounts).toBeGreaterThanOrEqual(1);
+    expect(await advanceWholeHistoryRecut(userId, later)).toBe("waiting");
+    const row = await prisma.travelDayRecut.findUniqueOrThrow({ where: { userId } });
+    expect(row.status).toBe("marked");
+    expect(row.before).not.toBeNull();
+    const run = await runWholeHistoryRecut(later);
+    expect(run.stillOpen).toBeGreaterThanOrEqual(1);
   });
 });
