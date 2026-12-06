@@ -28,7 +28,6 @@
   "GET /parser-templates/{id}",
   "GET /pending-updates/statistics",
   "GET /pending-updates/{id}",
-  "GET /place-lists/curated",
   "GET /place-lists/curated/{key}/progress",
   "GET /place-lists/curated/{key}/suggestions",
   "GET /settings/api-keys/quota",

@@ -11,33 +11,15 @@ import { z } from "zod";
 
 import { registry } from "../registry";
 import { SOURCE_ERROR_KINDS } from "../../mailIntake/errors";
+import { JOB_KINDS } from "../../jobs/jobRegistry";
 import { errorContent } from "./shared";
 
 export const jobSchema = z.object({
   id: z.string().uuid(),
-  kind: z.enum([
-    "backup.create",
-    "backup.restore",
-    "backup.cloudSync",
-    "backup.cloudDownload",
-    "xlsx.import",
-    "photoJourneys.scan",
-    "dawarichStays.scan",
-    "journal.weather",
-    "timeModel.backfill",
-    "timeZones.reResolveDryRun",
-    "timeZones.reResolveApply",
-    "placeImport.resolve",
-    "bus.routeStraight",
-    "rail.rerouteLocalTransit",
-    "routing.rerouteAll",
-    "webdavSync.run",
-    "travtrack.fileImport",
-    "travtrack.dawarichImport",
-    "mailIntake.import",
-    "mailIntake.scan",
-    "mailIntake.results",
-  ]),
+  kind: z.enum(JOB_KINDS).openapi({
+    description:
+      "Includes `placeVisitPhotos.autoLink` and `placeVisitPhotos.trim` (photo-link runs); like the other jobs they report `progress` when they have counted.",
+  }),
   status: z.enum(["running", "succeeded", "failed"]),
   startedAt: z.string().datetime(),
   finishedAt: z.string().datetime().nullable(),

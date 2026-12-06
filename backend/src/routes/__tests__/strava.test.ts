@@ -45,6 +45,7 @@ function stravaStub(url: string, init?: RequestInit): Response {
         name: "Preikestolen",
         sport_type: "Hike",
         start_date: "2026-07-15T08:40:00Z",
+        start_latlng: [58.986, 6.19],
         distance: 8100,
         moving_time: 10080,
         total_elevation_gain: 502,
@@ -203,6 +204,53 @@ describe("Strava integration", () => {
       expect.objectContaining({ id: "111", sportType: "Hike", hasRoute: true, distanceKm: 8.1 }),
       expect.objectContaining({ id: "222", hasRoute: false }),
     ]);
+  });
+
+  it("gives each activity its start as a TimeValue in the zone of its start position (a legacy mirror alone made the app compute it)", async () => {
+    const res = await request(app)
+      .get("/api/v1/integrations/strava/activities")
+      .set("Cookie", cookie);
+    expect(res.body.activities[0].times.start).toMatchObject({
+      utc: "2026-07-15T08:40:00.000Z",
+      zone: "Europe/Oslo",
+      offset: "+02:00",
+      local: "2026-07-15T10:40:00",
+      precision: "minute",
+    });
+    // An indoor workout has no start position: no zone, and it says the time of day is not known.
+    expect(res.body.activities[1].times.start).toMatchObject({ zone: null, precision: "unknown" });
+  });
+
+  it("pages the activity list: a full page names nextPage, the last page says null, and `page` reaches Strava", async () => {
+    const calls: string[] = [];
+    const prev = global.fetch;
+    const row = (id: number) => ({
+      id,
+      name: "Run",
+      sport_type: "Run",
+      start_date: "2026-07-01T07:00:00Z",
+    });
+    global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (!url.includes("/athlete/activities")) return stravaStub(url, init);
+      calls.push(url);
+      const page = Number(new URL(url).searchParams.get("page"));
+      return json(page === 1 ? Array.from({ length: 50 }, (_, i) => row(i + 1)) : [row(999)]);
+    }) as typeof fetch;
+    try {
+      const first = await request(app)
+        .get("/api/v1/integrations/strava/activities")
+        .set("Cookie", cookie);
+      expect(first.body.activities).toHaveLength(50);
+      expect(first.body.nextPage).toBe(2);
+      const last = await request(app)
+        .get("/api/v1/integrations/strava/activities?page=2")
+        .set("Cookie", cookie);
+      expect(last.body.nextPage).toBeNull();
+      expect(new URL(calls[1]).searchParams.get("page")).toBe("2");
+    } finally {
+      global.fetch = prev;
+    }
   });
 
   it("makes a day tour from an activity, with its climb, and refuses it a second time", async () => {

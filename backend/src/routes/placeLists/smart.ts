@@ -8,6 +8,7 @@ import { prisma } from "../../db";
 import { searchBrands } from "../../services/places/brandSearch";
 import {
   clearListRule,
+  DEFAULT_RULE_SETTINGS,
   getListRule,
   newOutletsForList,
   pendingCounts,
@@ -94,6 +95,11 @@ const ruleBody = z
     message: "maxDwellMinutes must not be below minDwellMinutes",
     path: ["maxDwellMinutes"],
   });
+
+/** What a new rule starts with: the server's own constants, so a client never hard-codes them. */
+router.get("/defaults", (_req: AuthRequest, res) => {
+  res.json({ success: true, data: { ...DEFAULT_RULE_SETTINGS } });
+});
 
 router.get("/place/:placeId/suggestions", async (req: AuthRequest, res, next) => {
   try {
