@@ -18,6 +18,7 @@
  */
 
 import { stayTimesSchema } from "../../../schemas/times";
+import { stayDayFieldShape } from "../entryDayFields";
 import { z } from "zod";
 
 import { registry } from "../registry";
@@ -104,6 +105,7 @@ const stay = registry.register(
       createdAt: z.string().datetime(),
       updatedAt: z.string().datetime(),
       times: stayTimesSchema,
+      ...stayDayFieldShape,
     })
     .describe(
       "One visit to a lodging. Everything episodic lives here rather than on the " +

@@ -46,6 +46,7 @@ export {
 } from "../services/lodging/listView";
 import staysRouter from "./lodging/stays";
 import { withLodgingStayTimes } from "../services/lodging/timesDto";
+import { todayFor, withStayDays } from "../services/entryDay/entryDay";
 import { createLodgingRecord } from "../services/lodging/createLodging";
 import { createOnce, takeClientRef } from "../services/sync/clientRef";
 import { osmRefToStore } from "../services/lodging/osmRef";
@@ -140,13 +141,14 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
     // query decided. Reading the database's arbitrary order instead would sort
     // each page by itself — the truncated-slice bug one level down.
     const byId = new Map(lodgings.map((l) => [l.id, l]));
+    const today = await todayFor(userId, req.header("x-client-zone") ?? null);
     const rows: LodgingListItem[] = ids.flatMap((id) => {
       const lodging = byId.get(id);
       return lodging === undefined
         ? []
         : [
             {
-              ...withLodgingStayTimes(lodging),
+              ...withStayDays(withLodgingStayTimes(lodging), today),
               ...computeAggregates(
                 counted ? lodging.stays.filter((s) => counted.has(s.id)) : lodging.stays,
                 baseCurrency
@@ -246,7 +248,13 @@ router.get("/:id", async (req: AuthRequest, res: Response, next: NextFunction) =
     const baseCurrency = await getBaseCurrency(userId);
     res.json({
       success: true,
-      data: { ...withLodgingStayTimes(lodging), ...computeAggregates(lodging.stays, baseCurrency) },
+      data: {
+        ...withStayDays(
+          withLodgingStayTimes(lodging),
+          await todayFor(userId, req.header("x-client-zone") ?? null)
+        ),
+        ...computeAggregates(lodging.stays, baseCurrency),
+      },
     });
   } catch (err) {
     next(err);

@@ -1,4 +1,5 @@
 import { z } from "./zod";
+import { localDateValueSchema } from "../shared/time/wire";
 import {
   TIME_FLAG_ENTITY_TYPES,
   TIME_FLAG_KINDS,
@@ -286,6 +287,15 @@ export const stayDatesReversedDetailsSchema = z.object({
       stayId: z.string(),
       checkIn: z.string(),
       checkOut: z.string(),
+      times: z
+        .object({
+          checkIn: localDateValueSchema.nullable(),
+          checkOut: localDateValueSchema.nullable(),
+        })
+        .optional()
+        .describe(
+          "The two days in the time model's shape; absent on a flag raised before it existed"
+        ),
     })
   ),
 });

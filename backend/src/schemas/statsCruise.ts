@@ -91,6 +91,23 @@ export const cruiseStatsResponseSchema = z.object({
   hasBirthdayAtSea: z.boolean(),
   hasNewYearsAtSea: z.boolean(),
 
+  topPort: z
+    .object({ name: z.string(), calls: z.number().int() })
+    .nullable()
+    .openapi({
+      description:
+        "The resolved port called at most often (city, else name; ties alphabetical), in the " +
+        "scoped cruises. Null with no resolved port call - the poster's headline port.",
+    }),
+  topShip: z
+    .object({ name: z.string(), days: z.number().int() })
+    .nullable()
+    .openapi({
+      description:
+        "The catalogue ship with the most days aboard (start to end, inclusive) in the scoped " +
+        "cruises; cruises on no catalogue ship cannot be named and are left out. Null when none.",
+    }),
+
   totalSpendBase: z
     .object({
       value: z

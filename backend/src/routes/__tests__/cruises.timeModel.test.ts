@@ -216,6 +216,7 @@ describe("Cruises — time model (phase 2)", () => {
       .set("Cookie", cookie);
     const [call, sea] = detail.body.data.stops;
     expect(call.times).toEqual({
+      allAboard: null,
       date: { date: "2027-08-03", zone: "Europe/Oslo", precision: "day" },
       arrival: {
         utc: "2027-08-03T06:00:00.000Z",

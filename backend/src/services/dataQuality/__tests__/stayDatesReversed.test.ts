@@ -26,6 +26,10 @@ describe("findReversedStayDates", () => {
           stayId: "s1",
           checkIn: "2024-09-03T00:00:00.000Z",
           checkOut: "2024-03-09T00:00:00.000Z",
+          times: {
+            checkIn: { date: "2024-09-03", zone: null, precision: "day" },
+            checkOut: { date: "2024-03-09", zone: null, precision: "day" },
+          },
         },
       ],
     });

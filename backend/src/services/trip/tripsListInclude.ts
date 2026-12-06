@@ -208,6 +208,19 @@ export const TRIPS_LIST_INCLUDE = {
       // with the flights table by the whole UTC offset.
       depTimeSemantics: true,
       arrTimeSemantics: true,
+      // What `times` (ADR 0002 D3) is built from, so a card never reads a bare instant.
+      depIcao: true,
+      arrIcao: true,
+      depTimezone: true,
+      arrTimezone: true,
+      depPrecision: true,
+      arrPrecision: true,
+      actualDeparture: true,
+      actualArrival: true,
+      runwayDepartureTime: true,
+      runwayArrivalTime: true,
+      onlineCheckInOpensAt: true,
+      onlineCheckInZone: true,
       // A flight that carries its own price (no booking) belongs in the
       // trip total — a hand-entered price used to vanish from it.
       price: true,

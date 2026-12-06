@@ -93,5 +93,65 @@ export function buildCruiseTabResponse(
     // and the panel cannot drift apart. Folding it on the client would be
     // a second spelling of it.
     totalSpendBase: cruiseTotalSpendBase(rows, baseCurrency),
+    topPort: topPortOf(rows),
+    topShip: topShipOf(rows),
   };
+}
+
+const DAY_MS = 86_400_000;
+
+/** The key with the highest count; ties go to the alphabetically first name. Null on an empty tally. */
+function topOf(tally: ReadonlyMap<string, number>): { name: string; count: number } | null {
+  let best: { name: string; count: number } | null = null;
+  for (const [name, count] of tally) {
+    if (best === null || count > best.count || (count === best.count && name < best.name)) {
+      best = { name, count };
+    }
+  }
+  return best;
+}
+
+function topPortOf(rows: readonly CruiseStatsRow[]): { name: string; calls: number } | null {
+  const calls = new Map<number, { name: string; count: number }>();
+  for (const row of rows) {
+    // The effective sequence: departure, the stops in order, arrival. A departure or arrival
+    // port that is also the neighbouring stop is one call, not two.
+    const sequence = [
+      row.input.departurePort,
+      ...row.input.stops.map((s) => (s.isAtSea ? null : s.port)),
+      row.input.arrivalPort,
+    ].filter((p): p is NonNullable<typeof p> => p != null);
+    sequence.forEach((port, i) => {
+      if (i > 0 && sequence[i - 1].id === port.id) return;
+      const seen = calls.get(port.id);
+      calls.set(port.id, {
+        name: seen?.name ?? (port.city ?? port.name).trim(),
+        count: (seen?.count ?? 0) + 1,
+      });
+    });
+  }
+  let best: { name: string; count: number } | null = null;
+  for (const entry of calls.values()) {
+    if (entry.name === "") continue;
+    if (
+      best === null ||
+      entry.count > best.count ||
+      (entry.count === best.count && entry.name < best.name)
+    ) {
+      best = entry;
+    }
+  }
+  return best && { name: best.name, calls: best.count };
+}
+
+function topShipOf(rows: readonly CruiseStatsRow[]): { name: string; days: number } | null {
+  const days = new Map<string, number>();
+  for (const row of rows) {
+    const { startDate, endDate } = row.input;
+    if (!row.shipName || !startDate || !endDate) continue;
+    const aboard = Math.floor((endDate.getTime() - startDate.getTime()) / DAY_MS) + 1;
+    if (aboard > 0) days.set(row.shipName, (days.get(row.shipName) ?? 0) + aboard);
+  }
+  const top = topOf(days);
+  return top && { name: top.name, days: top.count };
 }

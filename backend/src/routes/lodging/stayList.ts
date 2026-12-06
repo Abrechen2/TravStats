@@ -3,6 +3,7 @@ import { Router, type NextFunction, type Response } from "express";
 import { type AuthRequest, requireUser } from "../../middleware/auth";
 import { AppError } from "../../middleware/errorHandler";
 import { stayListQuerySchema } from "../../schemas/lodging";
+import { stayDayFields, todayFor } from "../../services/entryDay/entryDay";
 import { queryStayPage, STAY_LIST_DEFAULT_LIMIT } from "../../services/lodging/stayList";
 
 /**
@@ -21,9 +22,10 @@ router.get("/stays", async (req: AuthRequest, res: Response, next: NextFunction)
     const parsed = stayListQuerySchema.safeParse(req.query);
     if (!parsed.success) throw new AppError(parsed.error.message, 400);
     const { total, rows } = await queryStayPage(userId, parsed.data);
+    const today = await todayFor(userId, req.header("x-client-zone") ?? null);
     res.json({
       success: true,
-      data: rows,
+      data: rows.map((row) => ({ ...row, ...stayDayFields(row, today) })),
       meta: {
         total,
         limit: parsed.data.limit ?? STAY_LIST_DEFAULT_LIMIT,

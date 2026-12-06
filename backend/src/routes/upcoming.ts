@@ -8,6 +8,8 @@ import type { DomainKey } from "../shared/domains";
 import { loadVisibleDomains } from "../services/domainVisibility";
 import { CLOCKLESS_PRECISIONS, endHasClock, rideEndsAt } from "../shared/railClock";
 import { groupRailLegs } from "../shared/railJourneyGrouping";
+import { daysUntilDay, todayFor } from "../services/entryDay/entryDay";
+import { localDateOf } from "../shared/time/travelDay";
 import { nextBus } from "../services/bus/upcoming";
 import { nextFerry } from "../services/ferry/upcoming";
 import type { BusTimes } from "../schemas/times";
@@ -472,7 +474,29 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
       .filter((entry): entry is UpcomingEntry => entry !== null)
       .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 
-    res.json({ success: true, data: { entries } });
+    // The countdown is the server's (ADR 0004, S1): today on the traveller's wall against the
+    // entry's first day — the departure place's clock where `times` carries one, else the
+    // instant read in the traveller's own zone. No client subtracts days.
+    const today = await todayFor(userId, req.header("x-client-zone") ?? null);
+    res.json({
+      success: true,
+      data: {
+        today,
+        entries: entries.map((e) => ({
+          ...e,
+          daysUntil: daysUntilDay(
+            e.times?.departure
+              ? e.times.departure.local.slice(0, 10)
+              : e.domain === "trip" || e.domain === "cruise"
+                ? // A date anchor (UTC midnight of the local day), not an instant: reading it in
+                  // another zone would move the day.
+                  e.startsAt.slice(0, 10)
+                : localDateOf(Date.parse(e.startsAt), today.zone),
+            today.date
+          ),
+        })),
+      },
+    });
   } catch (error) {
     next(error);
   }

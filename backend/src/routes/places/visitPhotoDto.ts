@@ -1,3 +1,4 @@
+import { photoTimes, type PhotoTimes } from "../../services/trips/photoTimes";
 /**
  * The shape a place-visit photo is sent in, by the photo routes AND by the
  * place detail. The detail used to send the raw rows — no `url`, so every
@@ -25,6 +26,7 @@ export interface PhotoDto {
    * trip photo's. Null when neither holds it; never the upload time.
    */
   takenAt: string | null;
+  times: PhotoTimes;
   lat: number | null;
   lon: number | null;
 }
@@ -61,6 +63,7 @@ export function toPhotoDto(photo: {
     provenance: photo.provenance,
     createdAt: photo.createdAt.toISOString(),
     takenAt: taken?.toISOString() ?? null,
+    times: photoTimes(taken, photo.tripPhoto?.lat, photo.tripPhoto?.lon),
     lat: photo.tripPhoto?.lat ?? null,
     lon: photo.tripPhoto?.lon ?? null,
   };

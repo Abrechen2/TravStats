@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { workoutTimesSchema } from "../../../schemas/times";
 import { registry } from "../registry";
 import { errorContent, jitterDroppedField } from "./shared";
 import { pullDawarichTrackSchema, TRACK_SOURCES } from "../../../schemas/tour";
@@ -46,6 +47,7 @@ const tourRouteTrackMeta = registry.register(
       name: z.string().nullable(),
       startedAt: z.string().datetime(),
       endedAt: z.string().datetime(),
+      times: workoutTimesSchema,
       pointCount: z
         .number()
         .int()

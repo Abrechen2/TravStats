@@ -1,4 +1,5 @@
 import { prisma } from "../../db";
+import { photoTimes, type PhotoTimes } from "../trips/photoTimes";
 import logger from "../../utils/logger";
 import { startJob } from "../jobs/jobRegistry";
 import { ImmichError } from "../immich/types";
@@ -54,6 +55,8 @@ export interface EntryLinkDto {
   assetId: string;
   provenance: "manual" | "auto";
   takenAt: string | null;
+  /** The instant for display; no position is stored on a link, so `zone` is null (a labelled UTC reading). */
+  times: PhotoTimes;
   mimetype: string;
 }
 
@@ -62,6 +65,8 @@ export interface EntrySuggestion {
   provider: PhotoSourceKind;
   assetId: string;
   takenAt: string | null;
+  /** The instant for display; no position is stored on a link, so `zone` is null (a labelled UTC reading). */
+  times: PhotoTimes;
   mimetype: string;
 }
 
@@ -117,6 +122,7 @@ export async function listEntryLinks(
       assetId: r.assetId,
       provenance: r.provenance === "auto" ? "auto" : "manual",
       takenAt: r.takenAt?.toISOString() ?? null,
+      times: photoTimes(r.takenAt, null, null),
       mimetype: r.mimetype,
     }));
 }
@@ -220,6 +226,7 @@ export async function entrySuggestionsFor(
       provider,
       assetId: asset.id,
       takenAt: asset.fileCreatedAt,
+      times: photoTimes(asset.fileCreatedAt, null, null),
       mimetype: asset.mimeType,
     })),
   };

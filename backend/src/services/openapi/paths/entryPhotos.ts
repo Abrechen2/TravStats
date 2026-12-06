@@ -5,6 +5,7 @@
  * it itself in a search against the caller's own connection.
  */
 
+import { photoTimesSchema } from "../../../schemas/times";
 import { z } from "zod";
 
 import { registry } from "../registry";
@@ -32,6 +33,7 @@ const link = z.object({
   assetId: z.string(),
   provenance: z.enum(["manual", "auto"]).describe("`auto`: shown as 'automatisch verknüpft'"),
   takenAt: z.string().nullable(),
+  times: photoTimesSchema,
   mimetype: z.string(),
 });
 const envelope = <T extends z.ZodTypeAny>(data: T) => z.object({ success: z.literal(true), data });
@@ -70,6 +72,7 @@ registry.registerPath({
                 provider,
                 assetId: z.string(),
                 takenAt: z.string().nullable(),
+                times: photoTimesSchema,
                 mimetype: z.string(),
               })
             ),

@@ -29,6 +29,8 @@ import { EXPENSE_ORDER, EXPENSE_SELECT, toExpenseDto } from "../../services/expe
 import { roadtripCosts } from "../../services/expenses/roadtripCosts";
 import { getBaseCurrency } from "../../services/fx/snapshot";
 import { roadtripProgress } from "../../utils/roadtripInsights/progress";
+import { isoSpanDayFields, todayFor } from "../../services/entryDay/entryDay";
+import { trackStartZones, workoutTimes } from "../../services/trips/workoutTimes";
 import { loadRoadtripSummaries } from "../../services/roadtrip/roadtripList";
 
 /**
@@ -70,8 +72,15 @@ router.get(
   requireWriteScope,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const roadtrips = await loadRoadtripSummaries(req.userId!);
-      res.json({ roadtrips });
+      const [summaries, today] = await Promise.all([
+        loadRoadtripSummaries(req.userId!),
+        todayFor(req.userId!, req.header("x-client-zone") ?? null),
+      ]);
+      const roadtrips = summaries.map((r) => ({
+        ...r,
+        ...isoSpanDayFields(r.startDate as string | null, r.endDate as string | null, today),
+      }));
+      res.json({ roadtrips, today });
     } catch (error) {
       next(error);
     }
@@ -169,7 +178,9 @@ router.get(
                 distanceKm: true,
                 ascentM: true,
                 movingSeconds: true,
+                id: true,
                 startedAt: true,
+                timesKnown: true,
                 source: true,
               },
               orderBy: { startedAt: "asc" },
@@ -188,7 +199,13 @@ router.get(
 
       const nights = nightsOf(stations);
       const resolver = await getCountryResolver();
+      const span = spanOf(stations);
+      const today = await todayFor(userId, req.header("x-client-zone") ?? null);
+      const zones = await trackStartZones(
+        tours.flatMap((t) => (t.tracks[0] ? [t.tracks[0].id] : []))
+      );
       res.json({
+        ...isoSpanDayFields(span.startDate, span.endDate, today),
         countries: stationCountries(stations, resolver),
         roadtrip: toDto(route),
         trip: route.trip,
@@ -209,6 +226,7 @@ router.get(
           ascentM: sumOverEvery(t.tracks.map((tr) => tr.ascentM)),
           movingSeconds: sumOverEvery(t.tracks.map((tr) => tr.movingSeconds)),
           startedAt: t.tracks[0]?.startedAt ?? null,
+          times: workoutTimes(t.tracks[0] ?? null, zones),
           source: t.tracks[0]?.source ?? null,
         })),
         routingAvailable: routing.configured || routing.publicFallback === true,

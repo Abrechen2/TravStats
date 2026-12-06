@@ -3,6 +3,7 @@ import type { NextFunction, Response } from "express";
 import { prisma } from "../../db";
 import type { AuthRequest } from "../../middleware/auth";
 import { flightQuerySchema } from "../../schemas/flight";
+import { withFlightPhase } from "../../services/flightPhase";
 import { enrichFlightsForClients } from "../../services/flightAirportFacts";
 import { buildFlightOrderBy, HEAVY_FLIGHT_JSON } from "./listOrder";
 import { normalizeQueryParams, resolveFlightWhere, splitMultiValue } from "./queryFilters";
@@ -78,7 +79,7 @@ export const flightListHandler = async (
     const enrichedFlights = await enrichFlightsForClients(flights);
 
     res.json({
-      flights: enrichedFlights,
+      flights: enrichedFlights.map(withFlightPhase),
       total,
       limit: take ?? total,
       offset: query.offset,

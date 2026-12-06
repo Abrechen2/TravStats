@@ -1,4 +1,5 @@
 import { withCruiseTimes } from "../../services/cruise/timesDto";
+import { cruiseDayFields, todayFor } from "../../services/entryDay/entryDay";
 import type { NextFunction, Response } from "express";
 
 import { prisma } from "../../db";
@@ -74,12 +75,14 @@ export const cruiseListHandler = async (
     // page is re-laid against the order that produced it. Trusting the query
     // would quietly re-sort each page by whatever the planner chose.
     const byId = new Map(cruises.map((cruise) => [cruise.id, cruise]));
+    // One `today` for the page: the traveller's calendar day, display only (ADR 0004).
+    const today = await todayFor(userId, req.header("x-client-zone") ?? null);
     const data = pageIds.flatMap((id) => {
       const cruise = byId.get(id);
-      return cruise ? [withCruiseTimes(cruise)] : [];
+      return cruise ? [{ ...withCruiseTimes(cruise), ...cruiseDayFields(cruise, today) }] : [];
     });
 
-    res.json({ success: true, data, meta: { total: rows.length, limit, offset } });
+    res.json({ success: true, data, meta: { total: rows.length, limit, offset }, today });
   } catch (err) {
     next(err);
   }

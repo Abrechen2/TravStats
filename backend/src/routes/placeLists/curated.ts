@@ -1,4 +1,5 @@
 import { Router, Response, NextFunction } from "express";
+import { visitTime } from "../../services/places/timesDto";
 import { z } from "zod";
 import { prisma } from "../../db";
 import { authenticate, requireWriteScope, AuthRequest } from "../../middleware/auth";
@@ -238,7 +239,17 @@ router.get("/:key/progress", async (req: AuthRequest, res: Response, next: NextF
       }),
       prisma.place.findMany({
         where: { userId, curatedItemId: { in: curated.items.map((i) => i.id) } },
-        include: { visits: { select: { id: true, visitedAt: true } } },
+        include: {
+          visits: {
+            select: {
+              id: true,
+              visitedAt: true,
+              visitedAtUtc: true,
+              visitedZone: true,
+              visitedPrecision: true,
+            },
+          },
+        },
       }),
     ]);
     const byItem = new Map(places.map((p) => [p.curatedItemId as string, p]));
@@ -246,11 +257,14 @@ router.get("/:key/progress", async (req: AuthRequest, res: Response, next: NextF
     const now = new Date();
     const items = curated.items.map((item) => {
       const place = byItem.get(item.id);
-      const lastVisitAt =
-        place?.visits.reduce<Date | null>((latest, v) => {
+      const lastVisit =
+        place?.visits.reduce<(typeof place.visits)[number] | null>((latest, v) => {
           if (!v.visitedAt || classifyVisit(v, now) !== "visited") return latest;
-          return latest === null || v.visitedAt > latest ? v.visitedAt : latest;
+          return latest === null || !latest.visitedAt || v.visitedAt > latest.visitedAt
+            ? v
+            : latest;
         }, null) ?? null;
+      const lastVisitAt = lastVisit?.visitedAt ?? null;
 
       return {
         itemId: item.id,
@@ -274,6 +288,7 @@ router.get("/:key/progress", async (req: AuthRequest, res: Response, next: NextF
         ticked: place?.visited === true,
         placeId: place?.id ?? null,
         lastVisitAt,
+        times: { lastVisit: lastVisit ? visitTime(lastVisit) : null },
       };
     });
 

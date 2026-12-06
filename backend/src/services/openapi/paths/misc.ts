@@ -10,6 +10,7 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
+import { daysUntilField, todayField } from "../entryDayFields";
 import { prismaColumns } from "../prismaColumns";
 import { errorContent } from "./shared";
 import { evidenceResponseSchema } from "../../../schemas/evidence";
@@ -167,8 +168,10 @@ registry.registerPath({
           schema: z.object({
             success: z.literal(true),
             data: z.object({
+              today: todayField,
               entries: z.array(
                 z.object({
+                  daysUntil: daysUntilField,
                   domain: z.enum([
                     "flight",
                     "cruise",

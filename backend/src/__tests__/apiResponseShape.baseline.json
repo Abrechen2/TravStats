@@ -207,6 +207,7 @@
     "trips/tripPhotoSources.ts",
     "trips/tripPhotos.ts",
     "trips/tripRecording.ts",
+    "trips/tripStats.ts",
     "trips/tripStops.ts",
     "timeCurrentZone.ts",
     "version.ts"

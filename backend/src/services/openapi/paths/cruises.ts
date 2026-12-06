@@ -16,6 +16,7 @@ import { documentIdsBodySchema } from "../../../schemas/document";
 import { clientRefBodySchema } from "../../../schemas/clientRef";
 import { clientRefResponses } from "./clientRef";
 import { errorContent, timeRefused } from "./shared";
+import { cruiseDayFieldShape, todayField } from "../entryDayFields";
 import { CRUISE_QUERY_STATUSES } from "../../../schemas/cruise";
 import { CRUISE_SORT_FIELDS } from "../../../shared/cruiseListOrder";
 import {
@@ -123,6 +124,7 @@ const cruise = registry.register(
         ),
       createdAt: z.string().datetime(),
       times: cruiseTimesSchema,
+      ...cruiseDayFieldShape,
     })
     .openapi("Cruise")
 );
@@ -139,6 +141,7 @@ const pagedEnvelope = <T extends z.ZodTypeAny>(data: T) =>
       limit: z.number().int(),
       offset: z.number().int(),
     }),
+    today: todayField.optional(),
   });
 
 registry.registerPath({
