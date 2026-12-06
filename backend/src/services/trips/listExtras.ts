@@ -1,4 +1,11 @@
-import { dayOf, daysUntilDay, todayFor, type TodayValue } from "../entryDay/entryDay";
+import {
+  dayOf,
+  daysUntilDay,
+  todayFor,
+  widgetDays,
+  type DayRow,
+  type TodayValue,
+} from "../entryDay/entryDay";
 import { enrichFlightsForClients, type ClientFlight } from "../flightAirportFacts";
 import type { FlightTimes } from "../../schemas/times";
 import { loadTripDistances } from "../trip/tripDistance";
@@ -24,12 +31,16 @@ export async function tripListExtras(
     id: string;
     startDay: Date | null;
     startDate: Date | null;
+    endDay: Date | null;
+    endDate: Date | null;
     flights: ReadonlyArray<ClientFlight & { id: string }>;
   }) => {
     /** The page's nested flights, each now carrying `times`. */
     flights: Array<ClientFlight & { id: string; times: FlightTimes }>;
     totalDistanceKm: number | null;
     daysUntil: number | null;
+    /** The widget's week for a trip under way today; null for every other trip. */
+    days7: DayRow[] | null;
   };
 }> {
   // One batched catalogue lookup for every nested flight of the page.
@@ -45,10 +56,16 @@ export async function tripListExtras(
   ]);
   return {
     today,
-    fields: (t) => ({
-      flights: t.flights.map((f) => ({ ...f, times: timesById.get(f.id) as FlightTimes })),
-      totalDistanceKm: distances.get(t.id)?.totalDistanceKm ?? null,
-      daysUntil: daysUntilDay(dayOf(t.startDay) ?? dayOf(t.startDate), today.date),
-    }),
+    fields: (t) => {
+      const start = dayOf(t.startDay) ?? dayOf(t.startDate);
+      const end = dayOf(t.endDay) ?? dayOf(t.endDate);
+      const underWay = start !== null && end !== null && start <= today.date && today.date <= end;
+      return {
+        flights: t.flights.map((f) => ({ ...f, times: timesById.get(f.id) as FlightTimes })),
+        totalDistanceKm: distances.get(t.id)?.totalDistanceKm ?? null,
+        daysUntil: daysUntilDay(start, today.date),
+        days7: underWay ? widgetDays(today, start, end) : null,
+      };
+    },
   };
 }

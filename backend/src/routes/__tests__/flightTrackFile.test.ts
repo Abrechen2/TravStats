@@ -1,5 +1,7 @@
 import request from "supertest";
 
+import "../../services/openapi/paths";
+import { buildOpenApiDocument } from "../../services/openapi/registry";
 import app from "../../index";
 import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
@@ -409,6 +411,48 @@ describe("Recorded flight lines for the map — GET /flights/track-lines", () =>
       ],
     });
     expect(JSON.stringify(res.body)).not.toContain(bare.id);
+  });
+
+  it("geometry vertices are [longitude, latitude] (GeoJSON), the order the OpenAPI schema states", async () => {
+    // Munich is lat 48 / lon 11: read as [lat, lon] the first vertex would be [48, 11].
+    const flight = await prisma.flight.create({
+      data: {
+        depIata: "MUC",
+        arrIata: "FRA",
+        depLat: 48,
+        depLon: 11,
+        arrLat: 50,
+        arrLon: 8,
+        userId,
+      },
+    });
+    await prisma.flightTrack.create({
+      data: {
+        flightId: flight.id,
+        source: "gpx",
+        uploadId: "u",
+        startedAt: new Date(DEPARTURE),
+        endedAt: new Date(DEPARTURE + 3_600_000),
+        geometry: [
+          [11, 48],
+          [8, 50],
+        ],
+        segmentStarts: [0],
+        cumulativeKm: [0, 300],
+        pointCount: 2,
+        distanceKm: 300,
+      },
+    });
+    const res = await request(app).get("/api/v1/flights/track-lines").set("Cookie", cookie);
+    const line = res.body.lines.find((l: { flightId: string }) => l.flightId === flight.id);
+    expect(line.geometry[0]).toEqual([flight.depLon, flight.depLat]);
+    expect(line.geometry[1]).toEqual([flight.arrLon, flight.arrLat]);
+    const doc = buildOpenApiDocument() as unknown as {
+      paths: Record<string, { get: { responses: Record<string, any> } }>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    };
+    const schema =
+      doc.paths["/flights/track-lines"].get.responses["200"].content["application/json"].schema;
+    expect(JSON.stringify(schema)).toContain("[longitude, latitude]");
   });
 
   it("needs a login", async () => {

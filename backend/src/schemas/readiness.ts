@@ -1,3 +1,4 @@
+import { timeValueSchema } from "../shared/time/wire";
 import { z } from "./zod";
 
 /**
@@ -66,6 +67,12 @@ export const readinessResponseSchema = z.object({
     keys: z.array(z.string()),
   }),
   banner: z.object({ show: z.boolean(), itemIds: z.array(z.string()) }),
+  snoozeOptions: z
+    .array(z.object({ key: z.enum(["1d", "1w", "30d"]), until: timeValueSchema }))
+    .describe(
+      "The snooze choices with their end decided by the server: `Nd` ends at the end of the " +
+        "traveller's local day N days from today, cut to the 30-day cap. Send `{key}` to snooze."
+    ),
 });
 
 export const publicUrlCheckResponseSchema = z.object({
@@ -90,8 +97,15 @@ export const publicUrlCheckResponseSchema = z.object({
 export const readinessIdParamsSchema = z.object({ id: z.string().min(1).max(128) });
 
 export const snoozeBodySchema = z
-  .object({ until: z.string().datetime({ offset: true }).optional() })
-  .strict();
+  .object({
+    until: z.string().datetime({ offset: true }).optional(),
+    key: z
+      .enum(["1d", "1w", "30d"])
+      .optional()
+      .describe("One of GET /readiness `snoozeOptions`; the server computes the end"),
+  })
+  .strict()
+  .refine((b) => b.until === undefined || b.key === undefined, "either until or key, not both");
 
 /** `POST /readiness/invitation/seen`: the keys the page rendered (optional; none = all current keys). */
 export const invitationSeenBodySchema = z.object({

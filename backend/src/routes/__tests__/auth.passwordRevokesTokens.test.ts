@@ -67,6 +67,54 @@ describe("password changes revoke API tokens (forgejo#412 M1)", () => {
     expect(await liveTokens(userId)).toBe(0);
   });
 
+  it("a change authenticated by an API token keeps that token and revokes every other one", async () => {
+    const caller = await generateApiToken();
+    const callerRow = await prisma.apiToken.create({
+      data: {
+        userId,
+        label: "companion",
+        lookupHash: caller.lookupHash,
+        hash: caller.hash,
+        scope: "write",
+        deviceId: "phone-caller",
+      },
+    });
+    await prisma.devicePush.create({
+      data: { apiTokenId: callerRow.id, userId, platform: "ios", token: "t", publicKey: "k" },
+    });
+    expect(await liveTokens(userId)).toBe(3);
+    const res = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Authorization", `Bearer ${caller.plaintext}`)
+      .send({ oldPassword: "oldpassword1", newPassword: "newpassword1" });
+    expect(res.status).toBe(200);
+    // No browser session is minted from a token.
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    const live = await prisma.apiToken.findMany({ where: { userId, revokedAt: null } });
+    expect(live.map((t) => t.id)).toEqual([callerRow.id]);
+    expect(await prisma.devicePush.count({ where: { apiTokenId: callerRow.id } })).toBe(1);
+    // The kept token still works, and the old password no longer does.
+    const again = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Authorization", `Bearer ${caller.plaintext}`)
+      .send({ oldPassword: "oldpassword1", newPassword: "otherpassword1" });
+    expect(again.status).toBe(401);
+  });
+
+  it("a cookie change still revokes every token, push registration included", async () => {
+    const tokenId = await mintToken(userId);
+    await prisma.devicePush.create({
+      data: { apiTokenId: tokenId, userId, platform: "ios", token: "t", publicKey: "k" },
+    });
+    const res = await request(app)
+      .post("/api/v1/auth/change-password")
+      .set("Cookie", `auth_token=${generateToken(userId)}`)
+      .send({ oldPassword: "oldpassword1", newPassword: "newpassword1" });
+    expect(res.status).toBe(200);
+    expect(await liveTokens(userId)).toBe(0);
+    expect(await prisma.devicePush.count({ where: { userId } })).toBe(0);
+  });
+
   it("change-password deletes unspent pairing codes and push registrations", async () => {
     await prisma.pairingCode.create({
       data: { codeHash: `h-${Date.now()}`, userId, expiresAt: new Date(Date.now() + 600_000) },

@@ -293,7 +293,7 @@ describe("app follows server, S1", () => {
         const res = await get("/api/v1/flights");
         return res.body.flights.find((x: { id: string }) => x.id === f.id).phase;
       };
-      expect(await phaseAt("2026-12-10T09:00:00Z")).toBe("scheduled");
+      expect(await phaseAt("2026-12-10T06:00:00Z")).toBe("scheduled");
       expect(await phaseAt("2026-12-10T12:00:00Z")).toBe("airborne");
       expect(await phaseAt("2026-12-10T19:00:00Z")).toBe("landed");
       const detail = await get(`/api/v1/flights/${f.id}`);

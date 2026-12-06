@@ -210,7 +210,12 @@ registry.registerPath({
             lines: z.array(
               z.object({
                 flightId: z.string().uuid(),
-                geometry: z.array(z.tuple([z.number(), z.number()])),
+                geometry: z
+                  .array(z.tuple([z.number(), z.number()]))
+                  .describe(
+                    "GeoJSON LineString coordinates: each vertex is [longitude, latitude] in " +
+                      "degrees, never [lat, lon]"
+                  ),
                 segmentStarts: z.array(z.number().int()),
                 origin: z.enum(["travstats", "travtrack"]),
               })

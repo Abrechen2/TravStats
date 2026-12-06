@@ -41,8 +41,11 @@ export interface FlightFacetOption<T extends string | number> {
 export interface FlightFacetsResponse {
   /** Departure years present under the current filters, newest first. */
   years: FlightFacetOption<number>[];
-  /** Carrier names as stored, most flights first, then alphabetically. */
-  airlines: FlightFacetOption<string>[];
+  /**
+   * Carrier names as stored, most flights first, then alphabetically. `code` is the IATA, else
+   * the ICAO, the flights of that spelling carry (the most common one); null when neither is known.
+   */
+  airlines: Array<FlightFacetOption<string> & { code: string | null }>;
   summary: {
     flights: number;
     /** Distinct carriers by the one identity rule — see `groupAirlines`. */
@@ -95,7 +98,7 @@ export const flightFacetsHandler = async (
       withoutAirlineFilter.noResults
         ? Promise.resolve([])
         : prisma.flight.groupBy({
-            by: ["airline"],
+            by: ["airline", "airlineIata", "airlineIcao"],
             where: withoutAirlineFilter.where,
             _count: true,
           }),
@@ -115,11 +118,33 @@ export const flightFacetsHandler = async (
         : prisma.flight.groupBy({ by: ["arrIata"], where: all.where }),
     ]);
 
-    const airlines = airlineRows
+    // One option per spelling; its code is the commonest IATA among its flights, else the
+    // commonest ICAO (`withoutAirlineFilter` rows come per code triple, so they are folded here).
+    const bySpelling = new Map<
+      string,
+      { count: number; iata: Map<string, number>; icao: Map<string, number> }
+    >();
+    for (const row of airlineRows) {
       // A row with no carrier is not an option — it would draw as a blank
       // entry that filters to "the flights I never labelled" (forgejo#81).
       // The strip reports those as `withoutAirline` instead.
-      .flatMap((row) => (row.airline?.trim() ? [{ value: row.airline, count: row._count }] : []))
+      if (!row.airline?.trim()) continue;
+      const acc = bySpelling.get(row.airline) ?? { count: 0, iata: new Map(), icao: new Map() };
+      acc.count += row._count;
+      const iata = row.airlineIata?.trim();
+      const icao = row.airlineIcao?.trim();
+      if (iata) acc.iata.set(iata, (acc.iata.get(iata) ?? 0) + row._count);
+      if (icao) acc.icao.set(icao, (acc.icao.get(icao) ?? 0) + row._count);
+      bySpelling.set(row.airline, acc);
+    }
+    const commonest = (m: Map<string, number>): string | null =>
+      [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+    const airlines = [...bySpelling.entries()]
+      .map(([value, acc]) => ({
+        value,
+        count: acc.count,
+        code: commonest(acc.iata) ?? commonest(acc.icao),
+      }))
       // Frequency, then alphabetical — the same total order `groupAirlines`
       // uses, so two equally common carriers do not swap places between loads.
       .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))

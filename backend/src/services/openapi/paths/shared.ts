@@ -10,7 +10,15 @@ import { z } from "zod";
 
 import { registry } from "../registry";
 import { photoTimesSchema } from "../../../schemas/times";
-import { flightPhaseField } from "../entryDayFields";
+import {
+  etaAtAirportField,
+  flightPhaseField,
+  flightProgressField,
+  nightsField,
+  reachedField,
+  reachedRow,
+  spanDaysField,
+} from "../entryDayFields";
 import { includedRow, prismaColumns } from "../prismaColumns";
 import { createFlightSchema, updateFlightSchema, airportSchema } from "../../../schemas/flight";
 import { localDateInputSchema, localTimeInputSchema } from "../../../shared/time/wire";
@@ -163,6 +171,8 @@ export const flightResponse = registry.register(
             "single-flight route only."
         ),
       phase: flightPhaseField.optional(),
+      progress: flightProgressField.optional(),
+      etaAtAirport: etaAtAirportField.optional(),
     })
     .openapi("Flight")
 );
@@ -198,6 +208,7 @@ export const tripStopResponse = registry.register(
         .describe("Legacy: the stop's wall clock stored as if it were UTC. Read `times.start`."),
       endDate: z.string().datetime().nullable(),
       times: tripStopTimesSchema,
+      reached: reachedField.optional().describe("GET /trips/{id} only"),
     })
     .openapi("TripStop")
 );
@@ -244,6 +255,7 @@ export const tripJournalEntryResponse = registry.register(
     .object({
       ...prismaColumns("TripJournalEntry"),
       times: journalEntryTimesSchema,
+      reached: reachedField.optional().describe("GET /trips/{id} only"),
       photos: z
         .array(z.record(z.string(), z.unknown()))
         .optional()
@@ -275,11 +287,24 @@ export const tripResponse = registry.register(
         .optional()
         .describe("GET /trips: how many of each the trip holds"),
       flights: z
-        .array(z.object({ times: flightTimesSchema.optional() }).catchall(z.unknown()))
+        .array(
+          z
+            .object({
+              times: flightTimesSchema.optional(),
+              reached: reachedField.optional().describe("GET /trips/{id} only"),
+            })
+            .catchall(z.unknown())
+        )
         .optional()
         .describe("GET /trips: a slim select per flight, with `times` on the list"),
-      cruises: z.array(includedRow("cruise")).optional(),
-      lodgingStays: z.array(includedRow("stay")).optional(),
+      cruises: z.array(reachedRow("cruise")).optional(),
+      lodgingStays: z.array(reachedRow("stay")).optional(),
+      railJourneys: z.array(reachedRow("rail ride")).optional().describe("GET /trips/{id}"),
+      busJourneys: z.array(reachedRow("bus ride")).optional().describe("GET /trips/{id}"),
+      ferryJourneys: z.array(reachedRow("ferry ride")).optional().describe("GET /trips/{id}"),
+      rentalBookings: z.array(reachedRow("rental")).optional().describe("GET /trips/{id}"),
+      nights: nightsField.optional(),
+      days: spanDaysField.optional(),
       bookings: z.array(includedRow("booking")).optional(),
       stops: z.array(tripStopResponse).optional().describe("GET /trips/{id}"),
       journalEntries: z.array(tripJournalEntryResponse).optional().describe("GET /trips/{id}"),

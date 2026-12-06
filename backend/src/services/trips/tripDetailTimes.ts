@@ -16,8 +16,11 @@ import {
   type RentalCo2Row,
 } from "../co2/transportCo2";
 import { isOneWay } from "../rental/rentalWrite";
+import type { CruiseStopTimes, FlightTimes } from "../../schemas/times";
 import { withBookingTimes } from "../deadlines/bookingTimesDto";
 import { deadlineDayFields, type DeadlineColumns } from "../deadlines/bookingDeadlines";
+import { now as clockNow } from "../../shared/time/clock";
+import { reachedAt, withReached } from "./reached";
 import {
   withJournalEntryTimes,
   withTripStopTimes,
@@ -44,6 +47,8 @@ export function withTripDetailTimes<
     ferryJourneys: Array<RailTimeColumns & FerryCo2Row>;
     busJourneys: Array<RailTimeColumns & BusCo2Row>;
     bookings: DeadlineColumns[];
+    /** The route's flights, already enriched with `times`. */
+    flights?: Array<{ times?: FlightTimes }>;
     rentalBookings: Array<
       RentalTimeColumns &
         RentalCo2Row &
@@ -54,16 +59,41 @@ export function withTripDetailTimes<
     >;
   },
 >(trip: T): T {
+  // `reached` on every timeline entry (S1c): one clock read for the whole response.
+  const nowMs = clockNow().getTime();
   return {
     ...withTripTimes(trip),
-    stops: trip.stops.map(withTripStopTimes),
-    journalEntries: trip.journalEntries.map(withJournalEntryTimes),
-    cruises: trip.cruises.map(withCruiseTimes),
-    lodgingStays: trip.lodgingStays.map(withStayTimes),
-    railJourneys: trip.railJourneys.map((r) => withRailCo2(withRailTimes(r))),
+    ...(trip.flights && {
+      flights: trip.flights.map((f) => withReached(f, (t) => t.departure, nowMs)),
+    }),
+    stops: trip.stops.map((s) => withReached(withTripStopTimes(s), (t) => t.start, nowMs)),
+    journalEntries: trip.journalEntries.map((e) =>
+      withReached(withJournalEntryTimes(e), (t) => t.day, nowMs)
+    ),
+    cruises: trip.cruises.map((c) => {
+      const cruise = withCruiseTimes(c);
+      // `withCruiseTimes` has already given each port call its `times`.
+      const calls = cruise.stops as Array<{ times?: CruiseStopTimes }> | undefined;
+      return {
+        ...withReached(cruise, (t) => t.start, nowMs),
+        ...(calls && {
+          stops: calls.map((s) => withReached(s, (t) => t.arrival ?? t.date, nowMs)),
+        }),
+      };
+    }),
+    lodgingStays: trip.lodgingStays.map((s) =>
+      withReached(withStayTimes(s), (t) => t.checkInAt ?? t.checkIn, nowMs)
+    ),
+    railJourneys: trip.railJourneys.map((r) =>
+      withReached(withRailCo2(withRailTimes(r)), (t) => t.departure, nowMs)
+    ),
     // A bus ride's ends carry rail's columns, so rail's reader serves (forgejo#180).
-    busJourneys: trip.busJourneys.map((r) => withBusCo2(withBusTimes(r))),
-    ferryJourneys: trip.ferryJourneys.map((r) => withFerryCo2(withRailTimes(r))),
+    busJourneys: trip.busJourneys.map((r) =>
+      withReached(withBusCo2(withBusTimes(r)), (t) => t.departure, nowMs)
+    ),
+    ferryJourneys: trip.ferryJourneys.map((r) =>
+      withReached(withFerryCo2(withRailTimes(r)), (t) => t.departure, nowMs)
+    ),
     bookings: trip.bookings.map(withBookingTimes),
     // Rentals carry their `times` too, deadlines included (forgejo#285).
     rentalBookings: trip.rentalBookings.map(({ pickupAirport, returnAirport, ...r }) => ({
@@ -76,6 +106,7 @@ export function withTripDetailTimes<
       oneWay: isOneWay(r),
       times: rentalTimes(r),
       co2: rentalCo2(r),
+      reached: reachedAt(rentalTimes(r).pickup, nowMs),
     })),
   };
 }

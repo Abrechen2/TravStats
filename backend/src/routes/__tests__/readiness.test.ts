@@ -1,4 +1,5 @@
 import request from "supertest";
+import { setClockForTests } from "../../shared/time/clock";
 import app from "../../index";
 import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
@@ -100,6 +101,7 @@ describe("Readiness API", () => {
       "items",
       "notes",
       "runningVersion",
+      "snoozeOptions",
       "summary",
     ]);
     expect(Object.keys(res.body.summary).sort()).toEqual([
@@ -179,6 +181,52 @@ describe("Readiness API", () => {
         .set("Cookie", adminCookie)
         .send({ until });
       expect(res.status).toBe(400);
+    }
+  });
+
+  it("offers snooze choices whose end the server decides, and accepts {key} instead of until", async () => {
+    // 2026-12-10 23:30 in Kiritimati (UTC+14) is 09:30Z the same day.
+    setClockForTests(new Date("2026-12-10T09:30:00Z"));
+    try {
+      const view = await request(app)
+        .get(PATH)
+        .set("Cookie", adminCookie)
+        .set("X-Client-Zone", "Pacific/Kiritimati");
+      const opts = view.body.snoozeOptions as Array<{
+        key: string;
+        until: { utc: string; zone: string };
+      }>;
+      expect(opts.map((o) => o.key)).toEqual(["1d", "1w", "30d"]);
+      // 1d: the end of tomorrow's local day = 2026-12-12 00:00 +14 = 2026-12-11T10:00Z.
+      expect(opts[0].until).toMatchObject({
+        utc: "2026-12-11T10:00:00.000Z",
+        zone: "Pacific/Kiritimati",
+      });
+      expect(opts[1].until.utc).toBe("2026-12-17T10:00:00.000Z");
+      // 30d is cut to the 30-day cap: exactly now + 30 days.
+      expect(opts[2].until.utc).toBe("2027-01-09T09:30:00.000Z");
+
+      const ok = await request(app)
+        .post(`${PATH}/items/admin.offsite/snooze`)
+        .set("Cookie", adminCookie)
+        .set("X-Client-Zone", "Pacific/Kiritimati")
+        .send({ key: "1w" });
+      expect(ok.status).toBe(204);
+      const state = (await itemsOf(adminCookie)).find((i) => i.id === "admin.offsite")!.userState!;
+      expect(state.until).toBe("2026-12-17T10:00:00.000Z");
+
+      const both = await request(app)
+        .post(`${PATH}/items/admin.offsite/snooze`)
+        .set("Cookie", adminCookie)
+        .send({ key: "1d", until: "2026-12-11T00:00:00Z" });
+      expect(both.status).toBe(400);
+      const unknownKey = await request(app)
+        .post(`${PATH}/items/admin.offsite/snooze`)
+        .set("Cookie", adminCookie)
+        .send({ key: "2d" });
+      expect(unknownKey.status).toBe(400);
+    } finally {
+      setClockForTests(null);
     }
   });
 

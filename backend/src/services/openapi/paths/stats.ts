@@ -1,8 +1,8 @@
 /**
  * Statistics endpoints.
  */
-
 import { z } from "zod";
+import { heroCountFields } from "../heroFields";
 import { NO_OWN_CLIENT_NOTE } from "./statsNoOwnClient";
 import { countryDetailSchema } from "../../../schemas/statsCountryDetail";
 import { excludedCountrySchema } from "../../../schemas/countryOverride";
@@ -165,6 +165,7 @@ const heroStatsResponse = registry.register(
       airports: z.number(),
       co2Kg: z.number(),
       flightTimeMinutes: z.number().describe("Total flight time, in minutes"),
+      ...heroCountFields,
       scope: statsScopeSchema,
     })
     .openapi("HeroStats")

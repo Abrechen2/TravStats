@@ -104,9 +104,44 @@ describe("GET /api/v1/flights/facets", () => {
   it("lists carrier spellings with counts, most flights first", async () => {
     const { body } = await facets();
     expect(body.airlines).toEqual([
-      { value: "Lufthansa", count: 2 },
-      { value: "Austrian Airlines", count: 1 },
+      { value: "Lufthansa", count: 2, code: "LH" },
+      { value: "Austrian Airlines", count: 1, code: "OS" },
     ]);
+  });
+
+  it("gives each airline its IATA, else its ICAO, else null", async () => {
+    const base = {
+      userId: user.id,
+      depIata: "MUC",
+      depLat: 48.3538,
+      depLon: 11.7861,
+      arrIata: "CPH",
+      arrLat: 55.6181,
+      arrLon: 12.656,
+      status: "flown",
+      departureTime: new Date("2019-04-01T08:00:00Z"),
+    };
+    await prisma.flight.createMany({
+      data: [
+        { ...base, airline: "Ryanair", airlineIcao: "RYR" },
+        { ...base, airline: "Ryanair", airlineIata: "FR", airlineIcao: "RYR" },
+        { ...base, airline: "Ryanair", airlineIata: "FR", airlineIcao: "RYR" },
+        { ...base, airline: "ICAO only", airlineIcao: "XYZ" },
+        { ...base, airline: "Charterfirma" },
+      ],
+    });
+    try {
+      const { body } = await facets({ year: 2019 });
+      expect(body.airlines).toEqual([
+        { value: "Ryanair", count: 3, code: "FR" },
+        { value: "Charterfirma", count: 1, code: null },
+        { value: "ICAO only", count: 1, code: "XYZ" },
+      ]);
+    } finally {
+      await prisma.flight.deleteMany({
+        where: { userId: user.id, departureTime: base.departureTime },
+      });
+    }
   });
 
   it("leaves the nameless row out of the airline list", async () => {
@@ -128,8 +163,8 @@ describe("GET /api/v1/flights/facets", () => {
     it("keeps every carrier in the airline list when one carrier is picked", async () => {
       const { body } = await facets({ airlineExact: "Lufthansa" });
       expect(body.airlines).toEqual([
-        { value: "Lufthansa", count: 2 },
-        { value: "Austrian Airlines", count: 1 },
+        { value: "Lufthansa", count: 2, code: "LH" },
+        { value: "Austrian Airlines", count: 1, code: "OS" },
       ]);
       // …while everything else DOES narrow: that is the point of the rule.
       expect(body.years).toEqual([{ value: 2023, count: 2 }]);
@@ -142,7 +177,7 @@ describe("GET /api/v1/flights/facets", () => {
         { value: 2024, count: 2 },
         { value: 2023, count: 2 },
       ]);
-      expect(body.airlines).toEqual([{ value: "Lufthansa", count: 2 }]);
+      expect(body.airlines).toEqual([{ value: "Lufthansa", count: 2, code: "LH" }]);
       expect(body.summary.flights).toBe(2);
     });
   });

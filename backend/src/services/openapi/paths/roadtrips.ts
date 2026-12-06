@@ -12,7 +12,7 @@ import { roadtripStationTimesSchema, stayTimesSchema } from "../../../schemas/ti
 import { z } from "zod";
 
 import { workoutTimesSchema } from "../../../schemas/times";
-import { cruiseDayFieldShape, todayField } from "../entryDayFields";
+import { roadtripDayFieldShape, todayField } from "../entryDayFields";
 import { registry } from "../registry";
 import { errorContent, routingFields, timeRefused } from "./shared";
 import { tourLeg, tourRoute } from "./tours";
@@ -117,7 +117,7 @@ const roadtripSummary = registry.register(
       countries: z
         .array(z.string())
         .describe("ISO alpha-2 codes of the countries its stations stand in"),
-      ...cruiseDayFieldShape,
+      ...roadtripDayFieldShape,
     })
     .openapi("RoadtripSummary")
 );
@@ -185,7 +185,7 @@ const station = registry.register(
 );
 
 const roadtripDetail = z.object({
-  ...cruiseDayFieldShape,
+  ...roadtripDayFieldShape,
   roadtrip: tourRoute,
   countries: z.array(z.string()),
   trip: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),

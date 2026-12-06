@@ -510,13 +510,17 @@ router.post(
         {
           where: { passwordHash: user.passwordHash },
           error: () => new AppError("Current password is incorrect", 401),
-        }
+        },
+        // A call authenticated by an API token (the Companion) keeps that one token and
+        // revokes every other; a cookie call revokes them all, as before.
+        req.apiToken?.id
       );
 
       // The caller keeps theirs: they just proved the old password and are sitting
       // in front of the app. A fresh cookie is minted AFTER the cutoff, so the
-      // revocation applies to everyone else.
-      issueAuthCookie(req, res, updated);
+      // revocation applies to everyone else. A token caller gets none: the token it
+      // kept is its credential, and a token must not be exchanged for a browser session.
+      if (!req.apiToken) issueAuthCookie(req, res, updated);
 
       logger.info({
         operation: "password_changed",

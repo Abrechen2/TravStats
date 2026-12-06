@@ -9,12 +9,17 @@ import { AppError } from "../middleware/errorHandler";
  * be exchanged for a fresh token afterwards). `sessionEpoch` closes the cookie
  * sessions only (forgejo#412 M1).
  */
-async function revokeAll(tx: DbTransaction, userId: string): Promise<void> {
+async function revokeAll(tx: DbTransaction, userId: string, keepTokenId?: string): Promise<void> {
+  // `keepTokenId`: the token the caller itself is authenticated with (a password change from the
+  // Companion must not unpair the phone that made it). Its push registration stays with it.
+  const others = keepTokenId ? { id: { not: keepTokenId } } : {};
   await tx.apiToken.updateMany({
-    where: { userId, revokedAt: null },
+    where: { userId, revokedAt: null, ...others },
     data: { revokedAt: new Date() },
   });
-  await tx.devicePush.deleteMany({ where: { userId } });
+  await tx.devicePush.deleteMany({
+    where: { userId, ...(keepTokenId ? { apiTokenId: { not: keepTokenId } } : {}) },
+  });
   await tx.pairingCode.deleteMany({ where: { userId, consumedAt: null } });
 }
 
@@ -43,7 +48,9 @@ export interface CredentialProof {
 export async function rotateCredentials(
   userId: string,
   data: Omit<Prisma.UserUpdateInput, "sessionEpoch">,
-  proof?: CredentialProof
+  proof?: CredentialProof,
+  /** The calling API token to leave alive; every other token is revoked as always. */
+  keepTokenId?: string
 ) {
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
@@ -53,7 +60,7 @@ export async function rotateCredentials(
     if (proof && (await tx.user.count({ where: { AND: [{ id: userId }, proof.where] } })) === 0) {
       throw proof.error();
     }
-    await revokeAll(tx, userId);
+    await revokeAll(tx, userId, keepTokenId);
     return tx.user.update({
       where: { id: userId },
       data: { ...data, sessionEpoch: { increment: 1 } },

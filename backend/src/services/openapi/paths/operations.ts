@@ -11,7 +11,14 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
-import { daysUntilField, flightPhaseField, todayField } from "../entryDayFields";
+import {
+  daysUntilField,
+  etaAtAirportField,
+  flightPhaseField,
+  flightProgressField,
+  todayField,
+} from "../entryDayFields";
+import { changePasswordSchema } from "../../../schemas/auth";
 import { flightTimesSchema } from "../../../schemas/times";
 import { errorContent } from "./shared";
 
@@ -512,6 +519,8 @@ export const nextFlightResponse = z.object({
       arrTimezone: z.string().nullable(),
       times: flightTimesSchema,
       phase: flightPhaseField,
+      progress: flightProgressField,
+      etaAtAirport: etaAtAirportField,
       daysUntil: daysUntilField,
       tripId: uuid.nullable(),
       departure: airportEnd,
@@ -758,7 +767,14 @@ registry.registerPath({
   method: "post",
   path: "/auth/change-password",
   summary: "Change the password",
+  description:
+    "Revokes every API token and closes every other session. Called with a cookie, the caller " +
+    "gets a fresh cookie; called with an API token (the Companion), that one token stays valid " +
+    "and every other token of the account is revoked.",
   tags: authTag,
+  request: {
+    body: { content: { "application/json": { schema: changePasswordSchema } }, required: true },
+  },
   responses: {
     200: { description: "Changed" },
     400: badInput,

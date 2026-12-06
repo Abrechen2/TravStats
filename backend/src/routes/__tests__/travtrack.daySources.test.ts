@@ -75,6 +75,48 @@ describe("TravTrack — best source per day (routes)", () => {
     ]);
   });
 
+  it("every instant of the day-source reads carries D3 times on the profile zone, the day a LocalDateValue", async () => {
+    await prisma.userSettings.update({
+      where: { userId },
+      data: { data: { display: { timezone: "Asia/Tokyo" } } },
+    });
+    await walk("companion:phone-1", D10 + 8 * H, D10 + 12 * H, 1);
+    await walk("gpx:takeout", D10 + 8 * H, D10 + 12 * H, 15, 0.01);
+    const put = await request(app)
+      .put("/api/v1/travtrack/day-sources/2026-08-10")
+      .set("Cookie", cookie)
+      .send({ overrideSource: "gpx:takeout" });
+    expect(put.status).toBe(200);
+    expect(put.body.times.day).toEqual({
+      date: "2026-08-10",
+      zone: "Asia/Tokyo",
+      precision: "day",
+    });
+    const seg = put.body.segments[0];
+    expect(seg.times.from).toMatchObject({
+      utc: new Date(seg.fromMs).toISOString(),
+      zone: "Asia/Tokyo",
+      offset: "+09:00",
+    });
+    expect(put.body.breakTimes).toHaveLength(put.body.breaks.length);
+
+    const get = await request(app)
+      .get("/api/v1/travtrack/day-sources/2026-08-10")
+      .set("Cookie", cookie);
+    expect(get.body.times.day.zone).toBe("Asia/Tokyo");
+    const list = await request(app)
+      .get("/api/v1/travtrack/day-sources/questionable")
+      .set("Cookie", cookie);
+    for (const d of list.body.days) {
+      expect(d.times.day).toEqual({ date: d.date, zone: "Asia/Tokyo", precision: "day" });
+    }
+    const dayView = await request(app)
+      .get("/api/v1/travtrack/day")
+      .query({ date: "2026-08-10" })
+      .set("Cookie", cookie);
+    expect(dayView.body.sources.times.day.date).toBe("2026-08-10");
+  });
+
   it("names a phone source by its paired device, not by its device id", async () => {
     await prisma.apiToken.deleteMany({ where: { userId } });
     await prisma.apiToken.create({
@@ -125,7 +167,7 @@ describe("TravTrack — best source per day (routes)", () => {
       .get("/api/v1/travtrack/day-sources/questionable")
       .set("Cookie", cookie);
     expect(list.status).toBe(200);
-    expect(list.body).toEqual({ total: 0, days: [] });
+    expect(list.body).toEqual({ total: 0, pageSize: 100, nextPage: null, days: [] });
 
     // A choice stays possible, and the day stays out of the list.
     const put = await request(app)

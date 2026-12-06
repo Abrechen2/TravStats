@@ -8,7 +8,7 @@ import type { DomainKey } from "../shared/domains";
 import { loadVisibleDomains } from "../services/domainVisibility";
 import { CLOCKLESS_PRECISIONS, endHasClock, rideEndsAt } from "../shared/railClock";
 import { groupRailLegs } from "../shared/railJourneyGrouping";
-import { daysUntilDay, todayFor } from "../services/entryDay/entryDay";
+import { dayOf, daysUntilDay, todayFor, widgetDays } from "../services/entryDay/entryDay";
 import { localDateOf } from "../shared/time/travelDay";
 import { nextBus } from "../services/bus/upcoming";
 import { nextFerry } from "../services/ferry/upcoming";
@@ -79,6 +79,13 @@ export interface UpcomingEntry {
   primary: string;
   /** The qualifier under it: flight number, cruise line, city, destination. Empty when there is none. */
   secondary: string | null;
+  /**
+   * Internal, never sent: the last local day of a spanned entry (trip, cruise, stay), for the
+   * widget's `days7.travelDay`.
+   */
+  endDay?: string | null;
+  /** Internal, never sent: the stored first local day of a stay, in the same calendar as `endDay`. */
+  spanStartDay?: string | null;
 }
 
 function iso(date: Date | null): string | null {
@@ -145,6 +152,7 @@ async function nextCruise(userId: string): Promise<UpcomingEntry | null> {
     select: {
       id: true,
       startDate: true,
+      endDate: true,
       tripId: true,
       cruiseLine: true,
       shipNameOverride: true,
@@ -161,6 +169,7 @@ async function nextCruise(userId: string): Promise<UpcomingEntry | null> {
     id: cruise.id,
     detailId: cruise.id,
     startsAt,
+    endDay: dayOf(cruise.endDate),
     tripId: cruise.tripId,
     tripName: cruise.trip?.name ?? null,
     primary: cruise.ship?.name ?? cruise.shipNameOverride ?? cruise.cruiseLine ?? "—",
@@ -195,6 +204,7 @@ async function nextStay(userId: string): Promise<UpcomingEntry | null> {
     select: {
       id: true,
       checkIn: true,
+      checkOut: true,
       checkInTime: true,
       tripId: true,
       trip: { select: { name: true } },
@@ -228,6 +238,8 @@ async function nextStay(userId: string): Promise<UpcomingEntry | null> {
     // lists the stays. So the target is the lodging, not the stay.
     detailId: stay.lodging.id,
     startsAt: instant.toISOString(),
+    endDay: dayOf(stay.checkOut),
+    spanStartDay: dayOf(stay.checkIn),
     tripId: stay.tripId,
     tripName: stay.trip?.name ?? null,
     primary: stay.lodging.name,
@@ -420,7 +432,7 @@ async function nextTrip(userId: string): Promise<UpcomingEntry | null> {
   const trip = await prisma.trip.findFirst({
     where: { userId, status: { not: "cancelled" }, startDate: { gte: new Date() } },
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, startDate: true, destinationLabel: true },
+    select: { id: true, name: true, startDate: true, endDate: true, destinationLabel: true },
   });
   const startsAt = iso(trip?.startDate ?? null);
   if (!trip || !startsAt) return null;
@@ -430,6 +442,7 @@ async function nextTrip(userId: string): Promise<UpcomingEntry | null> {
     id: trip.id,
     detailId: trip.id,
     startsAt,
+    endDay: dayOf(trip.endDate),
     tripId: trip.id,
     // Not repeated: on a trip entry the name IS the headline.
     tripName: null,
@@ -482,19 +495,20 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
       success: true,
       data: {
         today,
-        entries: entries.map((e) => ({
-          ...e,
-          daysUntil: daysUntilDay(
-            e.times?.departure
-              ? e.times.departure.local.slice(0, 10)
-              : e.domain === "trip" || e.domain === "cruise"
-                ? // A date anchor (UTC midnight of the local day), not an instant: reading it in
-                  // another zone would move the day.
-                  e.startsAt.slice(0, 10)
-                : localDateOf(Date.parse(e.startsAt), today.zone),
-            today.date
-          ),
-        })),
+        entries: entries.map(({ endDay, spanStartDay, ...e }) => {
+          const startDay = e.times?.departure
+            ? e.times.departure.local.slice(0, 10)
+            : e.domain === "trip" || e.domain === "cruise"
+              ? // A date anchor (UTC midnight of the local day), not an instant: reading it in
+                // another zone would move the day.
+                e.startsAt.slice(0, 10)
+              : localDateOf(Date.parse(e.startsAt), today.zone);
+          return {
+            ...e,
+            daysUntil: daysUntilDay(startDay, today.date),
+            days7: widgetDays(today, spanStartDay ?? startDay, endDay),
+          };
+        }),
       },
     });
   } catch (error) {

@@ -2,8 +2,11 @@ import {
   tripDay,
   cruiseDay,
   daysBetweenDates,
+  shiftDate,
+  startOfDayMs,
   type CruiseStopDay,
 } from "../../shared/time/travelDay";
+import { resolveStayTiming } from "../../shared/lodgingTiming";
 import { currentZoneOf } from "../travtrack/travelDay/current";
 
 /**
@@ -78,6 +81,20 @@ export function stayNight(span: DaySpan, today: TodayValue): { n: number; m: num
 }
 
 /**
+ * How long a span is, from its stored first and last local day: `days` counts both ends (a
+ * one-day span is 1), `nights` is the difference (a same-day span has 0 — a real answer). Null
+ * for a span with an end missing or before its start: not derivable, never a made-up 0.
+ */
+export function spanLength(
+  start: string | null | undefined,
+  end: string | null | undefined
+): { days: number; nights: number } | null {
+  if (!start || !end) return null;
+  const nights = daysBetweenDates(start, end);
+  return nights < 0 ? null : { days: nights + 1, nights };
+}
+
+/**
  * Whole calendar days from `today` to the entry's first local day: 0 = starts today, 1 = tomorrow.
  * Null for an undated entry and for one that has already started — a countdown is for what is
  * still ahead; "under way" is `travelDay`'s question. Never 0 for "unknown".
@@ -103,7 +120,7 @@ type CruiseDaySource = DaySpan & {
 export function cruiseDayFields(
   cruise: CruiseDaySource,
   today: TodayValue
-): { travelDay: EntryTravelDay | null; daysUntil: number | null } {
+): { travelDay: EntryTravelDay | null; daysUntil: number | null; nights: number | null } {
   const stops = cruise.stops.map((s) => ({
     date: dayOf(s.date) ?? "",
     stopDate: dayOf(s.stopDate),
@@ -114,21 +131,46 @@ export function cruiseDayFields(
   return {
     travelDay: entryTravelDay(cruise, today, stops),
     daysUntil: daysUntilDay(start, today.date),
+    nights: spanLength(start, dayOf(cruise.endDay) ?? dayOf(cruise.endDate))?.nights ?? null,
   };
 }
 
-/** `travelDay`, `night` and `daysUntil` of a lodging stay row. */
+/**
+ * A stay's total nights by the counting home (`shared/lodgingTiming.ts`): the day span where both
+ * days are exact, else the explicit count, else null — `resolveStayTiming` answers 0 for "nobody
+ * knows", and a 0 would pass for a same-day stay.
+ */
+function stayNights(stay: {
+  checkIn: Date | null;
+  checkOut: Date | null;
+  datePrecision?: string;
+  nights?: number | null;
+}): number | null {
+  const t = resolveStayTiming({
+    checkIn: stay.checkIn,
+    checkOut: stay.checkOut,
+    datePrecision: stay.datePrecision ?? "DAY",
+    nights: stay.nights ?? null,
+  });
+  return t.nightsKnown ? t.nights : null;
+}
+
+/** `travelDay`, `night`, `nights` and `daysUntil` of a lodging stay row. */
 export function stayDayFields(
   stay: {
     checkInDate: Date | null;
     checkOutDate: Date | null;
     checkIn: Date | null;
     checkOut: Date | null;
+    datePrecision?: string;
+    /** The stored explicit count, for a stay whose dates cannot supply one. */
+    nights?: number | null;
   },
   today: TodayValue
 ): {
   travelDay: EntryTravelDay | null;
   night: { n: number; m: number } | null;
+  nights: number | null;
   daysUntil: number | null;
 } {
   const span: DaySpan = {
@@ -140,6 +182,7 @@ export function stayDayFields(
   return {
     travelDay: entryTravelDay(span, today),
     night: stayNight(span, today),
+    nights: stayNights(stay),
     daysUntil: daysUntilDay(dayOf(stay.checkInDate) ?? dayOf(stay.checkIn), today.date),
   };
 }
@@ -160,11 +203,45 @@ export function isoSpanDayFields(
   startIso: string | null | undefined,
   endIso: string | null | undefined,
   today: TodayValue
-): { travelDay: EntryTravelDay | null; daysUntil: number | null } {
+): { travelDay: EntryTravelDay | null; daysUntil: number | null; days: number | null } {
   const startDate = startIso ? new Date(startIso) : null;
   const endDate = endIso ? new Date(endIso) : null;
   return {
     travelDay: entryTravelDay({ startDay: null, endDay: null, startDate, endDate }, today),
     daysUntil: daysUntilDay(dayOf(startDate), today.date),
+    days: spanLength(dayOf(startDate), dayOf(endDate))?.days ?? null,
   };
+}
+
+/** One day of the widget's week. */
+export interface DayRow {
+  /** The instant this calendar day begins in the traveller's zone: a widget shows the row whose `fromUtc` <= now. */
+  fromUtc: string;
+  /** The entry's countdown as read ON that day (0 = starts that day); null once it has started or undated. */
+  daysUntil: number | null;
+  /** Day n of m of the entry's stored span on that day; null outside the span. */
+  travelDay: { n: number; m: number } | null;
+}
+
+export const WIDGET_DAYS = 7;
+
+/**
+ * `days7`: today and the next six days in the traveller's zone, so a widget (which cannot run a
+ * request at midnight) picks the row whose `fromUtc` is the latest one at or before now and
+ * computes nothing. `startDay`/`endDay` are the entry's stored local days.
+ */
+export function widgetDays(
+  today: TodayValue,
+  startDay: string | null | undefined,
+  endDay: string | null | undefined
+): DayRow[] {
+  return Array.from({ length: WIDGET_DAYS }, (_, i) => {
+    const date = shiftDate(today.date, i);
+    const inSpan = startDay && endDay && date >= startDay && date <= endDay;
+    return {
+      fromUtc: new Date(startOfDayMs(date, today.zone)).toISOString(),
+      daysUntil: daysUntilDay(startDay, date),
+      travelDay: inSpan ? tripDay({ startDate: startDay, endDate: endDay, today: date }) : null,
+    };
+  });
 }
