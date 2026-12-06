@@ -18,7 +18,7 @@ import { resolveStayTiming } from "../../shared/lodgingTiming";
 import { visitCountsForYear } from "../../shared/placeCounting";
 import { now } from "../../shared/time/clock";
 import type { PosterResponse } from "../../schemas/statsPoster";
-import { cruiseLocalDay } from "./cruiseDaysAboard";
+import { cruiseLocalDay, loadCruiseDaysAboard } from "./cruiseDaysAboard";
 
 type Sea = NonNullable<PosterResponse["sea"]>;
 type Stay = NonNullable<PosterResponse["stay"]>;
@@ -68,14 +68,12 @@ async function seaOf(userId: string, year: number): Promise<Sea | null> {
   const shipDays = new Map<string, number>();
   let atSea = 0;
   let km: number | null = null;
-  let daysAboard: number | null = null;
   for (const cruise of own) {
     const days = cruiseDaysWithinYear(
       cruiseLocalDay(cruise.startDay, cruise.startDate),
       cruiseLocalDay(cruise.endDay, cruise.endDate),
       year
     );
-    if (days !== null) daysAboard = (daysAboard ?? 0) + days;
     bump(shipDays, (cruise.shipNameOverride || cruise.ship?.name) ?? "", days ?? 0);
     for (const leg of cruise.legs) {
       if (leg.distanceKm !== null) km = (km ?? 0) + leg.distanceKm;
@@ -93,7 +91,8 @@ async function seaOf(userId: string, year: number): Promise<Sea | null> {
   }
   return {
     cruises: own.length,
-    daysAboard,
+    // ONE answer for "days aboard in Y": the same loader as /stats/cruise, not these cruises alone.
+    daysAboard: await loadCruiseDaysAboard(userId, year),
     ports: ports.size,
     countries: countries.size,
     atSea,

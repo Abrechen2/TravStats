@@ -106,6 +106,18 @@ describe("app follows server, S1b", () => {
   });
 
   describe("GET /stats/poster?year=", () => {
+    it("daysAboard is the same figure as /stats/cruise for a New-Year cruise, in both years", async () => {
+      await sail("2024-12-30", "2025-01-02");
+      for (const year of [2024, 2025]) {
+        const cruise = (await get(`/api/v1/stats/cruise?year=${year}`)).body.daysAboard;
+        const poster = (await get(`/api/v1/stats/poster?year=${year}`)).body.sea;
+        expect(cruise).toBe(2);
+        // 2025: the cruise departed in 2024, so the poster has no sea body; 2024 carries the figure.
+        if (year === 2024) expect(poster.daysAboard).toBe(cruise);
+        else expect(poster).toBeNull();
+      }
+    });
+
     it("rejects a request without a year", async () => {
       expect((await get("/api/v1/stats/poster")).status).toBe(400);
     });

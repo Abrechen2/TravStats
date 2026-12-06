@@ -7,15 +7,22 @@ import { z } from "./zod";
  */
 
 export const posterSeaSchema = z.object({
-  cruises: z.number().int().openapi({ description: "Sailed cruises that DEPARTED in the year." }),
+  cruises: z
+    .number()
+    .int()
+    .openapi({
+      description:
+        "Sailed cruises that DEPARTED in the year; `ports`, `countries`, `atSea`, `km`, `ship` and `topPort` count these cruises only.",
+    }),
   daysAboard: z
     .number()
     .int()
     .nullable()
     .openapi({
       description:
-        "Days of the year aboard those cruises, both ends inclusive, each clipped to the year " +
-        "(`shared/cruiseDays.ts`). Null when none of them has a known span.",
+        "The SAME figure as `daysAboard` on `/stats/cruise?year=`: days of the year aboard every " +
+        "sailed cruise touching it, each clipped to the year (`shared/cruiseDays.ts`), so it can " +
+        "exceed what the departed cruises alone give. Null when none has a known span.",
     }),
   ports: z
     .number()
