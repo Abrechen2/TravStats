@@ -1,4 +1,4 @@
-import { currentStatsPurpose, retainEntryScope } from "../provenance/recordedOnly";
+import { currentStatsPurpose, entryScopeKey, retainEntryScope } from "../provenance/recordedOnly";
 import { AppError } from "../../middleware/errorHandler";
 import { startJob } from "../jobs/jobRegistry";
 import type { Wrapped } from "./wrapped";
@@ -27,7 +27,9 @@ const running = new Map<string, Promise<Wrapped | null>>();
 
 function storyOf(userId: string, year: number | null): Promise<Wrapped | null> {
   const purpose = currentStatsPurpose();
-  const key = `${userId}\u0000${year ?? "latest"}\u0000${purpose ?? "all"}`;
+  // The whole entry filter, not only the purpose: keyed on the purpose alone, a "nur
+  // belegte" request joined an unfiltered build already under way and got its story.
+  const key = `${userId}\u0000${year ?? "latest"}\u0000${entryScopeKey()}`;
   const existing = running.get(key);
   if (existing) return existing;
   // A background story must retain its purpose after the HTTP response finishes.

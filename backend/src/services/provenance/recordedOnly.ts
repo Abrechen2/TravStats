@@ -577,6 +577,22 @@ export const currentStatsPurpose = (): Purpose | undefined => {
   return store && !store.done ? store.statsPurpose : undefined;
 };
 
+/**
+ * The population the open scope reads — recorded-only, hidden purposes, purpose filter and
+ * statistics purpose — as one string, for work shared between concurrent requests: two
+ * requests may share a result only when this is equal.
+ */
+export function entryScopeKey(): string {
+  const store = scope.getStore();
+  if (!store || store.done) return "unscoped";
+  return JSON.stringify([
+    store.recorded,
+    store.statsPurpose ?? null,
+    store.filter ?? null,
+    store.hidden ?? null,
+  ]);
+}
+
 /** Retain the request's population for a job that can outlive its HTTP response. */
 export function retainEntryScope<T>(fn: () => T): T {
   const store = scope.getStore();

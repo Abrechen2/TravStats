@@ -23,6 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **The year in review with "only recorded" no longer shows remembered entries** when the unfiltered review of the same account was being built at the same moment; the two shared one build (forgejo#443).
 - **A backup from before 2.8 can be restored again.** The restore brings an older archive up to this version's schema in one transaction, and one 2.8 migration built its index in a way PostgreSQL refuses there, so every such restore was rolled back (forgejo#442).
 - **An imported trip starts with the status its own dates give**, not the "planned" written in the file.
 - **Trip status uses the home zone that applied at the time**, not today's profile zone, also for stays without their own zone and for cruises on port clocks.
