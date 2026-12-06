@@ -24,7 +24,7 @@ const distinct = (values: ReadonlyArray<string | null | undefined>): number =>
 
 export async function loadTripTally(userId: string, tripId: string): Promise<TripTally> {
   const scope = { userId, tripId };
-  const [flights, stops, rides] = await Promise.all([
+  const [flights, stops, cruises, rides] = await Promise.all([
     prisma.flight.findMany({
       where: { ...scope, ...countableFlightWhere() },
       select: { depIata: true, arrIata: true },
@@ -37,6 +37,10 @@ export async function loadTripTally(userId: string, tripId: string): Promise<Tri
       },
       select: { portId: true },
     }),
+    prisma.cruise.findMany({
+      where: { ...scope, ...countableCruiseWhere() },
+      select: { departurePortId: true, arrivalPortId: true },
+    }),
     prisma.busJourney.findMany({
       where: { ...scope, ...countableBusWhere() },
       select: { depStationName: true, arrStationName: true },
@@ -44,7 +48,13 @@ export async function loadTripTally(userId: string, tripId: string): Promise<Tri
   ]);
   return {
     airports: distinct(flights.flatMap((f) => [f.depIata, f.arrIata])),
-    ports: new Set(stops.map((s) => s.portId)).size,
+    // The effective port sequence: the stops plus the departure and arrival ports (cruiseStats).
+    ports: new Set(
+      [
+        ...stops.map((s) => s.portId),
+        ...cruises.flatMap((c) => [c.departurePortId, c.arrivalPortId]),
+      ].filter((id) => id !== null)
+    ).size,
     busStops: distinct(rides.flatMap((r) => [r.depStationName, r.arrStationName])),
   };
 }

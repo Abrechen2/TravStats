@@ -487,7 +487,11 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
           daysUntil: daysUntilDay(
             e.times?.departure
               ? e.times.departure.local.slice(0, 10)
-              : localDateOf(Date.parse(e.startsAt), today.zone),
+              : e.domain === "trip" || e.domain === "cruise"
+                ? // A date anchor (UTC midnight of the local day), not an instant: reading it in
+                  // another zone would move the day.
+                  e.startsAt.slice(0, 10)
+                : localDateOf(Date.parse(e.startsAt), today.zone),
             today.date
           ),
         })),

@@ -220,6 +220,29 @@ describe("app follows server, S1", () => {
       const res = await get(`/api/v1/trips/${trip.id}`);
       expect(res.status).toBe(200);
       expect(res.body.trip.tally).toEqual({ airports: 2, ports: 0, busStops: 0 });
+
+      // A finished cruise with only its departure and arrival port still touched two ports.
+      const stamp = Date.now();
+      const [a, b] = await Promise.all(
+        ["A", "B"].map((n) =>
+          prisma.port.create({
+            data: { name: `${n} ${stamp}`, lat: 1, lon: 1, isUserAdded: true },
+          })
+        )
+      );
+      await prisma.cruise.create({
+        data: {
+          userId,
+          tripId: trip.id,
+          status: "completed",
+          startDate: day("2024-05-01"),
+          endDate: day("2024-05-05"),
+          departurePortId: a.id,
+          arrivalPortId: b.id,
+        },
+      });
+      const again = await get(`/api/v1/trips/${trip.id}`);
+      expect(again.body.trip.tally.ports).toBe(2);
     });
   });
 

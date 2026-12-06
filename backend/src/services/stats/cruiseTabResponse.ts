@@ -112,16 +112,36 @@ function topOf(tally: ReadonlyMap<string, number>): { name: string; count: numbe
 }
 
 function topPortOf(rows: readonly CruiseStatsRow[]): { name: string; calls: number } | null {
-  const calls = new Map<string, number>();
+  const calls = new Map<number, { name: string; count: number }>();
   for (const row of rows) {
-    for (const stop of row.input.stops) {
-      if (stop.isAtSea || !stop.port) continue;
-      const name = (stop.port.city ?? stop.port.name).trim();
-      if (name !== "") calls.set(name, (calls.get(name) ?? 0) + 1);
+    // The effective sequence: departure, the stops in order, arrival. A departure or arrival
+    // port that is also the neighbouring stop is one call, not two.
+    const sequence = [
+      row.input.departurePort,
+      ...row.input.stops.map((s) => (s.isAtSea ? null : s.port)),
+      row.input.arrivalPort,
+    ].filter((p): p is NonNullable<typeof p> => p != null);
+    sequence.forEach((port, i) => {
+      if (i > 0 && sequence[i - 1].id === port.id) return;
+      const seen = calls.get(port.id);
+      calls.set(port.id, {
+        name: seen?.name ?? (port.city ?? port.name).trim(),
+        count: (seen?.count ?? 0) + 1,
+      });
+    });
+  }
+  let best: { name: string; count: number } | null = null;
+  for (const entry of calls.values()) {
+    if (entry.name === "") continue;
+    if (
+      best === null ||
+      entry.count > best.count ||
+      (entry.count === best.count && entry.name < best.name)
+    ) {
+      best = entry;
     }
   }
-  const top = topOf(calls);
-  return top && { name: top.name, calls: top.count };
+  return best && { name: best.name, calls: best.count };
 }
 
 function topShipOf(rows: readonly CruiseStatsRow[]): { name: string; days: number } | null {
