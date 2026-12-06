@@ -262,6 +262,7 @@ model User {
   travTrackDaySources        TravTrackDaySource[]
   homeZoneSpans              HomeZoneSpan[]
   dayRuleSpans               DayRuleSpan[]
+  travelDayRecut             TravelDayRecut?
   travTrackExploredCells     TravTrackExploredCell[]
   travTrackExploredFineCells TravTrackExploredFineCell[]
   travTrackMonthValues       TravTrackMonthValue[]
@@ -7173,6 +7174,28 @@ model DayRuleSpan {
   @@unique([userId], where: raw("kind = 'cutover'"), map: "day_rule_spans_one_cutover_key")
   @@index([userId, fromAt])
   @@map("day_rule_spans")
+}
+
+/// The one-off re-cut of an account's whole history to the travel-local day (ADR 0004, owner
+/// 2026-12-06): `20261206120000_travel_local_day_whole_history` seeds one `pending` row per
+/// account, `services/travtrack/travelDay/wholeHistory.ts` marks the days dirty (`marked`) and
+/// records what moved (`done`). New accounts have no row: they never had a legacy cut.
+model TravelDayRecut {
+  userId      String    @id @map("user_id")
+  /// pending | marked | done — CHECK travel_day_recuts_status_check
+  status      String    @default("pending")
+  /// The distinct `date|country` pairs of the rule-dependent country days before the re-cut;
+  /// held while `marked`, cleared once the diff is taken.
+  before      Json?
+  /// Distinct dates whose country set differs before and after; null until `done`.
+  daysChanged Int?      @map("days_changed")
+  startedAt   DateTime? @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("travel_day_recuts")
 }
 
 /// Which source a profile-local day of the TravTrack history is drawn and

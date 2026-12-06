@@ -276,6 +276,7 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   parser_templates: owner(),
   country_days: owner(),
   day_rule_spans: owner(),
+  travel_day_recuts: owner(),
   home_zone_spans: owner(),
   country_overrides: owner(),
   photo_journeys: owner(),

@@ -129,6 +129,12 @@ export const CRON_JOBS: CronJob[] = [
     start: async () => (await import("./stayFxBackfillScheduler")).startStayFxBackfillScheduler(),
     stop: async () => (await import("./stayFxBackfillScheduler")).stopStayFxBackfillScheduler(),
   },
+  // ADR 0004: the one-off re-cut of every account's history to the travel-local day.
+  {
+    name: "travel_day_recut",
+    start: async () => (await import("./travelDayRecutScheduler")).startTravelDayRecutScheduler(),
+    stop: async () => (await import("./travelDayRecutScheduler")).stopTravelDayRecutScheduler(),
+  },
   {
     name: "data_quality_sweep",
     start: async () =>
