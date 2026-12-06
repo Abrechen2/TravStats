@@ -6,6 +6,7 @@ import { getCachedAirports } from "../../services/airportCache";
 import { daysUntilDay, todayFor } from "../../services/entryDay/entryDay";
 import { now as clockNow } from "../../shared/time/clock";
 import { withFlightPhase } from "../../services/flightPhase";
+import { withToAirport } from "../../services/flights/toAirport";
 import { enrichFlightsForClients } from "../../services/flightAirportFacts";
 
 /**
@@ -34,6 +35,8 @@ const NEXT_FLIGHT_SELECT = {
   airlineIata: true,
   flightNumber: true,
   depIata: true,
+  depLat: true,
+  depLon: true,
   depIcao: true,
   arrIata: true,
   arrIcao: true,
@@ -113,6 +116,11 @@ export const nextFlightHandler = async (
       return { city: a?.city ?? null, country: a?.country ?? null };
     };
 
+    const phase = withFlightPhase({ status: row.status, times: enriched.times }).phase;
+    const [onTheWay] = await withToAirport(userId, [
+      { phase, depLat: row.depLat, depLon: row.depLon, times: enriched.times },
+    ]);
+
     // No duration here on purpose: this block is a narrow projection for a
     // countdown, not a flight time. The provider columns read only to build
     // `times` stay out of the payload for the same reason.
@@ -132,7 +140,9 @@ export const nextFlightHandler = async (
         depTimezone: enriched.depTimezone,
         arrTimezone: enriched.arrTimezone,
         times: enriched.times,
-        phase: withFlightPhase({ status: row.status, times: enriched.times }).phase,
+        phase,
+        progress: onTheWay.progress,
+        etaAtAirport: onTheWay.etaAtAirport,
         daysUntil: daysUntilDay(enriched.times.departure?.local.slice(0, 10), today.date),
         tripId: row.tripId,
         departure: end(row.depIata),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localDateValueSchema, timeValueSchema } from "../../../shared/time/wire";
 import { registry } from "../registry";
 import { errorContent } from "./shared";
 import { travTrackRangeQuerySchema } from "../../../schemas/travtrack";
@@ -17,6 +18,13 @@ const disabled = {
 };
 const span = { fromMs: z.number().int(), untilMs: z.number().int() };
 const kind = z.enum(["flight", "rail", "bus", "ferry"]);
+
+const spanTimes = z
+  .object({ from: timeValueSchema, until: timeValueSchema })
+  .describe("The span's ends as TimeValues on the profile zone the day is cut in");
+const dayTimes = z
+  .object({ day: localDateValueSchema })
+  .describe("The day as a LocalDateValue on the profile zone");
 
 export const bridgeSchema = z.object({
   ...span,
@@ -38,7 +46,11 @@ export const daySourceSummarySchema = z
         name: z.string().nullable().describe("A phone's paired device name; null when unknown"),
       })
     ),
-    segments: z.array(z.object({ ...span, source: z.string() })),
+    segments: z.array(z.object({ ...span, source: z.string(), times: spanTimes })),
+    times: dayTimes,
+    breakTimes: z
+      .array(spanTimes)
+      .describe("`breaks`, each as TimeValues; same order, same length"),
     override: z.string().nullable().describe("The user's choice for the whole day, or null"),
     mixed: z.boolean().describe("More than one source on the day"),
     bestScore: z.number().nullable(),
@@ -46,10 +58,15 @@ export const daySourceSummarySchema = z
       count: z.number().int(),
       decision: z.enum(["discard", "keep"]).nullable(),
     }),
-    bridges: z.array(bridgeSchema),
+    bridges: z.array(bridgeSchema.extend({ times: spanTimes })),
     breaks: z.array(z.tuple([z.number(), z.number()])),
     clockOffset: z
-      .object({ source: z.string(), relativeTo: z.string(), offsetS: z.number().int() })
+      .object({
+        source: z.string(),
+        relativeTo: z.string(),
+        offsetS: z.number().int(),
+        offsetDisplay: z.string().describe("`offsetS` as a signed offset to show, e.g. `+02:00`"),
+      })
       .nullable()
       .describe("A constant clock offset seen between two sources; reported, never applied"),
     truncated: z.boolean(),
@@ -60,9 +77,16 @@ export const daySourceSummarySchema = z
 
 const questionable = z.object({
   total: z.number().int(),
+  pageSize: z.number().int().describe("Days per page"),
+  nextPage: z
+    .number()
+    .int()
+    .nullable()
+    .describe("The `page` to ask for next; null on the last page"),
   days: z.array(
     z.object({
       date: z.string(),
+      times: dayTimes,
       reasons: z.array(z.enum(["lowScore", "mixed", "outliers"])),
       bestScore: z.number(),
       outlierCount: z.number().int(),

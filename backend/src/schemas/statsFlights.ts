@@ -38,6 +38,15 @@ export const punctualityStatsSchema = z.object({
       "Share (0-1) of sampled flights that departed under the 15-minute grace. " +
       "Strictly under: a delay of exactly 15 minutes is already late.",
   }),
+  delayedFlights: z
+    .number()
+    .int()
+    .nullable()
+    .openapi({
+      description:
+        "Sampled flights that were not on time (delay of 15 minutes or more); null for an " +
+        "empty sample.",
+    }),
   bestAirline: punctualityGroupSchema.nullable().openapi({
     description:
       "Null until some airline has at least three sampled flights. One bad day " +

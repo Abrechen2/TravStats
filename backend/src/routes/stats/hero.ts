@@ -18,6 +18,8 @@ import { countableFlightWhere } from "../../shared/flightCounting";
 import { getBaseCurrency } from "../../services/fx/snapshot";
 import { loadVisitedStops } from "../../services/stats/visitedStops";
 import { readYearQuery, statsScope } from "../../utils/stats/domainYear";
+import { loadDelayedFlightCount } from "../../services/stats/delayedFlights";
+import { loadRailStationCount } from "../../services/rail/railStats";
 import co2StatsRouter from "./co2";
 
 const router = Router();
@@ -37,6 +39,10 @@ interface HeroStats {
   busStops: number;
   co2Kg: number;
   flightTimeMinutes: number;
+  /** DISTINCT stations of the counted rail rides (null: no ride in scope). */
+  railStations: number | null;
+  /** Countable flights that were not on time (null: no delay data in scope). */
+  delayedFlights: number | null;
 }
 
 // GET /api/v1/stats/hero — single composed aggregate for the Companion app's
@@ -109,6 +115,11 @@ router.get("/hero", async (req: AuthRequest, res: Response, next: NextFunction):
       loadVisitedStops(userId, year),
     ]);
 
+    const [railStations, delayedFlights] = await Promise.all([
+      loadRailStationCount(userId, year ?? null),
+      loadDelayedFlightCount(yearWhere),
+    ]);
+
     const hero: HeroStats = {
       distanceKm: summary.totalDistance,
       flights: summary.totalFlights,
@@ -134,6 +145,8 @@ router.get("/hero", async (req: AuthRequest, res: Response, next: NextFunction):
       busStops: stops.busStops,
       co2Kg: funStats.co2FootprintKg,
       flightTimeMinutes: summary.totalFlightTime,
+      railStations,
+      delayedFlights,
     };
 
     res.json({ ...hero, scope: statsScope(year) });

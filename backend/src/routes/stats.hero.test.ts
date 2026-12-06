@@ -22,6 +22,8 @@ jest.mock("../db", () => ({
     // The summary resolves the user's base currency before it can report a
     // cost total (#267). No row means "no settings yet", which falls back to
     // EUR — the same path a brand-new account takes.
+    // The tile's rail-station count reads the rides; this fixture has none.
+    railJourney: { findMany: jest.fn(async () => []) },
     userSettings: {
       findUnique: jest.fn(async () => null),
     },
@@ -197,6 +199,8 @@ describe("GET /api/v1/stats/hero", () => {
       airports: 3, // FRA, MUC, JFK
       co2Kg: expectedCo2Kg,
       flightTimeMinutes: 539, // 60 measured + 479 estimated (#268)
+      railStations: null, // no rail ride, no count
+      delayedFlights: 2, // the mocked count answers 2 for sample and delayed alike
       scope: { year: null },
     });
   });

@@ -28,6 +28,11 @@ export interface PunctualityStats {
   avgDelayMinutes: number;
   /** Share (0–1) of sampled flights that departed within the on-time grace. */
   onTimeRate: number;
+  /**
+   * Sampled flights that were NOT on time (delay at or over `ON_TIME_GRACE_MINUTES`); null for an
+   * empty sample — no delay data is not "0 delayed".
+   */
+  delayedFlights: number | null;
   /** Lowest / highest average delay among groups meeting the sample floor. */
   bestAirline: PunctualityGroup | null;
   worstAirline: PunctualityGroup | null;
@@ -46,6 +51,9 @@ export const ON_TIME_GRACE_MINUTES = 15;
 
 /** Groups smaller than this are noise — one bad day should not crown an airline. */
 export const MIN_GROUP_SAMPLE = 3;
+
+/** A delay figure that is late: the complement of the on-time rule above. */
+export const isDelayed = (delayMinutes: number): boolean => delayMinutes >= ON_TIME_GRACE_MINUTES;
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -75,6 +83,7 @@ export function computePunctuality(rows: PunctualityFlight[]): PunctualityStats 
     sampleSize: 0,
     avgDelayMinutes: 0,
     onTimeRate: 0,
+    delayedFlights: null,
     bestAirline: null,
     worstAirline: null,
     worstRoute: null,
@@ -82,7 +91,7 @@ export function computePunctuality(rows: PunctualityFlight[]): PunctualityStats 
   if (sample.length === 0) return empty;
 
   const totalDelay = sample.reduce((s, f) => s + (f.delayMinutes as number), 0);
-  const onTime = sample.filter((f) => (f.delayMinutes as number) < ON_TIME_GRACE_MINUTES).length;
+  const onTime = sample.filter((f) => !isDelayed(f.delayMinutes as number)).length;
 
   const airlines = groupAverages(sample, (f) => f.airlineIata ?? f.airline);
   const routes = groupAverages(sample, (f) =>
@@ -104,6 +113,7 @@ export function computePunctuality(rows: PunctualityFlight[]): PunctualityStats 
     sampleSize: sample.length,
     avgDelayMinutes: round1(totalDelay / sample.length),
     onTimeRate: round1((onTime / sample.length) * 100) / 100,
+    delayedFlights: sample.length - onTime,
     bestAirline: byDelayAsc[0] ?? null,
     worstAirline: byDelayDesc[0] ?? null,
     worstRoute: routesDesc[0] ?? null,

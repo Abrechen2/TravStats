@@ -90,8 +90,9 @@ const stay = registry.register(
         .int()
         .nullable()
         .describe(
-          "Explicit night count for a stay whose dates cannot supply one. When both " +
-            "dates are present this is derived rather than stored."
+          "Total nights of the stay, by the server's rule: the check-in to check-out day span " +
+            "where both days are exact, else the explicit count; null when neither says. On a " +
+            "read it is the resolved figure, not the stored column."
         ),
       status: z.enum(STAY_STATUSES),
       board: z.enum(BOARD_TYPES).nullable(),

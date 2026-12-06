@@ -12,9 +12,14 @@ import { profileZoneOf } from "../../shared/time/profileZone";
 import {
   daySourceSummary,
   deleteRangePreview,
+  QUESTIONABLE_PAGE,
   questionableDays,
   setDaySourceChoice,
 } from "../../services/travtrack/bestSource/choices";
+import {
+  withDaySourceTimes,
+  withQuestionableTimes,
+} from "../../services/travtrack/bestSource/times";
 import { resolveSpan } from "../../services/travtrack/range";
 import logger from "../../utils/logger";
 import { travTrackTier } from "./gate";
@@ -40,7 +45,15 @@ router.get(
   travTrackTier("on"),
   route(async (req, res) => {
     const { page } = questionableDaysQuerySchema.parse(req.query);
-    res.json(await questionableDays(req.userId!, page ?? 0));
+    const { zone } = await profileZoneOf(req.userId!);
+    res.json(
+      withQuestionableTimes(
+        await questionableDays(req.userId!, page ?? 0),
+        zone,
+        page ?? 0,
+        QUESTIONABLE_PAGE
+      )
+    );
   })
 );
 
@@ -50,7 +63,9 @@ router.get(
   authenticate,
   travTrackTier("on"),
   route(async (req, res) => {
-    res.json(await daySourceSummary(req.userId!, daySourceDateSchema.parse(req.params.date)));
+    const date = daySourceDateSchema.parse(req.params.date);
+    const { zone } = await profileZoneOf(req.userId!);
+    res.json(withDaySourceTimes(await daySourceSummary(req.userId!, date), date, zone));
   })
 );
 
@@ -66,7 +81,8 @@ router.put(
     const choice = daySourceChoiceSchema.parse(req.body);
     const summary = await setDaySourceChoice(req.userId!, date, choice);
     logger.info({ operation: "travtrack.daySource.choice", date });
-    res.json(summary);
+    const { zone } = await profileZoneOf(req.userId!);
+    res.json(withDaySourceTimes(summary, date, zone));
   })
 );
 

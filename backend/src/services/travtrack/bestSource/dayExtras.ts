@@ -1,6 +1,8 @@
 import type { StoredPoint } from "../../tripRecording/segments";
 import { inPrivacyZone } from "../classify";
 import type { SafeSpan } from "../readSafe";
+import { profileZoneOf } from "../../../shared/time/profileZone";
+import { withDaySourceTimes } from "./times";
 import { daySourceSummary, type DaySourceSummary } from "./choices";
 import { entryGeometry } from "./entries";
 import { LONG_GAP_MS } from "./score";
@@ -96,5 +98,10 @@ export async function daySourceExtras(
     ...sources.bridges.map((b) => [b.fromMs, b.untilMs] as const),
     ...sources.breaks.map(([f, u]) => [f, u] as const),
   ];
-  return { sources, estimated: estimatedGaps(read, judged), bridgeLines };
+  const { zone } = await profileZoneOf(userId);
+  return {
+    sources: withDaySourceTimes(sources, date, zone),
+    estimated: estimatedGaps(read, judged),
+    bridgeLines,
+  };
 }

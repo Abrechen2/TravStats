@@ -188,7 +188,17 @@ registry.registerPath({
         "application/json": {
           schema: z.object({
             years: z.array(facetOption(z.number().int())),
-            airlines: z.array(facetOption(z.string())),
+            airlines: z.array(
+              facetOption(z.string()).extend({
+                code: z
+                  .string()
+                  .nullable()
+                  .describe(
+                    "The IATA code, else the ICAO code, the flights of this spelling carry " +
+                      "(the most common one); null when neither is known"
+                  ),
+              })
+            ),
             summary: z.object({
               flights: z.number().int(),
               airlines: z.number().int().describe("Distinct carriers by IATA identity"),

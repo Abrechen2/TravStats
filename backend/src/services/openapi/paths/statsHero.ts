@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { registry } from "../registry";
+import { heroCountFields } from "../heroFields";
 import { statsScopeSchema, yearQuery, yearScopeErrors } from "./statsYearScope";
 
 const heroStatsResponse = registry.register(
@@ -23,6 +24,7 @@ const heroStatsResponse = registry.register(
         .describe("Distinct stations of completed bus rides, account-wide, by trimmed name"),
       co2Kg: z.number(),
       flightTimeMinutes: z.number().describe("Total flight time, in minutes"),
+      ...heroCountFields,
       scope: statsScopeSchema,
     })
     .openapi("HeroStats")

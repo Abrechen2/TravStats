@@ -42,7 +42,7 @@ registry.registerPath({
   path: "/readiness/items/{id}/snooze",
   summary: "Snooze one item until a later time",
   description:
-    "`until` defaults to one day from now and may be at most 30 days away. The snooze belongs to " +
+    "`until` defaults to one day from now and may be at most 30 days away; or send `{key}` from `snoozeOptions` of `GET /readiness` and the server computes the end (not both). The snooze belongs to " +
     "this account and the item's current revision; a raised revision ignores it.",
   tags,
   request: {

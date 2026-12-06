@@ -28,7 +28,7 @@ import {
   timeRefused,
 } from "./shared";
 import { weatherOutcome } from "./openData";
-import { daysUntilField, todayField } from "../entryDayFields";
+import { days7Field, daysUntilField, todayField } from "../entryDayFields";
 import {
   listTripPhotosQuerySchema,
   tripPhotoUploadFieldsSchema,
@@ -164,6 +164,9 @@ const tripListItem = tripResponse.extend({
       "Same figure as `GET /trips/{id}` (sum of the modes' rounded km); null when no mode has a measured leg"
     ),
   daysUntil: daysUntilField,
+  days7: days7Field
+    .nullable()
+    .describe("Only for a trip under way today (`travelDay` set); null for every other row."),
   _count: z.object({
     flights: z.number().int(),
     cruises: z.number().int(),

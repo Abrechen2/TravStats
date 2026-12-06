@@ -6,6 +6,7 @@ import {
 } from "../../shared/time/wire";
 import type { JournalEntryTimes, TripStopTimes, TripTimes } from "../../schemas/times";
 import { readDay } from "../timeModel/readDay";
+import { spanLength } from "../entryDay/entryDay";
 
 /**
  * A trip's, a timeline stop's and a journal entry's `times` (ADR 0002 phase 4).
@@ -74,8 +75,16 @@ export function journalEntryTimes(e: JournalTimeColumns): JournalEntryTimes {
   return { day: readDay(e.day, e.date, null) };
 }
 
-export function withTripTimes<T extends TripTimeColumns>(t: T): T & { times: TripTimes } {
-  return { ...t, times: tripTimes(t) };
+/**
+ * The trip with its `times` and the length of its stored span: `nights` and `days` (both ends
+ * counted), null for a trip without both days — finished or not, never 0 for "unknown".
+ */
+export function withTripTimes<T extends TripTimeColumns>(
+  t: T
+): T & { times: TripTimes; nights: number | null; days: number | null } {
+  const times = tripTimes(t);
+  const len = spanLength(times.start?.date, times.end?.date);
+  return { ...t, times, nights: len?.nights ?? null, days: len?.days ?? null };
 }
 
 export function withTripStopTimes<T extends TripStopTimeColumns>(

@@ -4,7 +4,9 @@ import {
   entryTravelDay,
   isoSpanDayFields,
   stayDayFields,
+  spanLength,
   stayNight,
+  widgetDays,
 } from "../entryDay";
 
 const d = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -50,7 +52,35 @@ describe("entry day figures", () => {
     expect(isoSpanDayFields(null, null, today("2026-12-10"))).toEqual({
       travelDay: null,
       daysUntil: null,
+      days: null,
     });
+  });
+
+  it("spanLength abstains on an open or inverted span and counts both ends for days", () => {
+    expect(spanLength("2026-03-01", "2026-03-04")).toEqual({ days: 4, nights: 3 });
+    expect(spanLength("2026-03-01", "2026-03-01")).toEqual({ days: 1, nights: 0 });
+    expect(spanLength("2026-03-04", "2026-03-01")).toBeNull();
+    expect(spanLength("2026-03-01", null)).toBeNull();
+  });
+
+  it("widgetDays gives seven rows from the traveller's midnight, the countdown read on each day", () => {
+    const rows = widgetDays(
+      { date: "2026-12-10", zone: "Pacific/Kiritimati" },
+      "2026-12-12",
+      "2026-12-13"
+    );
+    expect(rows).toHaveLength(7);
+    expect(rows[0].fromUtc).toBe("2026-12-09T10:00:00.000Z");
+    expect(rows.map((r) => r.daysUntil)).toEqual([2, 1, 0, null, null, null, null]);
+    expect(rows.map((r) => r.travelDay)).toEqual([
+      null,
+      null,
+      { n: 1, m: 2 },
+      { n: 2, m: 2 },
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("a cruise counts its own days by the stops' dayNumber", () => {
@@ -75,7 +105,7 @@ describe("entry day figures", () => {
       "2026-12-12T00:00:00.000Z",
       today("2026-12-09")
     );
-    expect(f).toEqual({ travelDay: null, daysUntil: 1 });
+    expect(f).toEqual({ travelDay: null, daysUntil: 1, days: 3 });
     expect(
       isoSpanDayFields("2026-12-10T00:00:00.000Z", "2026-12-12T00:00:00.000Z", today("2026-12-11"))
         .travelDay

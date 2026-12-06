@@ -22,6 +22,9 @@ import {
   SNOOZE_DEFAULT_MS,
   SNOOZE_MAX_MS,
 } from "../services/readiness/state";
+import { now as clockNow } from "../shared/time/clock";
+import { todayFor } from "../services/entryDay/entryDay";
+import { snoozeOptionsFor, snoozeUntil } from "../services/readiness/snoozeOptions";
 import { ENTRY_LIST_LIMIT, problemRuleOf } from "../services/readiness/problemEntries";
 
 /**
@@ -61,7 +64,11 @@ function itemNotFound(): AppError {
 router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.userId!;
-    res.json(await buildReadinessView(userId, await callerIsAdmin(req)));
+    const view = await buildReadinessView(userId, await callerIsAdmin(req));
+    res.json({
+      ...view,
+      snoozeOptions: await snoozeOptionsFor(userId, req.header("x-client-zone") ?? null),
+    });
   } catch (error) {
     next(error);
   }
@@ -139,8 +146,16 @@ router.post(
       const userId = req.userId!;
       const check = await findApplicableItem(userId, await callerIsAdmin(req), req.params.id);
       if (!check) throw itemNotFound();
-      const now = Date.now();
-      const until = body.data.until ? new Date(body.data.until) : new Date(now + SNOOZE_DEFAULT_MS);
+      const now = clockNow().getTime();
+      const until = body.data.key
+        ? snoozeUntil(
+            body.data.key,
+            await todayFor(userId, req.header("x-client-zone") ?? null),
+            now
+          )
+        : body.data.until
+          ? new Date(body.data.until)
+          : new Date(now + SNOOZE_DEFAULT_MS);
       if (until.getTime() <= now || until.getTime() > now + SNOOZE_MAX_MS) {
         throw new AppError("A snooze ends within the next 30 days", 400, undefined, "until");
       }

@@ -353,3 +353,30 @@ export async function loadRailStats(
     rows
   );
 }
+
+/**
+ * DISTINCT stations the counted rides touched (the same identity as the station ranking,
+ * `railStationKey`: the code where there is one, else the name), optionally for the rides that
+ * LEFT in `year`. Null when no counted ride is in scope — nothing to count is not "0 stations".
+ */
+export async function loadRailStationCount(
+  userId: string,
+  year: number | null
+): Promise<number | null> {
+  const all = await prisma.railJourney.findMany({
+    where: { userId, ...countableRailWhere() },
+    select: STATS_SELECT,
+  });
+  const rows = year === null ? all : all.filter((r) => railYear(r) === year);
+  if (rows.length === 0) return null;
+  const keys = new Set<string>();
+  for (const r of rows) {
+    for (const [code, name] of [
+      [r.depStationCode, r.depStationName],
+      [r.arrStationCode, r.arrStationName],
+    ] as const) {
+      keys.add(railStationKey({ code, name }) ?? `name:${name}`);
+    }
+  }
+  return keys.size;
+}
