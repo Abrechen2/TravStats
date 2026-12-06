@@ -57,48 +57,89 @@ export function composeTripDistance(byMode: Record<TripDistanceMode, number | nu
   };
 }
 
-export async function loadTripDistance(userId: string, tripId: string): Promise<TripDistance> {
-  const scope = { userId, tripId };
+/**
+ * The distance of many trips in a constant number of queries (the trips list, forgejo#… S1): the
+ * same rules as `loadTripDistance` over `tripId IN (…)`, grouped in memory / by `groupBy`, so a
+ * page of 500 trips is six reads, not 3000.
+ */
+export async function loadTripDistances(
+  userId: string,
+  tripIds: readonly string[]
+): Promise<Map<string, TripDistance>> {
+  const out = new Map<string, TripDistance>();
+  if (tripIds.length === 0) return out;
+  const scope = { userId, tripId: { in: [...tripIds] } };
   const [flights, rail, bus, ferry, cruiseLegs, roadtrips] = await Promise.all([
     prisma.flight.findMany({
       where: { ...scope, ...countableFlightWhere() },
-      select: { depLat: true, depLon: true, arrLat: true, arrLon: true },
+      select: { tripId: true, depLat: true, depLon: true, arrLat: true, arrLon: true },
     }),
-    prisma.railJourney.aggregate({
+    prisma.railJourney.groupBy({
+      by: ["tripId"],
       where: { ...scope, ...countableRailWhere() },
       _sum: { distanceKm: true },
     }),
-    prisma.busJourney.aggregate({
+    prisma.busJourney.groupBy({
+      by: ["tripId"],
       where: { ...scope, ...countableBusWhere() },
       _sum: { distanceKm: true },
     }),
-    prisma.ferryJourney.aggregate({
+    prisma.ferryJourney.groupBy({
+      by: ["tripId"],
       where: { ...scope, ...countableFerryWhere() },
       _sum: { distanceKm: true },
     }),
     prisma.cruiseLeg.findMany({
       where: { cruise: { ...scope, ...countableCruiseWhere() } },
-      select: { distanceKm: true },
+      select: { distanceKm: true, cruise: { select: { tripId: true } } },
     }),
     prisma.tripRoute.findMany({
-      where: { ...scope, kind: "roadtrip" },
-      select: { legs: ROADTRIP_LIST_SELECT.legs, stops: ROADTRIP_LIST_SELECT.stops },
+      where: { userId, tripId: { in: [...tripIds] }, kind: "roadtrip" },
+      select: { tripId: true, legs: ROADTRIP_LIST_SELECT.legs, stops: ROADTRIP_LIST_SELECT.stops },
     }),
   ]);
-  return composeTripDistance({
-    flight: measuredSum(
-      flights.map((f) => calculateDistance(f.depLat, f.depLon, f.arrLat, f.arrLon))
-    ),
-    rail: measuredSum([rail._sum.distanceKm]),
-    bus: measuredSum([bus._sum.distanceKm]),
-    ferry: measuredSum([ferry._sum.distanceKm]),
-    cruise: measuredSum(cruiseLegs.map((l) => l.distanceKm)),
-    // A roadtrip that has not started is planned and counts nowhere
-    // (`roadtripCountsIn`, as the roadtrips tile does).
-    roadtrip: measuredSum(
-      roadtrips
-        .filter((r) => roadtripCountsIn(spanOf(r.stops).startDate, null, now()))
-        .map((r) => drivenKm(r.legs))
-    ),
-  });
+  const group = <T>(rows: readonly T[], key: (row: T) => string | null): Map<string, T[]> => {
+    const byTrip = new Map<string, T[]>();
+    for (const row of rows) {
+      const id = key(row);
+      if (id !== null) byTrip.set(id, [...(byTrip.get(id) ?? []), row]);
+    }
+    return byTrip;
+  };
+  const sums = (
+    rows: ReadonlyArray<{ tripId: string | null; _sum: { distanceKm: number | null } }>
+  ) => new Map(rows.map((r) => [r.tripId, r._sum.distanceKm]));
+  const railSum = sums(rail);
+  const busSum = sums(bus);
+  const ferrySum = sums(ferry);
+  const flightsBy = group(flights, (f) => f.tripId);
+  const legsBy = group(cruiseLegs, (l) => l.cruise.tripId);
+  const routesBy = group(roadtrips, (r) => r.tripId);
+  for (const id of tripIds) {
+    out.set(
+      id,
+      composeTripDistance({
+        flight: measuredSum(
+          (flightsBy.get(id) ?? []).map((f) =>
+            calculateDistance(f.depLat, f.depLon, f.arrLat, f.arrLon)
+          )
+        ),
+        rail: measuredSum([railSum.get(id)]),
+        bus: measuredSum([busSum.get(id)]),
+        ferry: measuredSum([ferrySum.get(id)]),
+        cruise: measuredSum((legsBy.get(id) ?? []).map((l) => l.distanceKm)),
+        roadtrip: measuredSum(
+          (routesBy.get(id) ?? [])
+            .filter((r) => roadtripCountsIn(spanOf(r.stops).startDate, null, now()))
+            .map((r) => drivenKm(r.legs))
+        ),
+      })
+    );
+  }
+  return out;
+}
+
+export async function loadTripDistance(userId: string, tripId: string): Promise<TripDistance> {
+  const found = await loadTripDistances(userId, [tripId]);
+  return found.get(tripId) as TripDistance;
 }

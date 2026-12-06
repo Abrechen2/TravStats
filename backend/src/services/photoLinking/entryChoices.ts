@@ -1,4 +1,5 @@
 import { prisma } from "../../db";
+import { photoTimes } from "../trips/photoTimes";
 import { photoCapFor } from "./cap";
 import type { PhotoSourceKind } from "../photoSource";
 import { openInLinks, type OpenInLink } from "../photoSource/deepLink";
@@ -159,6 +160,7 @@ export async function entryChoicesFor(
       provider,
       assetId: asset.id,
       takenAt: asset.fileCreatedAt,
+      times: photoTimes(asset.fileCreatedAt, null, null),
       mimetype: asset.mimeType,
     })),
   };

@@ -9,6 +9,8 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
+import { photoTimesSchema } from "../../../schemas/times";
+import { flightPhaseField } from "../entryDayFields";
 import { includedRow, prismaColumns } from "../prismaColumns";
 import { createFlightSchema, updateFlightSchema, airportSchema } from "../../../schemas/flight";
 import { localDateInputSchema, localTimeInputSchema } from "../../../shared/time/wire";
@@ -160,6 +162,7 @@ export const flightResponse = registry.register(
           "Rail&Fly train tickets that feed this flight, oldest first. Sent by the " +
             "single-flight route only."
         ),
+      phase: flightPhaseField.optional(),
     })
     .openapi("Flight")
 );
@@ -210,8 +213,8 @@ export const tripPhotoResponse = registry.register(
       id: z.string().uuid(),
       url: z.string().describe("The ownership-checked file route, relative to the server"),
       caption: z.string().nullable(),
-      // Published as it always was; the time model has not reached photos yet.
-      takenAt: z.string().nullable(),
+      takenAt: z.string().nullable().describe("Legacy mirror of `times.takenAt.utc`"),
+      times: photoTimesSchema,
       lat: z
         .number()
         .nullable()
@@ -272,9 +275,9 @@ export const tripResponse = registry.register(
         .optional()
         .describe("GET /trips: how many of each the trip holds"),
       flights: z
-        .array(includedRow("flight"))
+        .array(z.object({ times: flightTimesSchema.optional() }).catchall(z.unknown()))
         .optional()
-        .describe("GET /trips: a slim select per flight"),
+        .describe("GET /trips: a slim select per flight, with `times` on the list"),
       cruises: z.array(includedRow("cruise")).optional(),
       lodgingStays: z.array(includedRow("stay")).optional(),
       bookings: z.array(includedRow("booking")).optional(),

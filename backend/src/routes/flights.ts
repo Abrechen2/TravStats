@@ -28,6 +28,8 @@ import {
 } from "../services/bulkFlightRefresh";
 import { getProviderQuota } from "../services/apiQuota";
 import { compareAirportAuthority } from "../services/airportCache";
+import type { FlightTimes } from "../schemas/times";
+import { withFlightPhase } from "../services/flightPhase";
 import {
   enrichFlightsForClients,
   type AirportFacts,
@@ -160,7 +162,9 @@ router.get("/next", nextFlightHandler);
  * `/stats/records`, which passes a deliberately narrow projection. The column
  * keeps earning its place where the catalogue is NOT already loaded.
  */
-async function withAirportFacts<T extends ClientFlight>(flight: T): Promise<T & AirportFacts> {
+async function withAirportFacts<T extends ClientFlight>(
+  flight: T
+): Promise<T & AirportFacts & { times: FlightTimes }> {
   const [enriched] = await enrichFlightsForClients([flight]);
   return enriched;
 }
@@ -481,7 +485,7 @@ router.get("/:id", async (req: AuthRequest, res: Response, next: NextFunction) =
     }
     // The detail page renders each end in ITS airport's clock from these
     // fields. Without them it falls back to UTC and contradicts the list.
-    res.json(await withAirportFacts(flight));
+    res.json(withFlightPhase(await withAirportFacts(flight)));
   } catch (error) {
     next(error);
   }

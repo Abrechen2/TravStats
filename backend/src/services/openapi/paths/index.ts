@@ -18,6 +18,7 @@ import "./flights";
 import "./gapCalendar";
 import "./coverSuggestions";
 import "./trips";
+import "./tripStats";
 import "./tripBookings";
 import "./bookingPackage";
 import "./tripPackage";

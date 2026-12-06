@@ -137,7 +137,15 @@ export const cruiseTimesSchema = z
 export type CruiseTimes = z.infer<typeof cruiseTimesSchema>;
 
 export const cruiseStopTimesSchema = z
-  .object({ date: day, arrival: time, departure: time })
+  .object({
+    date: day,
+    arrival: time,
+    departure: time,
+    allAboard: time.describe(
+      "The all-aboard time (typed HH:mm) as an instant on the port's clock; null without a time, " +
+        "a day or the port's zone."
+    ),
+  })
   .openapi("CruiseStopTimes", {
     description: "A port call's day and hours on the port's clock; a sea day has a day only.",
   });
@@ -180,6 +188,26 @@ export const roadtripStationTimesSchema = z
   });
 export type RoadtripStationTimes = z.infer<typeof roadtripStationTimesSchema>;
 
+export const photoTimesSchema = z
+  .object({
+    takenAt: time.describe(
+      "When the photo was taken, on the clock of where it was taken (its own coordinates). " +
+        "`zone` is null when the server holds no position — then `local` is the UTC reading."
+    ),
+  })
+  .openapi("PhotoTimes");
+export type PhotoTimes = z.infer<typeof photoTimesSchema>;
+
+export const workoutTimesSchema = z
+  .object({
+    startedAt: time.describe(
+      "When the recording began, on the clock of its first vertex; precision `day` for a " +
+        "recording without timestamps (`timesKnown: false`)."
+    ),
+  })
+  .openapi("WorkoutTimes");
+export type WorkoutTimes = z.infer<typeof workoutTimesSchema>;
+
 /** Every `times` component by its OpenAPI name — registered in one loop. */
 export const TIMES_SCHEMAS = {
   FlightTimes: flightTimesSchema,
@@ -198,4 +226,6 @@ export const TIMES_SCHEMAS = {
   JournalEntryTimes: journalEntryTimesSchema,
   RoadtripStationTimes: roadtripStationTimesSchema,
   NoteTimes: noteTimesSchema,
+  PhotoTimes: photoTimesSchema,
+  WorkoutTimes: workoutTimesSchema,
 } as const;

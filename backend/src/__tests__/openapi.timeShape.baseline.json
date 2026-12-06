@@ -16,24 +16,7 @@
     "GET /roadtrips .roadtrips[].startDate",
     "GET /roadtrips/{id} .endDate",
     "GET /roadtrips/{id} .startDate",
-    "GET /roadtrips/{id} .tours[].startedAt",
     "GET /tours .tours[].endDate",
-    "GET /tours .tours[].startDate",
-    "GET /tours/{routeId}/tracks .tracks[].endedAt",
-    "GET /tours/{routeId}/tracks .tracks[].startedAt",
-    "GET /tours/{routeId}/tracks/{trackId} .track.endedAt",
-    "GET /tours/{routeId}/tracks/{trackId} .track.startedAt",
-    "GET /trips/{id}/routes/{routeId}/tracks .tracks[].endedAt",
-    "GET /trips/{id}/routes/{routeId}/tracks .tracks[].startedAt",
-    "GET /trips/{id}/routes/{routeId}/tracks/{trackId} .track.endedAt",
-    "GET /trips/{id}/routes/{routeId}/tracks/{trackId} .track.startedAt",
-    "POST /tours/{routeId}/tracks .track.endedAt",
-    "POST /tours/{routeId}/tracks .track.startedAt",
-    "POST /tours/{routeId}/tracks/dawarich .track.endedAt",
-    "POST /tours/{routeId}/tracks/dawarich .track.startedAt",
-    "POST /trips/{id}/routes/{routeId}/tracks .track.endedAt",
-    "POST /trips/{id}/routes/{routeId}/tracks .track.startedAt",
-    "POST /trips/{id}/routes/{routeId}/tracks/dawarich .track.endedAt",
-    "POST /trips/{id}/routes/{routeId}/tracks/dawarich .track.startedAt"
+    "GET /tours .tours[].startDate"
   ]
 }

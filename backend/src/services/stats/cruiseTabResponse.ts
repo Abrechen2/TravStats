@@ -93,5 +93,45 @@ export function buildCruiseTabResponse(
     // and the panel cannot drift apart. Folding it on the client would be
     // a second spelling of it.
     totalSpendBase: cruiseTotalSpendBase(rows, baseCurrency),
+    topPort: topPortOf(rows),
+    topShip: topShipOf(rows),
   };
+}
+
+const DAY_MS = 86_400_000;
+
+/** The key with the highest count; ties go to the alphabetically first name. Null on an empty tally. */
+function topOf(tally: ReadonlyMap<string, number>): { name: string; count: number } | null {
+  let best: { name: string; count: number } | null = null;
+  for (const [name, count] of tally) {
+    if (best === null || count > best.count || (count === best.count && name < best.name)) {
+      best = { name, count };
+    }
+  }
+  return best;
+}
+
+function topPortOf(rows: readonly CruiseStatsRow[]): { name: string; calls: number } | null {
+  const calls = new Map<string, number>();
+  for (const row of rows) {
+    for (const stop of row.input.stops) {
+      if (stop.isAtSea || !stop.port) continue;
+      const name = (stop.port.city ?? stop.port.name).trim();
+      if (name !== "") calls.set(name, (calls.get(name) ?? 0) + 1);
+    }
+  }
+  const top = topOf(calls);
+  return top && { name: top.name, calls: top.count };
+}
+
+function topShipOf(rows: readonly CruiseStatsRow[]): { name: string; days: number } | null {
+  const days = new Map<string, number>();
+  for (const row of rows) {
+    const { startDate, endDate } = row.input;
+    if (!row.shipName || !startDate || !endDate) continue;
+    const aboard = Math.floor((endDate.getTime() - startDate.getTime()) / DAY_MS) + 1;
+    if (aboard > 0) days.set(row.shipName, (days.get(row.shipName) ?? 0) + aboard);
+  }
+  const top = topOf(days);
+  return top && { name: top.name, days: top.count };
 }

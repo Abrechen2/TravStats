@@ -89,6 +89,7 @@ import templateStatusRoutes from "./templateStatus";
 import parserTemplatesRoutes from "./parserTemplates";
 import trainingRoutes from "./training";
 import tripsRoutes from "./trips";
+import tripStatsRoutes from "./trips/tripStats";
 import travplanRoutes from "./travplan";
 import remotePlansRoutes from "./remotePlans";
 import travtrackRoutes from "./travtrack";
@@ -453,6 +454,8 @@ export const apiMounts: ApiMount[] = [
   { id: "trips.package", base: "/api/v1", router: tripPackageRoutes },
   // One trip as a `.travstats` file (spec 2026-10-09 S3), same reason.
   { id: "trips.exchange", base: "/api/v1", router: tripExchangeRoutes },
+  // `/trips/stats` before `/trips/:id`, which would read "stats" as a trip id.
+  { id: "tripStats", base: "/api/v1", router: tripStatsRoutes },
   { id: "trips", base: "/api/v1", router: tripsRoutes },
   // Stops + journal, and photos + cover: split out of trips.ts (forgejo#59).
   // Mounted directly after `trips`, before every other satellite, so Express

@@ -110,7 +110,17 @@ export async function loadAccountSnapshot(
         // `status` because `lodgingEvidence` reads it: a house whose only stay
         // was CANCELLED proves nothing, and without the column it read as a
         // house with no stay — which counts as a night.
-        stays: { select: { id: true, status: true, checkIn: true, checkOut: true } },
+        stays: {
+          select: {
+            id: true,
+            status: true,
+            checkIn: true,
+            checkOut: true,
+            checkInDate: true,
+            checkOutDate: true,
+            stayZone: true,
+          },
+        },
       },
     }),
     prisma.place.findMany({

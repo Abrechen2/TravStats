@@ -3,6 +3,9 @@ import type { NextFunction, Response } from "express";
 import { prisma } from "../../db";
 import type { AuthRequest } from "../../middleware/auth";
 import { getCachedAirports } from "../../services/airportCache";
+import { daysUntilDay, todayFor } from "../../services/entryDay/entryDay";
+import { now as clockNow } from "../../shared/time/clock";
+import { withFlightPhase } from "../../services/flightPhase";
 import { enrichFlightsForClients } from "../../services/flightAirportFacts";
 
 /**
@@ -49,6 +52,7 @@ const NEXT_FLIGHT_SELECT = {
   onlineCheckInOpensAt: true,
   onlineCheckInZone: true,
   tripId: true,
+  status: true,
 } as const;
 
 /** Largest gap between a fake-UTC wall clock and its real instant, with margin. */
@@ -68,7 +72,7 @@ export const nextFlightHandler = async (
     // real moment. Comparing it with `now` flipped a west-of-UTC flight early
     // or late, so the DB filter is widened by that skew and the real instant
     // (`times.departure.utc`, the same reading every client gets) decides.
-    const now = Date.now();
+    const now = clockNow().getTime();
     const candidates = await prisma.flight.findMany({
       where: {
         userId,
@@ -91,10 +95,14 @@ export const nextFlightHandler = async (
     const best = upcoming[0];
 
     if (!best) {
-      res.json({ flight: null });
+      res.json({
+        flight: null,
+        today: await todayFor(userId, req.header("x-client-zone") ?? null),
+      });
       return;
     }
     const { row, enriched } = best;
+    const today = await todayFor(userId, req.header("x-client-zone") ?? null);
 
     // City/country of both ends in one batched lookup, same source the map
     // overlays use, so the block can read "München → New York".
@@ -109,6 +117,7 @@ export const nextFlightHandler = async (
     // countdown, not a flight time. The provider columns read only to build
     // `times` stay out of the payload for the same reason.
     res.json({
+      today,
       flight: {
         id: row.id,
         airline: row.airline,
@@ -123,6 +132,8 @@ export const nextFlightHandler = async (
         depTimezone: enriched.depTimezone,
         arrTimezone: enriched.arrTimezone,
         times: enriched.times,
+        phase: withFlightPhase({ status: row.status, times: enriched.times }).phase,
+        daysUntil: daysUntilDay(enriched.times.departure?.local.slice(0, 10), today.date),
         tripId: row.tripId,
         departure: end(row.depIata),
         arrival: end(row.arrIata),

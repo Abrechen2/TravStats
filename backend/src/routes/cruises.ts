@@ -45,6 +45,7 @@ import { withCruiseTimes } from "../services/cruise/timesDto";
 import { propagateDelete, propagateWrite, shareSnapshot } from "../services/sharing/propagate";
 import { carryOverAllAboard } from "../services/cruise/stopCarryOver";
 import { CRUISE_STOP_ORDER_BY } from "../shared/cruise/stopOrder";
+import { cruiseDayFields, todayFor } from "../services/entryDay/entryDay";
 
 const router = Router();
 router.use(authenticate);
@@ -73,7 +74,11 @@ router.get("/:id", async (req: AuthRequest, res: Response, next: NextFunction) =
       include: CRUISE_INCLUDE,
     });
     if (!cruise) throw new AppError("Cruise not found", 404);
-    res.json({ success: true, data: withCruiseCo2(withCruiseTimes(cruise)) });
+    const today = await todayFor(userId, req.header("x-client-zone") ?? null);
+    res.json({
+      success: true,
+      data: { ...withCruiseCo2(withCruiseTimes(cruise)), ...cruiseDayFields(cruise, today) },
+    });
   } catch (err) {
     next(err);
   }

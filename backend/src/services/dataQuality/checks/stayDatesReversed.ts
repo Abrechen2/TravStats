@@ -1,3 +1,4 @@
+import { readDay } from "../../timeModel/readDay";
 import type { DataQualityFinding } from "../types";
 
 /**
@@ -31,6 +32,10 @@ export interface StayDates {
   id: string;
   checkIn: Date | null;
   checkOut: Date | null;
+  /** The typed local days and the hotel's zone, where the row has them (ADR 0002). */
+  checkInDate?: Date | null;
+  checkOutDate?: Date | null;
+  stayZone?: string | null;
 }
 
 export interface LodgingWithStays {
@@ -64,6 +69,11 @@ export function findReversedStayDates(lodgings: readonly LodgingWithStays[]): Da
           // the string makes what is stored and what is read the same thing.
           checkIn: stay.checkIn.toISOString(),
           checkOut: stay.checkOut.toISOString(),
+          // The same two days in the time model's shape; the bare strings above are the legacy mirror.
+          times: {
+            checkIn: readDay(stay.checkInDate ?? null, stay.checkIn, stay.stayZone ?? null),
+            checkOut: readDay(stay.checkOutDate ?? null, stay.checkOut, stay.stayZone ?? null),
+          },
         })),
       },
     });

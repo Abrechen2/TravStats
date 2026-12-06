@@ -11,6 +11,8 @@
 import { roadtripStationTimesSchema, stayTimesSchema } from "../../../schemas/times";
 import { z } from "zod";
 
+import { workoutTimesSchema } from "../../../schemas/times";
+import { cruiseDayFieldShape, todayField } from "../entryDayFields";
 import { registry } from "../registry";
 import { errorContent, routingFields, timeRefused } from "./shared";
 import { tourLeg, tourRoute } from "./tours";
@@ -115,6 +117,7 @@ const roadtripSummary = registry.register(
       countries: z
         .array(z.string())
         .describe("ISO alpha-2 codes of the countries its stations stand in"),
+      ...cruiseDayFieldShape,
     })
     .openapi("RoadtripSummary")
 );
@@ -182,6 +185,7 @@ const station = registry.register(
 );
 
 const roadtripDetail = z.object({
+  ...cruiseDayFieldShape,
   roadtrip: tourRoute,
   countries: z.array(z.string()),
   trip: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
@@ -207,6 +211,7 @@ const roadtripDetail = z.object({
         .nullable()
         .describe("Summed over the recordings; null unless every one carries it"),
       startedAt: z.string().datetime().nullable(),
+      times: workoutTimesSchema,
       source: z.enum(TRACK_SOURCES).nullable().describe("Where the first recording came from"),
     })
   ),
@@ -254,7 +259,9 @@ registry.registerPath({
     200: {
       description: "Every roadtrip the caller owns",
       content: {
-        "application/json": { schema: z.object({ roadtrips: z.array(roadtripSummary) }) },
+        "application/json": {
+          schema: z.object({ roadtrips: z.array(roadtripSummary), today: todayField }),
+        },
       },
     },
   },

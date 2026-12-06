@@ -28,6 +28,7 @@ import {
   timeRefused,
 } from "./shared";
 import { weatherOutcome } from "./openData";
+import { daysUntilField, todayField } from "../entryDayFields";
 import {
   listTripPhotosQuerySchema,
   tripPhotoUploadFieldsSchema,
@@ -166,6 +167,13 @@ export const tripDayRule = z
 
 const tripListItem = tripResponse.extend({
   travelDay: tripTravelDay,
+  totalDistanceKm: z
+    .number()
+    .nullable()
+    .describe(
+      "Same figure as `GET /trips/{id}` (sum of the modes' rounded km); null when no mode has a measured leg"
+    ),
+  daysUntil: daysUntilField,
   dayRule: tripDayRule,
   _count: z.object({
     flights: z.number().int(),
@@ -232,6 +240,7 @@ registry.registerPath({
       content: {
         "application/json": {
           schema: z.object({
+            today: todayField,
             trips: z.array(tripListItem),
             total: z.number().int().describe("Trips matching the filters, across all pages."),
             truncated: z.boolean().describe("True when more matching trips follow this page."),
@@ -333,6 +342,16 @@ registry.registerPath({
                 .number()
                 .nullable()
                 .describe("Sum of distanceByMode; null when no mode has a measured leg"),
+              tally: z
+                .object({
+                  airports: z.number().int(),
+                  ports: z.number().int(),
+                  busStops: z.number().int(),
+                })
+                .describe(
+                  "DISTINCT airports (flown or historical flights), ports called at (finished " +
+                    "cruises, sea days excluded) and coach stops (completed rides) of the trip"
+                ),
               distanceByMode: z
                 .object({
                   flight: z.number().nullable(),

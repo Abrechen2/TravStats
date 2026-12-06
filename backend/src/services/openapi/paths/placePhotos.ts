@@ -11,6 +11,7 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
+import { photoTimesSchema } from "../../../schemas/times";
 import { errorContent } from "./shared";
 import { linkPicksSchema, placeCoverSchema } from "../../../schemas/place";
 
@@ -219,6 +220,7 @@ const windowPhotos = {
                 url: z.string(),
                 caption: z.string().nullable(),
                 takenAt: z.string().nullable(),
+                times: photoTimesSchema,
                 lat: z.number().nullable().describe("Where it was taken; null when not stored"),
                 lon: z.number().nullable(),
               })

@@ -11,6 +11,7 @@
 import { z } from "zod";
 
 import { registry } from "../registry";
+import { daysUntilField, flightPhaseField, todayField } from "../entryDayFields";
 import { flightTimesSchema } from "../../../schemas/times";
 import { errorContent } from "./shared";
 
@@ -487,6 +488,7 @@ const airportEnd = z.object({ city: z.string().nullable(), country: z.string().n
 
 /** Exported so the route's test holds the payload to it (forgejo#132, 2026-09-27). */
 export const nextFlightResponse = z.object({
+  today: todayField,
   flight: z
     .object({
       id: uuid,
@@ -509,6 +511,8 @@ export const nextFlightResponse = z.object({
         .describe("The zone the departure was stored with, else today's catalogue zone."),
       arrTimezone: z.string().nullable(),
       times: flightTimesSchema,
+      phase: flightPhaseField,
+      daysUntil: daysUntilField,
       tripId: uuid.nullable(),
       departure: airportEnd,
       arrival: airportEnd,

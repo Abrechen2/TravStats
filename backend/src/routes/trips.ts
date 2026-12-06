@@ -30,7 +30,8 @@ import {
 } from "../services/tripSummaryService";
 import { emailParseLimiter } from "../middleware/rateLimit";
 import { assertLlmCloudConsent, assertLlmEnabled } from "../services/llm/llmGate";
-import { loadTripDistance } from "../services/trip/tripDistance";
+import { loadTripFigures } from "../services/trips/tripFigures";
+import { tripListExtras } from "../services/trips/listExtras";
 import { tripPageCost, tripsPageCosts } from "../services/trip/tripCostSuperlative";
 import {
   TRIPS_LIST_INCLUDE,
@@ -201,12 +202,13 @@ router.get(
       // Every card's cost and the superlative: one load, one rule (forgejo#274).
       const insights = includeInsights ? await tripsPageCosts(userId) : undefined;
       const travelDays = await tripTravelDays(userId, trips, req.header("x-client-zone") ?? null);
-      const dayRules = await tripDayRules(userId, trips);
+      const extras = await tripListExtras(userId, trips, req.header("x-client-zone") ?? null);
       res.json({
+        today: extras.today,
         trips: trips.map((t) => ({
           ...withTripTimes(t),
           travelDay: travelDays.get(t.id) ?? null,
-          dayRule: dayRules.get(t.id),
+          ...extras.fields(t),
           // `flights` is capped per trip (TRIPS_LIST_INCLUDE); say so, so the
           // card does not present a partial list as the whole trip.
           flightsTruncated: t._count.flights > t.flights.length,
@@ -385,7 +387,7 @@ router.get(
         rideCountriesByTrip([trip.id]),
         placeCountriesByTrip([trip.id]),
         tripPageCost(userId, trip.id),
-        loadTripDistance(userId, trip.id),
+        loadTripFigures(userId, trip.id),
         // The trip's carbon per mode, each listed (forgejo#395).
         loadCo2Stats(userId, trip.id),
       ]);

@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from "express";
+import { trackStartZones, workoutTimes } from "../../services/trips/workoutTimes";
 import multer from "multer";
 import { Prisma } from "../../prisma";
 import { z } from "zod";
@@ -164,8 +165,12 @@ const TRACK_META_SELECT = {
   createdAt: true,
 } as const;
 
-function toTrackMetaDto(track: TrackMetaRow): Record<string, unknown> {
+function toTrackMetaDto(
+  track: TrackMetaRow,
+  zones: ReadonlyMap<string, string | null>
+): Record<string, unknown> {
   return {
+    times: workoutTimes(track, zones),
     id: track.id,
     routeId: track.routeId,
     source: track.source,
@@ -190,9 +195,12 @@ function toTrackMetaDto(track: TrackMetaRow): Record<string, unknown> {
  * running raw distance (x) and the height at each vertex (y). Both are
  * aligned with `geometry`; either may be null on rows written before.
  */
-function toTrackDto(track: TrackRow): Record<string, unknown> {
+function toTrackDto(
+  track: TrackRow,
+  zones: ReadonlyMap<string, string | null>
+): Record<string, unknown> {
   return {
-    ...toTrackMetaDto(track),
+    ...toTrackMetaDto(track, zones),
     geometry: track.geometry,
     cumulativeKm: track.cumulativeKm,
     elevationProfile: track.elevations,
@@ -346,7 +354,7 @@ router.post(
         source,
         pointCount: track.pointCount,
       });
-      res.status(201).json({ track: toTrackDto(track) });
+      res.status(201).json({ track: toTrackDto(track, await trackStartZones([track.id])) });
     } catch (error) {
       next(error);
     }
@@ -490,7 +498,7 @@ router.post(
         pointCount: track.pointCount,
         truncated,
       });
-      res.status(201).json({ track: toTrackDto(track) });
+      res.status(201).json({ track: toTrackDto(track, await trackStartZones([track.id])) });
     } catch (error) {
       next(error);
     }
@@ -518,7 +526,8 @@ router.get(
         select: TRACK_META_SELECT,
       });
 
-      res.json({ tracks: tracks.map(toTrackMetaDto) });
+      const zones = await trackStartZones(tracks.map((t) => t.id));
+      res.json({ tracks: tracks.map((t) => toTrackMetaDto(t, zones)) });
     } catch (error) {
       next(error);
     }
@@ -536,7 +545,7 @@ router.get(
       const routeId = await resolveRouteFromRequest(userId, req);
       const track = await resolveTrack(routeId, req.params.trackId);
 
-      res.json({ track: toTrackDto(track) });
+      res.json({ track: toTrackDto(track, await trackStartZones([track.id])) });
     } catch (error) {
       next(error);
     }
