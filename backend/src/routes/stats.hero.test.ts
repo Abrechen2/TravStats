@@ -24,6 +24,10 @@ jest.mock("../db", () => ({
     // EUR — the same path a brand-new account takes.
     // The tile's rail-station count reads the rides; this fixture has none.
     railJourney: { findMany: jest.fn(async () => []) },
+    // The account-wide port and bus-stop counts read cruises, ferries and buses; none here.
+    cruise: { findMany: jest.fn(async () => []) },
+    ferryJourney: { findMany: jest.fn(async () => []) },
+    busJourney: { findMany: jest.fn(async () => []) },
     userSettings: {
       findUnique: jest.fn(async () => null),
     },
@@ -199,6 +203,8 @@ describe("GET /api/v1/stats/hero", () => {
       airports: 3, // FRA, MUC, JFK
       co2Kg: expectedCo2Kg,
       flightTimeMinutes: 539, // 60 measured + 479 estimated (#268)
+      ports: 0,
+      busStops: 0,
       railStations: null, // no rail ride, no count
       delayedFlights: 2, // the mocked count answers 2 for sample and delayed alike
       scope: { year: null },
