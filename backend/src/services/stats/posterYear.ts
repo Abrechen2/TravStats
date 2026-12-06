@@ -29,16 +29,22 @@ function bump(tally: Map<string, number>, key: string, by: number): void {
 }
 
 /** Highest count wins, ties to the alphabetically first key; null on an empty or all-zero tally. */
-function topOf(tally: ReadonlyMap<string, number>): string | null {
+function topOf(
+  tally: ReadonlyMap<string, number>,
+  labels?: ReadonlyMap<string, string>
+): string | null {
   let best: string | null = null;
+  let bestLabel = "";
   let bestCount = 0;
   for (const [key, count] of tally) {
-    if (count > bestCount || (count === bestCount && best !== null && key < best)) {
+    const label = labels?.get(key) ?? key;
+    if (count > bestCount || (count === bestCount && best !== null && label < bestLabel)) {
       best = key;
+      bestLabel = label;
       bestCount = count;
     }
   }
-  return bestCount > 0 ? best : null;
+  return best === null ? null : (labels?.get(best) ?? best);
 }
 
 async function seaOf(userId: string, year: number): Promise<Sea | null> {
@@ -143,6 +149,7 @@ async function placeOf(userId: string, year: number): Promise<Place | null> {
   const places = await prisma.place.findMany({
     where: { userId, visits: { some: {} } },
     select: {
+      id: true,
       name: true,
       city: true,
       isoCountryCode: true,
@@ -151,6 +158,7 @@ async function placeOf(userId: string, year: number): Promise<Place | null> {
   });
   const cityVisits = new Map<string, number>();
   const placeVisits = new Map<string, number>();
+  const placeNames = new Map<string, string>();
   const countries = new Set<string>();
   let visits = 0;
   let placeCount = 0;
@@ -160,7 +168,9 @@ async function placeOf(userId: string, year: number): Promise<Place | null> {
     placeCount += 1;
     visits += own;
     bump(cityVisits, place.city?.trim() ?? "", own);
-    bump(placeVisits, place.name, own);
+    // By identity: two places that share a name are two places, not one twice as visited.
+    bump(placeVisits, place.id, own);
+    placeNames.set(place.id, place.name);
     if (place.isoCountryCode) countries.add(place.isoCountryCode.toUpperCase());
   }
   if (placeCount === 0) return null;
@@ -170,7 +180,7 @@ async function placeOf(userId: string, year: number): Promise<Place | null> {
     cities: cityVisits.size,
     countries: countries.size,
     topCity: topOf(cityVisits),
-    topPlace: topOf(placeVisits),
+    topPlace: topOf(placeVisits, placeNames),
   };
 }
 

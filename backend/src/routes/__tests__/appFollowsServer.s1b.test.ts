@@ -214,6 +214,39 @@ describe("app follows server, S1b", () => {
       expect(y2026).toMatchObject({ places: 1, visits: 1 });
     });
 
+    it("place: topPlace ranks places, not names (two same-named places do not pool their visits)", async () => {
+      const mk = (name: string) =>
+        prisma.place.create({ data: { userId, name, lat: 1, lon: 1, visited: true } });
+      const [m1, m2, cafe] = await Promise.all([mk("Museum"), mk("Museum"), mk("Café")]);
+      const visit = (placeId: string, n: number) =>
+        prisma.placeVisit.createMany({
+          data: Array.from({ length: n }, (_, i) => ({
+            placeId,
+            userId,
+            visitedAt: new Date(`2025-03-0${i + 1}T10:00:00Z`),
+            visitedAtUtc: new Date(`2025-03-0${i + 1}T10:00:00Z`),
+            visitedZone: "UTC",
+          })),
+        });
+      await visit(m1.id, 2);
+      await visit(m2.id, 2);
+      await visit(cafe.id, 3);
+      expect((await get("/api/v1/stats/poster?year=2025")).body.place.topPlace).toBe("Café");
+    });
+
+    it("daysAboard: a cruise whose end exists only as the legacy date still counts its days", async () => {
+      await prisma.cruise.create({
+        data: {
+          userId,
+          status: "completed",
+          startDay: day("2025-12-30"),
+          startDate: day("2025-12-30"),
+          endDate: day("2026-01-02"),
+        },
+      });
+      expect((await get("/api/v1/stats/cruise?year=2026")).body.daysAboard).toBe(2);
+    });
+
     it("place: a visit dated after the clock has not happened and files in no year", async () => {
       const place = await prisma.place.create({
         data: { userId, name: "Später", lat: 1, lon: 1, visited: false },

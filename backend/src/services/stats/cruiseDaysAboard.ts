@@ -31,11 +31,11 @@ export async function loadCruiseDaysAboard(userId: string, year: number): Promis
     where: {
       userId,
       ...countableCruiseWhere(),
-      OR: [
-        { startDay: { gte: from, lt: to } },
-        { endDay: { gte: from, lt: to } },
-        { startDay: { lt: from }, endDay: { gte: to } },
-        { startDay: null, startDate: { lt: to }, endDate: { gte: from } },
+      // Each end falls back to its legacy anchor on its own: a row with a day column at one end
+      // and only the old date at the other is still a span.
+      AND: [
+        { OR: [{ startDay: { lt: to } }, { startDay: null, startDate: { lt: to } }] },
+        { OR: [{ endDay: { gte: from } }, { endDay: null, endDate: { gte: from } }] },
       ],
     },
     select: { startDay: true, endDay: true, startDate: true, endDate: true },
