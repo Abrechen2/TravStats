@@ -136,7 +136,8 @@ export function planArchiveMigrations(archive: ArchiveSchema | null, local: stri
  * `CONCURRENTLY` is dropped from index statements: the whole restore is one
  * transaction, where PostgreSQL refuses a concurrent build, and nobody reads the
  * database while it is restored. Without this every archive older than
- * `20261124190018_travtrack_points_origin_index` failed and was rolled back.
+ * the 2026-11-24 migration that builds the points origin index concurrently
+ * failed and was rolled back (forgejo#442).
  * The checksum stays the one of the file as shipped.
  */
 export function migrationEpilogue(pending: string[], dir: string = MIGRATIONS_DIR): string {
