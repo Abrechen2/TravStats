@@ -363,5 +363,10 @@
       "evaluatorError": "Die Prüfung selbst hat einen Fehler gemeldet."
     },
     "hint": "Die anderen Prüfungen sind davon nicht betroffen. Details stehen im Server-Log."
+  },
+  "noActionReasons": {
+    "behaviourFixed": "Die entfernten Schalter haben keine Ersatzwahl; das Verhalten ist jetzt fest.",
+    "mergedAutomatically": "Beim Update automatisch zusammengeführt; nichts bisher Geteiltes geht verloren.",
+    "recutAutomatically": "Beim Update automatisch für den ganzen Verlauf neu geschnitten; es gibt nichts zu entscheiden."
   }
 }

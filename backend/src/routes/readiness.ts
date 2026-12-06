@@ -22,6 +22,8 @@ import {
   SNOOZE_DEFAULT_MS,
   SNOOZE_MAX_MS,
 } from "../services/readiness/state";
+import { localizeReadinessView, readinessLanguageOf } from "../services/readiness/localize";
+import { profileZoneOf } from "../shared/time/profileZone";
 import { ENTRY_LIST_LIMIT, problemRuleOf } from "../services/readiness/problemEntries";
 
 /**
@@ -61,7 +63,11 @@ function itemNotFound(): AppError {
 router.get("/", async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = req.userId!;
-    res.json(await buildReadinessView(userId, await callerIsAdmin(req)));
+    const view = await buildReadinessView(userId, await callerIsAdmin(req));
+    // `text`/`times` follow Accept-Language and the traveller's zone; the keys stay for the web.
+    res.json(
+      localizeReadinessView(view, readinessLanguageOf(req), (await profileZoneOf(userId)).zone)
+    );
   } catch (error) {
     next(error);
   }

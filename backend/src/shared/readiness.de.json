@@ -1,0 +1,372 @@
+{
+  "loading": "Wird geladen …",
+  "error": {
+    "title": "Der Zustand konnte nicht geladen werden.",
+    "body": "Das ist keine Entwarnung: ob etwas fehlt, ist gerade unbekannt. Prüfe die Verbindung zum Server und versuche es erneut.",
+    "retry": "Erneut versuchen"
+  },
+  "writeFailed": "Das ließ sich nicht speichern. Bitte versuche es erneut.",
+  "empty": "Nichts zu tun. Alles, was für dich gilt, ist bereit.",
+  "summary": {
+    "required": "Muss",
+    "new": "Neu in {{line}}",
+    "recommended": "Empfohlen",
+    "blocked": "Braucht den Admin",
+    "ready": "Bereit"
+  },
+  "group": {
+    "required": "Muss",
+    "new": "Neu in {{line}}",
+    "recommended": "Empfohlen",
+    "blocked": "Braucht den Admin",
+    "ready": "Bereit",
+    "parked": "Zurückgestellt oder nicht genutzt"
+  },
+  "unchecked": "ungeprüft",
+  "neverChecked": "Noch nicht geprüft.",
+  "checkedAt": "Geprüft am {{time}}",
+  "checkNow": "Jetzt prüfen",
+  "openAction": "Öffnen",
+  "scope": {
+    "server": "Server"
+  },
+  "snooze": "Morgen erinnern",
+  "optOut": "Nutze ich nicht",
+  "showAgain": "Wieder anzeigen",
+  "note": {
+    "ack": "Gelesen"
+  },
+  "blockedHint": "Das kann nur der Admin dieses Servers ändern.",
+  "title": "Einrichtung & Zustand",
+  "checks": {
+    "adminSmtp": {
+      "title": "E-Mail-Versand ist nicht eingerichtet",
+      "consequence": "Ohne Mailserver verschickt TravStats keine Einladungen, Passwort-Rücksetzungen und Erinnerungen per E-Mail."
+    },
+    "adminPublicUrl": {
+      "title": "Öffentliche Adresse prüfen",
+      "consequence": "Ohne gültige, von außen erreichbare Adresse führen Links in Mails, Kopplungs-QR-Codes und das Teilen ins Leere."
+    },
+    "adminBackup": {
+      "title": "Automatische Sicherung",
+      "consequence": "Ohne aktuelle Sicherung ist nach einem Plattenschaden alles verloren, was auf diesem Server liegt."
+    },
+    "adminDisk": {
+      "title": "Speicherplatz",
+      "consequence": "Ist der Datenträger voll, schlagen Sicherungen, Uploads und die Datenbank selbst fehl."
+    },
+    "adminOffsite": {
+      "title": "Kopie außer Haus",
+      "consequence": "Eine Sicherung auf demselben Gerät übersteht dessen Verlust nicht."
+    },
+    "adminRecoveryKey": {
+      "title": "Wiederherstellungsschlüssel nicht gesichert",
+      "consequence": "Deine Sicherungen enthalten API-Schlüssel, Tokens und das SMTP-Passwort nur verschlüsselt. Ohne den Wiederherstellungsschlüssel dieses Servers sind sie nach einem Serververlust unlesbar.",
+      "action": "Schlüssel sichern"
+    },
+    "adminKeySwapInterrupted": {
+      "title": "Schlüsseltausch beim Zurückspielen abgebrochen",
+      "consequence": "Ein Zurückspielen mit Wiederherstellungsschlüssel wurde unterbrochen, während der Server den Schlüssel tauschte. Gespeicherte Zugangsdaten passen eventuell nicht mehr zum Schlüssel. Ich habe nichts automatisch geändert: Im Server-Log (restore_key_swap_interrupted) steht, welche Schlüsseldatei die vorherige ist. Ist das Zurückspielen nicht fertig geworden, kopiere sie über encryption.key; danach lösche encryption.key.restore-pending und starte den Server neu."
+    },
+    "adminProviderKeys": {
+      "title": "Schlüssel der Datendienste",
+      "consequence": "Ohne gültigen Schlüssel liefern Flugsuche und Live-Daten nichts, ohne dass es auffällt."
+    },
+    "adminBookingMailbox": {
+      "title": "Postfach für Buchungsmails",
+      "consequence": "Ist das Postfach nicht erreichbar, kommen weitergeleitete Buchungen nie an."
+    },
+    "userDomains": {
+      "title": "Reisearten wählen",
+      "consequence": "Ohne gewählte Reisearten zeigt TravStats nur leere Seiten."
+    },
+    "userHome": {
+      "title": "Zuhause festlegen",
+      "consequence": "TravTrack kennt ohne Zuhause weder Heimweg noch Abreise-Orte und erkennt Aufenthalte schlechter."
+    },
+    "userPhonePaired": {
+      "title": "Telefon koppeln",
+      "consequence": "Ohne gekoppeltes Telefon nimmt die Companion-App nichts auf und synchronisiert nichts."
+    },
+    "userFirstPosition": {
+      "title": "Erste Position empfangen",
+      "consequence": "Das Telefon ist gekoppelt, aber es ist noch keine Position angekommen."
+    },
+    "userApiKeys": {
+      "title": "Eigene Schlüssel prüfen",
+      "consequence": "Ein abgelaufener eigener Schlüssel lässt Abfragen stillschweigend ausfallen."
+    },
+    "userMailForwarding": {
+      "title": "Weiterleitungsadresse einrichten",
+      "consequence": "Ohne Weiterleitung und erlaubten Absender landet keine Buchungsmail bei dir."
+    },
+    "userNotificationEmail": {
+      "title": "E-Mail für Erinnerungen",
+      "consequence": "Erinnerungen per E-Mail brauchen eine Adresse, an die sie gehen können."
+    },
+    "adminRailRouter": {
+      "title": "Bahnfahrten als Luftlinie",
+      "title_one": "{{count}} Bahnfahrt als Luftlinie",
+      "title_other": "{{count}} Bahnfahrten als Luftlinie",
+      "consequence": "Ohne Bahn-Router zeichnet die Karte jede Fahrt als gerade Linie quer übers Land – und die Kilometer stimmen nicht.",
+      "action": "Bahn-Routing einrichten"
+    },
+    "adminRailReroute": {
+      "title": "Bahnstrecken neu routen",
+      "title_one": "{{count}} Bahnfahrt noch als Luftlinie",
+      "title_other": "{{count}} Bahnfahrten noch als Luftlinie",
+      "consequence": "Ein Bahn-Router ist eingerichtet, aber diese Fahrten sind noch als gerade Linie gespeichert. Ein Durchlauf zeichnet sie entlang der Gleise neu.",
+      "action": "Bahnstrecken neu routen"
+    },
+    "adminRailRerouteMissed": {
+      "title": "Fahrten ohne gefundene Strecke",
+      "title_one": "{{count}} Fahrt konnte das Routing nicht finden",
+      "title_other": "{{count}} Fahrten konnte das Routing nicht finden",
+      "consequence": "Der letzte Durchlauf hat für diese Fahrten keine Strecke gefunden oder der Router hat einen Fehler gemeldet. Die Fahrten bleiben gerade Linien, bis du die Strecke selbst zeichnest oder den Durchlauf nach einer Router-Änderung wiederholst.",
+      "action": "Bahn-Routing öffnen"
+    },
+    "adminRoadRouting": {
+      "title": "Straßenetappen als Luftlinie",
+      "title_one": "{{count}} Etappe als Luftlinie",
+      "title_other": "{{count}} Etappen als Luftlinie",
+      "consequence": "Für Roadtrips, Touren, Fähren und Busse ist kein Routing-Dienst aktiv. Strecken und Fahrzeiten sind darum nur geschätzt.",
+      "action": "Routing-Dienst einrichten"
+    },
+    "adminRoutingKeyUnused": {
+      "title": "Straßen-Routing ist nicht aktiv, obwohl ein Schlüssel hinterlegt ist",
+      "consequence": "Ein Schlüssel für OpenRouteService oder GraphHopper ist gespeichert, aber der Routing-Anbieter steht auf „Aus“ oder der gewählte Anbieter kann nicht antworten. Darum bleibt jede Etappe eine Luftlinie.",
+      "action": "Routing-Anbieter auswählen"
+    },
+    "adminRoutingProviderDown": {
+      "title": "Routing-Anbieter antwortet nicht",
+      "consequence": "Der Routing-Anbieter hat die letzten Anfragen abgelehnt (Schlüssel abgelehnt oder nicht mehr gültig) oder ist ausgefallen. Neue Strecken werden darum gerade gezogen.",
+      "action": "Routing-Anbieter prüfen"
+    },
+    "adminRoutingProviderEmpty": {
+      "title": "Routing-Anbieter leer, aber ein Schlüssel ist hinterlegt",
+      "consequence": "Der Routing-Anbieter steht auf „Automatisch“, und kein Anbieter mit hinterlegtem Schlüssel antwortet gerade. Wähle den Anbieter, dessen Schlüssel du hinterlegt hast.",
+      "action": "Anbieter mit Schlüssel verwenden"
+    },
+    "adminTwoFactor": {
+      "title": "Admin-Konto ohne zweiten Faktor",
+      "consequence": "Wer dein Passwort errät, verwaltet den ganzen Server. Ein zweiter Faktor oder ein Passkey verhindert das.",
+      "action": "Zweiten Faktor einrichten"
+    },
+    "adminDemoAccount": {
+      "title": "Demo-Konto ist aktiv",
+      "consequence": "Jeder mit den öffentlichen Demo-Zugangsdaten kann sich auf diesem Server anmelden.",
+      "action": "Demo-Konto entfernen"
+    },
+    "userRailStraight": {
+      "title": "Bahnfahrten als Luftlinie",
+      "title_one": "{{count}} Bahnfahrt als Luftlinie",
+      "title_other": "{{count}} Bahnfahrten als Luftlinie",
+      "consequence": "Auf deiner Karte erscheinen sie als gerade Linien, und ihre Kilometer sind geschätzt. Den Bahn-Router richtet der Admin ein.",
+      "action": "Bahn-Routing einrichten"
+    },
+    "userRoadStraight": {
+      "title": "Etappen als Luftlinie",
+      "title_one": "{{count}} Etappe als Luftlinie",
+      "title_other": "{{count}} Etappen als Luftlinie",
+      "consequence": "Roadtrips, Touren und Busfahrten ohne Routing-Dienst zeigen gerade Linien und geschätzte Fahrzeiten.",
+      "action": "Eigenen Routing-Schlüssel hinterlegen"
+    },
+    "userTravtrackSilent": {
+      "title": "Seit über einem Tag keine Position vom Telefon",
+      "consequence": "TravTrack zeichnet auf, aber es kommt nichts an. Vielleicht ist die Companion-App beendet, der Standort verweigert oder das Telefon nicht mehr gekoppelt.",
+      "action": "Telefon prüfen"
+    },
+    "userVisitScanBacklog": {
+      "title": "Ortssuche gestört",
+      "title_one": "Ortssuche gestört – {{count}} Tag wartet",
+      "title_other": "Ortssuche gestört – {{count}} Tage warten",
+      "consequence": "Die Halte dieser Tage wurden noch nicht nach besuchten Orten durchsucht, meist weil der Ortsdienst nicht antwortet. Bis dahin fehlen Vorschläge.",
+      "action": "Ortserkennung ansehen"
+    },
+    "userTravtrackDerivation": {
+      "title": "Verlauf wird aufbereitet",
+      "title_one": "Verlauf wird aufbereitet – noch {{count}} Tag",
+      "title_other": "Verlauf wird aufbereitet – noch {{count}} Tage",
+      "consequence": "Nach einem Import rechnet TravStats jeden aufgezeichneten Tag nach: Länder, Monate und erkundete Gebiete. Bis das fertig ist, fehlen diese Tage in Kalender und Statistik. Das läuft von selbst, du musst nichts tun.",
+      "action": "Fortschritt ansehen"
+    },
+    "userTravtrackQuestionableDays": {
+      "title": "Fragwürdige Spuren",
+      "title_one": "Fragwürdige Spuren – {{count}} Tag",
+      "title_other": "Fragwürdige Spuren – {{count}} Tage",
+      "consequence": "An diesen Tagen passen die Quellen nicht zusammen, die Qualität ist niedrig oder es gibt Ausreißer. TravStats wählt automatisch die beste Quelle; prüfe die Tage und entscheide selbst, wenn die Wahl nicht stimmt.",
+      "action": "Tage prüfen"
+    },
+    "userFlightsNoTimes": {
+      "title": "Flüge ohne Uhrzeit",
+      "title_one": "{{count}} Flug ohne Uhrzeit",
+      "title_other": "{{count}} Flüge ohne Uhrzeit",
+      "consequence": "Ohne Abflugzeit fehlen Flugdauer, Reihenfolge und der Tag in der Statistik.",
+      "action": "Uhrzeit aus Bordkarte oder Buchung nachtragen"
+    },
+    "userFlightsNoArrival": {
+      "title": "Flüge ohne Ankunftszeit",
+      "title_one": "{{count}} Flug ohne Ankunftszeit",
+      "title_other": "{{count}} Flüge ohne Ankunftszeit",
+      "consequence": "Ohne Ankunft kann die Flugdauer nur geschätzt werden.",
+      "action": "Ankunft aus Bordkarte oder Buchung nachtragen"
+    },
+    "userFlightsLegacyTime": {
+      "title": "Flüge mit alter Import-Uhrzeit",
+      "title_one": "{{count}} Flug mit alter Import-Uhrzeit",
+      "title_other": "{{count}} Flüge mit alter Import-Uhrzeit",
+      "consequence": "Ein früherer Import hat die Uhrzeit als Platzhalter gespeichert. Die Zeit kann um Stunden danebenliegen.",
+      "action": "Uhrzeit aus Bordkarte oder Buchung nachtragen"
+    },
+    "userFlightsMidnightPlaceholder": {
+      "title": "Flüge um genau Mitternacht",
+      "title_one": "{{count}} Flug um genau Mitternacht",
+      "title_other": "{{count}} Flüge um genau Mitternacht",
+      "consequence": "00:00 Ortszeit sieht genau aus, ist aber meist ein Platzhalter für „Uhrzeit unbekannt“. Dauer und Tag können falsch sein.",
+      "action": "Echte Uhrzeit nachtragen"
+    },
+    "userFlightsDateOnly": {
+      "title": "Flüge nur mit Datum",
+      "title_one": "{{count}} Flug nur mit Datum",
+      "title_other": "{{count}} Flüge nur mit Datum",
+      "consequence": "Das Datum stimmt, die Uhrzeit fehlt. Für die Flugdauer ist eine Uhrzeit nötig.",
+      "action": "Uhrzeit nachtragen"
+    },
+    "userStaysNoCoords": {
+      "title": "Unterkünfte ohne Ort",
+      "title_one": "{{count}} Unterkunft ohne Ort",
+      "title_other": "{{count}} Unterkünfte ohne Ort",
+      "consequence": "Diese Unterkünfte fehlen auf der Karte und zählen in keinem Land.",
+      "action": "Ort festlegen"
+    },
+    "userDuplicateVisits": {
+      "title": "Doppelte Besuche",
+      "title_one": "{{count}} Ort am selben Tag doppelt besucht",
+      "title_other": "{{count}} Orte am selben Tag doppelt besucht",
+      "consequence": "Zwei Besuche am selben Ort und Tag zählen doppelt in Statistik und Listen.",
+      "action": "Doppelten Besuch löschen"
+    },
+    "userTripCountryMismatch": {
+      "title": "Reiseländer widersprechen den Einträgen",
+      "title_one": "{{count}} Reise mit falscher Länderliste",
+      "title_other": "{{count}} Reisen mit falscher Länderliste",
+      "consequence": "Die gespeicherte Länderliste lässt ein Land aus, in dem ein Eintrag der Reise liegt. Die Liste gewinnt, das Land fehlt.",
+      "action": "Länderliste der Reise korrigieren"
+    },
+    "userPackageDoublePriced": {
+      "title": "Pauschalreise doppelt bezahlt",
+      "title_one": "{{count}} Reise mit doppeltem Preis",
+      "title_other": "{{count}} Reisen mit doppeltem Preis",
+      "consequence": "Zwei Buchungen derselben Reise tragen denselben Preis oder dieselbe Buchungsnummer. Die Kosten zählen doppelt.",
+      "action": "Doppelte Buchung entfernen"
+    },
+    "userZoneMismatch": {
+      "title": "Zeitzone passt nicht zum Ort",
+      "title_one": "{{count}} Eintrag mit falscher Zeitzone",
+      "title_other": "{{count}} Einträge mit falscher Zeitzone",
+      "consequence": "Die gespeicherte Zeitzone eines Aufenthalts oder Besuchs gehört nicht zu seinem Ort. Uhrzeiten werden darum verschoben angezeigt. Ein Admin kann unter Wartung › Zeitmodell die Zonen erneut bestimmen.",
+      "action": "Zonen erneut bestimmen"
+    },
+    "userCompanionDuplicates": {
+      "title": "Doppelt aufgeführte Mitreisende",
+      "title_one": "{{count}} Person auf einer geteilten Reise doppelt",
+      "title_other": "{{count}} Personen auf geteilten Reisen doppelt",
+      "consequence": "Ein von Hand eingetragener Mitreisender und dieselbe Person, mit der die Reise geteilt ist, stehen nebeneinander. Verknüpfe sie im Teilen-Dialog der Reise, dann steht die Person einmal da.",
+      "action": "Mitreisenden verknüpfen"
+    },
+    "userMailAutoAttach": {
+      "title": "Postfach ohne authserv-id",
+      "consequence": "Ohne authserv-id hängt TravStats keine Mail-Originale automatisch an Einträge."
+    },
+    "userTripPurposes": {
+      "title": "Reisevorschläge an, aber keine Art gewählt",
+      "consequence": "Weder Privat noch Geschäftlich ist an: es kommen keine Reisevorschläge."
+    },
+    "userCalendarNoRule": {
+      "title": "Kalender ohne Regel",
+      "consequence": "Ohne Regel bleiben Termine ohne Zweck und belegen keine Dienstreise."
+    },
+    "userSourcesFailing": {
+      "title": "Quellen melden einen Fehler",
+      "title_one": "{{count}} Quelle meldet einen Fehler",
+      "title_other": "{{count}} Quellen melden einen Fehler",
+      "consequence": "Eine Quelle, deren letzter Abruf scheiterte, liefert nichts Neues."
+    }
+  },
+  "notes": {
+    "v280SettingsRemoved": {
+      "before": "Einige Einstellungen gibt es nicht mehr: Log-Größe und -Anzahl, die alte Länderschwelle und die OpenSky-Zugangsdaten.",
+      "after": "Die Einstellungen sind entfernt, TravStats arbeitet mit festen Werten weiter."
+    },
+    "v280BackupsAlwaysOn": {
+      "before": "Automatische Sicherungen konnten ausgeschaltet sein.",
+      "after": "Das Sichern läuft jetzt immer."
+    },
+    "v280RetentionScheduledOnly": {
+      "before": "Die Aufbewahrung löschte auch von Hand gemachte Sicherungen.",
+      "after": "Die Aufbewahrung löscht nur noch, was der Zeitplan angelegt hat; alles andere bleibt, bis du es löschst."
+    },
+    "v280FriendsMerged": {
+      "before": "Freunde und Verbindungen zu anderen Servern waren getrennt.",
+      "after": "Jeder Freund ist jetzt eine Verbindung auf der Seite „Freunde“."
+    },
+    "v280ExternalServicesMoved": {
+      "before": "Dienste wurden über Umgebungsvariablen des Servers eingerichtet.",
+      "after": "Die Werte wurden beim ersten Start in die Einstellungen übernommen und werden dort verwaltet."
+    },
+    "v280OwnServersPublic": {
+      "before": "Ein eigener Immich- oder Dawarich-Server war auch im Heimnetz erreichbar.",
+      "after": "Verbindungen eines normalen Kontos müssen jetzt auf eine öffentliche Adresse zeigen."
+    },
+    "v290TravelLocalDay": {
+      "before": "Länder- und Reisetage wurden nach UTC bzw. der Heimatzone gezählt.",
+      "after": "Die gesamte Historie wird einmalig auf die Ortszeit des Reisenden umgestellt. Ländertage, Reisepass und Statistiken können sich dadurch einmal verschieben; Dawarich-Tage bleiben auf UTC."
+    }
+  },
+  "invitation": {
+    "label": "Einrichtung & Zustand",
+    "title": "Es gibt etwas zu prüfen",
+    "reason": {
+      "update": "Mit dem Update hat sich etwas geändert, das du prüfen solltest.",
+      "required": "Für etwas, das du brauchst, fehlt noch eine Einrichtung."
+    },
+    "view": "Jetzt ansehen",
+    "snoozeFailed": "Die Erinnerung ließ sich nicht speichern. Bitte versuche es erneut."
+  },
+  "banner": {
+    "text_one": "{{count}} Einrichtung am Server braucht dich.",
+    "text_other": "{{count}} Einrichtungen am Server brauchen dich.",
+    "link": "Einrichtung öffnen"
+  },
+  "attention": {
+    "heading": "Braucht deine Aufmerksamkeit",
+    "menuLine_one": "{{count}} Punkt braucht deine Aufmerksamkeit",
+    "menuLine_other": "{{count}} Punkte brauchen deine Aufmerksamkeit",
+    "menuLine": "Punkte brauchen deine Aufmerksamkeit",
+    "badgeProblem": "{{count}} Probleme",
+    "badgeWarning": "{{count}} Hinweise",
+    "dot": "{{count}} offene Punkte in Einrichtung & Zustand"
+  },
+  "entries": {
+    "show": "Einträge ansehen",
+    "hide": "Einträge ausblenden",
+    "loading": "Einträge werden geladen …",
+    "error": "Die Einträge ließen sich nicht laden.",
+    "more": "{{shown}} von {{total}} gezeigt",
+    "zoneFix": "Zonen erneut bestimmen (Wartung)"
+  },
+  "failed": {
+    "pill": "fehlgeschlagen",
+    "line": "Prüfung fehlgeschlagen: {{reason}}",
+    "reason": {
+      "factsUnavailable": "Die Daten dafür konnten nicht gelesen werden.",
+      "evaluatorError": "Die Prüfung selbst hat einen Fehler gemeldet."
+    },
+    "hint": "Die anderen Prüfungen sind davon nicht betroffen. Details stehen im Server-Log."
+  },
+  "noActionReasons": {
+    "behaviourFixed": "Die entfernten Schalter haben keine Ersatzwahl; das Verhalten ist jetzt fest.",
+    "mergedAutomatically": "Beim Update automatisch zusammengeführt; nichts bisher Geteiltes geht verloren.",
+    "recutAutomatically": "Beim Update automatisch für den ganzen Verlauf neu geschnitten; es gibt nichts zu entscheiden."
+  }
+}

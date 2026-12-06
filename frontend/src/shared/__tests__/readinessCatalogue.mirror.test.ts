@@ -38,6 +38,26 @@ describe("readiness catalogue", () => {
     }
   );
 
+  // The server hands out this copy as `text` (Accept-Language); it must be the web's own words.
+  it.each(["de", "en"])("the server's %s copy is byte-identical to the i18n file", (lang) => {
+    const read = (file: string) => fs.readFileSync(file, "utf-8").replace(/\r\n/g, "\n");
+    const web = read(path.join(__dirname, "..", "..", "i18n", "resources", lang, "readiness.json"));
+    const server = read(
+      path.join(
+        __dirname,
+        "..",
+        "..",
+        "..",
+        "..",
+        "backend",
+        "src",
+        "shared",
+        `readiness.${lang}.json`
+      )
+    );
+    expect(server).toBe(web);
+  });
+
   it.each(keys)("has DE and EN copy for %s", (key) => {
     expect(typeof lookup(de, key)).toBe("string");
     expect(typeof lookup(en, key)).toBe("string");
