@@ -251,21 +251,77 @@ export async function loadTimeline(
   return { points, flights, entries, homeSpans };
 }
 
-/** The part of a loaded timeline a band reads: its points bisected out of the sorted list. */
+/**
+ * Slack around a band when flights and entries are cut to it: a civil date is read in its own
+ * zone (up to 14 h either side of UTC) and a legacy fake-UTC flight moves by its wall offset, so
+ * two days keep every flight and entry that can touch the band, at a coarse price.
+ */
+const ENTRY_SLACK_MS = 2 * DAY_MS;
+
+const civilStartMs = (date: string | null | undefined): number | null => {
+  if (!date) return null;
+  const v = Date.parse(`${date}T00:00:00.000Z`);
+  return Number.isFinite(v) ? v : null;
+};
+
+const instantMs = (iso: string | null | undefined): number | null => {
+  if (!iso) return null;
+  const v = Date.parse(iso);
+  return Number.isFinite(v) ? v : null;
+};
+
+/** Keeps an item unless its coarse extent lies wholly outside `[lo, hi]`; an unknown extent is kept. */
+const touches = (from: number | null, until: number | null, lo: number, hi: number): boolean =>
+  from === null || until === null || (from <= hi && until >= lo);
+
+function flightTouches(f: TimelineFlight, lo: number, hi: number): boolean {
+  if (f.semantics === "DATE_ONLY") {
+    const day = civilStartMs(f.date);
+    return touches(day, day === null ? null : day + 3 * DAY_MS, lo, hi);
+  }
+  return touches(instantMs(f.depAt), instantMs(f.arrAt), lo, hi);
+}
+
+function entryTouches(e: TimelineEntry, lo: number, hi: number): boolean {
+  // A sea day keeps the clock of the last port before it, however far back that is, so the
+  // ports are never cut; they are few.
+  if (e.kind === "cruiseStop") return true;
+  const from = instantMs(e.fromAt) ?? civilStartMs(e.fromDate);
+  const lastDay = civilStartMs(e.lastDate);
+  const until = instantMs(e.untilAt) ?? (lastDay === null ? null : lastDay + DAY_MS);
+  return touches(from, until, lo, hi);
+}
+
+/**
+ * The part of a loaded timeline a band reads: its points bisected out of the sorted list, its
+ * flights and entries cut to the band with slack. Cutting only the points left every flight and
+ * stay of a long read in every day's chain, which made a whole-history read quadratic: on a
+ * prod-sized account (about 4,400 days) the re-cut's inferred rebuild held the event loop for
+ * over an hour (2.9.0-rc.2 on the RC server, 2026-12-06).
+ */
 export function sliceTimeline(tl: Timeline, fromMs: number, untilMs: number): Timeline {
+  const lo = fromMs - LOOKBACK_MS - HOUR_MS;
+  const hi = untilMs;
+  const out: Timeline = { ...tl };
   const points = tl.points;
-  if (!points) return tl;
-  const lo = new Date(fromMs - LOOKBACK_MS - HOUR_MS).toISOString();
-  const hi = new Date(untilMs).toISOString();
-  const bound = (key: string): number => {
-    let a = 0;
-    let b = points.length;
-    while (a < b) {
-      const m = (a + b) >> 1;
-      if (points[m].t < key) a = m + 1;
-      else b = m;
-    }
-    return a;
-  };
-  return { ...tl, points: points.slice(bound(lo), bound(hi)) };
+  if (points) {
+    const loKey = new Date(lo).toISOString();
+    const hiKey = new Date(hi).toISOString();
+    const bound = (key: string): number => {
+      let a = 0;
+      let b = points.length;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (points[m].t < key) a = m + 1;
+        else b = m;
+      }
+      return a;
+    };
+    out.points = points.slice(bound(loKey), bound(hiKey));
+  }
+  const slo = lo - ENTRY_SLACK_MS;
+  const shi = hi + ENTRY_SLACK_MS;
+  if (tl.flights) out.flights = tl.flights.filter((f) => flightTouches(f, slo, shi));
+  if (tl.entries) out.entries = tl.entries.filter((e) => entryTouches(e, slo, shi));
+  return out;
 }

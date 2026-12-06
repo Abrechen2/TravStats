@@ -12,6 +12,7 @@ import {
   type ZoneSource,
 } from "../../../shared/time/travelDay";
 import { dayRulesOf, homeSpansFor, loadTimeline, sliceTimeline } from "./timeline";
+import { yieldToRequests } from "../../jobs/yieldToRequests";
 
 /**
  * The travel-local day of an account, read from its evidence (ADR 0004). A day
@@ -56,6 +57,9 @@ export const dayRuleLabel = (windows: readonly DayWindow[]): DayRuleLabel => {
   if (rules.size > 1) return "mixed";
   return rules.has("local") ? "local" : rules.has("legacy") ? "legacy" : "local";
 };
+
+/** Days read between two hand-backs of the event loop in a long `travelDaysOf`. */
+export const READ_SLICE_DAYS = 60;
 
 /** The band an answer for `date` reads (UTC+14 .. UTC-12 around the date). */
 function bandOf(date: string): { fromMs: number; untilMs: number } {
@@ -143,6 +147,9 @@ export async function travelDaysOf(
   for (let d = fromDate; d <= toDate; d = shiftDate(d, 1)) {
     const band = bandOf(d);
     out.push(readFrom(d, sliceTimeline(timeline, band.fromMs, band.untilMs), rules, options));
+    // A whole-history read (the re-cut's inferred rebuild) is thousands of days: hand the loop
+    // back between slices so requests are served meanwhile. A short read never reaches a slice.
+    if (out.length % READ_SLICE_DAYS === 0) await yieldToRequests();
   }
   return out;
 }

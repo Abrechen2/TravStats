@@ -175,8 +175,26 @@ export function daysBetweenDates(a: string, b: string): number {
   return Math.round((isoDate(b) - isoDate(a)) / DAY_MS);
 }
 
+/**
+ * Answers of `startOfDayMs`, bounded. The search costs about 80 zone lookups and a long read asks
+ * the same (date, zone) pairs again for every band that touches them: unmemoised, it was three
+ * quarters of a whole-history re-cut (2.9.0-rc.2, 2026-12-06).
+ */
+const START_OF_DAY_CACHE_MAX = 50_000;
+const startOfDayCache = new Map<string, number>();
+
 /** The first instant a calendar date exists in a zone (a zone that skips 00:00 begins later). */
 export function startOfDayMs(date: string, zone: string): number {
+  const key = `${date}|${zone}`;
+  const hit = startOfDayCache.get(key);
+  if (hit !== undefined) return hit;
+  const v = searchStartOfDayMs(date, zone);
+  if (startOfDayCache.size >= START_OF_DAY_CACHE_MAX) startOfDayCache.clear();
+  startOfDayCache.set(key, v);
+  return v;
+}
+
+function searchStartOfDayMs(date: string, zone: string): number {
   const mid = isoDate(date);
   const step = 15 * 60_000;
   let t = mid - EARLIEST_OFFSET_MS - HOUR_MS;
