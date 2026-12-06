@@ -132,6 +132,12 @@ export function planArchiveMigrations(archive: ArchiveSchema | null, local: stri
  * `search_path` and turns `check_function_bodies` off for its own session, and
  * a migration written for Prisma expects a fresh one. Empty when nothing is
  * pending, so a same-version restore sends psql exactly what it did before.
+ *
+ * `CONCURRENTLY` is dropped from index statements: the whole restore is one
+ * transaction, where PostgreSQL refuses a concurrent build, and nobody reads the
+ * database while it is restored. Without this every archive older than
+ * `20261124190018_travtrack_points_origin_index` failed and was rolled back.
+ * The checksum stays the one of the file as shipped.
  */
 export function migrationEpilogue(pending: string[], dir: string = MIGRATIONS_DIR): string {
   return pending
@@ -143,7 +149,7 @@ export function migrationEpilogue(pending: string[], dir: string = MIGRATIONS_DI
         "",
         "RESET ALL;",
         `\\echo ${MIGRATION_MARKER}${name}`,
-        sql.toString("utf-8"),
+        withoutConcurrentIndexBuilds(sql.toString("utf-8")),
         // Ends a last statement the file left open, so the marker and the
         // INSERT below are never swallowed into it.
         ";",
@@ -154,6 +160,11 @@ export function migrationEpilogue(pending: string[], dir: string = MIGRATIONS_DI
     })
     .join("\n")
     .concat(pending.length > 0 ? "\n" : "");
+}
+
+/** `CREATE [UNIQUE] INDEX CONCURRENTLY` and `DROP INDEX CONCURRENTLY` as their plain forms. */
+function withoutConcurrentIndexBuilds(sql: string): string {
+  return sql.replace(/\b((?:CREATE\s+(?:UNIQUE\s+)?|DROP\s+)INDEX)\s+CONCURRENTLY\b/gi, "$1");
 }
 
 /**

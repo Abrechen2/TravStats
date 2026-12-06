@@ -144,4 +144,21 @@ describe("migrationEpilogue", () => {
   it("refuses a name that is not a migration directory's", () => {
     expect(() => migrationEpilogue(["x'); DROP TABLE users; --"])).toThrow(/Unexpected migration/);
   });
+
+  it("builds a CONCURRENTLY index plainly, because the whole restore is one transaction", () => {
+    // Every restore of an archive older than this migration failed with "CREATE INDEX
+    // CONCURRENTLY cannot run inside a transaction block" and was rolled back (CI, 2026-12-04..06).
+    const name = "20261124190018_travtrack_points_origin_index";
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, name, "migration.sql"));
+    expect(sql.toString("utf-8")).toMatch(/CONCURRENTLY/);
+
+    const epilogue = migrationEpilogue([name]);
+
+    expect(epilogue).not.toMatch(/CONCURRENTLY/i);
+    expect(epilogue).toContain(
+      'CREATE INDEX IF NOT EXISTS "travtrack_points_user_id_origin_t_idx"'
+    );
+    // Recorded with the checksum of the file as shipped, as `prisma migrate deploy` would.
+    expect(epilogue).toContain(createHash("sha256").update(sql).digest("hex"));
+  });
 });

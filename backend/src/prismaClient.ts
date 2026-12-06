@@ -78,7 +78,10 @@ export function createPrismaClient(options: PrismaClientOptions = {}): PrismaCli
   if (options.observePool) {
     const pool = new Pool({ ...config, allowExitOnIdle: true });
     observedPool = pool;
-    adapter = new PrismaPg(pool);
+    // `$disconnect` ends this pool too. Left open, its idle connections outlived the
+    // client without an error listener, and a server that then closed them (a dropped
+    // test database, a Postgres restart during shutdown) raised an unhandled error.
+    adapter = new PrismaPg(pool, { disposeExternalPool: true });
   } else {
     adapter = new PrismaPg(config);
   }
