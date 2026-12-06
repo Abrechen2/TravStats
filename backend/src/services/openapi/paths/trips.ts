@@ -154,19 +154,8 @@ export const tripTravelDay = z
       "`X-Client-Zone` (the device's zone now) sets the zone for this response only."
   );
 
-/** Whether the UI offers the travel-local re-cut (or its undo) for this trip. */
-export const tripDayRule = z
-  .object({
-    recut: z.boolean().describe("A re-cut span is applied to this trip: offer undo"),
-    startsBeforeCutover: z
-      .boolean()
-      .describe("The trip starts before the account's cutover: offer the re-cut"),
-  })
-  .describe("ADR 0004 §8; additive");
-
 const tripListItem = tripResponse.extend({
   travelDay: tripTravelDay,
-  dayRule: tripDayRule,
   _count: z.object({
     flights: z.number().int(),
     cruises: z.number().int(),
@@ -327,7 +316,6 @@ registry.registerPath({
           schema: z.object({
             trip: tripResponse.extend({
               travelDay: tripTravelDay,
-              dayRule: tripDayRule,
               cost: tripCost.nullable(),
               totalDistanceKm: z
                 .number()

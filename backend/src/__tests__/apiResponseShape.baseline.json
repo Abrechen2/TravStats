@@ -208,7 +208,6 @@
     "trips/tripPhotos.ts",
     "trips/tripRecording.ts",
     "trips/tripStops.ts",
-    "trips/dayRuleRecut.ts",
     "timeCurrentZone.ts",
     "version.ts"
   ],

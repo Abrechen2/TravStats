@@ -214,29 +214,18 @@ export async function homeSpansFor(userId: string): Promise<HomeSpan[]> {
   return [{ fromAt: null, zone: (await profileZoneOf(userId)).zone }];
 }
 
-/** The account's day rules: the cutover and every applied re-cut. */
+/** The account's day rules: its cutover (the start of history once the whole-history re-cut ran). */
 export async function dayRulesOf(userId: string): Promise<DayRules> {
-  const rows = await prisma.dayRuleSpan.findMany({
-    where: { userId },
-    select: { kind: true, fromAt: true, untilAt: true },
+  const cutover = await prisma.dayRuleSpan.findFirst({
+    where: { userId, kind: "cutover" },
+    select: { fromAt: true },
   });
-  const cutover = rows.find((r) => r.kind === "cutover");
-  return {
-    cutoverAt: cutover ? cutover.fromAt.toISOString() : null,
-    recuts: rows.flatMap((r) =>
-      r.kind === "recut" && r.untilAt
-        ? [{ fromAt: r.fromAt.toISOString(), untilAt: r.untilAt.toISOString() }]
-        : []
-    ),
-  };
+  return { cutoverAt: cutover ? cutover.fromAt.toISOString() : null };
 }
 
-/** True when every instant of `[fromMs, untilMs)` is under the legacy rule: no evidence is needed. */
-export function allLegacy(rules: DayRules, fromMs: number, untilMs: number): boolean {
-  if (!rules.cutoverAt || untilMs > Date.parse(rules.cutoverAt)) return false;
-  return !(rules.recuts ?? []).some(
-    (r) => Date.parse(r.fromAt) < untilMs && Date.parse(r.untilAt) > fromMs
-  );
+/** True when every instant up to `untilMs` is under the legacy rule: no evidence is needed. */
+export function allLegacy(rules: DayRules, untilMs: number): boolean {
+  return Boolean(rules.cutoverAt) && untilMs <= Date.parse(rules.cutoverAt!);
 }
 
 /**
@@ -251,7 +240,7 @@ export async function loadTimeline(
   rules: DayRules
 ): Promise<Timeline> {
   const homeSpans = await homeSpansFor(userId);
-  if (allLegacy(rules, fromMs, untilMs)) return { homeSpans };
+  if (allLegacy(rules, untilMs)) return { homeSpans };
   const from = new Date(fromMs - LOOKBACK_MS - HOUR_MS);
   const to = new Date(untilMs);
   const [points, flights, entries] = await Promise.all([

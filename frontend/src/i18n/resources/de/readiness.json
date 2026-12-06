@@ -317,6 +317,10 @@
     "v280OwnServersPublic": {
       "before": "Ein eigener Immich- oder Dawarich-Server war auch im Heimnetz erreichbar.",
       "after": "Verbindungen eines normalen Kontos müssen jetzt auf eine öffentliche Adresse zeigen."
+    },
+    "v290TravelLocalDay": {
+      "before": "Länder- und Reisetage wurden nach UTC bzw. der Heimatzone gezählt.",
+      "after": "Die gesamte Historie wird einmalig auf die Ortszeit des Reisenden umgestellt. Ländertage, Reisepass und Statistiken können sich dadurch einmal verschieben; Dawarich-Tage bleiben auf UTC."
     }
   },
   "invitation": {

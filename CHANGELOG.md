@@ -8,12 +8,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.2.** One new migration. Your whole history is re-cut to local time, once and automatically: the cutover that rc.1 set at the end of the migration day moves to the start of history, and per-trip re-cuts are removed because every trip is now counted this way. After the upgrade the server re-derives country days, the TravTrack days and their maps and months in the background; it takes minutes to hours depending on how much history there is, and the figures settle as it goes. Country days, the passport and the statistics can shift **once**, because a day that used to end at UTC midnight (or at midnight in your home zone) now ends at midnight where you were. Days that came from Dawarich carry no positions and stay on UTC. The log reports, per account, how many dates moved (`travelDayRecut.done`).
+
 **Upgrading to 2.9.0-rc.1.** One new migration, additive: the facts the travel-local day needs (home-zone spans, the day-rule cutover, a zone per TravTrack point, a day rule on country days). Every account gets one home span in the zone its profile names today and a cutover at the end of the current day: every day before it keeps exactly the count it had, from it on days are cut in local time. No day row is rewritten.
 
 ### Added
 
-- **Days are counted in the local time of the place you were.** From the cutover on, a flight landing after midnight in Tokyo counts toward the next Japanese day, not the UTC date. Country days, TravTrack days, trip status and the statistics all follow the same rule. The web shows the day window and the zone on each row, a clock per row where the zone differs from yours, and the travel day on every trip.
-- **Re-cut a past trip.** A trip from before the cutover can be switched to the local-time rule: a preview lists every day that would change, applying is one step, and undo restores the earlier state exactly.
+- **Days are counted in the local time of the place you were.** Across the whole history, a flight landing after midnight in Tokyo counts toward the next Japanese day, not the UTC date. Country days, TravTrack days, trip status and the statistics all follow the same rule. The web shows the day window and the zone on each row, a clock per row where the zone differs from yours, and the travel day on every trip.
 
 ### Fixed
 

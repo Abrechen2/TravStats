@@ -16,7 +16,6 @@ import RememberedEditor from "../provenance/RememberedEditor";
 import TripPurposeAction from "../purpose/TripPurposeAction";
 import { useTripLink } from "../sharing/useTripLink";
 import TripPanelDialog from "./TripPanelDialog";
-import TripRecutDialog from "./TripRecutDialog";
 import TripUnlinkModal from "./TripUnlinkModal";
 import { TripExportModal } from "./TripExportModal";
 import { useTripSummaryAction } from "./useTripSummaryAction";
@@ -32,10 +31,6 @@ import { useTripSummaryAction } from "./useTripSummaryAction";
  * each decide for their own entries, exactly where the old buttons and cards
  * decided. The panel, keyboard and touch sizing are `ui/OverflowMenu`.
  */
-/** The re-cut entry: for a trip that began before the cutover, or one that already carries a re-cut. */
-const canRecut = (rule: Trip["dayRule"]): boolean =>
-  rule !== undefined && (rule.startsBeforeCutover || rule.recut);
-
 export default function TripMoreMenu({
   trip,
   language,
@@ -62,7 +57,7 @@ export default function TripMoreMenu({
   });
   const [exporting, setExporting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [panel, setPanel] = useState<"provenance" | "purpose" | "unlink" | "recut" | null>(null);
+  const [panel, setPanel] = useState<"provenance" | "purpose" | "unlink" | null>(null);
   const link = useTripLink(trip.id, onChanged);
 
   // One "Teilen …" entry: companions, people on other servers, the code and the
@@ -126,19 +121,6 @@ export default function TripMoreMenu({
       hint: t("trips:menu.purposeHint"),
       onSelect: () => setPanel("purpose"),
     },
-    // `dayRule` is on the trip only when the server knows the travel-local day (ADR 0004). A trip
-    // that began after the cutover is already on the traveller's calendar: nothing to re-cut, and
-    // nothing to undo unless a re-cut exists. On an older server the entry is absent.
-    ...(!isSharedDemo && canRecut(trip.dayRule) && trip.startDate
-      ? [
-          {
-            key: "recut",
-            label: t("trips:menu.recut"),
-            hint: t("trips:menu.recutHint"),
-            onSelect: () => setPanel("recut"),
-          },
-        ]
-      : []),
     ...(link.groupId
       ? [
           {
@@ -201,14 +183,6 @@ export default function TripMoreMenu({
         >
           <TripPurposeAction tripId={trip.id} category={trip.category} onApplied={onChanged} />
         </TripPanelDialog>
-      )}
-      {panel === "recut" && (
-        <TripRecutDialog
-          tripId={trip.id}
-          alreadyRecut={trip.dayRule?.recut === true}
-          onClose={() => setPanel(null)}
-          onChanged={onChanged}
-        />
       )}
       {panel === "unlink" && (
         <TripUnlinkModal

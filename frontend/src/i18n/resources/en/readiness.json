@@ -317,6 +317,10 @@
     "v280OwnServersPublic": {
       "before": "Your own Immich or Dawarich server could be reached on the home network.",
       "after": "An ordinary account's connection must now point at a public address."
+    },
+    "v290TravelLocalDay": {
+      "before": "Country days and travel days were counted in UTC or in your home zone.",
+      "after": "Your whole history is re-cut once to the traveller's local time. Country days, passport and statistics can shift once because of it; Dawarich days stay on UTC."
     }
   },
   "invitation": {

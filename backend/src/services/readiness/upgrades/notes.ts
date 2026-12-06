@@ -32,6 +32,8 @@ const APPLIES_WHEN: Readonly<Record<NoteId, AppliesWhen>> = {
   "2.8.0.friendsMerged": everyone,
   "2.8.0.externalServicesMoved": everyone,
   // An ordinary account's own Immich or Dawarich server: an admin's connection keeps LAN access.
+  // The whole history is re-cut to travel-local days on upgrade (ADR 0004): every account.
+  "2.9.0.travelLocalDay": everyone,
   "2.8.0.ownServersPublic": ({ account, isAdmin }) => account.hasImmichOrDawarich && !isAdmin,
 };
 

@@ -42,7 +42,8 @@ clamped, and may jump or step back once.
 
 **Rule spans.** Which cut applies is itself data: one `cutover` per account
 (before it the pre-0004 `legacy` cut: the home zone in force, UTC for country
-days) and optional per-trip `recut` spans the user applies and can undo. A rule
+days). Since 2.9.0-rc.2 that cutover sits at the start of history and the per-trip
+`recut` spans are gone (owner, 2026-12-06): the whole history is travel-local. A rule
 boundary ends the running window and starts a new one, so every instant lies in
 exactly one window.
 
@@ -71,10 +72,16 @@ never a client header. A client's current zone feeds display only.
 
 - The pure functions live in `shared/time/travelDay.ts`, mirrored byte for byte
   in the backend and the web, and are proven by the vectors file (version 3).
-- Existing history keeps its meaning through the cutover and the seeded home
-  span; nothing is rewritten.
+- History is re-cut to local time on upgrade (owner, 2026-12-06: "weil wir das
+  System ändern … damit es halt richtig ist"). Migration
+  `20261206120000_travel_local_day_whole_history` moves every cutover to the start
+  of history and deletes the per-trip re-cuts; `services/travtrack/travelDay/wholeHistory.ts`
+  then marks every day dirty in the heavy slot, the ordinary projections re-derive,
+  and `travel_day_recuts` records per account how many dates moved. Counts change
+  once, which the 2.9.0 update note and the changelog say. Accounts created later
+  have no legacy part.
 - A Dawarich-sourced country day cannot be re-derived (positions are discarded)
-  and stays `utc`, also inside a re-cut trip.
+  and stays `utc`.
 - Zone-less fixes enter the evidence thinned to one per quarter hour, so a window
   edge they decide (a zone change inferred from position) can sit up to 15 minutes
   off the true instant. Accepted: the day is a policy on evidence, and zoned fixes

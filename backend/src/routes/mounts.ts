@@ -98,7 +98,6 @@ import tripPackageRoutes from "./trips/tripPackage";
 import tripExchangeRoutes from "./trips/tripExchange";
 import tripEntrySuggestionRoutes from "./trips/entrySuggestions";
 import tripStopRoutes from "./trips/tripStops";
-import dayRuleRecutRoutes from "./trips/dayRuleRecut";
 import tripPhotoRoutes from "./trips/tripPhotos";
 import tripPhotoSourceRoutes from "./trips/tripPhotoSources";
 import tourRouteRoutes from "./trips/tourRoutes";
@@ -459,7 +458,6 @@ export const apiMounts: ApiMount[] = [
   // meets these routes in exactly the order it did when they lived in trips.ts.
   { id: "tripStops", base: "/api/v1", router: tripStopRoutes },
   // The per-trip travel-local day re-cut (ADR 0004 §8): preview, apply, undo.
-  { id: "trips.dayRuleRecut", base: "/api/v1", router: dayRuleRecutRoutes },
   { id: "tripPhotos", base: "/api/v1", router: tripPhotoRoutes },
   { id: "tripPhotoSources", base: "/api/v1", router: tripPhotoSourceRoutes },
   // The Companion's trip recording (forgejo#316): private, never shared.

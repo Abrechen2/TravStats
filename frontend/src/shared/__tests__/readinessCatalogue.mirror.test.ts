@@ -26,24 +26,17 @@ const addresses = [
 ];
 
 describe("readiness catalogue", () => {
-  it("is byte-identical on both sides", () => {
-    const read = (file: string) => fs.readFileSync(file, "utf-8").replace(/\r\n/g, "\n");
-    const front = read(path.join(__dirname, "..", "readinessCatalogue.ts"));
-    const back = read(
-      path.join(
-        __dirname,
-        "..",
-        "..",
-        "..",
-        "..",
-        "backend",
-        "src",
-        "shared",
-        "readinessCatalogue.ts"
-      )
-    );
-    expect(front).toBe(back);
-  });
+  it.each(["readinessCatalogue.ts", "readinessNotes.ts"])(
+    "%s is byte-identical on both sides",
+    (name) => {
+      const read = (file: string) => fs.readFileSync(file, "utf-8").replace(/\r\n/g, "\n");
+      const front = read(path.join(__dirname, "..", name));
+      const back = read(
+        path.join(__dirname, "..", "..", "..", "..", "backend", "src", "shared", name)
+      );
+      expect(front).toBe(back);
+    }
+  );
 
   it.each(keys)("has DE and EN copy for %s", (key) => {
     expect(typeof lookup(de, key)).toBe("string");

@@ -186,11 +186,6 @@ export interface TripStop {
 import type { TripJournalEntry } from "./journal";
 export type { TripJournalEntry };
 
-export interface TripDayRule {
-  recut: boolean;
-  startsBeforeCutover: boolean;
-}
-
 export interface TripTravelDay {
   n: number;
   m: number;
@@ -237,12 +232,6 @@ export interface Trip {
    * absent on an older server (then the list keeps its status pill alone).
    */
   travelDay?: TripTravelDay | null;
-  /**
-   * Which day cut the trip lives under (ADR 0004): `recut` when the owner re-cut it, and
-   * `startsBeforeCutover` when it began before the account's cutover and so can be re-cut. Absent
-   * on an older server, where there is no re-cut at all.
-   */
-  dayRule?: TripDayRule;
   _count?: import("./tripCounts").TripCounts;
   /** Sent by `GET /trips/:id`, and by `GET /trips` with `includeInsights`. */
   cost?: import("./tripCost").TripCost | null;
