@@ -148,6 +148,7 @@
     "stats/networkRoute.ts",
     "stats/page.ts",
     "stats/passport.ts",
+    "stats/poster.ts",
     "stats/years.ts",
     "suggestions.ts",
     "suggestionsAfterWrite.ts",

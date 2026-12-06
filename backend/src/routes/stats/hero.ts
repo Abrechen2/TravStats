@@ -16,6 +16,7 @@ import { loadPassport } from "../../services/stats/passportLoader";
 import { buildWhere, computeSummary } from "../../services/stats/summary";
 import { countableFlightWhere } from "../../shared/flightCounting";
 import { getBaseCurrency } from "../../services/fx/snapshot";
+import { loadVisitedStops } from "../../services/stats/visitedStops";
 import { readYearQuery, statsScope } from "../../utils/stats/domainYear";
 import co2StatsRouter from "./co2";
 
@@ -32,6 +33,8 @@ interface HeroStats {
   flights: number;
   countries: number;
   airports: number;
+  ports: number;
+  busStops: number;
   co2Kg: number;
   flightTimeMinutes: number;
 }
@@ -100,9 +103,10 @@ router.get("/hero", async (req: AuthRequest, res: Response, next: NextFunction):
     // airportCount, which doesn't depend on home — only the
     // unused farthestFromHome field does. Skips /airports's extra
     // userSettings.findUnique lookup.
-    const [airportStats, funStats] = await Promise.all([
+    const [airportStats, funStats, stops] = await Promise.all([
       calculateAirportStats(datedFlights, []),
       calculateFunStats(datedFlights),
+      loadVisitedStops(userId, year),
     ]);
 
     const hero: HeroStats = {
@@ -126,6 +130,8 @@ router.get("/hero", async (req: AuthRequest, res: Response, next: NextFunction):
        */
       countries: passport.summary.countries,
       airports: airportStats.airportCount,
+      ports: stops.ports,
+      busStops: stops.busStops,
       co2Kg: funStats.co2FootprintKg,
       flightTimeMinutes: summary.totalFlightTime,
     };

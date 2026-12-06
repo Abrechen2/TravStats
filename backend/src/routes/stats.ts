@@ -3,6 +3,7 @@ import aircraftStatsRouter from "./stats/aircraft";
 import statsPageRouter from "./stats/page";
 import passportStatsRouter from "./stats/passport";
 import heroStatsRouter from "./stats/hero";
+import posterStatsRouter from "./stats/poster";
 import flightFiguresRouter from "./stats/flightFigures";
 import {
   DateRangeQuerySchema,
@@ -43,6 +44,7 @@ import { buildTravelAccount } from "../services/stats/travelAccount";
 import { loadVisibleTravelAccountData } from "../services/stats/travelAccountData";
 import { loadCruiseStatsData } from "../services/stats/cruiseStatsData";
 import { buildCruiseTabResponse } from "../services/stats/cruiseTabResponse";
+import { loadCruiseDaysAboard } from "../services/stats/cruiseDaysAboard";
 import { loadLodgingStatsData } from "../services/stats/lodgingStatsData";
 import { buildTripAccount } from "../services/stats/tripAccount";
 import { buildExpenseAccount } from "../services/stats/expenseAccount";
@@ -104,6 +106,7 @@ router.get(
 
 // `/hero` lives in `stats/hero` — mounted HERE so route order is unchanged.
 router.use(heroStatsRouter);
+router.use(posterStatsRouter);
 
 // GET /api/v1/stats/timeseries — bucketed series (month|year) + current/previous
 // window totals, domain-parameterized (flight|cruise). Powers the Wave A
@@ -573,13 +576,15 @@ router.get(
       const { rows: cruiseRows, userBirthday } = await loadCruiseStatsData(userId, year);
       const cruiseStatsInput: CruiseStatsInput[] = cruiseRows.map((r) => r.input);
       const baseCurrency = await getBaseCurrency(userId);
+      // Only a year has days "in" it; the lifetime view has no clip to make.
+      const daysAboard = year === undefined ? null : await loadCruiseDaysAboard(userId, year);
 
       // A calculation failure reaches next(error); an empty stats object would
       // show a confident page of zeros (forgejo#368).
       const stats = calculateCruiseStats(cruiseStatsInput, userBirthday);
 
       res.json({
-        ...buildCruiseTabResponse(stats, cruiseRows, baseCurrency),
+        ...buildCruiseTabResponse(stats, cruiseRows, baseCurrency, daysAboard),
         scope: statsScope(year),
       });
     } catch (error) {

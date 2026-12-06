@@ -62,6 +62,8 @@ import "./railLookup";
 import "./railShareLink";
 import "./railStats";
 import "./busStats";
+import "./statsPoster";
+import "./statsHero";
 import "./statsDomainRecords";
 import "./statsCrossDomain";
 import "./statsYears";

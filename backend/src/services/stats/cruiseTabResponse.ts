@@ -21,9 +21,12 @@ import type { CruiseStatsRow } from "./cruiseStatsData";
 export function buildCruiseTabResponse(
   stats: CruiseStats,
   rows: readonly CruiseStatsRow[],
-  baseCurrency: string
+  baseCurrency: string,
+  /** Not derivable from `rows` (those START in the year): `loadCruiseDaysAboard`. */
+  daysAboard: number | null
 ): CruiseStatsResponse {
   return {
+    daysAboard,
     // Counts + ladders
     cruisesCount: stats.cruisesCount,
     cruisePortsUnique: stats.cruisePortsUnique,

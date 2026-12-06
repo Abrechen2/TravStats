@@ -70,6 +70,18 @@ export const cruiseStatsResponseSchema = z.object({
     }),
   longestLegKm: z.number().int(),
 
+  daysAboard: z
+    .number()
+    .int()
+    .nullable()
+    .openapi({
+      description:
+        "With `year`: the days of THAT calendar year spent aboard a sailed cruise, both ends " +
+        "inclusive, each cruise clipped to the year on its local start/end day, so a cruise over " +
+        "New Year splits between the two years (`shared/cruiseDays.ts`). Counted over every sailed " +
+        "cruise touching the year, not only those that started in it. Null without `year`, and " +
+        "null (never 0) when no sailed cruise with a known span touches the year.",
+    }),
   totalPortCalls: z.number().int(),
   totalCruiseDays: z.number().int(),
   /**
