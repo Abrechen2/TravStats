@@ -1,5 +1,5 @@
 import { prisma } from "../../db";
-import { propagateDeletes, shareSnapshots } from "../sharing/propagate";
+import { propagateDeletes, SHARE_TX_TIMEOUT_MS, shareSnapshots } from "../sharing/propagate";
 import logger from "../../utils/logger";
 import { AppError } from "../../middleware/errorHandler";
 import {
@@ -153,7 +153,10 @@ export async function revertLodgingImportBatch(
         detachedLodgings: detached.count,
       };
     },
-    { isolationLevel: "Serializable" }
+    // The share deletes run inside this transaction, so it takes the share
+    // transactions' limit: on Prisma's 5 s default a loaded runner timed the
+    // revert out (P2028) and the user got a 500 with nothing reverted.
+    { isolationLevel: "Serializable", timeout: SHARE_TX_TIMEOUT_MS }
   );
 
   logger.info(
