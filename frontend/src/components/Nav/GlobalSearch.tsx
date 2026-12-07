@@ -101,7 +101,18 @@ export default function GlobalSearch(): JSX.Element {
   const flat = useMemo(() => groups.flatMap((g) => g.hits), [groups]);
   const listLength = showRecent ? recent.length : flat.length;
 
-  useEffect(() => setActive(0), [flat, showRecent]);
+  // A new list starts at its first entry. Reset during render, keyed on the
+  // hits' identity: the old passive effect could run after a keystroke had
+  // already moved the selection and throw it back to the first entry
+  // (GlobalSearch.test.tsx failed about one run in five under load).
+  const listKey = showRecent
+    ? `recent:${recent.join("\u0000")}`
+    : flat.map((h) => `${h.kind}-${h.id}`).join("|");
+  const [activeListKey, setActiveListKey] = useState(listKey);
+  if (activeListKey !== listKey) {
+    setActiveListKey(listKey);
+    setActive(0);
+  }
 
   // Keep the keyboard's choice on screen inside the scrolling panel.
   useEffect(() => {
