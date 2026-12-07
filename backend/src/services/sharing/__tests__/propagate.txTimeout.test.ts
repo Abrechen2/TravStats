@@ -37,7 +37,6 @@ const FROZEN: Record<string, number> = {
   "services/cruise/createCruise.ts": 1,
   "services/flights/duplicateResolution.ts": 1,
   "services/importBatchService.ts": 2,
-  "services/lodging/lodgingImportBatches.ts": 1,
   "services/rail/roadtripConversionWrite.ts": 1,
   "services/rental/rentalRowWrite.ts": 2,
   "services/tripCleanupService.ts": 1,
