@@ -32,6 +32,15 @@ export interface PrismaClientOptions {
   observePool?: boolean;
 }
 
+/**
+ * How long an interactive transaction may wait for a pooled connection before
+ * Prisma gives up with P2028. Prisma's default is 2 s, which a busy pool
+ * overruns: CI (`connection_limit=5`) failed share writes that way before they
+ * started, and a loaded server answers the same request with a 500. A call
+ * that passes its own `maxWait` still wins.
+ */
+export const TX_MAX_WAIT_MS = 10_000;
+
 /** pg's default pool size, which applies when the URL names no connection_limit. */
 const PG_DEFAULT_POOL_MAX = 10;
 
@@ -85,7 +94,8 @@ export function createPrismaClient(options: PrismaClientOptions = {}): PrismaCli
   } else {
     adapter = new PrismaPg(config);
   }
+  const transactionOptions = { maxWait: TX_MAX_WAIT_MS };
   return options.log
-    ? new PrismaClient({ adapter, log: options.log })
-    : new PrismaClient({ adapter });
+    ? new PrismaClient({ adapter, log: options.log, transactionOptions })
+    : new PrismaClient({ adapter, transactionOptions });
 }
