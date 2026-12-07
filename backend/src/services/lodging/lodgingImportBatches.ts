@@ -80,6 +80,9 @@ export interface RevertResult {
  * 404 (indistinguishable from "batch doesn't exist") instead of surfacing a
  * raw Prisma P2025 if a concurrent request reverted the same batch first.
  */
+/** How long the revert waits for a pool connection before giving up. */
+const REVERT_MAX_WAIT_MS = 10_000;
+
 export async function revertLodgingImportBatch(
   userId: string,
   batchId: string
@@ -154,9 +157,11 @@ export async function revertLodgingImportBatch(
       };
     },
     // The share deletes run inside this transaction, so it takes the share
-    // transactions' limit: on Prisma's 5 s default a loaded runner timed the
-    // revert out (P2028) and the user got a 500 with nothing reverted.
-    { isolationLevel: "Serializable", timeout: SHARE_TX_TIMEOUT_MS }
+    // transactions' limit. It also waits longer than Prisma's 2 s for a
+    // connection: right after a commit the import's background backfill and
+    // data-quality checks still hold pool connections, and the revert failed
+    // with P2028 — a 500 with nothing reverted — instead of waiting its turn.
+    { isolationLevel: "Serializable", timeout: SHARE_TX_TIMEOUT_MS, maxWait: REVERT_MAX_WAIT_MS }
   );
 
   logger.info(
