@@ -68,6 +68,7 @@ vi.mock("../TrackRangeMap", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 
 /**
  * Monat / Jahr / Zeitraum on the map (plan T5.3): the range read arrives in
@@ -207,6 +208,7 @@ describe("TrackMapView — long spans", () => {
     views.range.mockResolvedValue(part(0));
     renderAt("/track/2026-10-25?range=year");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(screen.getByTestId("track-replay-limit")).toHaveTextContent('"days":7');
     expect(screen.queryByTestId("track-replay")).not.toBeInTheDocument();
     const visits = screen.getByRole("switch", { name: /track:map.layers.visits\b/ });
@@ -217,6 +219,7 @@ describe("TrackMapView — long spans", () => {
   it("the Zeitraum picker applies two days together", async () => {
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "track:map.range.preset.custom" }));
     const picker = screen.getByTestId("track-custom-range");
     fireEvent.change(within(picker).getByLabelText("track:map.range.from"), {
@@ -236,6 +239,7 @@ describe("TrackMapView — long spans", () => {
     views.deletePoint.mockResolvedValue(1);
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick" }));
     const inspector = screen.getByTestId("track-point-inspector");
     fireEvent.click(within(inspector).getByRole("button", { name: "track:map.point.delete" }));
@@ -254,6 +258,7 @@ describe("TrackMapView — long spans", () => {
     });
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick" }));
     fireEvent.click(screen.getByRole("button", { name: "track:map.point.delete" }));
     const confirm = await screen.findByText("track:map.point.deleteConfirm");
@@ -272,6 +277,7 @@ describe("TrackMapView — long spans", () => {
     const error = vi.spyOn(console, "error");
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(await screen.findByText("track:map.layers.photosNoSource")).toBeInTheDocument();
     expect(screen.queryByText(/track:photos.failure/)).toBeNull();
     expect(views.photos).not.toHaveBeenCalled();
@@ -300,6 +306,7 @@ describe("TrackMapView — long spans", () => {
     views.photos.mockRejectedValue({ response: { status: 409, data: { error: "notConfigured" } } });
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     await waitFor(() => expect(views.photos).toHaveBeenCalled());
     expect(screen.queryByText(/track:photos.failure/)).toBeNull();
     expect(screen.getByTestId("map-stub")).toHaveTextContent("0 photos");
@@ -328,6 +335,7 @@ describe("TrackMapView — long spans", () => {
     views.photos.mockResolvedValue({ photos: [placed], truncated: false, failures: [] });
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(views.photos).not.toHaveBeenCalled();
     expect(screen.getByTestId("map-stub")).toHaveTextContent("0 photos");
   });
@@ -336,6 +344,7 @@ describe("TrackMapView — long spans", () => {
     views.photoSources.mockResolvedValue([]);
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(await screen.findByText("track:map.layers.photosNoSource")).toBeInTheDocument();
     expect(views.photos).not.toHaveBeenCalled();
   });

@@ -55,6 +55,7 @@ vi.mock("../TrackRangeMap", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 
 /**
  * The Track map tab (plan T5.2): seven days composed from day reads, a
@@ -126,6 +127,7 @@ describe("TrackMapView", () => {
   it("never asks for or draws the private zones", async () => {
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(api.zones).not.toHaveBeenCalled();
     expect(Object.keys(mapProps.last ?? {}).some((k) => /zone/i.test(k))).toBe(false);
   });
@@ -133,6 +135,7 @@ describe("TrackMapView", () => {
   it("a layer switch reaches the map and is remembered", async () => {
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     const heat = screen.getByRole("switch", { name: /track:map.layers.heat\b/ });
     expect(heat).not.toBeChecked();
     fireEvent.click(heat);
@@ -143,6 +146,7 @@ describe("TrackMapView", () => {
   it("offers no live follow, export or delete on the map page — those moved to the settings", async () => {
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(screen.queryByRole("button", { name: "track:map.live.off" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "track:actions.export" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "track:actions.delete" })).not.toBeInTheDocument();
@@ -157,6 +161,7 @@ describe("TrackMapView", () => {
   it("a clicked point shows time, coordinates and accuracy — no speed it does not have", async () => {
     renderAt("/track");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick" }));
     const inspector = screen.getByTestId("track-point-inspector");
     expect(inspector).toHaveTextContent("52.50000, 13.40000");
@@ -167,6 +172,7 @@ describe("TrackMapView", () => {
   it("the 7-day preset keeps the day in the URL and steps by a week", async () => {
     renderAt("/track/2026-10-20");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "track:map.range.preset.week" }));
     await waitFor(() => expect(api.day).toHaveBeenCalledWith("2026-10-14"));
     fireEvent.click(screen.getByRole("button", { name: "track:map.range.previous" }));

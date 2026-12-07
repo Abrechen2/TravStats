@@ -60,6 +60,7 @@ vi.mock("../useNarrowStage", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 
 const T0 = Date.parse("2026-10-25T08:00:00Z");
 const day: TravTrackDay = {
@@ -100,6 +101,7 @@ describe("TrackMapView cards", () => {
   it("'Tag in Zahlen' leads with three figures and 'Alle Werte' opens the rest", async () => {
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     const keys = () =>
       within(screen.getByTestId("track-totals"))
         .getAllByText(/track:map\.totals\./, { selector: "dt" })
@@ -116,6 +118,7 @@ describe("TrackMapView cards", () => {
   it("the day card switches between 'Etappen & Stopps' and 'Logbuch'", async () => {
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(screen.getByRole("tab", { name: "track:map.dayCard.legs" })).toHaveAttribute(
       "aria-selected",
       "true"
@@ -129,6 +132,7 @@ describe("TrackMapView cards", () => {
   it("a clicked point takes the day card's detail slot, closing it returns the tabs", async () => {
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick" }));
     // Await the settled renders: under a loaded full run a late update landed after the
     // synchronous assertions and tripped the act guard.
@@ -142,6 +146,7 @@ describe("TrackMapView cards", () => {
   it("the replay is folded to 'Tag abspielen' and opens on demand", async () => {
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect(screen.queryByTestId("track-replay")).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId("track-replay-open"));
     expect(screen.getByTestId("track-replay")).toBeInTheDocument();

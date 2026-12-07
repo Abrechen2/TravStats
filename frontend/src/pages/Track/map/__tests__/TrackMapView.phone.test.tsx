@@ -60,6 +60,7 @@ vi.mock("../useNarrowStage", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 
 /**
  * Audit 2026-10-26 (F-005): at 390 px the map started at y≈1281, under the
@@ -111,6 +112,7 @@ describe("TrackMapView on a narrow stage", () => {
     viewport.phone = true;
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     for (const id of ["track-layers-card", "track-totals-card", "track-day-card"]) {
       expect(screen.getByTestId(id)).toHaveAttribute("data-collapsed", "true");
     }
@@ -131,6 +133,7 @@ describe("TrackMapView on a narrow stage", () => {
     viewport.phone = false;
     renderAt("/track/2026-10-25");
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     for (const id of ["track-layers-card", "track-day-card"]) {
       expect(screen.getByTestId(id)).toHaveAttribute("data-collapsed", "false");
     }

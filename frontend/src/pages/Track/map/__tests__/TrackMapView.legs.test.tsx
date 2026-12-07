@@ -98,6 +98,7 @@ vi.mock("../TrackRangeMap", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 import { clearStopIdentityCache } from "../../../../lib/travtrackStopIdentity";
 
 /**
@@ -187,6 +188,7 @@ describe("TrackMapView legs", () => {
   it("a leg row click selects the leg, widens it and fits the map to it; the whole day returns", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     // The day's legs arrive after the map: asserting before them measured an intermediate render
     // and tripped the act() guard on a slow runner.
     await screen.findByTestId("track-leg-row");
@@ -217,6 +219,7 @@ describe("TrackMapView legs", () => {
   it("a click on a leg's line on the map selects it as well", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick-line" }));
     expect(screen.getByTestId("track-leg-card")).toBeInTheDocument();
     // The list row of the tapped leg is the pressed one once the day is shown again.
@@ -227,6 +230,7 @@ describe("TrackMapView legs", () => {
   it("the card shows a dash for a figure the server could not derive, never 0", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByTestId("track-leg-row"));
     const figure = (key: string) =>
       screen.getByTestId("track-leg-figures").querySelector(`[data-figure="${key}"] dd`);
@@ -269,6 +273,7 @@ describe("TrackMapView legs", () => {
     }));
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     const rows = screen.getAllByTestId("track-leg-row");
     expect(rows[0]).toHaveTextContent("track:legs.uncertain");
     fireEvent.click(rows[1]);
@@ -283,6 +288,7 @@ describe("TrackMapView legs", () => {
     legsApi.setMode.mockResolvedValue(leg({ mode: "bus", modeSource: "manual" }));
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByTestId("track-leg-row"));
     api.day.mockImplementation(async () =>
       dayWith([leg({ mode: "bus", modeSource: "manual" })], [stop()])
@@ -308,6 +314,7 @@ describe("TrackMapView legs", () => {
     legsApi.setMode.mockRejectedValue({ response: { status: 500, data: {} } });
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByTestId("track-leg-row"));
     fireEvent.click(screen.getByRole("button", { name: "track:legs.mode.bus" }));
     await waitFor(() => expect(usePageErrorStore.getState().errors).toHaveLength(1));
@@ -329,6 +336,7 @@ describe("TrackMapView legs", () => {
     });
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByTestId("track-leg-row"));
     api.day.mockImplementation(async () => dayWith([], [stop()]));
     fireEvent.click(screen.getByRole("button", { name: "track:legs.mode.bus" }));
@@ -340,6 +348,7 @@ describe("TrackMapView legs", () => {
     staysApi.reject.mockResolvedValue(undefined);
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick-stop" }));
     const card = screen.getByTestId("track-stop-card");
     expect(card).toHaveTextContent("track:stays.state.pending");
@@ -378,6 +387,7 @@ describe("TrackMapView legs", () => {
     );
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick-stop" }));
     await act(async () => {
       fireEvent.click(screen.getByTestId("track-stop-reject"));
@@ -391,6 +401,7 @@ describe("TrackMapView legs", () => {
     staysApi.reject.mockRejectedValue({ response: { status: 500, data: {} } });
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick-stop" }));
     await act(async () => {
       fireEvent.click(screen.getByTestId("track-stop-reject"));
@@ -402,6 +413,7 @@ describe("TrackMapView legs", () => {
   it("the point inspector shows speed, altitude and motion; a missing reading is a dash", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("button", { name: "pick-point" }));
     const details = screen.getByTestId("track-point-details");
     expect(details.querySelector('[data-detail="speed"] dd')).toHaveTextContent('"kmh":"36"');

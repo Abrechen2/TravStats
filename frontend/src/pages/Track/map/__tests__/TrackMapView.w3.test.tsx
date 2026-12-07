@@ -97,6 +97,7 @@ vi.mock("../TrackRangeMap", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 
 /**
  * W3 of the legs plan: "play this leg" limits the replay to the leg, "show its
@@ -163,6 +164,7 @@ const times = (key: string) =>
 const pickLeg = async () => {
   renderDay();
   await screen.findByTestId("map-stub");
+  await settleTrackDay();
   fireEvent.click(screen.getByRole("button", { name: "pick-line" }));
 };
 
@@ -233,6 +235,7 @@ describe("TrackMapView W3", () => {
   it("frames the picked leg beside the card, not under it", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     const whole = mapProps.last?.fitPadding as { left: number; right: number };
     // Even the whole day keeps clear of the floating cards on both sides.
     expect(whole.left).toBeGreaterThanOrEqual(300 + 12);

@@ -85,6 +85,7 @@ vi.mock("../TrackRangeMap", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 import type { TravTrackLeg } from "../../../../lib/api/travtrackLegs";
 
 /**
@@ -190,6 +191,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
   it("a month's range line was not clickable at all; now it opens the leg card from that day's read", async () => {
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     expect((mapProps.last?.rangeLines as unknown[]).length).toBe(1);
     fireEvent.click(screen.getByText("pick-range"));
     const card = await screen.findByTestId("track-leg-card");
@@ -214,6 +216,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
       })) as unknown as typeof window.matchMedia;
       const touch = renderMonth();
       await screen.findByTestId("map-stub");
+      await settleTrackDay();
       expect(mapProps.last?.pickWidth).toBe(40);
       expect(mapProps.last?.coarse).toBe(true);
       touch.unmount();
@@ -227,6 +230,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
       })) as unknown as typeof window.matchMedia;
       renderMonth();
       await screen.findByTestId("map-stub");
+      await settleTrackDay();
       expect(mapProps.last?.pickWidth).toBe(16);
     } finally {
       window.matchMedia = original;
@@ -237,6 +241,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
     api.day.mockRejectedValueOnce(new Error("boom"));
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByText("pick-range"));
     expect(await screen.findByTestId("track-pick-failed")).toHaveAttribute("role", "alert");
     expect(screen.queryByTestId("track-leg-card")).not.toBeInTheDocument();
@@ -246,6 +251,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
     api.day.mockResolvedValue(day([]));
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByText("pick-range"));
     expect(await screen.findByTestId("track-pick-none")).toBeInTheDocument();
   });
@@ -266,6 +272,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
     });
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByText("pick-range"));
     expect(await screen.findByTestId("track-stop-card")).toBeInTheDocument();
     expect(api.day).toHaveBeenCalledWith("2026-10-03");
@@ -288,6 +295,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
     });
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByText("pick-range"));
     expect(await screen.findByTestId("track-pick-none")).toBeInTheDocument();
     expect(screen.queryByTestId("track-stop-card")).not.toBeInTheDocument();
@@ -296,6 +304,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
   it("„Tag öffnen“ navigates to that day", async () => {
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByText("pick-range"));
     fireEvent.click(await screen.findByTestId("track-leg-open-day"));
     await waitFor(() => expect(screen.queryByTestId("track-leg-card")).not.toBeInTheDocument());
@@ -307,6 +316,7 @@ describe("TrackMapView — a click on a long span's route picks its leg", () => 
     api.deleteSpan.mockResolvedValue(2);
     renderMonth();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     fireEvent.click(screen.getByText("pick-range"));
     fireEvent.click(await screen.findByTestId("track-leg-delete"));
     expect(api.deleteSpan).not.toHaveBeenCalled();

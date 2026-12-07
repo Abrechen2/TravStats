@@ -103,6 +103,7 @@ vi.mock("../TrackRangeMap", () => ({
 }));
 
 import TrackMapView from "../TrackMapView";
+import { settleTrackDay } from "./settleTrackDay";
 import { clearStopIdentityCache } from "../../../../lib/travtrackStopIdentity";
 
 /**
@@ -191,6 +192,7 @@ describe("TrackMapView docked split view", () => {
   it("landscape: the list stays beside the map with a leg selected (was: the detail card replaced the list)", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     // The day's legs and stops arrive after the map: asserting before them measured an
     // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
     await screen.findAllByTestId("track-leg-row");
@@ -209,6 +211,7 @@ describe("TrackMapView docked split view", () => {
   it("a click on the map highlights the row, a click on a row highlights the map: one selection", async () => {
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     // The day's legs and stops arrive after the map: asserting before them measured an
     // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
     await screen.findAllByTestId("track-leg-row");
@@ -227,6 +230,7 @@ describe("TrackMapView docked split view", () => {
     viewport.docked = false;
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     // The day's legs and stops arrive after the map: asserting before them measured an
     // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
     await screen.findAllByTestId("track-leg-row");
@@ -240,6 +244,7 @@ describe("TrackMapView docked split view", () => {
   it("rotating to portrait keeps the selection and the chosen tab (was: the card was rebuilt empty)", async () => {
     const { rerender } = renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     // The day's legs and stops arrive after the map: asserting before them measured an
     // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
     await screen.findAllByTestId("track-leg-row");
@@ -277,6 +282,7 @@ describe("TrackMapView docked split view", () => {
     );
     renderDay();
     await screen.findByTestId("map-stub");
+    await settleTrackDay();
     // The day's legs and stops arrive after the map: asserting before them measured an
     // intermediate render and tripped the act() guard on a slow runner (as in TrackMapView.legs).
     await screen.findAllByTestId("track-leg-row");
