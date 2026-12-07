@@ -34,6 +34,17 @@ export const TIME_AT_PLACES_BIT = 32;
 export const ALL_PROJECTION_BITS =
   COUNTRY_DAYS_BIT | EXPLORED_BIT | MONTHS_BIT | VISITS_BIT | SOURCES_BIT;
 
+/**
+ * The projections whose rows depend on where a day is cut (ADR 0004): country days, the months
+ * and the best source read the travel-local day; explored cells and place visits do not. The
+ * whole-history re-cut reopens and waits for these only — with every bit it waited on the visits,
+ * five days a run newest first, and ten years of history needed about eight days (RC, 07.12.2026).
+ */
+export const TRAVEL_DAY_BITS = COUNTRY_DAYS_BIT | MONTHS_BIT | SOURCES_BIT;
+
+/** Every bit a day can carry, the nightly time-at-places one included: clearing them all is `done = 0`. */
+const ALL_DONE_BITS = ALL_PROJECTION_BITS | TIME_AT_PLACES_BIT;
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86_400_000;
 
@@ -71,8 +82,16 @@ export async function markTravTrackDaysDirty(
     DO UPDATE SET version = travtrack_dirty_days.version + 1, done = 0`;
 }
 
-/** Marks dirty every UTC day on which this account holds a TravTrack point. */
-export async function markAllPointDaysDirty(tx: DbTransaction, userId: string): Promise<number> {
+/**
+ * Marks dirty every UTC day on which this account holds a TravTrack point: for every projection,
+ * or only for `bits` — the others keep what they acknowledged. A day without a row yet is owed
+ * everything either way.
+ */
+export async function markAllPointDaysDirty(
+  tx: DbTransaction,
+  userId: string,
+  bits: number = ALL_DONE_BITS
+): Promise<number> {
   // `t` is a TIMESTAMP holding UTC, so its date is the UTC day. A loose index
   // scan on (user_id, t, seq): one probe per day with points, jumping to the
   // next midnight, instead of a `SELECT DISTINCT t::date` over every point
@@ -89,7 +108,8 @@ export async function markAllPointDaysDirty(tx: DbTransaction, userId: string): 
     INSERT INTO travtrack_dirty_days (user_id, day, version, done)
     SELECT ${userId}, day, 1, 0 FROM days WHERE day IS NOT NULL
     ON CONFLICT (user_id, day)
-    DO UPDATE SET version = travtrack_dirty_days.version + 1, done = 0`;
+    DO UPDATE SET version = travtrack_dirty_days.version + 1,
+                  done = travtrack_dirty_days.done & ~${bits}::int`;
 }
 
 /** Days after a point's UTC day its zone evidence can govern (the 7-day `carried` cap, plus a day). */

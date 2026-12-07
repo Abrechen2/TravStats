@@ -3,7 +3,7 @@ import { Prisma } from "../../../prisma";
 import logger from "../../../utils/logger";
 import { yieldToRequests } from "../../jobs/yieldToRequests";
 import { travTrackInstanceOn } from "../availability";
-import { ALL_PROJECTION_BITS, markAllPointDaysDirty, utcDayOf } from "../dirtyDays";
+import { markAllPointDaysDirty, TRAVEL_DAY_BITS, utcDayOf } from "../dirtyDays";
 import { takeTravTrackLock } from "../lock";
 
 /**
@@ -13,11 +13,12 @@ import { takeTravTrackLock } from "../lock";
  * through `pending -> marked -> done`:
  *
  *  - `pending`: remember which (date, country) pairs the rule-dependent country days hold, mark
- *    every day with points dirty through the ordinary dirty-day machinery and ask for the inferred
- *    country days to be rebuilt. The 15-minute projections (`travTrackProjectionScheduler.ts`)
- *    then re-derive country days, explored cells, months and sources with their own budgets,
- *    pacing and backoff — there is no parallel projection path here.
- *  - `marked`: once no day marked at the start is owed any more, diff the pairs and record how
+ *    every day with points dirty — for the projections that read the cut (`TRAVEL_DAY_BITS`) —
+ *    through the ordinary dirty-day machinery and ask for the inferred country days to be
+ *    rebuilt. The 15-minute projections (`travTrackProjectionScheduler.ts`) then re-derive country
+ *    days, months and sources with their own budgets, pacing and backoff — there is no parallel
+ *    projection path here.
+ *  - `marked`: once no day marked at the start owes those projections any more, diff the pairs and record how
  *    many dates moved (`daysChanged`), with a log line.
  *
  * Every step is a state in the database, so a restart resumes and a second run changes nothing.
@@ -65,7 +66,7 @@ async function mark(userId: string): Promise<RecutStep> {
   await prisma.$transaction(
     async (tx) => {
       await takeTravTrackLock(tx, userId);
-      await markAllPointDaysDirty(tx, userId);
+      await markAllPointDaysDirty(tx, userId, TRAVEL_DAY_BITS);
       await tx.travTrackDerivationState.upsert({
         where: { userId },
         create: { userId, inferredRebuildDue: true },
@@ -93,7 +94,7 @@ async function finish(
     prisma.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM travtrack_dirty_days
        WHERE user_id = ${userId} AND day <= ${startedDay}::date
-         AND (done & ${ALL_PROJECTION_BITS}) <> ${ALL_PROJECTION_BITS}`,
+         AND (done & ${TRAVEL_DAY_BITS}) <> ${TRAVEL_DAY_BITS}`,
     prisma.travTrackDerivationState.findUnique({
       where: { userId },
       select: { inferredRebuildDue: true },

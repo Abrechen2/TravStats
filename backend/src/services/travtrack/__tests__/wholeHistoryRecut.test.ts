@@ -2,7 +2,13 @@ import { prisma } from "../../../db";
 import { COUNTRY_DAY_REDUCER_VERSION } from "../../dawarich/countryDaySweep";
 import { setLocationProvider } from "../../locationProvider/provider";
 import { projectTravTrackCountryDays } from "../countryProjection";
-import { ALL_PROJECTION_BITS, markTravTrackDaysDirty } from "../dirtyDays";
+import {
+  ALL_PROJECTION_BITS,
+  EXPLORED_BIT,
+  markTravTrackDaysDirty,
+  TRAVEL_DAY_BITS,
+  VISITS_BIT,
+} from "../dirtyDays";
 import {
   advanceWholeHistoryRecut,
   changedDates,
@@ -170,6 +176,32 @@ describe("the whole-history re-cut", () => {
     );
     await setLocationProvider(userId, "travtrack");
     expect(await advanceWholeHistoryRecut(userId)).toBe("marked");
+  });
+
+  it("reopens and waits for only the projections that read the cut, not the visits or the map", async () => {
+    await legacyThenMigrate();
+    // Before the upgrade every projection had acknowledged the day.
+    await prisma.travTrackDirtyDay.updateMany({
+      where: { userId },
+      data: { done: ALL_PROJECTION_BITS },
+    });
+
+    expect(await advanceWholeHistoryRecut(userId)).toBe("marked");
+    const marked = await prisma.travTrackDirtyDay.findFirstOrThrow({ where: { userId } });
+    // The visits (five days a run, newest first) and the explored cells keep their bits:
+    // with them reopened ten years of history took about eight days to close.
+    expect(marked.done).toBe(VISITS_BIT | EXPLORED_BIT);
+
+    await projectTravTrackCountryDays(userId, { countryAt });
+    await prisma.travTrackDirtyDay.updateMany({
+      where: { userId },
+      data: { done: TRAVEL_DAY_BITS },
+    });
+    await prisma.travTrackDerivationState.update({
+      where: { userId },
+      data: { inferredRebuildDue: false },
+    });
+    expect(await advanceWholeHistoryRecut(userId)).toBe("done");
   });
 
   it("never closes a stalled re-cut with a guess: the baseline stays until the days are re-derived", async () => {
