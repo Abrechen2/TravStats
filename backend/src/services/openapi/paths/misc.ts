@@ -584,6 +584,12 @@ const versionInfo = registry.register(
               "Tours exist (`POST /tours`), so the Companion can import workouts as tours; " +
                 "replaces its probe with an empty body"
             ),
+          appPing: z
+            .boolean()
+            .describe(
+              "`POST /app-ping` exists (the Companion's anonymous usage ping, relayed under the " +
+                "instance's usage-statistics consent); replaces probing it"
+            ),
         })
         .describe("What this server does that a client may rely on; a missing key means false"),
       features: z

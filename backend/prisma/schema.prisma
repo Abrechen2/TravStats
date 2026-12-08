@@ -1318,6 +1318,12 @@ model UserSettings {
   appPrefs          Json?     @map("app_prefs")
   appPrefsUpdatedAt DateTime? @map("app_prefs_updated_at")
 
+  /// The Companion's scout ignore lists and per-device switches, kept apart from `appPrefs`
+  /// because an older app replaces that blob whole on every PUT and would wipe them:
+  /// `{ photoScoutIgnored: string[], screenshotScoutIgnored: string[], deviceSwitches: Record<string, boolean> }`.
+  /// Written only by a PUT that names them (routes/appSettings.ts).
+  appExtras Json? @map("app_extras")
+
   // The web app's display preferences (colours, map appearance, filters, …),
   // kept per SECTION so two devices editing different sections cannot clobber
   // each other: `{ [section]: { value, updatedAt } }` (forgejo#200). A column

@@ -30,10 +30,12 @@ describe("App Settings API", () => {
   let userBId: string;
   let cookieA: string;
   let cookieB: string;
+  let userCId: string;
+  let cookieC: string;
 
   beforeAll(async () => {
     await prisma.user.deleteMany({
-      where: { username: { in: ["appsettings_a", "appsettings_b"] } },
+      where: { username: { in: ["appsettings_a", "appsettings_b", "appsettings_c"] } },
     });
     const userA = await prisma.user.create({
       data: { username: "appsettings_a", passwordHash: await hashPassword("password123") },
@@ -41,6 +43,11 @@ describe("App Settings API", () => {
     const userB = await prisma.user.create({
       data: { username: "appsettings_b", passwordHash: await hashPassword("password123") },
     });
+    const userC = await prisma.user.create({
+      data: { username: "appsettings_c", passwordHash: await hashPassword("password123") },
+    });
+    userCId = userC.id;
+    cookieC = `auth_token=${generateToken(userC.id)}`;
     userAId = userA.id;
     userBId = userB.id;
     cookieA = `auth_token=${generateToken(userA.id)}`;
@@ -48,9 +55,11 @@ describe("App Settings API", () => {
   });
 
   afterAll(async () => {
-    await prisma.userSettings.deleteMany({ where: { userId: { in: [userAId, userBId] } } });
-    await prisma.apiToken.deleteMany({ where: { userId: { in: [userAId, userBId] } } });
-    await prisma.user.deleteMany({ where: { id: { in: [userAId, userBId] } } });
+    await prisma.userSettings.deleteMany({
+      where: { userId: { in: [userAId, userBId, userCId] } },
+    });
+    await prisma.apiToken.deleteMany({ where: { userId: { in: [userAId, userBId, userCId] } } });
+    await prisma.user.deleteMany({ where: { id: { in: [userAId, userBId, userCId] } } });
     await prisma.$disconnect();
   });
 
@@ -58,7 +67,13 @@ describe("App Settings API", () => {
     it("returns { prefs: null, updatedAt: null } when no prefs stored", async () => {
       const res = await request(app).get("/api/v1/app-settings").set("Cookie", cookieB);
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ prefs: null, updatedAt: null });
+      expect(res.body).toEqual({
+        prefs: null,
+        updatedAt: null,
+        photoScoutIgnored: [],
+        screenshotScoutIgnored: [],
+        deviceSwitches: {},
+      });
     });
 
     it("requires authentication", async () => {
@@ -92,6 +107,56 @@ describe("App Settings API", () => {
         .send({ prefs: { units: "imperial" }, updatedAt });
       expect(res.status).toBe(200);
       expect(res.body.updatedAt).toBe(updatedAt);
+    });
+  });
+
+  describe("scout lists and device switches", () => {
+    const extras = {
+      photoScoutIgnored: ["asset-1", "asset-2"],
+      screenshotScoutIgnored: ["shot-1"],
+      deviceSwitches: { "device-a": true, "device-b": false },
+    };
+
+    it("stores and returns the three fields, and a prefs-only PUT from an old app does not wipe them", async () => {
+      const put = await request(app)
+        .put("/api/v1/app-settings")
+        .set("Cookie", cookieC)
+        .send({ prefs: { units: "metric" }, ...extras });
+      expect(put.status).toBe(200);
+      expect(put.body).toMatchObject(extras);
+
+      const old = await request(app)
+        .put("/api/v1/app-settings")
+        .set("Cookie", cookieC)
+        .send({ prefs: { units: "imperial" } });
+      expect(old.status).toBe(200);
+      expect(old.body).toMatchObject(extras);
+      const get = await request(app).get("/api/v1/app-settings").set("Cookie", cookieC);
+      expect(get.body.prefs).toEqual({ units: "imperial" });
+      expect(get.body).toMatchObject(extras);
+    });
+
+    it("a PUT naming only one scout field leaves prefs and the other fields as they were", async () => {
+      const res = await request(app)
+        .put("/api/v1/app-settings")
+        .set("Cookie", cookieC)
+        .send({ photoScoutIgnored: ["asset-9"] });
+      expect(res.status).toBe(200);
+      expect(res.body.photoScoutIgnored).toEqual(["asset-9"]);
+      expect(res.body.screenshotScoutIgnored).toEqual(extras.screenshotScoutIgnored);
+      expect(res.body.deviceSwitches).toEqual(extras.deviceSwitches);
+      expect(res.body.prefs).toEqual({ units: "imperial" });
+    });
+
+    it("rejects an empty body, a non-boolean switch and too many items with 400", async () => {
+      const put = (body: object) =>
+        request(app).put("/api/v1/app-settings").set("Cookie", cookieA).send(body);
+      expect((await put({})).status).toBe(400);
+      expect((await put({ deviceSwitches: { a: "yes" } })).status).toBe(400);
+      expect(
+        (await put({ photoScoutIgnored: Array.from({ length: 5001 }, (_, i) => `i${i}`) })).status
+      ).toBe(400);
+      expect((await put({ screenshotScoutIgnored: ["x".repeat(201)] })).status).toBe(400);
     });
   });
 

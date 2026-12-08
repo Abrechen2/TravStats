@@ -33,6 +33,7 @@
     "airlineLogos.ts",
     "airports.ts",
     "analytics.ts",
+    "appPing.ts",
     "appSettings.ts",
     "auth.ts",
     "auth/passkeys.ts",
