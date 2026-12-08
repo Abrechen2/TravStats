@@ -29,8 +29,17 @@ import { tripSuggestionsEnabled } from "../settings/suggestionSwitches";
 import { dismissSuggestion, staleError } from "../tripSuggestions/accept";
 import { computeTripSuggestions } from "../tripSuggestions/engine";
 import { recordTravTrackTripDecision } from "../tripSuggestions/travTrackDecision";
+import { QUEUE_BULK_KINDS, acceptQueueItem, isQueueBulkKind, rejectQueueItem } from "./bulkQueues";
 
-export const BULK_KINDS = ["review", "trips", "updates", "photos", "dawarich", "location"] as const;
+export const BULK_KINDS = [
+  "review",
+  "trips",
+  "updates",
+  "photos",
+  "dawarich",
+  "location",
+  ...QUEUE_BULK_KINDS,
+] as const;
 export type BulkKind = (typeof BULK_KINDS)[number];
 /** Most items one request answers; the page sends a group or a filtered set. */
 export const BULK_MAX = 200;
@@ -112,6 +121,7 @@ async function acceptStayAsIs(
 }
 
 async function acceptOne(userId: string, kind: BulkKind, id: string): Promise<BulkResult> {
+  if (isQueueBulkKind(kind)) return { kind, id, ...(await acceptQueueItem(userId, kind, id)) };
   switch (kind) {
     case "updates": {
       if (!(await getPendingUpdateById(id, userId)))
@@ -139,6 +149,7 @@ async function rejectOne(
   id: string,
   trips: () => ReturnType<typeof tripProposals>
 ): Promise<BulkResult> {
+  if (isQueueBulkKind(kind)) return { kind, id, ...(await rejectQueueItem(userId, kind, id)) };
   switch (kind) {
     case "review":
       await dismissFinding(id, userId, {});

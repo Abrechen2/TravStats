@@ -60,6 +60,7 @@ import { markMaintenanceDue } from "../../plugins/maintenanceCache";
 import { acceptStay } from "../../dawarich/stays/review";
 import { loadCalendarContext, type CalendarContext, type CalendarMatchDeps } from "./calendarMatch";
 import { publish } from "./publish";
+import { announceVisitFinding } from "./announce";
 import { createFromEnrichment, enrichKnown, type KnownRow } from "./stopFindings";
 import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from "./enrich";
 import { catchUpOnly, catchUpWriter } from "./catchUp";
@@ -510,8 +511,7 @@ async function handleStop(
     return { open: false, go: true };
   }
   const tripMatch = tripForStay(ctx.trips, startDay, localDay(endAt, ctx.profileZone));
-  // Smart lists: matched locally on the brand tags the lookup already returned. The pick is the
-  // lookup's chosen venue (never a nearest-node guess), so it is the stop's top candidate.
+  // Smart lists: matched locally on the brand tags the lookup returned; the pick is the top candidate.
   const matches = matchBrandRules({
     rules: ctx.brandRules,
     venue: pick.brand,
@@ -575,10 +575,10 @@ async function handleStop(
     ctx.findingsLeft--;
     if (matches.some((m) => m.auto))
       await autoAccept(ctx, key, pick, tripMatch.trip?.id ?? null, startAt, endAt);
+    await announceVisitFinding(userId, key);
   }
   outcome(made === "created" ? `created:${pick.source}` : "duplicate");
-  // A calendar that did not answer: the finding stands, the day is asked again (`enrichKnown`)
-  // after its backoff, like a failed lookup.
+  // A calendar that did not answer: the finding stands, the day is asked again after its backoff.
   if (enriched.calendarFailed) ctx.waiting++;
   return { open: enriched.calendarFailed, go: true };
 }

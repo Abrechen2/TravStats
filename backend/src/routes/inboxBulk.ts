@@ -5,6 +5,8 @@ import { rejectDemo } from "../middleware/demoGuard";
 import { AppError } from "../middleware/errorHandler";
 import { patAwareMax, userOrIpKey } from "../middleware/rateLimit";
 import { answerInBulk, bulkBodySchema } from "../services/inbox/bulk";
+import { QUEUE_KINDS, listQueue } from "../services/inbox/queues";
+import { z } from "../schemas/zod";
 
 /**
  * `POST /api/v1/inbox/bulk` (owner 2026-11-26): answer a trip's, a period's or a source's inbox
@@ -21,6 +23,19 @@ const bulkLimiter = rateLimit({
   keyGenerator: userOrIpKey,
   standardHeaders: true,
   legacyHeaders: false,
+});
+
+const queueQuery = z.object({ kind: z.enum(QUEUE_KINDS) }).strict();
+
+/** `GET /api/v1/inbox?kind=` — one queue's open questions as `{ kind, id, title, subtitle, at }`. */
+router.get("/", async (req: AuthRequest, res, next) => {
+  try {
+    if (!req.userId) throw new AppError("Not authenticated", 401);
+    const { kind } = queueQuery.parse(req.query);
+    res.json({ success: true, data: await listQueue(req.userId, kind) });
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.post("/bulk", rejectDemo, bulkLimiter, async (req: AuthRequest, res, next) => {

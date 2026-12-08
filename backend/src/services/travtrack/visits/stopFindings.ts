@@ -15,6 +15,7 @@ import type { CircleSet } from "../privacyCircles";
 import type { Stop } from "../legs";
 import { stopTimes } from "./stops";
 import { publish } from "./publish";
+import { announceVisitFinding } from "./announce";
 import {
   enrichStop,
   withEnrichment,
@@ -138,6 +139,7 @@ export async function createFromEnrichment(
     result.created++;
     result.calendarMatched += matched(e);
     ctx.findingsLeft--;
+    await announceVisitFinding(userId, f.key);
   }
   return { open: e.calendarFailed, go: true };
 }
