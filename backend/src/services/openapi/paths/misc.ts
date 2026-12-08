@@ -578,6 +578,12 @@ const versionInfo = registry.register(
               "Accepting a trip offer that matches a trip the caller already holds answers 409 " +
                 "`SHARE_OFFER_HAS_LIKELY_COPY` with candidates; `{createNew: true}` overrides"
             ),
+          tours: z
+            .boolean()
+            .describe(
+              "Tours exist (`POST /tours`), so the Companion can import workouts as tours; " +
+                "replaces its probe with an empty body"
+            ),
         })
         .describe("What this server does that a client may rely on; a missing key means false"),
       features: z

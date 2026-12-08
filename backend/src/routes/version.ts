@@ -39,7 +39,7 @@ router.get("/version", async (_req, res, next) => {
       tzdata: process.versions.tz ?? null,
       // What this server can do that a client may rely on (forgejo#398). A client that
       // does not find a key treats it as false: an older server.
-      capabilities: { packingSingleStore: true, offerAcceptLikelyCopyGuard: true },
+      capabilities: { packingSingleStore: true, offerAcceptLikelyCopyGuard: true, tours: true },
       // ADR 0004 (plan §9): windows, zone changes and the current zone are answered. The
       // Companion gates its travel-day logic on this; an old server lacks the field.
       features: { travelLocalDay: true },
