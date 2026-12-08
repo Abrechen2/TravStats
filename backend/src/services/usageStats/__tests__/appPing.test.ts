@@ -1,7 +1,7 @@
 jest.mock("../consent", () => ({ getConsent: jest.fn(), getStatsBaseUrl: jest.fn() }));
 jest.mock("../blocker", () => ({ usageStatsBlockedReason: jest.fn(() => null) }));
 
-import { forwardAppPing } from "../appPing";
+import { forwardAppPing, forwardAppInstallErasure } from "../appPing";
 import { getConsent, getStatsBaseUrl } from "../consent";
 import { usageStatsBlockedReason } from "../blocker";
 
@@ -43,5 +43,21 @@ describe("forwardAppPing", () => {
   it("never throws when the receiver is down", async () => {
     mockFetch.mockRejectedValue(new Error("ECONNREFUSED"));
     await expect(forwardAppPing({})).resolves.toBe(false);
+  });
+});
+
+describe("forwardAppInstallErasure", () => {
+  it("DELETEs <base>/v1/app-install/<id> under granted consent", async () => {
+    await expect(forwardAppInstallErasure("abc 1")).resolves.toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      "https://stats.test/v1/app-install/abc%201",
+      expect.objectContaining({ method: "DELETE" })
+    );
+  });
+
+  it("sends nothing without consent", async () => {
+    (getConsent as jest.Mock).mockResolvedValue("unset");
+    await expect(forwardAppInstallErasure("abc")).resolves.toBe(false);
+    expect(mockFetch).not.toHaveBeenCalled();
   });
 });

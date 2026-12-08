@@ -6,8 +6,9 @@ import { generateToken } from "../../utils/jwt";
 
 jest.mock("../../services/usageStats/appPing", () => ({
   forwardAppPing: jest.fn().mockResolvedValue(true),
+  forwardAppInstallErasure: jest.fn().mockResolvedValue(true),
 }));
-import { forwardAppPing } from "../../services/usageStats/appPing";
+import { forwardAppPing, forwardAppInstallErasure } from "../../services/usageStats/appPing";
 
 const PING = {
   install_id: "install-0001",
@@ -103,5 +104,45 @@ describe("POST /api/v1/app-ping rate limit", () => {
     await prisma.user.deleteMany({ where: { id: user.id } });
     expect(codes.slice(0, 10).every((c) => c === 204)).toBe(true);
     expect(codes[10]).toBe(429);
+  });
+});
+
+describe("DELETE /api/v1/app-ping", () => {
+  let cookie: string;
+  let userId: string;
+  beforeAll(async () => {
+    await prisma.user.deleteMany({ where: { username: "appping_c" } });
+    const user = await prisma.user.create({
+      data: { username: "appping_c", passwordHash: await hashPassword("password123") },
+    });
+    userId = user.id;
+    cookie = `auth_token=${generateToken(user.id)}`;
+  });
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: userId } });
+  });
+  beforeEach(() => jest.clearAllMocks());
+
+  it("requires authentication", async () => {
+    const res = await request(app).delete("/api/v1/app-ping").send({ install_id: "abc" });
+    expect(res.status).toBe(401);
+    expect(forwardAppInstallErasure).not.toHaveBeenCalled();
+  });
+
+  it("answers 204 and relays the erasure of that install id", async () => {
+    const res = await request(app)
+      .delete("/api/v1/app-ping")
+      .set("Cookie", cookie)
+      .send({ install_id: "install-0001" });
+    expect(res.status).toBe(204);
+    expect(forwardAppInstallErasure).toHaveBeenCalledWith("install-0001");
+  });
+
+  it("rejects a path-unsafe id and extra keys with 400", async () => {
+    for (const body of [{ install_id: "../x" }, { install_id: "a", extra: 1 }, {}]) {
+      const res = await request(app).delete("/api/v1/app-ping").set("Cookie", cookie).send(body);
+      expect(res.status).toBe(400);
+    }
+    expect(forwardAppInstallErasure).not.toHaveBeenCalled();
   });
 });

@@ -735,6 +735,27 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "delete",
+  path: "/app-ping",
+  summary: "Withdraw the Companion's anonymous usage ping",
+  description:
+    "Relayed to the stats receiver's `DELETE /v1/app-install/{id}` under the same instance " +
+    "consent as `POST /app-ping`; never stored or logged. Always 204 for a valid body.",
+  tags: settingsTag,
+  request: {
+    body: {
+      content: { "application/json": { schema: z.object({ install_id: z.string() }) } },
+    },
+  },
+  responses: {
+    204: { description: "Accepted" },
+    400: badInput,
+    403: { description: "Not permitted", content: errorContent },
+    429: { description: "Too many pings", content: errorContent },
+  },
+});
+
+registry.registerPath({
   method: "get",
   path: "/settings/web-prefs",
   summary: "Get the web app's display preferences",

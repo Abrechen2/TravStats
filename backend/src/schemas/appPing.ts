@@ -34,3 +34,11 @@ export const appPingSchema = z
   .strict();
 
 export type AppPingInput = z.infer<typeof appPingSchema>;
+
+/**
+ * Body of `DELETE /api/v1/app-ping`: the consent withdrawal. Relayed to the receiver's
+ * `DELETE /v1/app-install/{id}`, so the id is held to path-safe characters here.
+ */
+export const appPingEraseSchema = z
+  .object({ install_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/) })
+  .strict();

@@ -587,7 +587,7 @@ const versionInfo = registry.register(
           appPing: z
             .boolean()
             .describe(
-              "`POST /app-ping` exists (the Companion's anonymous usage ping, relayed under the " +
+              "`POST` and `DELETE /app-ping` exist (the Companion's anonymous usage ping, relayed under the " +
                 "instance's usage-statistics consent); replaces probing it"
             ),
         })
