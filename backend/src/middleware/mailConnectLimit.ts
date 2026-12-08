@@ -1,33 +1,42 @@
-import type { Request, Response } from "express";
-import rateLimit from "express-rate-limit";
+import type { Request } from "express";
+import rateLimit, { MemoryStore, type Store } from "express-rate-limit";
+import { systemLogger } from "../utils/logger";
 import { userOrIpKey } from "./rateLimit";
 
-/** One mailbox connection per hit; shared by the per-item routes and the inbox's bulk accept. */
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_CONNECTS = 20;
+
+/** One store for the per-item routes AND the bulk accept, so the connect budget is shared. */
+export const mailConnectStore: Store = new MemoryStore();
+
+/** One mailbox connection per hit. */
 export const mailConnectLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
+  windowMs: WINDOW_MS,
+  max: MAX_CONNECTS,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many mailbox checks, please try again later" },
   keyGenerator: userOrIpKey,
+  store: mailConnectStore,
 });
 
 /**
- * Spends one hit of the connect budget without answering the request: false when the caller is
- * over it. The bulk accept of mail candidates opens ONE connection, so it costs one hit.
+ * Spends one hit of the connect budget directly on the shared store (no response is involved):
+ * false when the caller is over it. The bulk accept of mail candidates opens ONE connection, so it
+ * costs one hit. A store that fails answers false too — never an unmetered connection.
  */
-export function spendMailConnect(req: Request): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    // A refusal is written to the response (status 429, then a body); every other call is a no-op.
-    const stub: unknown = new Proxy(function () {}, {
-      get: (_t, prop) => {
-        if (prop === "statusCode") return 200;
-        return () => {
-          if (prop === "json" || prop === "send" || prop === "end") resolve(false);
-          return stub;
-        };
-      },
+export async function spendMailConnect(
+  req: Request,
+  store: Store = mailConnectStore
+): Promise<boolean> {
+  try {
+    const { totalHits } = await store.increment(userOrIpKey(req));
+    return totalHits <= MAX_CONNECTS;
+  } catch (err) {
+    systemLogger.warn({
+      operation: "mail_connect_budget",
+      message: `connect budget unreadable, refusing: ${(err as Error)?.message ?? err}`,
     });
-    mailConnectLimiter(req, stub as Response, () => resolve(true));
-  });
+    return false;
+  }
 }

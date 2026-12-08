@@ -263,6 +263,36 @@ describe("inbox queues", () => {
     }
   });
 
+  it("the connect budget is shared with the per-item limiter and runs out without hanging", async () => {
+    const { spendMailConnect, mailConnectStore } =
+      await import("../../middleware/mailConnectLimit");
+    const req = { userId: `budget-${stamp}` } as never;
+    const answers: boolean[] = [];
+    for (let i = 0; i < 22; i += 1) answers.push(await spendMailConnect(req));
+    expect(answers.slice(0, 20).every(Boolean)).toBe(true);
+    expect(answers.slice(20)).toEqual([false, false]);
+    await mailConnectStore.resetKey?.(`budget-${stamp}`);
+  });
+
+  it("a connect budget that cannot be read fails closed instead of allowing or hanging", async () => {
+    const { spendMailConnect } = await import("../../middleware/mailConnectLimit");
+    const broken = {
+      increment: async () => {
+        throw new Error("store down");
+      },
+      decrement: async () => {},
+      resetKey: async () => {},
+    };
+    await expect(spendMailConnect({ userId: "x" } as never, broken)).resolves.toBe(false);
+    const { answerInBulk } = await import("../../services/inbox/bulk");
+    const results = await answerInBulk(
+      userId,
+      { action: "accept", items: [{ kind: "mailIntake", id: candidateIds[0] }] },
+      () => spendMailConnect({ userId } as never, broken)
+    );
+    expect(results[0]).toMatchObject({ outcome: "skipped", reason: "RATE_LIMITED" });
+  });
+
   it("ignores a mail candidate in bulk and reports an unknown one as failed", async () => {
     const res = await bulk("reject", [
       { kind: "mailIntake", id: candidateIds[0] },
