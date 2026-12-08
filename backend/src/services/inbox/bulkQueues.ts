@@ -36,14 +36,41 @@ async function acceptEntries(userId: string, id: string): Promise<Outcome> {
   // "Apply all" itself leaves downgrades and deletes open; a conflict needs the person's pick.
   const plain = view.changes.every((c) => !c.conflict && !c.downgrade && c.kind !== "delete");
   if (!plain || view.changes.length === 0) return { outcome: "skipped", reason: "needsInput" };
-  await decidePending(userId, id, "apply");
+  // Exactly the changes the person's list showed: one that arrived since stays open for them.
+  await decidePending(
+    userId,
+    id,
+    "apply",
+    view.changes.map((c) => c.id)
+  );
   return done;
 }
 
-async function acceptMail(userId: string, id: string): Promise<Outcome> {
-  // The same refusal as the per-item import: no source, switched off, or no such candidate.
-  await startImport(userId, [id]);
-  return done;
+/**
+ * One import job for every accepted candidate (a single mailbox connection, not one per mail).
+ * `done` means the job started; its progress and failures are the job's, polled at `GET /jobs/:id`.
+ */
+export async function acceptMailBatch(
+  userId: string,
+  ids: readonly string[],
+  /** Spends one hit of the per-user connect budget (the per-item import's `connectLimiter`). */
+  spendConnect: () => Promise<boolean> = async () => true
+): Promise<Map<string, Outcome>> {
+  const out = new Map<string, Outcome>();
+  const open = await prisma.mailIntakeCandidate.findMany({
+    where: { userId, id: { in: [...ids] }, status: { in: ["open", "failed"] } },
+    select: { id: true },
+  });
+  const known = new Set(open.map((r) => r.id));
+  for (const id of ids) if (!known.has(id)) out.set(id, notFound());
+  if (known.size === 0) return out;
+  if (!(await spendConnect())) {
+    for (const id of known) out.set(id, { outcome: "skipped", reason: "RATE_LIMITED" });
+    return out;
+  }
+  const job = await startImport(userId, [...known]);
+  for (const id of known) out.set(id, { outcome: "done", jobId: job.id });
+  return out;
 }
 
 export async function acceptQueueItem(
@@ -58,7 +85,7 @@ export async function acceptQueueItem(
     case "entries":
       return acceptEntries(userId, id);
     case "mailIntake":
-      return acceptMail(userId, id);
+      return (await acceptMailBatch(userId, [id])).get(id) ?? notFound();
     case "friends":
       return { outcome: "skipped", reason: CONFIRMATION_REQUIRED };
   }

@@ -4,6 +4,7 @@ import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
 import { generateToken } from "../../utils/jwt";
 import { encrypt } from "../../utils/encryption";
+import * as candidates from "../../services/mailIntake/candidates";
 import { createDocument } from "../../services/documents/documentService";
 
 /**
@@ -214,6 +215,52 @@ describe("inbox queues", () => {
     const rejected = await bulk("reject", [{ kind: "entries", id: pendingId }]);
     expect(rejected.body.data.results[0]).toMatchObject({ outcome: "done" });
     expect((await list("entries")).body.data).toHaveLength(0);
+  });
+
+  it("accepting mails starts ONE import job for all of them and hands its id back", async () => {
+    const start = jest
+      .spyOn(candidates, "startImport")
+      .mockResolvedValue({ id: "job-1" } as Awaited<ReturnType<typeof candidates.startImport>>);
+    try {
+      const res = await bulk("accept", [
+        { kind: "mailIntake", id: candidateIds[0] },
+        { kind: "mailIntake", id: candidateIds[1] },
+        { kind: "mailIntake", id: "00000000-0000-4000-8000-000000000000" },
+      ]);
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(start.mock.calls[0][1].sort()).toEqual([...candidateIds].sort());
+      expect(res.body.data.results).toEqual([
+        { kind: "mailIntake", id: candidateIds[0], outcome: "done", jobId: "job-1" },
+        { kind: "mailIntake", id: candidateIds[1], outcome: "done", jobId: "job-1" },
+        {
+          kind: "mailIntake",
+          id: "00000000-0000-4000-8000-000000000000",
+          outcome: "failed",
+          reason: "NOT_FOUND",
+        },
+      ]);
+    } finally {
+      start.mockRestore();
+    }
+  });
+
+  it("mail accepts over the per-user connect budget are skipped as RATE_LIMITED, no import starts", async () => {
+    const start = jest.spyOn(candidates, "startImport");
+    const { answerInBulk } = await import("../../services/inbox/bulk");
+    try {
+      const results = await answerInBulk(
+        userId,
+        { action: "accept", items: candidateIds.map((id) => ({ kind: "mailIntake", id })) },
+        async () => false
+      );
+      expect(results.map((r) => [r.outcome, r.reason])).toEqual([
+        ["skipped", "RATE_LIMITED"],
+        ["skipped", "RATE_LIMITED"],
+      ]);
+      expect(start).not.toHaveBeenCalled();
+    } finally {
+      start.mockRestore();
+    }
   });
 
   it("ignores a mail candidate in bulk and reports an unknown one as failed", async () => {

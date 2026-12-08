@@ -29,7 +29,13 @@ import { tripSuggestionsEnabled } from "../settings/suggestionSwitches";
 import { dismissSuggestion, staleError } from "../tripSuggestions/accept";
 import { computeTripSuggestions } from "../tripSuggestions/engine";
 import { recordTravTrackTripDecision } from "../tripSuggestions/travTrackDecision";
-import { QUEUE_BULK_KINDS, acceptQueueItem, isQueueBulkKind, rejectQueueItem } from "./bulkQueues";
+import {
+  QUEUE_BULK_KINDS,
+  acceptMailBatch,
+  acceptQueueItem,
+  isQueueBulkKind,
+  rejectQueueItem,
+} from "./bulkQueues";
 
 export const BULK_KINDS = [
   "review",
@@ -66,6 +72,8 @@ export type BulkResult = {
    * suggestions: `POST /trip-suggestions/dismissals/undo`).
    */
   undoable?: true;
+  /** mailIntake accept: the import job the answer started (`GET /jobs/:id`). */
+  jobId?: string;
 };
 
 const reasonOf = (e: unknown): string =>
@@ -193,15 +201,31 @@ async function rejectOne(
 }
 
 /** Answer every item on its own, in order; the result names each one's outcome. */
-export async function answerInBulk(userId: string, body: BulkBody): Promise<BulkResult[]> {
+export async function answerInBulk(
+  userId: string,
+  body: BulkBody,
+  spendConnect?: () => Promise<boolean>
+): Promise<BulkResult[]> {
   let proposals: ReturnType<typeof tripProposals> | null = null;
   const trips = () => (proposals ??= tripProposals(userId));
   const out: BulkResult[] = [];
   const seen = new Set<string>();
+  const mailIds = [...new Set(body.items.filter((i) => i.kind === "mailIntake").map((i) => i.id))];
+  let mailAnswers: Map<string, Omit<BulkResult, "kind" | "id">> | Error | null = null;
+  if (body.action === "accept" && mailIds.length > 0) {
+    mailAnswers = await acceptMailBatch(userId, mailIds, spendConnect).catch((e: unknown) =>
+      e instanceof Error ? e : new Error(String(e))
+    );
+  }
   for (const { kind, id } of body.items) {
     if (seen.has(`${kind}:${id}`)) continue;
     seen.add(`${kind}:${id}`);
     try {
+      if (kind === "mailIntake" && mailAnswers) {
+        if (mailAnswers instanceof Error) throw mailAnswers;
+        out.push({ kind, id, ...(mailAnswers.get(id) as object) } as BulkResult);
+        continue;
+      }
       out.push(
         body.action === "accept"
           ? await acceptOne(userId, kind, id)

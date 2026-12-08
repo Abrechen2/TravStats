@@ -459,7 +459,7 @@ registry.registerPath({
   tags: ["Inbox"],
   summary: "Answer several inbox items at once",
   description:
-    "Each item goes through its kind's own accept or reject and is answered on its own. `accept` takes only what needs no input (a flight update as proposed, a stay finding that names its place); the rest is `skipped` with `needsInput` and stays. The queue kinds `documentLinks` (id: the document's), `entries` (id: a pending shared-trip change item; accept only without a conflict, downgrade or delete), `mailIntake` (id: a candidate; accept starts the import job) and `friends` (id: the friend key) take the ids `GET /inbox` lists; a friend request is never accepted in bulk (`skipped`, reason `CONFIRMATION_REQUIRED`: accepting shares the caller's data, answered per item), declining is allowed. Plugin archive proposals are never part of a bulk answer. Rate-limited (10 a minute).",
+    "Each item goes through its kind's own accept or reject and is answered on its own. `accept` takes only what needs no input (a flight update as proposed, a stay finding that names its place); the rest is `skipped` with `needsInput` and stays. The queue kinds `documentLinks` (id: the document's), `entries` (id: a pending shared-trip change item; accept only without a conflict, downgrade or delete), `mailIntake` (id: a candidate; accept starts ONE import job for all accepted mails and every `done` carries its `jobId`; it spends one hit of the per-user mailbox-connect budget shared with the single-item import, over it the items are `skipped` with `RATE_LIMITED`) and `friends` (id: the friend key) take the ids `GET /inbox` lists; a friend request is never accepted in bulk (`skipped`, reason `CONFIRMATION_REQUIRED`: accepting shares the caller's data, answered per item), declining is allowed. Plugin archive proposals are never part of a bulk answer. Rate-limited (10 a minute).",
   request: {
     body: {
       content: {
@@ -502,6 +502,10 @@ registry.registerPath({
             outcome: z.enum(["done", "skipped", "failed"]),
             reason: z.string().optional(),
             undoable: z.literal(true).optional(),
+            jobId: z
+              .string()
+              .optional()
+              .describe("mailIntake accept: the one import job all accepted mails share"),
           })
         ),
         summary: z.object({

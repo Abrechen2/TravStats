@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { authenticate, requireWriteScope, type AuthRequest } from "../middleware/auth";
 import { rejectDemo } from "../middleware/demoGuard";
 import { AppError } from "../middleware/errorHandler";
+import { spendMailConnect } from "../middleware/mailConnectLimit";
 import { patAwareMax, userOrIpKey } from "../middleware/rateLimit";
 import { answerInBulk, bulkBodySchema } from "../services/inbox/bulk";
 import { QUEUE_KINDS, listQueue } from "../services/inbox/queues";
@@ -41,7 +42,9 @@ router.get("/", async (req: AuthRequest, res, next) => {
 router.post("/bulk", rejectDemo, bulkLimiter, async (req: AuthRequest, res, next) => {
   try {
     if (!req.userId) throw new AppError("Not authenticated", 401);
-    const results = await answerInBulk(req.userId, bulkBodySchema.parse(req.body));
+    const results = await answerInBulk(req.userId, bulkBodySchema.parse(req.body), () =>
+      spendMailConnect(req)
+    );
     const count = (o: string) => results.filter((r) => r.outcome === o).length;
     res.json({
       success: true,
