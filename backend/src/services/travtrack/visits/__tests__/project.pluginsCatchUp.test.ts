@@ -50,7 +50,8 @@ describe("plugins asked automatically", () => {
   const deps: VisitProjectionDeps = {
     now: NOW,
     resolveStop: resolveStop as VisitProjectionDeps["resolveStop"],
-    plugins: { fetch: fetchImpl },
+    // The plugin asker reads its own clock; a wall clock past the 14-day re-ask look-back made this suite a time bomb.
+    plugins: { fetch: fetchImpl, now: () => NOW.getTime() },
   };
   const rows = () =>
     prisma.dawarichStay.findMany({ where: { userId }, orderBy: { startAt: "asc" } });
