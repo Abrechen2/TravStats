@@ -85,6 +85,7 @@ import "./lodging";
 import "./lodgingRatingCategories";
 import "./loyalty";
 import "./settings";
+import "./appSettings";
 import "./calendarSources";
 import "./suggestionPlugins";
 import "./places";
