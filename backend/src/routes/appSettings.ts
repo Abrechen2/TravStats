@@ -115,10 +115,17 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction): Pro
         screenshotScoutIgnored !== undefined ||
         deviceSwitches !== undefined;
       if (touchesExtras) {
-        const current = await tx.userSettings.findUnique({
+        // Two PUTs naming different fields would each read the same blob and the later write
+        // would restore the other's stale values: make sure the row exists, then lock it
+        // for the read-merge-write.
+        await tx.userSettings.upsert({
           where: { userId: req.userId! },
-          select: { appExtras: true },
+          update: {},
+          create: { userId: req.userId!, data: {} as unknown as Prisma.InputJsonValue },
         });
+        const locked = await tx.$queryRaw<{ app_extras: Prisma.JsonValue | null }[]>`
+          SELECT app_extras FROM user_settings WHERE user_id = ${req.userId!} FOR UPDATE`;
+        const current = { appExtras: locked[0]?.app_extras ?? null };
         const merged: AppExtras = {
           ...readExtras(current?.appExtras),
           ...(photoScoutIgnored !== undefined && { photoScoutIgnored }),

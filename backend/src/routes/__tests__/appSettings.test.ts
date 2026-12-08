@@ -237,3 +237,28 @@ describe("App Settings API", () => {
     });
   });
 });
+
+describe("App Settings API concurrent scout writes", () => {
+  it("two PUTs naming different scout fields at once keep both", async () => {
+    await prisma.user.deleteMany({ where: { username: "appsettings_d" } });
+    const user = await prisma.user.create({
+      data: { username: "appsettings_d", passwordHash: await hashPassword("password123") },
+    });
+    const cookie = `auth_token=${generateToken(user.id)}`;
+    const put = (body: object) =>
+      request(app).put("/api/v1/app-settings").set("Cookie", cookie).send(body);
+    await put({ prefs: { a: 1 } });
+    await Promise.all([
+      put({ photoScoutIgnored: ["p1"] }),
+      put({ screenshotScoutIgnored: ["s1"] }),
+      put({ deviceSwitches: { d: true } }),
+    ]);
+    const res = await request(app).get("/api/v1/app-settings").set("Cookie", cookie);
+    await prisma.user.deleteMany({ where: { id: user.id } });
+    expect(res.body).toMatchObject({
+      photoScoutIgnored: ["p1"],
+      screenshotScoutIgnored: ["s1"],
+      deviceSwitches: { d: true },
+    });
+  });
+});
