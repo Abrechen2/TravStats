@@ -22,6 +22,7 @@ import { runUnfiltered } from "../provenance/recordedOnly";
 import type { BrandRuleInput } from "../travtrack/visits/brandMatch";
 import { staySuggestionsEnabled } from "../settings/suggestionSwitches";
 import { SHARE_TX_TIMEOUT_MS, propagateDelete, shareSnapshot } from "../sharing/propagate";
+import { restoreMergedParts } from "../travtrack/visits/eventMerge";
 
 export const BRAND_RULE = "brandRule";
 export const AUTO_FEED_LIMIT = 20;
@@ -443,6 +444,7 @@ export async function undoAutoAccepted(userId: string, stayId: string): Promise<
         else if (visit && added) out.keptVisit = "notes";
         else if (visit) {
           const gone = await shareSnapshot(tx, "placeVisit", visit.id);
+          await restoreMergedParts(tx, userId, visit.id);
           await tx.placeVisit.delete({ where: { id: visit.id } });
           await propagateDelete(tx, userId, gone);
           out.removedVisit = true;

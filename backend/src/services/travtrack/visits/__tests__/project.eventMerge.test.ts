@@ -1,3 +1,6 @@
+import request from "supertest";
+import app from "../../../../index";
+import { generateToken } from "../../../../utils/jwt";
 import { prisma } from "../../../../db";
 import { setLocationProvider } from "../../../locationProvider/provider";
 import { acceptStay, rejectStay } from "../../../dawarich/stays/review";
@@ -226,6 +229,36 @@ describe("one calendar event over two stays at one place", () => {
     const parts = await byStatus("superseded");
     expect(parts).toHaveLength(2);
     expect(parts.every((p) => p.visitId === visits[0].id)).toBe(true);
+  });
+
+  it("deleting the accepted merged visit hands both findings back as open ones", async () => {
+    await bothFindings();
+    const [merged] = await byStatus("pending");
+    await acceptStay(
+      userId,
+      merged.id,
+      stayReviewSchema.parse({
+        placeId: null,
+        tripId: null,
+        name: merged.name,
+        lat: merged.lat,
+        lon: merged.lon,
+        startAt: { local: "2026-11-10T09:00" },
+        endAt: { local: "2026-11-10T13:13" },
+      })
+    );
+    const [visit] = await prisma.placeVisit.findMany({ where: { userId } });
+    const res = await request(app)
+      .delete(`/api/v1/places/visits/${visit.id}`)
+      .set("Cookie", `auth_token=${generateToken(userId)}`);
+    expect(res.status).toBe(200);
+    const open = await byStatus("pending");
+    expect(open).toHaveLength(2);
+    expect(open.every((r) => r.visitId === null)).toBe(true);
+    // The accepted merged finding stays as the record: the pair is not merged again.
+    await run();
+    expect(await byStatus("pending")).toHaveLength(2);
+    expect(await byStatus("superseded")).toHaveLength(0);
   });
 
   it("keeps two visits when a fix in the silence leaves the area", async () => {
