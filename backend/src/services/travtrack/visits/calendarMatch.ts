@@ -359,7 +359,12 @@ export async function matchStop(
         else if (answer.coords) geocoded = { lat: answer.coords.lat, lon: answer.coords.lon };
       }
     }
-    const verdict = placeMatch(c.event, stop, { geocoded, named, rulePlace, address });
+    // A date that fits names the place by title too, whatever the clock said (the same rule as above).
+    const verdict =
+      placeMatch(c.event, stop, { geocoded, named, rulePlace, address }) ??
+      (sameLocalDay(c.event, stop)
+        ? placeMatch(c.event, stop, { geocoded: null, named, rulePlace: null, sameDay: true })
+        : null);
     if (verdict) {
       return {
         failed,
@@ -392,7 +397,10 @@ export function withCalendar(
 ): Record<string, unknown> | null {
   const prior = (evidence ?? {}) as Record<string, unknown>;
   const had = prior.calendar as { uidHash?: string } | undefined;
-  if (had?.uidHash === match.evidence.uidHash) return null;
+  // The same event again changes nothing — unless it now names the place it only lent a purpose to.
+  const upgraded = had && (had as { match?: string }).match === "context";
+  if (had?.uidHash === match.evidence.uidHash && !(upgraded && match.evidence.match !== "context"))
+    return null;
   // A place match outranks a context-only one already there; never the other way round.
   if (had && (had as { match?: string }).match !== "context" && match.evidence.match === "context")
     return null;

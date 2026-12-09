@@ -122,6 +122,23 @@ describe("a calendar event on the stop's day", () => {
     });
   });
 
+  it("a title naming the venue also counts when the clock fits", async () => {
+    read.mockResolvedValue(calendar(event("Kundenbesuch Santo", `${DAY}T10:00:00Z`, null)));
+    await projectVisitSuggestions(userId, deps);
+    expect((await row()).evidence).toMatchObject({
+      calendar: { match: "placeName", timeMatch: "overlap" },
+    });
+  });
+
+  it("an appointment first read as context-only is upgraded when it comes to name the venue", async () => {
+    read.mockResolvedValue(calendar(event("Kundenbesuch", `${DAY}T10:00:00Z`, "Kunde", "u1")));
+    await projectVisitSuggestions(userId, deps);
+    expect((await row()).evidence).toMatchObject({ calendar: { match: "context" } });
+    read.mockResolvedValue(calendar(event("Kundenbesuch", `${DAY}T10:00:00Z`, "Santo", "u1")));
+    await projectVisitSuggestions(userId, deps);
+    expect((await row()).evidence).toMatchObject({ calendar: { match: "placeName" } });
+  });
+
   it("matches by the location naming the venue", async () => {
     read.mockResolvedValue(
       calendar(event("Termin", `${DAY}T00:30:00Z`, "Santo GmbH, Industriestr. 3, Holzkirchen"))

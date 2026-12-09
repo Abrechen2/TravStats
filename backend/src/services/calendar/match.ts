@@ -101,8 +101,8 @@ export function textNames(location: string, name: string): boolean {
 
 /**
  * Whether a location text is the stop's street address, without a geocoder: every word and number
- * of the street line appears in the location ("Bahnhofstr. 5" is "Bahnhofstraße 5"). A street
- * without a house number also needs its town in the location.
+ * of the street line appears in the location ("Bahnhofstr. 5" is "Bahnhofstraße 5"), and the
+ * stop's town too when the lookup named one.
  */
 export function addressNames(
   location: string,
@@ -117,9 +117,9 @@ export function addressNames(
     .filter(Boolean);
   if (!tokens.some((t) => t.length >= 4) || !tokens.every((t) => loc.includes(` ${t} `)))
     return false;
-  if (tokens.some((t) => /\d/.test(t))) return true;
+  // The same street and number exist in every town: the stop's town must be named too.
   const city = address.city ? spell(address.city) : "";
-  return city !== "" && loc.includes(` ${city} `);
+  return city !== "" ? loc.includes(` ${city} `) : tokens.some((t) => /\d/.test(t));
 }
 
 /** A venue's own name, and its head before a comma ("Santo, Holzkirchen" is also "Santo"). */

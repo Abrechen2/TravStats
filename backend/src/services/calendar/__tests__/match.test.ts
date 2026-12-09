@@ -187,7 +187,7 @@ describe("same local day, address and title matching", () => {
 
   it.each([
     ["Bahnhofstr. 5, 83607 Holzkirchen", "Bahnhofstraße 5", true],
-    ["Bahnhofstraße 7", "Bahnhofstraße 5", false],
+    ["Bahnhofstraße 7, Holzkirchen", "Bahnhofstraße 5", false],
     ["Marktplatz, Holzkirchen", "Marktplatz", true],
     ["Marktplatz, Miesbach", "Marktplatz", false],
     ["", "Bahnhofstraße 5", false],
@@ -203,5 +203,13 @@ describe("same local day, address and title matching", () => {
       address: { address: "Bahnhofstraße 5", city: "Holzkirchen" },
     });
     expect(v).toMatchObject({ match: "placeName", distanceM: 0 });
+  });
+});
+
+describe("address needs the stop's town", () => {
+  it("the same street and number in another town is not the stop", () => {
+    const a = { address: "Bahnhofstraße 5", city: "Holzkirchen" };
+    expect(addressNames("Bahnhofstraße 5, München", a)).toBe(false);
+    expect(addressNames("Bahnhofstraße 5, Holzkirchen", a)).toBe(true);
   });
 });

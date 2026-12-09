@@ -83,20 +83,20 @@ async function reopenChangedDays(
     : await readCalendarDay(userId, window, (await profileZoneOf(userId)).zone, deps.readDeps);
   // A source that did not answer says nothing about what changed.
   if (read.failed > 0) return 0;
-  const changed = days.filter((day) => {
+  const digestOfDay = (day: string): string => {
     const from = utcMidnight(day).getTime() - DAY_MS / 2;
-    const digest = digestOf(
-      read.events.filter((c) => c.event.startMs >= from && c.event.startMs < from + DAY_MS * 2)
+    // By overlap, not start: a multi-day event that began earlier still covers the day.
+    return digestOf(
+      read.events.filter((c) => c.event.endMs > from && c.event.startMs < from + DAY_MS * 2)
     );
-    const key = `${userId}|${day}`;
-    if (digests.get(key) === digest) return false;
-    if (digests.size >= DIGEST_MAX) digests.clear();
-    digests.set(key, digest);
-    return true;
-  });
+  };
+  const changed = days.filter((day) => digests.get(`${userId}|${day}`) !== digestOfDay(day));
   if (changed.length === 0) return 0;
   await prisma.$executeRaw`
     UPDATE travtrack_dirty_days SET done = done & ~${VISITS_BIT}::int, version = version + 1
      WHERE user_id = ${userId} AND day = ANY(${changed}::date[])`;
+  // Remembered only once the day is reopened: a failed update is looked at again next run.
+  if (digests.size + changed.length > DIGEST_MAX) digests.clear();
+  for (const day of changed) digests.set(`${userId}|${day}`, digestOfDay(day));
   return changed.length;
 }
