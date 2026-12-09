@@ -378,8 +378,7 @@ async function handleStop(
       result.known++;
       outcome("known");
       const step = await enrichKnown(ctx, near, stop, generation);
-      // Open = a calendar that did not answer: the day waits out its backoff.
-      if (step.open && step.go) ctx.waiting++;
+      if (step.open && step.go) ctx.waiting++; // calendar did not answer: wait out the backoff
       return step;
     }
     const done = await publish(userId, generation, async (tx) => {
@@ -579,7 +578,6 @@ async function handleStop(
     await announceVisitFinding(userId, key);
   }
   outcome(made === "created" ? `created:${pick.source}` : "duplicate");
-  // A calendar that did not answer: the finding stands, the day is asked again after its backoff.
   if (enriched.calendarFailed) ctx.waiting++;
   return { open: enriched.calendarFailed, go: true };
 }
