@@ -270,7 +270,7 @@ export default function TrackLegCard({
           </div>
         </div>
       )}
-      <TrackLegTools leg={leg} zone={zone} onChanged={onChanged} />
+      {!leg.possible && <TrackLegTools leg={leg} zone={zone} onChanged={onChanged} />}
       <button
         type="button"
         className="underline"

@@ -9,7 +9,7 @@ import type { Leg, Stop } from "./types";
  * journey probably happened, never how: no route is drawn, the mode stays unknown, and the
  * distance is the straight line, a lower bound.
  *
- * Fail closed: nothing is made where a privacy cut, a deleted range or a pause lies in the gap
+ * Fail closed: nothing is made where any fix lies in the gap, a privacy cut, a deleted range or a pause lies in the gap
  * (the silence is then not the phone's), where a stop runs past the day's edge, where the stops
  * lie closer than `POSSIBLE_MIN_M`, or where the straight line could not have been covered in
  * the time (`POSSIBLE_MAX_MPS`: that is a flight or a bad fix, not a drive).
@@ -21,7 +21,7 @@ export const POSSIBLE_MAX_GAP_MS = 12 * 60 * 60_000;
 export function withPossibleDrives(
   legs: readonly Leg[],
   stops: readonly Stop[],
-  read: Pick<SafeSpan, "deleted" | "paused" | "removedAtMs">
+  read: Pick<SafeSpan, "segments" | "deleted" | "paused" | "removedAtMs">
 ): Leg[] {
   const sorted = [...stops].sort((a, b) => a.fromMs - b.fromMs);
   const made: Leg[] = [];
@@ -34,6 +34,8 @@ export function withPossibleDrives(
       s.fromMs < b.fromMs && s.untilMs > a.untilMs;
     if (read.deleted.some(touches) || read.paused.some(touches)) continue;
     if ((read.removedAtMs ?? []).some((t) => t >= a.untilMs && t <= b.fromMs)) continue;
+    // A stretch too short to be a leg (`MIN_LEG_M`) is still a fix: the phone was not silent.
+    if (read.segments.some((seg) => seg.some((p) => p[0] > a.untilMs && p[0] < b.fromMs))) continue;
     const straight = distanceM(a.anchor, b.anchor);
     if (straight < POSSIBLE_MIN_M || straight / (gapMs / 1000) > POSSIBLE_MAX_MPS) continue;
     made.push({

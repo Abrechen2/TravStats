@@ -9,7 +9,7 @@ import type { Leg, Stop } from "../legs/types";
 const MIN = 60_000;
 const T = Date.parse("2026-12-09T00:00:00Z");
 const M = 111_195;
-const NO_HOLES = { deleted: [], paused: [], removedAtMs: [] };
+const NO_HOLES = { segments: [], deleted: [], paused: [], removedAtMs: [] };
 
 const stop = (fromMin: number, untilMin: number, km: number, extra: Partial<Stop> = {}): Stop => ({
   fromMs: T + fromMin * MIN,
@@ -68,6 +68,12 @@ describe("withPossibleDrives", () => {
       })
     ).toEqual([]);
     expect(withPossibleDrives([], stops, { ...NO_HOLES, removedAtMs: [T + 90 * MIN] })).toEqual([]);
+  });
+
+  it("adds nothing where a fix lies between the stops, even one too short to make a leg", () => {
+    const stops = [stop(0, 60, 0), stop(120, 200, 40)];
+    const fix: [number, number, number, number] = [T + 90 * MIN, 47.8, 12.1, 5];
+    expect(withPossibleDrives([], stops, { ...NO_HOLES, segments: [[fix]] })).toEqual([]);
   });
 
   it("does not guess across a stop that runs past the day's edge", () => {

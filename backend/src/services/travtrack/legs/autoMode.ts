@@ -84,7 +84,12 @@ export function absorbQueues(
     if (isBadVertex(a) || isBadVertex(b) || !inVehicle(a) || !inVehicle(b)) return false;
     const dt = b[0] - a[0];
     const v = distanceM({ lat: a[1], lon: a[2] }, { lat: b[1], lon: b[2] }) / (dt / 1000);
-    return dt > 0 && v <= MAX_SPEED_MPS && (dt > STEP_MAX_MS || v < BANDS.automotive.min);
+    if (dt <= 0 || v > MAX_SPEED_MPS) return false;
+    if (dt > STEP_MAX_MS) return true;
+    // The same consistency check `stepClass` makes: a phone whose own speed contradicts the fixes is no witness.
+    const reported = rowOf(b) ? plausibleSpeedMps(rowOf(b)!) : null;
+    if (reported !== null && Math.abs(reported - v) > Math.max(2, 0.5 * v)) return false;
+    return v < BANDS.automotive.min;
   };
   const out = [...classes];
   let i = 0;

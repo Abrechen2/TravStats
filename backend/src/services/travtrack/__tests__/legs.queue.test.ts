@@ -13,7 +13,7 @@ const MIN = 60_000;
 const M = 111_195;
 const T0 = Date.parse("2026-12-09T06:53:00Z");
 
-type Step = { minutes: number; mps: number; motion: string };
+type Step = { minutes: number; mps: number; motion: string; reported?: number };
 
 /** A northbound track, one fix every 5 s, in the given steps. */
 function span(steps: Step[]): SafeSpan {
@@ -33,7 +33,7 @@ function span(steps: Step[]): SafeSpan {
         lon: p[2],
         accuracyM: 3,
         altitudeM: null,
-        speedMps: step.mps,
+        speedMps: step.reported ?? step.mps,
         course: null,
         motion: step.motion,
         deviceId: "d",
@@ -70,6 +70,17 @@ describe("deriveLegs — a queue is part of the drive", () => {
     expect(legs).toHaveLength(1);
     expect(legs[0]).toMatchObject({ mode: "car", fromMs: T0 + 5000 });
     expect(legs[0].untilMs - legs[0].fromMs).toBeGreaterThan(65 * MIN);
+  });
+
+  it("does not take a crawl whose reported speed contradicts the fixes as part of the drive", () => {
+    const { legs } = run(
+      span([
+        { minutes: 6, mps: 20, motion: "automotive" },
+        { minutes: 30, mps: 2, motion: "automotive", reported: 20 },
+        { minutes: 30, mps: 25, motion: "automotive" },
+      ])
+    );
+    expect(legs.length).toBeGreaterThan(1);
   });
 
   it("does not read a person walking slowly as a car: the phone's own class decides", () => {
