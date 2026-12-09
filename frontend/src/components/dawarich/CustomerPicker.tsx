@@ -1,6 +1,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { dawarichStaysApi, type CustomerHit } from "../../lib/api/dawarichStays";
+import { SearchInput } from "../ui/SearchInput";
 import { logger } from "../../lib/logger";
 
 const DEBOUNCE_MS = 300;
@@ -40,23 +41,15 @@ export default function CustomerPicker({
     if (!open) return;
     const controller = new AbortController();
     setState({ phase: "loading" });
-    const timer = setTimeout(
-      () => {
-        dawarichStaysApi
-          .searchCustomers({ stayId, ...(q.trim() ? { q: q.trim() } : {}) }, controller.signal)
-          .then((r) => setState({ phase: "done", hits: r.hits, truncated: r.truncated }))
-          .catch((error: unknown) => {
-            if (controller.signal.aborted) return;
-            logger.warn("Customer search failed", error);
-            setState({ phase: "error" });
-          });
-      },
-      q ? DEBOUNCE_MS : 0
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
+    dawarichStaysApi
+      .searchCustomers({ stayId, ...(q.trim() ? { q: q.trim() } : {}) }, controller.signal)
+      .then((r) => setState({ phase: "done", hits: r.hits, truncated: r.truncated }))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        logger.warn("Customer search failed", error);
+        setState({ phase: "error" });
+      });
+    return () => controller.abort();
   }, [open, q, stayId]);
 
   const close = () => {
@@ -89,14 +82,13 @@ export default function CustomerPicker({
       {helpOpen && <p className="t-caption">{text("help")}</p>}
       {open && (
         <div className="grid gap-2" role="group" aria-label={text("title")}>
-          <input
-            className="input"
-            type="search"
-            maxLength={100}
+          <SearchInput
             value={q}
+            onChange={setQ}
+            debounceMs={DEBOUNCE_MS}
+            label={text("search")}
             placeholder={text("search")}
-            aria-label={text("search")}
-            onChange={(e) => setQ(e.target.value)}
+            maxLength={100}
           />
           {state.phase === "loading" && <p className="t-caption">{text("loading")}</p>}
           {state.phase === "error" && <p role="alert">{text("failed")}</p>}
