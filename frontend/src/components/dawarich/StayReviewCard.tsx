@@ -92,10 +92,23 @@ export default function StayReviewCard({
   // A customer chosen from the picker that is already a place of the account but may not be in the
   // capped place list: it gets its own option so the select can show it.
   const [extraPlace, setExtraPlace] = useState<{ id: string; name: string } | null>(null);
-  const pickCustomer = (hit: CustomerHit) => {
+  // What a chosen customer overwrote (position, purpose) comes back when the choice is replaced or
+  // released — otherwise a later accept saves the previous customer's coordinates unseen.
+  const [customerApplied, setCustomerApplied] = useState(false);
+  const releaseCustomer = () => {
     setPicked(null);
     setPlaceId("");
     setExtraPlace(null);
+    if (!customerApplied) return;
+    setCustomerApplied(false);
+    setLat(String(row.lat));
+    setLon(String(row.lon));
+    setPurpose(row.evidence.suggestedPurpose ?? "");
+    setPurposeTouched(false);
+  };
+  const pickCustomer = (hit: CustomerHit) => {
+    releaseCustomer();
+    setCustomerApplied(true);
     if (hit.pluginRef) {
       const candidate = row.evidence.plugins?.find(
         (p) =>
@@ -122,9 +135,7 @@ export default function StayReviewCard({
   };
   // "Keiner": no customer; what was taken over is let go, the name stays for the owner to type.
   const pickNoCustomer = () => {
-    setPicked(null);
-    setPlaceId("");
-    setExtraPlace(null);
+    releaseCustomer();
     pickName("");
   };
   const [busy, setBusy] = useState(false);
@@ -388,9 +399,7 @@ export default function StayReviewCard({
                   onPick={pickCustomer}
                   onNone={pickNoCustomer}
                   onFreeText={(free) => {
-                    setPicked(null);
-                    setPlaceId("");
-                    setExtraPlace(null);
+                    releaseCustomer();
                     pickName(free);
                   }}
                 />

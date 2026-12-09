@@ -205,6 +205,34 @@ describe("customer search", () => {
     expect(hits[0].name).toBe("Kunde Nordlicht GmbH");
   });
 
+  it("says truncated when older stays were not read, instead of missing a customer silently", async () => {
+    const old = (i: number) => ({
+      userId,
+      fingerprint: `cust-old-${i}`,
+      sourceStartAt: new Date(Date.UTC(2020, 0, 1, 0, i)),
+      sourceEndAt: new Date(Date.UTC(2020, 0, 1, 0, i, 30)),
+      sourceLat: 1,
+      sourceLon: 1,
+      startAt: new Date(Date.UTC(2020, 0, 1, 0, i)),
+      endAt: new Date(Date.UTC(2020, 0, 1, 0, i, 30)),
+      lat: 1,
+      lon: 1,
+      zone: "UTC",
+      pointCount: 1,
+      evidence: {},
+    });
+    const before = await search({ q: "sonnen" });
+    expect(before.body.data.truncated).toBe(false);
+    await prisma.dawarichStay.createMany({
+      data: Array.from({ length: 1000 }, (_, i) => old(i)),
+    });
+    const after = await search({ q: "sonnen" });
+    expect(after.body.data.truncated).toBe(true);
+    await prisma.dawarichStay.deleteMany({
+      where: { userId, fingerprint: { startsWith: "cust-old-" } },
+    });
+  });
+
   it("sends nothing outbound", async () => {
     await search({ q: "sonnen", stayId });
     expect(fetchSpy).not.toHaveBeenCalled();

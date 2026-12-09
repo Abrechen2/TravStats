@@ -42,7 +42,7 @@ export const CUSTOMER_HIT_CAP = 30;
 export const CUSTOMER_NEAR_M = 500;
 const DAY_SLACK_MS = 12 * 3_600_000;
 const PLACE_SCAN_CAP = 500;
-const STAY_SCAN_CAP = 300;
+const STAY_SCAN_CAP = 1000;
 const MAIL_SCAN_CAP = 100;
 const PLUGIN_REF = /^plugin:([0-9a-f-]{36}):(.+)$/;
 const SCORE: Record<CustomerWhyCode, number> = {
@@ -93,7 +93,7 @@ async function pluginHits(
   userId: string,
   q: string,
   stay: StayFrame | null
-): Promise<CustomerHit[]> {
+): Promise<{ hits: CustomerHit[]; capped: boolean }> {
   const plugins = await prisma.suggestionPlugin.findMany({
     where: { userId },
     select: { id: true, name: true },
@@ -130,6 +130,8 @@ async function pluginHits(
     where: {
       userId,
       externalRef: { startsWith: "plugin:" },
+      // Without a query the cap must cut by nearness, not by name: only the box around the stay.
+      ...(!q && stay ? nearBox(stay) : {}),
       ...(q
         ? {
             OR: [
@@ -163,7 +165,18 @@ async function pluginHits(
       purpose: null,
     });
   }
-  return hits;
+  return { hits, capped: places.length >= PLACE_SCAN_CAP };
+}
+
+/** A latitude/longitude box that contains the CUSTOMER_NEAR_M circle around the stay. */
+function nearBox(stay: StayFrame) {
+  const dLat = (CUSTOMER_NEAR_M / 1000 / 111) * 1.05;
+  const cos = Math.max(Math.cos((stay.lat * Math.PI) / 180), 0.01);
+  const dLon = dLat / cos;
+  return {
+    lat: { gte: stay.lat - dLat, lte: stay.lat + dLat },
+    lon: { gte: stay.lon - dLon, lte: stay.lon + dLon },
+  };
 }
 
 function calendarHits(q: string, stay: StayFrame | null, rows: StayRow[]): CustomerHit[] {
@@ -284,12 +297,14 @@ export async function searchCustomers(
       evidence: objectOf(row.evidence),
     };
   }
-  const recent: StayRow[] = await prisma.dawarichStay.findMany({
+  const scanned: StayRow[] = await prisma.dawarichStay.findMany({
     where: { userId },
     select: { id: true, evidence: true },
     orderBy: [{ startAt: "desc" }, { id: "asc" }],
-    take: STAY_SCAN_CAP,
+    take: STAY_SCAN_CAP + 1,
   });
+  // One row over the cap: older stays were not read, which the answer must say (never a silent miss).
+  const recent = scanned.slice(0, STAY_SCAN_CAP);
   const [plugin, mail] = await Promise.all([
     pluginHits(userId, q, stay),
     mailHits(userId, q, stay),
@@ -299,12 +314,15 @@ export async function searchCustomers(
     stay,
     stay ? [{ id: stay.id, evidence: stay.evidence }, ...recent] : recent
   );
-  const all = [...plugin, ...calendar, ...mail].sort(
+  const all = [...plugin.hits, ...calendar, ...mail].sort(
     (a, b) =>
       SCORE[b.why.code] - SCORE[a.why.code] ||
       (a.why.distanceM ?? Infinity) - (b.why.distanceM ?? Infinity) ||
       a.name.localeCompare(b.name) ||
       a.key.localeCompare(b.key)
   );
-  return { hits: all.slice(0, CUSTOMER_HIT_CAP), truncated: all.length > CUSTOMER_HIT_CAP };
+  return {
+    hits: all.slice(0, CUSTOMER_HIT_CAP),
+    truncated: all.length > CUSTOMER_HIT_CAP || plugin.capped || scanned.length > STAY_SCAN_CAP,
+  };
 }

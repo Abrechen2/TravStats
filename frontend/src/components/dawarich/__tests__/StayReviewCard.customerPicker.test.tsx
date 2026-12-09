@@ -137,6 +137,25 @@ describe("customer picker on the review card", () => {
     expect(nameInput().value).toBe("Eigener Kunde");
   });
 
+  it("gives the stay's own position back when a located customer is replaced by a mail hit", async () => {
+    search.mockResolvedValue({
+      hits: [
+        hit({ key: "a", name: "Mit Ort", lat: 48.1, lon: 11.5, source: "plugin" }),
+        hit({ key: "b", name: "Nur Mail", source: "mail" }),
+      ],
+      truncated: false,
+    });
+    mount();
+    const lat = () =>
+      (screen.getByLabelText("trips:dawarichStays.latitude") as HTMLInputElement).value;
+    fireEvent.click(screen.getByText("trips:dawarichStays.customer.button"));
+    fireEvent.click(await screen.findByText(/Mit Ort/));
+    expect(lat()).toBe("48.1");
+    fireEvent.click(screen.getByText("trips:dawarichStays.customer.button"));
+    fireEvent.click(await screen.findByText(/Nur Mail/));
+    expect(lat()).toBe("52.5");
+  });
+
   it("says a failed search as itself instead of an empty list", async () => {
     search.mockRejectedValue(new Error("boom"));
     mount();
