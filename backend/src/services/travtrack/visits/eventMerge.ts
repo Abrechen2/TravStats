@@ -16,7 +16,7 @@
  *   - accepting it makes one visit and links the parts to it (`applyStayAcceptance`).
  * Nothing is invented: no fix is added for the gap, the parts keep their own windows.
  */
-import { prisma } from "../../../db";
+import { prisma, type DbTransaction } from "../../../db";
 import { RADIUS_METERS, meters } from "../../dawarich/stays/detect";
 import { explanation } from "../../locationEvidence/envelope";
 import { visitEvidenceKey } from "../../locationEvidence/key";
@@ -266,4 +266,22 @@ export async function mergeFindingsByEvent(args: {
     if (done === "created") merged++;
   }
   return { merged, interrupted: false };
+}
+
+/**
+ * Deleting an accepted merged visit hands its parts back as open findings (the undo the owner
+ * asked for): the parts were linked to the visit on accept and are the only `superseded` rows
+ * that carry its id. The accepted merged finding stays as the record, so the same merge is not
+ * made again.
+ */
+export async function restoreMergedParts(
+  tx: DbTransaction,
+  userId: string,
+  visitId: string
+): Promise<number> {
+  const { count } = await tx.dawarichStay.updateMany({
+    where: { userId, visitId, status: "superseded" },
+    data: { status: "pending", resolvedAt: null, visitId: null },
+  });
+  return count;
 }

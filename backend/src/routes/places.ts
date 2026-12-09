@@ -56,6 +56,7 @@ const requireUser = (req: AuthRequest): string => {
 import { visitTime, withVisitTimes } from "../services/places/timesDto";
 import { visitDocumentCounts } from "../services/places/visitDocumentCounts";
 import type { PlaceTimes, VisitTimes } from "../schemas/times";
+import { restoreMergedParts } from "../services/travtrack/visits/eventMerge";
 import {
   SHARE_TX_TIMEOUT_MS,
   propagateDelete,
@@ -773,6 +774,7 @@ router.delete("/visits/:visitId", async (req: AuthRequest, res: Response, next: 
     await prisma.$transaction(
       async (tx) => {
         const before = await shareSnapshot(tx, "placeVisit", existing.id);
+        await restoreMergedParts(tx, userId, existing.id);
         await tx.placeVisit.delete({ where: { id: existing.id } });
         // The other members are told; their copies stay (sharing decision 3).
         await propagateDelete(tx, userId, before);
