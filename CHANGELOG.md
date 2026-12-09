@@ -8,12 +8,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.7.** One new migration, additive: one nullable column for the app's settings. Nothing is rewritten; the background re-cut of your history keeps running across the restart and resumes where it stopped.
+
 **Upgrading to 2.9.0-rc.4.** One new migration. Your whole history is re-cut to local time, once and automatically: the cutover that rc.1 set at the end of the migration day moves to the start of history, and per-trip re-cuts are removed because every trip is now counted this way. After the upgrade the server re-derives the country days, the months and each day's best source in the background (the explored map and the place visits do not depend on the cut and are left alone); it takes minutes for a short history and two to three days for ten years of tracks, the server stays responsive meanwhile, and the figures settle as it goes. Country days, the passport and the statistics can shift **once**, because a day that used to end at UTC midnight (or at midnight in your home zone) now ends at midnight where you were. Days that came from Dawarich carry no positions and stay on UTC. The log reports, per account, how many dates moved (`travelDayRecut.done`).
 
 **Upgrading to 2.9.0-rc.1.** One new migration, additive: the facts the travel-local day needs (home-zone spans, the day-rule cutover, a zone per TravTrack point, a day rule on country days). Every account gets one home span in the zone its profile names today and a cutover at the end of the current day: every day before it keeps exactly the count it had, from it on days are cut in local time. No day row is rewritten.
 
 ### Added
 
+- **The Companion's inbox has queues, with answers in bulk.** The inbox feeds for suggestions are split by kind, four more kinds can be answered for many entries at once, and an open visit finding is pushed to the phone as it appears.
+- **The Companion keeps its settings on the server, and can send an optional anonymous usage ping.** Scout lists and device switches are stored with your account, so a new phone starts with them. The ping is off until you switch it on in the app, and withdrawing consent there tells the statistics receiver at once.
 - **Days are counted in the local time of the place you were.** Across the whole history, a flight landing after midnight in Tokyo counts toward the next Japanese day, not the UTC date. Country days, TravTrack days, trip status and the statistics all follow the same rule. The web shows the day window and the zone on each row, a clock per row where the zone differs from yours, and the travel day on every trip.
 - **The Companion app gets every figure from the server.** Trips, cruises, road trips and stays carry their day of the journey, nights, length and countdown; flights carry their phase (including "on the way to the airport" with progress and arrival estimate); photos and tours carry their time in the place's zone; the statistics add rail stations, ports, bus stops, delayed flights, days aboard per calendar year and a per-year poster (`GET /stats/poster`); widgets get a seven-day timeline; account hints come with their text in German or English and fixed snooze choices. The app computes none of these itself any more, so web and app always show the same number.
 
@@ -23,6 +27,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **A calendar event matches a stop by its date, not its clock.** An event that names the place on the same day now finds the stop whatever time the calendar gives it, and an event added late still reaches a stop that was already recorded; a title match needs a fitting clock and an address needs its town, so unrelated events stay out.
 - **The year in review with "only recorded" no longer shows remembered entries** when the unfiltered review of the same account was being built at the same moment; the two shared one build (forgejo#443).
 - **A backup from before 2.8 can be restored again.** The restore brings an older archive up to this version's schema in one transaction, and one 2.8 migration built its index in a way PostgreSQL refuses there, so every such restore was rolled back (forgejo#442).
 - **An imported trip starts with the status its own dates give**, not the "planned" written in the file.
