@@ -1066,6 +1066,32 @@
         "providerError": "The AI answered with an error.",
         "badAnswer": "The AI gave no usable answer."
       }
+    },
+    "customer": {
+      "button": "Choose customer",
+      "title": "Choose customer",
+      "search": "Search customer",
+      "help": "Searches only what this server already holds: plugin places, calendar and mail. Nothing is sent out.",
+      "helpLabel": "What is searched?",
+      "none": "None",
+      "free": "Use \"{{text}}\" as free text",
+      "empty": "Nothing found – you can type the name yourself below.",
+      "failed": "The search failed.",
+      "truncated": "More matches – narrow the search.",
+      "loading": "Searching …",
+      "chosen": "Chosen: {{name}}",
+      "source": {
+        "plugin": "Plugin",
+        "calendar": "Calendar",
+        "mail": "Mail"
+      },
+      "why": {
+        "candidate": "The plugin's suggestion for this stop",
+        "name": "Name matches",
+        "address": "Address matches",
+        "distance": "{{meters}} m away",
+        "sameDay": "same day"
+      }
     }
   },
   "recording": {
