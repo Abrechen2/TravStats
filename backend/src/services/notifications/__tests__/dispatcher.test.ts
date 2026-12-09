@@ -5,7 +5,12 @@ import { generateApiToken } from "../../../utils/apiTokens";
 import { ensureAdminSettingsRow } from "../../adminSettingsRow";
 import type { RelayOutcome, RelayPush } from "../../push/relayClient";
 import { openOnPhone, phoneKeys } from "../../push/__tests__/phone";
-import { notifyEntryReminder, notifyFlightChanged, notifyReminder } from "../dispatcher";
+import {
+  notifyEntryReminder,
+  notifyFlightChanged,
+  notifyReminder,
+  notifyVisitFinding,
+} from "../dispatcher";
 
 // The recheck right before a send has its own suite (reminders/eligibility); here the
 // flight is a fixture with no row behind it.
@@ -447,5 +452,44 @@ describe("notifyReminder", () => {
     );
     const plain = JSON.parse(openOnPhone(p.keys.priv, p.keys.pub, r.pushes[0].ciphertext));
     expect(plain).toMatchObject({ domain: "lodging", entryId: "stay-1", lodgingId: "lodging-1" });
+  });
+});
+
+describe("notifyVisitFinding", () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  const visit = (endAt: Date) => ({ stayId: "stay-1", name: "Kunde Müller GmbH", endAt });
+
+  it("tells every phone once about an open visit, with the stay id to open", async () => {
+    const p = await phone({ locale: "en" });
+    const r = recorder();
+    const fresh = visit(new Date("2026-12-08T10:00:00Z"));
+    await notifyVisitFinding(userId, fresh, { send: r.send, now: () => now });
+    await notifyVisitFinding(userId, fresh, { send: r.send, now: () => now });
+    expect(r.pushes).toHaveLength(1);
+    expect(r.pushes[0]).toMatchObject({ collapseId: "visit:stay-1", lang: "en" });
+    const plain = JSON.parse(openOnPhone(p.keys.priv, p.keys.pub, r.pushes[0].ciphertext));
+    expect(plain).toMatchObject({ v: 1, type: "visit.finding", stayId: "stay-1" });
+    expect(plain.body).toContain("Kunde Müller GmbH");
+    expect(plain.flightId).toBeUndefined();
+  });
+
+  it("sends nothing for a backfilled day older than two days", async () => {
+    await phone();
+    const r = recorder();
+    await notifyVisitFinding(userId, visit(new Date("2026-12-05T10:00:00Z")), {
+      send: r.send,
+      now: () => now,
+    });
+    expect(r.send).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing to a revoked pairing", async () => {
+    await phone({ revoked: true });
+    const r = recorder();
+    await notifyVisitFinding(userId, visit(new Date("2026-12-08T10:00:00Z")), {
+      send: r.send,
+      now: () => now,
+    });
+    expect(r.send).not.toHaveBeenCalled();
   });
 });

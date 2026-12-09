@@ -306,3 +306,11 @@ export function tripSharedMessage(
         : `${share.from} hat die Reise „${share.tripName}“ mit dir geteilt.`,
   };
 }
+
+/** "War das dein Besuch?" — an open TravTrack visit finding waits for a yes or no. */
+export function visitFindingMessage(visit: { name: string }, locale: Locale): Message {
+  const name = visit.name.trim() || "—";
+  if (locale === "en")
+    return { title: "Visit to confirm", body: `Were you at "${name}"? Tap to answer.` };
+  return { title: "Besuch bestätigen", body: `Warst du bei „${name}“? Zum Beantworten tippen.` };
+}

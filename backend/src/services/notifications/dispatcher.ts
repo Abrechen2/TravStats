@@ -13,6 +13,7 @@ import {
   flightChangedMessage,
   reminderMessage,
   tripSharedMessage,
+  visitFindingMessage,
   type FlightForMessage,
   type Locale,
   type Message,
@@ -31,11 +32,12 @@ import {
  * must never fail because of a push.
  */
 type Deps = { send?: (push: RelayPush) => Promise<RelayOutcome>; now?: () => Date };
-type Kind = "flight.changed" | "flight.reminder" | "trip.shared";
+type Kind = "flight.changed" | "flight.reminder" | "trip.shared" | "visit.finding";
 const COLLAPSE: Record<Kind, string> = {
   "flight.changed": "change",
   "flight.reminder": "reminder",
   "trip.shared": "shared",
+  "visit.finding": "visit",
 };
 
 /** Fields that can reach the phone as words (see messages.ts); the rest never make an event. */
@@ -225,6 +227,35 @@ export async function notifyTripShared(
       deps,
       null,
       { [idKey]: share.id, state: share.state }
+    )
+  );
+}
+
+/**
+ * An open visit finding (a TravTrack stop the person has to confirm, with or without a trip).
+ * Push type `visit.finding`, data `stayId` (the `GET /dawarich-stays` item id); once per finding
+ * and phone. A finding about a day older than `VISIT_PUSH_MAX_AGE_MS` is a backfill, not news:
+ * no push.
+ */
+export const VISIT_PUSH_MAX_AGE_MS = 2 * 24 * 3_600_000;
+export async function notifyVisitFinding(
+  userId: string,
+  visit: { stayId: string; name: string; endAt: Date },
+  deps: Deps = {}
+): Promise<void> {
+  const now = deps.now ?? (() => new Date());
+  if (now().getTime() - visit.endAt.getTime() > VISIT_PUSH_MAX_AGE_MS) return;
+  await guarded("visit.finding", () =>
+    deliver(
+      userId,
+      "visit.finding",
+      visit.stayId,
+      `visit.finding:${visit.stayId}`,
+      null,
+      (locale) => visitFindingMessage(visit, locale),
+      deps,
+      null,
+      { stayId: visit.stayId }
     )
   );
 }

@@ -3,6 +3,7 @@ import { utcMidnight } from "../../../countryDays/store";
 import { setLocationProvider } from "../../../locationProvider/provider";
 import { stayReviewSchema } from "../../../../schemas/dawarichStays";
 import { acceptStay, rejectStay } from "../../../dawarich/stays/review";
+import * as dispatcher from "../../../notifications/dispatcher";
 import { recheckFinding } from "../../../locationEvidence/recheck";
 import { markTravTrackDaysDirty, VISITS_BIT } from "../../dirtyDays";
 import { makeUser, storePoint, wipeTravTrack } from "../../__tests__/fixtures";
@@ -179,6 +180,27 @@ describe("projectVisitSuggestions", () => {
     await dirty();
     await projectVisitSuggestions(userId, deps());
     expect((await rows())[0]).toMatchObject({ placeId: place.id, name: "Mine" });
+  });
+
+  it("a new open finding without a trip is announced to the phones once, a re-read one is not", async () => {
+    const announce = jest.spyOn(dispatcher, "notifyVisitFinding").mockResolvedValue();
+    try {
+      await stand(25);
+      await dirty();
+      await projectVisitSuggestions(userId, deps());
+      const [row] = await rows();
+      expect(row.tripId).toBeNull();
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenCalledWith(
+        userId,
+        expect.objectContaining({ stayId: row.id, name: "McDonald's" })
+      );
+      await dirty();
+      await projectVisitSuggestions(userId, deps());
+      expect(announce).toHaveBeenCalledTimes(1);
+    } finally {
+      announce.mockRestore();
+    }
   });
 
   it("never asks twice about the same stop: a second run makes nothing and does not look again", async () => {

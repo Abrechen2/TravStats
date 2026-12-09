@@ -8,11 +8,10 @@
  * service off like any other external service.
  */
 import { Router, Response, NextFunction } from "express";
-import rateLimit from "express-rate-limit";
 
 import { authenticate, requireAdmin, requireWriteScope, AuthRequest } from "../middleware/auth";
 import { rejectDemoWrites } from "../middleware/demoGuard";
-import { userOrIpKey } from "../middleware/rateLimit";
+import { mailConnectLimiter } from "../middleware/mailConnectLimit";
 import { AppError } from "../middleware/errorHandler";
 import {
   idParamsSchema,
@@ -70,14 +69,7 @@ router.use(rejectDemoWrites);
 router.use(resultsRouter);
 
 /** "Jetzt prüfen" and "Verbindung testen" open a socket to a third party: bounded per user. */
-const connectLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: "Too many mailbox checks, please try again later" },
-  keyGenerator: userOrIpKey,
-});
+const connectLimiter = mailConnectLimiter;
 
 type Handler = (req: AuthRequest, res: Response) => Promise<void>;
 const wrap =

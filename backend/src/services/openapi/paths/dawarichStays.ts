@@ -113,7 +113,7 @@ registry.registerPath({
   tags,
   summary: "Own location-history suggestions and retained decisions",
   description:
-    "Conservative stationary clusters; not proof of GPS measurement or overnight accommodation. Original evidence and corrected times remain separate. Up to 200 most recent rows per status. `covered` lists findings resolved because the logbook already holds them (forgejo#439, the rule photo findings share): a place visit within venue reach (400 m, 150 m for a restaurant, shop or service area) on the stay's local day (±1 when overnight), a lodging stay within 250 m over that day, or a flight from or to an airport within 1 km that day — on the stay's trip or on none; `evidence.coveredBy` names that record, and `POST /dawarich-stays/{id}/reopen` takes it back. Reading `pending` re-judges first: newly covered findings close, a covered one whose record is gone opens again. With the account's `staySuggestions.enabled` setting off, `pending` answers an empty list, nothing is resolved, and accept/reject/scan are refused with `STAY_SUGGESTIONS_DISABLED` (409); stored rows are kept.",
+    "Conservative stationary clusters; not proof of GPS measurement or overnight accommodation. Original evidence and corrected times remain separate. Up to 200 most recent rows per status, whether or not the finding names a trip (a visit outside any trip, e.g. a customer visit, is listed like any other). `covered` lists findings resolved because the logbook already holds them (forgejo#439, the rule photo findings share): a place visit within venue reach (400 m, 150 m for a restaurant, shop or service area) on the stay's local day (±1 when overnight), a lodging stay within 250 m over that day, or a flight from or to an airport within 1 km that day — on the stay's trip or on none; `evidence.coveredBy` names that record, and `POST /dawarich-stays/{id}/reopen` takes it back. Reading `pending` re-judges first: newly covered findings close, a covered one whose record is gone opens again. With the account's `staySuggestions.enabled` setting off, `pending` answers an empty list, nothing is resolved, and accept/reject/scan are refused with `STAY_SUGGESTIONS_DISABLED` (409); stored rows are kept.",
   request: {
     query: z.object({
       status: z.enum(["pending", "accepted", "rejected", "covered", "invalidated"]).optional(),
@@ -428,12 +428,38 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "get",
+  path: "/inbox",
+  tags: ["Inbox"],
+  summary: "One yes/no queue of the inbox",
+  description:
+    "The open questions of one queue, read through the same service the web inbox uses: `documentLinks` (documents with link proposals; id = document id), `entries` (changes members of a shared trip made, held for confirmation; id = pending item id), `mailIntake` (mailbox-scan candidates; id = candidate id), `friends` (connection and comparison requests; id = friend key). `at` is null where the queue keeps no time. The ids are what `POST /inbox/bulk` takes for that kind.",
+  request: {
+    query: z.object({ kind: z.enum(["documentLinks", "entries", "mailIntake", "friends"]) }),
+  },
+  responses: {
+    200: response(
+      z.array(
+        z.object({
+          kind: z.enum(["documentLinks", "entries", "mailIntake", "friends"]),
+          id: z.string(),
+          title: z.string(),
+          subtitle: z.string().nullable(),
+          at: z.string().nullable(),
+        })
+      )
+    ),
+    400: failure,
+  },
+});
+
+registry.registerPath({
   method: "post",
   path: "/inbox/bulk",
   tags: ["Inbox"],
   summary: "Answer several inbox items at once",
   description:
-    "Each item goes through its kind's own accept or reject and is answered on its own. `accept` takes only what needs no input (a flight update as proposed, a stay finding that names its place); the rest is `skipped` with `needsInput` and stays. Plugin archive proposals are never part of a bulk answer. Rate-limited (10 a minute).",
+    "Each item goes through its kind's own accept or reject and is answered on its own. `accept` takes only what needs no input (a flight update as proposed, a stay finding that names its place); the rest is `skipped` with `needsInput` and stays. The queue kinds `documentLinks` (id: the document's), `entries` (id: a pending shared-trip change item; accept only without a conflict, downgrade or delete), `mailIntake` (id: a candidate; accept starts ONE import job for all accepted mails and every `done` carries its `jobId`; it spends one hit of the per-user mailbox-connect budget shared with the single-item import, over it the items are `skipped` with `RATE_LIMITED`) and `friends` (id: the friend key) take the ids `GET /inbox` lists; a friend request is never accepted in bulk (`skipped`, reason `CONFIRMATION_REQUIRED`: accepting shares the caller's data, answered per item), declining is allowed. Plugin archive proposals are never part of a bulk answer. Rate-limited (10 a minute).",
   request: {
     body: {
       content: {
@@ -443,7 +469,18 @@ registry.registerPath({
             items: z
               .array(
                 z.object({
-                  kind: z.enum(["review", "trips", "updates", "photos", "dawarich", "location"]),
+                  kind: z.enum([
+                    "review",
+                    "trips",
+                    "updates",
+                    "photos",
+                    "dawarich",
+                    "location",
+                    "documentLinks",
+                    "entries",
+                    "mailIntake",
+                    "friends",
+                  ]),
                   id: z.string(),
                 })
               )
@@ -465,6 +502,10 @@ registry.registerPath({
             outcome: z.enum(["done", "skipped", "failed"]),
             reason: z.string().optional(),
             undoable: z.literal(true).optional(),
+            jobId: z
+              .string()
+              .optional()
+              .describe("mailIntake accept: the one import job all accepted mails share"),
           })
         ),
         summary: z.object({
