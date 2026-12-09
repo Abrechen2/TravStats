@@ -48,7 +48,13 @@ describe("TravTrack — tour from the recorded track", () => {
       : {}),
   });
 
+  // The station-name lookup reaches for the public geocoder; with no network answer it waited its
+  // full 8 s deadline per request and the two takeover tests blew the 15 s test timeout. An
+  // unreachable geocoder is the case the suite means.
+  let fetchSpy: jest.SpyInstance;
+
   beforeAll(async () => {
+    fetchSpy = jest.spyOn(global, "fetch").mockRejectedValue(new TypeError("fetch failed"));
     userId = await makeUser(`${PREFIX}a`);
     cookie = `auth_token=${generateToken(userId)}`;
   });
@@ -93,6 +99,7 @@ describe("TravTrack — tour from the recorded track", () => {
   });
 
   afterAll(async () => {
+    fetchSpy.mockRestore();
     await switches.restore();
     await wipeTravTrack([userId]);
     await prisma.travTrackLegMode.deleteMany({ where: { userId } });
