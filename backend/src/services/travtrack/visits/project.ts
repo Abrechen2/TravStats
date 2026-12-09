@@ -33,7 +33,6 @@ import { coverageFor, loadCoverage } from "../../dawarich/stays/coverage";
 import { loadSuppression, suppressionReason } from "../../dawarich/stays/suppression";
 import { tripForStay } from "../../dawarich/stays/tripMatch";
 import { TRIP_SPAN_SELECT } from "../../places/visitTrip";
-import { explanation } from "../../locationEvidence/envelope";
 import { travTrackDerivationAllowed } from "../../locationEvidence/allowed";
 import { historyGeneration } from "../../locationEvidence/generation";
 import { visitEvidenceKey } from "../../locationEvidence/key";
@@ -62,7 +61,9 @@ import { acceptStay } from "../../dawarich/stays/review";
 import { loadCalendarContext, type CalendarContext, type CalendarMatchDeps } from "./calendarMatch";
 import { publish } from "./publish";
 import { announceVisitFinding } from "./announce";
-import { createFromEnrichment, enrichKnown, type KnownRow } from "./stopFindings";
+import { createFromEnrichment, enrichKnown } from "./stopFindings";
+import { growable, grownEvidence } from "./grow";
+import { mergeFindingsByEvent } from "./eventMerge";
 import { catchUpPlugins, enrichStop, placeOfEnrichment, withEnrichment } from "./enrich";
 import { catchUpOnly, catchUpWriter } from "./catchUp";
 import { autoAcceptDwellBrands } from "./dwellBrands";
@@ -231,44 +232,6 @@ const loadTrips = (userId: string) =>
     where: { userId, status: { not: "cancelled" } },
     select: TRIP_SPAN_SELECT,
   });
-
-/** The pending visit finding a longer reading of the same stop continues, or null. */
-function growable(rows: readonly KnownRow[], stop: Stop): KnownRow | null {
-  if (rows.length !== 1) return null;
-  const row = rows[0];
-  const visit = (row.evidence as { visit?: unknown } | null)?.visit;
-  if (row.status !== "pending" || row.provider !== "travtrack" || !visit) return null;
-  const holds =
-    stop.fromMs <= row.sourceStartAt.getTime() && stop.untilMs >= row.sourceEndAt.getTime();
-  const longer =
-    stop.fromMs < row.sourceStartAt.getTime() || stop.untilMs > row.sourceEndAt.getTime();
-  return holds && longer ? row : null;
-}
-
-function grownEvidence(old: unknown, stop: Stop) {
-  const prior = (old ?? {}) as {
-    visit?: Record<string, unknown>;
-    explanation?: { params?: Record<string, number | string> };
-  };
-  const t = stopTimes(stop);
-  const min = (ms: number) => Math.round(ms / 60_000);
-  return {
-    ...prior,
-    visit: {
-      ...prior.visit,
-      durationMs: t.durationMs,
-      observedMs: t.observedMs,
-      inferredMs: t.inferredMs,
-      gaps: stop.coverage?.gaps.length ?? 0,
-    },
-    explanation: explanation("stay.stop", {
-      ...(prior.explanation?.params ?? {}),
-      minutes: min(t.durationMs),
-      observedMinutes: min(t.observedMs),
-      inferredMinutes: min(t.inferredMs),
-    }),
-  };
-}
 
 /**
  * A confident match on a list that allows it is taken directly, through the same accept path the
@@ -605,6 +568,20 @@ async function projectDay(ctx: RunContext, dirty: DirtyDay): Promise<boolean> {
       const step = await handleStop(ctx, stop, dirty.day, generation, coverage, readCoverage);
       open ||= step.open;
       if (!step.go) return false;
+    }
+    // One event over several stays at one place makes them one visit (`eventMerge.ts`).
+    {
+      const merge = await mergeFindingsByEvent({
+        userId,
+        generation,
+        rev: ctx.rev,
+        window,
+        read: { ...derived.read, removedAtMs: derived.raw.removedAtMs },
+      });
+      if (merge.interrupted) {
+        ctx.result.interrupted = true;
+        return false;
+      }
     }
   }
   // A day beyond the point cap is read in part, every time: leaving it open would hold the same

@@ -101,12 +101,38 @@ function tileProbe(row: RecheckRow): StayPoint[] {
 async function visitHolds(userId: string, row: RecheckRow): Promise<boolean> {
   const from = row.sourceStartAt.getTime();
   const until = row.sourceEndAt.getTime();
-  const span = Math.max(1, until - from);
+  const evidence = row.evidence;
   const derived = await deriveDay(userId, { fromMs: from - SLACK_MS, untilMs: until + SLACK_MS });
-  return derived.whole.some((s) => {
+  // A finding merged by one calendar event (`travtrack/visits/eventMerge.ts`) holds when each of
+  // its parts does: the silence between them is assumed time that no stop covers, so the whole
+  // window can never reach MIN_COVER.
+  const parts = mergedParts(evidence);
+  if (parts.length > 0) return parts.every((part) => stopCovers(derived.whole, row, part));
+  return stopCovers(derived.whole, row, { fromMs: from, untilMs: until });
+}
+
+type Window = { fromMs: number; untilMs: number };
+
+/** The windows of the findings a merged one stands for; empty for any other finding. */
+function mergedParts(evidence: unknown): Window[] {
+  const parts = (evidence as { visit?: { parts?: unknown } } | null)?.visit?.parts;
+  if (!Array.isArray(parts)) return [];
+  return parts.flatMap((p: { startAt?: unknown; endAt?: unknown }) => {
+    const [fromMs, untilMs] = [Date.parse(String(p?.startAt)), Date.parse(String(p?.endAt))];
+    return Number.isFinite(fromMs) && Number.isFinite(untilMs) ? [{ fromMs, untilMs }] : [];
+  });
+}
+
+function stopCovers(
+  whole: readonly { anchor: { lat: number; lon: number }; fromMs: number; untilMs: number }[],
+  row: RecheckRow,
+  w: Window
+): boolean {
+  const span = Math.max(1, w.untilMs - w.fromMs);
+  return whole.some((s) => {
     if (meters(s.anchor, { lat: row.sourceLat, lon: row.sourceLon }) > RADIUS_METERS * 2)
       return false;
-    return (Math.min(until, s.untilMs) - Math.max(from, s.fromMs)) / span >= MIN_COVER;
+    return (Math.min(w.untilMs, s.untilMs) - Math.max(w.fromMs, s.fromMs)) / span >= MIN_COVER;
   });
 }
 

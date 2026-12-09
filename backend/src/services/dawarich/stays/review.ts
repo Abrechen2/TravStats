@@ -286,6 +286,20 @@ export async function applyStayAcceptance(
   await tx.place.update({ where: { id: place.id }, data: { visited: true } });
   // Smart lists: the place joins every list whose rule matched this stop.
   await applyBrandMatches(tx, userId, row.evidence, place.id, extra.createdBy ?? null);
+  // A finding merged by one calendar event: its parts are linked to the one visit (they stay
+  // `superseded`, readable beneath it).
+  const partIds = (
+    row.evidence as { supersededFindingIds?: unknown; mergedByEvent?: unknown } | null
+  )?.mergedByEvent
+    ? ((row.evidence as { supersededFindingIds?: unknown[] }).supersededFindingIds ?? []).filter(
+        (v): v is string => typeof v === "string"
+      )
+    : [];
+  if (partIds.length)
+    await tx.dawarichStay.updateMany({
+      where: { userId, id: { in: partIds }, status: "superseded" },
+      data: { visitId: visit.id },
+    });
   const accepted = {
     status: "accepted",
     resolvedAt: new Date(),
