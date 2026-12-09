@@ -64,6 +64,46 @@ export function settleStill(classes: readonly StepClass[]): LegMode[] {
   });
 }
 
+/**
+ * A queue inside a drive: steps the phone reports as a vehicle but that crawl below the car band (or
+ * span a silence) sit between two car stretches. Prod 09.12.2026: half an hour at 1-5 m/s in a
+ * morning drive read "unknown" and cut the drive in three. Such a run of `unknown` steps becomes
+ * `car` ONLY when car is the class right before AND right after it and every step in it is a
+ * vehicle step: a crawl alone (automotive at 1.4 m/s, nothing around it) stays `unknown`, and a
+ * person walking is never read as a car. It never makes a stay: a stay is found from the fixes'
+ * own positions, not from speed.
+ */
+export function absorbQueues(
+  run: readonly StoredPoint[],
+  classes: readonly LegMode[],
+  rowOf: RowOf
+): LegMode[] {
+  const inVehicle = (p: StoredPoint) => motionClassOf(rowOf(p)?.motion ?? null) === "automotive";
+  const queueStep = (k: number) => {
+    const [a, b] = [run[k], run[k + 1]];
+    if (isBadVertex(a) || isBadVertex(b) || !inVehicle(a) || !inVehicle(b)) return false;
+    const dt = b[0] - a[0];
+    const v = distanceM({ lat: a[1], lon: a[2] }, { lat: b[1], lon: b[2] }) / (dt / 1000);
+    return dt > 0 && v <= MAX_SPEED_MPS && (dt > STEP_MAX_MS || v < BANDS.automotive.min);
+  };
+  const out = [...classes];
+  let i = 0;
+  while (i < out.length) {
+    if (classes[i] !== "unknown") {
+      i += 1;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < out.length && classes[j + 1] === "unknown") j += 1;
+    const flanked =
+      i > 0 && j + 1 < out.length && classes[i - 1] === "car" && classes[j + 1] === "car";
+    if (flanked && Array.from({ length: j - i + 1 }, (_, n) => i + n).every(queueStep))
+      for (let k = i; k <= j; k++) out[k] = "car";
+    i = j + 1;
+  }
+  return out;
+}
+
 /** One class over consecutive steps `from..to` (step k joins vertex k and k + 1). */
 export type ClassRun = { from: number; to: number; mode: LegMode };
 

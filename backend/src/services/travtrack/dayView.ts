@@ -18,6 +18,7 @@ import {
   type StationaryPiece,
 } from "./silence/stationaryCoverage";
 import { badVertexIn } from "./legs/stops";
+import { withPossibleDrives } from "./legs/possibleDrives";
 
 /**
  * One day of the account's TravTrack history (TravTrack plan T6), on the
@@ -239,7 +240,7 @@ export async function travTrackDay(
       (a, b) => a.fromMs - b.fromMs || a.kind.localeCompare(b.kind)
     ),
     homeSuggestion: stationary.homeSuggestion,
-    legs,
+    legs: withPossibleDrives(legs, stops, read),
     stops,
     cleanup,
     pointCount: vertices(read),

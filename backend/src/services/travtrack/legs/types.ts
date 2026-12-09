@@ -47,6 +47,12 @@ export type Leg = {
   bounds: [number, number, number, number];
   /** Vertex index ranges into the day's `segments`, inclusive. */
   ranges: Array<{ segment: number; from: number; to: number }>;
+  /**
+   * Present (`true`) on a "possible drive" (`possibleDrives.ts`): the phone left no fix between two
+   * stops that lie apart, so no route is known. It holds no ranges, `distanceM` is the straight line
+   * between the stops, and the mode is `unknown`. Absent otherwise (additive).
+   */
+  possible?: true;
 };
 
 export type Stop = {
@@ -103,6 +109,8 @@ export type StopPlace = {
   source: "accepted" | "fixed" | "lodging" | "visit";
   /** `FixedPlace.id` of a `fixed` place; the catalogue `Place.id` of a `visit`. */
   placeId?: string;
+  /** Of a `fixed` place: `home` is the owner's home, which the day view shows as "Daheim" (additive). */
+  kind?: "home" | "work" | "custom";
   /** The `PlaceVisit` of a `visit` place. */
   placeVisitId?: string;
   /** The `LodgingStay` of a `lodging` place. */

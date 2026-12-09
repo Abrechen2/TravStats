@@ -1,6 +1,6 @@
 import { resolveZone, type ZoneOrAt } from "../../../lib/travelDayZones";
 import { formatTime } from "../../../lib/format";
-import type { TravTrackLeg } from "../../../lib/api/travtrackLegs";
+import type { TravTrackLeg, TravTrackStop } from "../../../lib/api/travtrackLegs";
 import { localDay } from "../../../shared/time";
 
 /**
@@ -50,8 +50,13 @@ export function legFigures(
   ];
 }
 
-/** The mode's name; an auto mode the evidence only half supports says so. */
+/** A stop at the owner's home: the day shows "Daheim", not the residence's name. */
+export const isHomeStop = (stop: Pick<TravTrackStop, "place">): boolean =>
+  stop.place?.source === "fixed" && stop.place.kind === "home";
+
+/** The mode's name; an auto mode the evidence only half supports says so. A possible drive has no mode. */
 export function legModeLabel(leg: TravTrackLeg, t: Translate): string {
+  if (leg.possible) return t("track:legs.possible");
   const name = t(`track:legs.mode.${leg.mode}`);
   return leg.modeSource === "auto" && leg.confidence === "low"
     ? t("track:legs.uncertain", { mode: name })

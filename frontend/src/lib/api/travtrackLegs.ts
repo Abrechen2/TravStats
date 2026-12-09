@@ -45,6 +45,11 @@ export interface TravTrackLeg {
   bounds: [number, number, number, number];
   /** Inclusive vertex index ranges into the day's `segments`. */
   ranges: Array<{ segment: number; from: number; to: number }>;
+  /**
+   * `true` on a possible drive: two stops lie apart with no fix between them, so there is no route
+   * (no `ranges`), the distance is the straight line and the mode unknown. Absent on an older server.
+   */
+  possible?: true;
 }
 
 export interface TravTrackStop {
@@ -68,6 +73,8 @@ export interface TravTrackStop {
     source: "accepted" | "fixed" | "lodging" | "visit";
     /** `FixedPlace.id` of a `fixed` place; the catalogue place of a `visit`. */
     placeId?: string;
+    /** Of a `fixed` place: `home` is the owner's home ("Daheim"); absent on an older server. */
+    kind?: "home" | "work" | "custom";
     lodgingStayId?: string;
     /** The place visit of a `visit` place. */
     placeVisitId?: string;
