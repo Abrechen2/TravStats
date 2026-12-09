@@ -69,7 +69,7 @@ export async function enrichStop(
 ): Promise<StopEnrichment> {
   const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, lat: stop.lat, lon: stop.lon };
   const cal = ctx.calendar
-    ? await matchStop(ctx.calendar, span, venue)
+    ? await matchStop(ctx.calendar, { ...span, zone: stop.zone }, venue, address ?? null)
     : { match: null, failed: false };
   if (cal.failed) ctx.result.failed.calendar++;
   if (!ctx.plugins)

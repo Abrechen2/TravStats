@@ -107,7 +107,8 @@
       },
       "time": {
         "overlap": "{{minutes}} Min. gemeinsam",
-        "startNear": "Stopp beginnt innerhalb einer Stunde um den Terminbeginn"
+        "startNear": "Stopp beginnt innerhalb einer Stunde um den Terminbeginn",
+        "sameDay": "Am selben Tag, Uhrzeit nicht geprüft"
       }
     },
     "purposeSuggested": "Vorgeschlagen: {{purpose}}",

@@ -107,7 +107,8 @@
       },
       "time": {
         "overlap": "{{minutes}} min in common",
-        "startNear": "The stop starts within an hour of the appointment's start"
+        "startNear": "The stop starts within an hour of the appointment's start",
+        "sameDay": "Same day, time not checked"
       }
     },
     "purposeSuggested": "Suggested: {{purpose}}",

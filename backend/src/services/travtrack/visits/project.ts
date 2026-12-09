@@ -44,6 +44,7 @@ import { inPrivacyZone } from "../classify";
 import { profileZoneOf } from "../../../shared/time/profileZone";
 import { deriveDay } from "../dayDerivation";
 import { ackDirtyDay, VISITS_BIT, type DirtyDay } from "../dirtyDays";
+import { reopenDaysForLateEvents } from "./calendarRecheck";
 import { takeTravTrackLock } from "../lock";
 import { privacyCircleSet, type CircleSet } from "../privacyCircles";
 import type { Stop } from "../legs";
@@ -377,7 +378,7 @@ async function handleStop(
       result.known++;
       outcome("known");
       const step = await enrichKnown(ctx, near, stop, generation);
-      // Open = a calendar that did not answer: the day waits out its backoff like a failed lookup.
+      // Open = a calendar that did not answer: the day waits out its backoff.
       if (step.open && step.go) ctx.waiting++;
       return step;
     }
@@ -671,6 +672,7 @@ export async function projectVisitSuggestions(
   if (allowance !== "ok")
     return { ...result, status: allowance === "disabled" ? "disabled" : "skipped" };
   const now = deps.now ?? new Date();
+  await reopenDaysForLateEvents(userId, now, deps.calendar);
   const days = await pendingVisitDays(
     userId,
     deps.maxDays ?? VISIT_DAYS_PER_RUN,
@@ -713,7 +715,7 @@ export async function projectVisitSuggestions(
       plugins: (await prisma.suggestionPlugin.count({ where: { userId, enabled: true } })) > 0,
       pluginDeps: deps.plugins,
     };
-    // The run's days, read once with half a day either side (a local day spills over the UTC one).
+    // The run's days, read once, half a day either side (a local day spills over the UTC one).
     ctx.calendar = await loadCalendarContext(
       userId,
       {
