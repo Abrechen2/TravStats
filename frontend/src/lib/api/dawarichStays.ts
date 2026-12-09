@@ -185,7 +185,7 @@ export interface StayCalendarEvidence {
   allDay?: boolean;
   location?: string | null;
   match?: "geocoded" | "placeName" | "rulePlace" | "context";
-  timeMatch?: "overlap" | "startNear";
+  timeMatch?: "overlap" | "startNear" | "sameDay";
   overlapMinutes?: number;
   geocoded?: { lat: number; lon: number; distanceM: number };
   rule?: { id: string; kind: "calendar" | "keyword"; purpose: "private" | "business" | null };

@@ -9,17 +9,22 @@
  *  2. Place, one of: the location geocodes to within 300 m of the stop; the
  *     location text names an own place beside the stop or the venue already
  *     found; a keyword rule names an own place beside the stop.
+ *     Same local day (owner, 2026-12-08: an event's date is reliable, its time is not): an event
+ *     on the stop's day whose location or title NAMES the venue or an own place beside the stop,
+ *     or whose location is the stop's street address, matches whatever the clock says. Never
+ *     geocoded, never a rule's place, never context only — the clock was the only thing missing.
  *  3. Without a place the event is context only: it may lend a purpose, never
  *     a place — the evidence says which of these it was.
  */
 import { haversineKm } from "../../shared/geo/haversine";
+import { localDay } from "../../shared/time/instant";
 import type { CalendarEvent } from "./icsParse";
 
 export const PLACE_MATCH_M = 300;
 export const START_NEAR_MS = 60 * 60_000;
 export const MIN_OVERLAP_SHARE = 0.5;
 
-export type TimeMatch = "overlap" | "startNear";
+export type TimeMatch = "overlap" | "startNear" | "sameDay";
 export type PlaceMatch = "geocoded" | "placeName" | "rulePlace";
 export type MatchKind = PlaceMatch | "context";
 
@@ -28,6 +33,8 @@ export interface StopSpan {
   untilMs: number;
   lat: number;
   lon: number;
+  /** The stop's local zone; without it no same-day match can be made. */
+  zone?: string;
 }
 
 export interface Located {
@@ -51,6 +58,19 @@ export function timeMatch(event: CalendarEvent, stop: StopSpan): TimeMatch | nul
   if (shorter > 0 && overlap >= shorter * MIN_OVERLAP_SHARE) return "overlap";
   if (Math.abs(stop.fromMs - event.startMs) <= START_NEAR_MS) return "startNear";
   return null;
+}
+
+const DAY_MS = 86_400_000;
+const dayAfter = (day: string): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
+
+/** Whether the event falls on the stop's local day, by date only — the clock is ignored. */
+export function sameLocalDay(event: CalendarEvent, stop: StopSpan): boolean {
+  if (!stop.zone) return false;
+  const day = localDay(new Date(stop.fromMs), stop.zone);
+  if (event.allDay && event.startDay)
+    return event.startDay <= day && day < (event.endDay ?? dayAfter(event.startDay));
+  return localDay(new Date(event.startMs), stop.zone) === day;
 }
 
 /** Lower case, accents and punctuation gone, words single-spaced. */
@@ -79,6 +99,35 @@ export function textNames(location: string, name: string): boolean {
   return words.length > 0 && words.every((w) => loc.includes(` ${w} `));
 }
 
+/**
+ * Whether a location text is the stop's street address, without a geocoder: every word and number
+ * of the street line appears in the location ("Bahnhofstr. 5" is "Bahnhofstraße 5"). A street
+ * without a house number also needs its town in the location.
+ */
+export function addressNames(
+  location: string,
+  address: { address: string | null; city: string | null } | null
+): boolean {
+  if (!address?.address) return false;
+  const spell = (t: string) => normaliseText(t).replace(/(\p{L})str\b/gu, "$1strasse");
+  const loc = ` ${spell(location).replace(/\bstr\b/g, "strasse")} `;
+  const tokens = spell(address.address)
+    .replace(/\bstr\b/g, "strasse")
+    .split(" ")
+    .filter(Boolean);
+  if (!tokens.some((t) => t.length >= 4) || !tokens.every((t) => loc.includes(` ${t} `)))
+    return false;
+  if (tokens.some((t) => /\d/.test(t))) return true;
+  const city = address.city ? spell(address.city) : "";
+  return city !== "" && loc.includes(` ${city} `);
+}
+
+/** A venue's own name, and its head before a comma ("Santo, Holzkirchen" is also "Santo"). */
+function nameVariants(name: string): string[] {
+  const head = name.split(",")[0]?.trim() ?? "";
+  return head.length >= 4 && head !== name.trim() ? [name, head] : [name];
+}
+
 export interface PlaceEvidence {
   /** The geocoded location, or null when it was not asked or found nothing. */
   geocoded: Located | null;
@@ -86,6 +135,10 @@ export interface PlaceEvidence {
   named: readonly NamedPlace[];
   /** The place a keyword rule names, when the rule has one. */
   rulePlace: NamedPlace | null;
+  /** The stop's reverse-geocoded street address, when the lookup had one. */
+  address?: { address: string | null; city: string | null } | null;
+  /** The event is only on the stop's day: the title may name the place too, nothing else counts. */
+  sameDay?: boolean;
 }
 
 export interface PlaceVerdict {
@@ -101,19 +154,25 @@ export function placeMatch(
   stop: StopSpan,
   evidence: PlaceEvidence
 ): PlaceVerdict | null {
-  if (evidence.geocoded) {
+  if (evidence.geocoded && !evidence.sameDay) {
     const d = metersBetween(evidence.geocoded, stop);
     if (d <= PLACE_MATCH_M)
       return { match: "geocoded", at: evidence.geocoded, placeId: null, distanceM: d };
   }
-  if (event.location) {
+  const texts = [event.location, ...(evidence.sameDay ? [event.title] : [])].filter(
+    (t): t is string => !!t
+  );
+  if (texts.length > 0) {
     for (const p of evidence.named) {
       const d = metersBetween(p, stop);
-      if (d <= PLACE_MATCH_M && textNames(event.location, p.name))
+      const names = evidence.sameDay ? nameVariants(p.name) : [p.name];
+      if (d <= PLACE_MATCH_M && texts.some((t) => names.some((n) => textNames(t, n))))
         return { match: "placeName", at: p, placeId: p.id, distanceM: d };
     }
   }
-  if (evidence.rulePlace) {
+  if (event.location && addressNames(event.location, evidence.address ?? null))
+    return { match: "placeName", at: stop, placeId: null, distanceM: 0 };
+  if (evidence.rulePlace && !evidence.sameDay) {
     const d = metersBetween(evidence.rulePlace, stop);
     if (d <= PLACE_MATCH_M)
       return {

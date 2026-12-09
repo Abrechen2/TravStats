@@ -1,4 +1,11 @@
-import { placeMatch, textNames, timeMatch, type StopSpan } from "../match";
+import {
+  addressNames,
+  placeMatch,
+  sameLocalDay,
+  textNames,
+  timeMatch,
+  type StopSpan,
+} from "../match";
 import { applyRules, type CalendarRuleView } from "../rules";
 import type { CalendarEvent } from "../icsParse";
 
@@ -145,5 +152,56 @@ describe("applyRules", () => {
       purpose: null,
       name: "Zahnarzt",
     });
+  });
+});
+
+describe("same local day, address and title matching", () => {
+  const ZONED: StopSpan = { ...STOP, zone: "Europe/Berlin" }; // 10:00-12:00 local on the 10th
+  const named = [{ id: null, name: "Santo, Holzkirchen", ...STOP }];
+  const none = { geocoded: null, rulePlace: null, named };
+
+  it("an event nine hours off the clock is still on the stop's day, the next local day is not", () => {
+    expect(sameLocalDay(ev({ startMs: T0 - 9 * H }), ZONED)).toBe(true);
+    expect(sameLocalDay(ev({ startMs: T0 + 14 * H }), ZONED)).toBe(false);
+    expect(sameLocalDay(ev(), STOP)).toBe(false); // no zone, no day
+  });
+
+  it("an all-day event covers every day of its span (end day exclusive)", () => {
+    const span = { allDay: true, startDay: "2026-11-09", endDay: "2026-11-11" };
+    expect(sameLocalDay(ev(span), ZONED)).toBe(true);
+    expect(sameLocalDay(ev({ ...span, endDay: "2026-11-10" }), ZONED)).toBe(false);
+  });
+
+  it("the title names the venue only for a same-day event, by the venue's head too", () => {
+    const e = ev({ title: "Kundenbesuch Santo" });
+    expect(placeMatch(e, ZONED, { ...none, sameDay: true })?.match).toBe("placeName");
+    expect(placeMatch(e, ZONED, none)).toBeNull();
+  });
+
+  it("a same-day event never takes the geocoder's or a rule's place", () => {
+    const e = ev({ title: "Termin" });
+    const near = { ...STOP, id: null, name: "x" };
+    expect(placeMatch(e, ZONED, { ...none, geocoded: near, sameDay: true })).toBeNull();
+    expect(placeMatch(e, ZONED, { ...none, rulePlace: near, sameDay: true })).toBeNull();
+  });
+
+  it.each([
+    ["Bahnhofstr. 5, 83607 Holzkirchen", "Bahnhofstraße 5", true],
+    ["Bahnhofstraße 7", "Bahnhofstraße 5", false],
+    ["Marktplatz, Holzkirchen", "Marktplatz", true],
+    ["Marktplatz, Miesbach", "Marktplatz", false],
+    ["", "Bahnhofstraße 5", false],
+  ])("address %s vs %s", (location, street, expected) => {
+    expect(addressNames(location, { address: street, city: "Holzkirchen" })).toBe(expected);
+  });
+
+  it("the stop's address names a place without a geocoder", () => {
+    const v = placeMatch(ev({ location: "Bahnhofstr. 5, Holzkirchen" }), ZONED, {
+      geocoded: null,
+      rulePlace: null,
+      named: [],
+      address: { address: "Bahnhofstraße 5", city: "Holzkirchen" },
+    });
+    expect(v).toMatchObject({ match: "placeName", distanceM: 0 });
   });
 });

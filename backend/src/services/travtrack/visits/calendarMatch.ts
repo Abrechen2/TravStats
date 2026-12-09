@@ -25,6 +25,7 @@ import {
   metersBetween,
   overlapMinutes,
   placeMatch,
+  sameLocalDay,
   timeMatch,
   type MatchKind,
   type NamedPlace,
@@ -299,17 +300,20 @@ function evidenceOf(
 export async function matchStop(
   ctx: CalendarContext,
   stop: StopSpan,
-  venue: NamedPlace | null
+  venue: NamedPlace | null,
+  address: { address: string | null; city: string | null } | null = null
 ): Promise<{ match: CalendarMatch | null; failed: boolean }> {
   let failed = ctx.day.failed > 0;
   const candidates = ctx.day.events
     .flatMap((c) => {
-      const time = timeMatch(c.event, stop);
+      // An event's date is reliable, its time is not (owner, 2026-12-08): off the clock it is
+      // still a candidate on the stop's own day, and only a name or address can make it a match.
+      const time = timeMatch(c.event, stop) ?? (sameLocalDay(c.event, stop) ? "sameDay" : null);
       return time ? [{ c, time }] : [];
     })
     .sort((a, b) => overlapMinutes(b.c.event, stop) - overlapMinutes(a.c.event, stop));
   if (candidates.length === 0) return { match: null, failed };
-  const own = candidates.some((x) => x.c.event.location)
+  const own = candidates.some((x) => x.c.event.location || x.time === "sameDay")
     ? await placesBeside(ctx.userId, stop)
     : [];
   const named = venue ? [...own, venue] : own;
@@ -318,7 +322,32 @@ export async function matchStop(
     const rule = applyRules(ctx.rules, c.event, c.sourceId);
     const rulePlace = rule.placeId ? (ctx.rulePlaces.get(rule.placeId) ?? null) : null;
     let geocoded: { lat: number; lon: number } | null = null;
-    const nameMatch = placeMatch(c.event, stop, { geocoded: null, named, rulePlace: null });
+    if (time === "sameDay") {
+      const same = placeMatch(c.event, stop, {
+        geocoded: null,
+        named,
+        rulePlace: null,
+        address,
+        sameDay: true,
+      });
+      if (!same) continue;
+      return {
+        failed,
+        match: {
+          evidence: evidenceOf(ctx, c, stop, time, same.match, rule, null),
+          purpose: rule.purpose,
+          purposeKey: rule.purposeKey,
+          name: rule.name,
+          place: { lat: same.at.lat, lon: same.at.lon, placeId: same.placeId },
+        },
+      };
+    }
+    const nameMatch = placeMatch(c.event, stop, {
+      geocoded: null,
+      named,
+      rulePlace: null,
+      address,
+    });
     // Only an event a rule selected, only with the account's switch on, and only for a stop the
     // caller has already held against the privacy zones (`handleStop` asks before anything else).
     if (c.event.location && !nameMatch && rule.ruleId && ctx.geocodeAllowed) {
@@ -330,7 +359,7 @@ export async function matchStop(
         else if (answer.coords) geocoded = { lat: answer.coords.lat, lon: answer.coords.lon };
       }
     }
-    const verdict = placeMatch(c.event, stop, { geocoded, named, rulePlace });
+    const verdict = placeMatch(c.event, stop, { geocoded, named, rulePlace, address });
     if (verdict) {
       return {
         failed,
