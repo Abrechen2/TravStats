@@ -49,14 +49,44 @@ const prefsObjectSchema = z
     message: `prefs exceeds ${APP_PREFS_MAX_BYTES} bytes`,
   });
 
+/** Bounds for the scout ignore lists and the per-device switches. */
+export const SCOUT_IGNORED_MAX_ITEMS = 5000;
+export const SCOUT_IGNORED_MAX_ID_LENGTH = 200;
+export const DEVICE_SWITCHES_MAX_KEYS = 100;
+export const DEVICE_SWITCH_KEY_MAX_LENGTH = 100;
+
+const scoutIgnoredSchema = z
+  .array(z.string().min(1).max(SCOUT_IGNORED_MAX_ID_LENGTH))
+  .max(SCOUT_IGNORED_MAX_ITEMS);
+
+const deviceSwitchesSchema = z
+  .record(z.string().min(1).max(DEVICE_SWITCH_KEY_MAX_LENGTH), z.boolean())
+  .refine((value) => Object.keys(value).length <= DEVICE_SWITCHES_MAX_KEYS, {
+    message: `deviceSwitches exceeds ${DEVICE_SWITCHES_MAX_KEYS} keys`,
+  });
+
 /**
- * PUT body. `updatedAt` is optional: when the client supplies it, the
- * server honours it (last-write-wins from the device's clock); otherwise
- * the server stamps `now()`.
+ * PUT body. `prefs` and the three scout fields are each optional but at least one must be
+ * named; a field the body leaves out is never touched, so an older app (prefs only) cannot
+ * wipe the lists and a newer one can write them alone. `updatedAt` is optional: when the
+ * client supplies it, the server honours it (last-write-wins from the device's clock);
+ * otherwise the server stamps `now()`.
  */
-export const putAppSettingsSchema = z.object({
-  prefs: prefsObjectSchema,
-  updatedAt: z.string().datetime().optional(),
-});
+export const putAppSettingsSchema = z
+  .object({
+    prefs: prefsObjectSchema.optional(),
+    photoScoutIgnored: scoutIgnoredSchema.optional(),
+    screenshotScoutIgnored: scoutIgnoredSchema.optional(),
+    deviceSwitches: deviceSwitchesSchema.optional(),
+    updatedAt: z.string().datetime().optional(),
+  })
+  .refine(
+    (v) =>
+      v.prefs !== undefined ||
+      v.photoScoutIgnored !== undefined ||
+      v.screenshotScoutIgnored !== undefined ||
+      v.deviceSwitches !== undefined,
+    { message: "prefs or a scout field is required" }
+  );
 
 export type PutAppSettingsInput = z.infer<typeof putAppSettingsSchema>;

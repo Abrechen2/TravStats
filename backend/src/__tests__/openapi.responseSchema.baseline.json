@@ -1,7 +1,6 @@
 [
   "GET /airports/coords/nearest",
   "GET /airports/{code}",
-  "GET /app-settings",
   "GET /auth/2fa/status",
   "GET /auth/passkeys",
   "GET /auth/passkeys/availability",
@@ -91,7 +90,6 @@
   "POST /trips/{id}/cover",
   "POST /trips/{id}/immich/cover",
   "POST /trips/{id}/photos/{photoId}/cover",
-  "PUT /app-settings",
   "PUT /cruises/{id}/route-override",
   "PUT /pending-updates/{id}",
   "PUT /place-lists/{id}/entries/order",

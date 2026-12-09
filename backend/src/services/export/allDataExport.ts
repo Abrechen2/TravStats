@@ -234,6 +234,7 @@ export const USER_EXPORT_SELECT = {
       baseCurrency: true,
       data: true,
       appPrefs: true,
+      appExtras: true,
       autoCreateTrips: true,
       homeCountry: true,
       // Personal facts the Companion used to keep on the phone only.

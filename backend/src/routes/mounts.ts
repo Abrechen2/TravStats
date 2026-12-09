@@ -205,6 +205,7 @@ import importRoutes from "./import";
 import pairingRoutes from "./pairing";
 import devicePushRoutes from "./devicePush";
 import appSettingsRoutes from "./appSettings";
+import appPingRoutes from "./appPing";
 import readinessRoutes from "./readiness";
 import sourcesRoutes from "./sources";
 import jobRoutes from "./jobs";
@@ -690,6 +691,8 @@ export const apiMounts: ApiMount[] = [
   // The paired phone's push registration (TravStats#156).
   { id: "devicePush", base: "/api/v1/devices", router: devicePushRoutes },
   { id: "appSettings", base: "/api/v1/app-settings", router: appSettingsRoutes },
+  // The Companion's anonymous usage ping, relayed under the instance's usage-stats consent.
+  { id: "appPing", base: "/api/v1/app-ping", router: appPingRoutes },
   // Setup & readiness: what is missing now, what an update changed (spec 2026-11-14).
   { id: "readiness", base: "/api/v1/readiness", router: readinessRoutes },
   { id: "sources", base: "/api/v1/sources", router: sourcesRoutes },

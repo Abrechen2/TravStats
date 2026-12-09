@@ -638,30 +638,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: "get",
-  path: "/app-settings",
-  summary: "Settings that describe the instance itself",
-  description:
-    "The handful a normal client needs: the instance name, whether registration " +
-    "is open, and which optional features are switched on. Everything else about " +
-    "the instance is admin surface and outside this spec.",
-  tags: settingsTag,
-  responses: { 200: { description: "App settings" } },
-});
-
-registry.registerPath({
-  method: "put",
-  path: "/app-settings",
-  summary: "Update the instance settings a normal client may change",
-  tags: settingsTag,
-  responses: {
-    200: { description: "Saved" },
-    400: badInput,
-    403: { description: "Not permitted", content: errorContent },
-  },
-});
-
-registry.registerPath({
-  method: "get",
   path: "/settings/web-prefs",
   summary: "Get the web app's display preferences",
   description:
