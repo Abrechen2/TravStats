@@ -131,6 +131,15 @@ describe("charging learned from the owner's own confirmations", () => {
     });
   });
 
+  it("a stop with no venue is named by the confirmed charger, not by the plugin customer (codex review)", async () => {
+    const charger = await confirmedCharger();
+    await stopOf(21);
+    await projectVisitSuggestions(userId, deps);
+    const [row] = await rows();
+    expect(row).toMatchObject({ name: "Fastned Holzkirchen", placeId: charger.id });
+    expect(row.evidence).toMatchObject({ createdFrom: "learned" });
+  });
+
   it("learns nothing from a visit the owner never confirmed as charging", async () => {
     await confirmedCharger(AT, null);
     await stopOf(21);

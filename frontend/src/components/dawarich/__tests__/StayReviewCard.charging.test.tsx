@@ -96,6 +96,31 @@ describe("a stop at a place confirmed as charging", () => {
     );
   });
 
+  it("drops the charging preset when the owner picks a plugin customer instead (codex review)", async () => {
+    vi.mocked(dawarichStaysApi.accept).mockResolvedValue(undefined as never);
+    const withCustomer = {
+      ...learnedRow,
+      evidence: {
+        ...learnedRow.evidence,
+        plugins: [
+          {
+            pluginId: "11111111-1111-4111-8111-111111111111",
+            pluginName: "Kunden",
+            name: "Santo",
+            lat: 47.8777,
+            lon: 11.7315,
+            externalRef: "s1",
+            confidence: 0.61,
+            reason: "distance",
+          },
+        ],
+      },
+    } as unknown as DawarichStay;
+    mount(withCustomer);
+    fireEvent.click(screen.getByText("suggestionSources:inbox.plugins.pick"));
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  });
+
   it("lets the owner untick it, which is sent as 'not charging'", async () => {
     vi.mocked(dawarichStaysApi.accept).mockResolvedValue(undefined as never);
     mount(learnedRow);

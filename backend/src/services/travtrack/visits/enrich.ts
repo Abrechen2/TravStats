@@ -213,7 +213,7 @@ export interface EnrichedPlace {
   lat: number;
   lon: number;
   placeId: string | null;
-  /** `calendar` or `plugin:<id>`: what made a finding of a stop with no venue. */
+  /** `calendar`, `learned` or `plugin:<id>`: what made a finding of a stop with no venue. */
   createdFrom: string;
   distanceM: number;
 }
@@ -229,6 +229,16 @@ export async function placeOfEnrichment(
       ...e.calendar.place,
       createdFrom: "calendar",
       distanceM: e.calendar.evidence.geocoded?.distanceM ?? 0,
+    };
+  // The owner's own charger outranks any customer a plugin offers for the same short stop.
+  if (e.learned)
+    return {
+      name: e.learned.place.name,
+      lat: e.learned.place.lat,
+      lon: e.learned.place.lon,
+      placeId: e.learned.place.id,
+      createdFrom: "learned",
+      distanceM: e.learned.distanceM,
     };
   const located = e.plugins.filter(
     (a) => a.suggestion.lat !== undefined && a.suggestion.lon !== undefined

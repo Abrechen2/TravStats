@@ -65,6 +65,10 @@ export default function StayReviewCard({
   // Charging is the owner's word: preset by the learner, sent only when it is said (or unsaid).
   const [charging, setCharging] = useState(!!learned);
   const [chargingTouched, setChargingTouched] = useState(false);
+  // Another place than the learned charger: the preset belonged to that place, not to this stop.
+  const leaveLearned = () => {
+    if (!chargingTouched) setCharging(false);
+  };
   const [tripId, setTripId] = useState(row.tripId ?? "");
   const [lat, setLat] = useState(String(learned?.place.lat ?? row.lat));
   const [lon, setLon] = useState(String(learned?.place.lon ?? row.lon));
@@ -84,6 +88,7 @@ export default function StayReviewCard({
   const pickPlugin = (p: StayPluginEvidence) => {
     setPicked(p);
     setPlaceId("");
+    leaveLearned();
     pickName(p.name);
     if (p.lat !== undefined && p.lon !== undefined) {
       setLat(String(p.lat));
@@ -346,6 +351,7 @@ export default function StayReviewCard({
                   disabled={busy}
                   onChange={(e) => {
                     setPlaceId(e.target.value);
+                    if (e.target.value !== learned?.place.id) leaveLearned();
                     const p = choices.places.find((p) => p.id === e.target.value);
                     if (p) {
                       setName(p.name);
