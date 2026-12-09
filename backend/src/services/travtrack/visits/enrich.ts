@@ -20,6 +20,7 @@ import {
 } from "../../plugins/ask";
 import type { NamedPlace } from "../../calendar/match";
 import { ownerStopName } from "../stopPlaces/ownerName";
+import { learnChargingKind, type LearnedKind } from "./learnedKind";
 import { matchStop, withCalendar, type CalendarContext, type CalendarMatch } from "./calendarMatch";
 
 export interface EnrichContext {
@@ -44,6 +45,8 @@ export interface StopEnrichment {
   pluginsPending: string[] | null;
   /** Plugins that answered this time, "nothing here" included (the inbox offers "Neu fragen"). */
   pluginsAnswered?: string[];
+  /** The place the owner has confirmed as charging before, when this short stop sits at it; undefined: not looked up. */
+  learned?: LearnedKind | null;
 }
 
 export interface StopInput {
@@ -68,12 +71,19 @@ export async function enrichStop(
   address: Address | undefined
 ): Promise<StopEnrichment> {
   const span = { fromMs: stop.fromMs, untilMs: stop.untilMs, lat: stop.lat, lon: stop.lon };
+  const learned = await learnChargingKind(ctx.userId, span);
   const cal = ctx.calendar
     ? await matchStop(ctx.calendar, { ...span, zone: stop.zone }, venue, address ?? null)
     : { match: null, failed: false };
   if (cal.failed) ctx.result.failed.calendar++;
   if (!ctx.plugins)
-    return { calendar: cal.match, plugins: [], calendarFailed: cal.failed, pluginsPending: null };
+    return {
+      calendar: cal.match,
+      plugins: [],
+      calendarFailed: cal.failed,
+      pluginsPending: null,
+      learned,
+    };
   const country = address ? await countryFromCoordinates(stop.lat, stop.lon) : null;
   // The account's own name for the place: the owner's stop name, else an own place at the stop.
   const owner = await ownerStopName(ctx.userId, stop);
@@ -106,6 +116,7 @@ export async function enrichStop(
     calendarFailed: cal.failed,
     pluginsPending: asked.asked ? asked.owedIds : null,
     pluginsAnswered: asked.answeredIds,
+    learned,
   };
 }
 
@@ -183,6 +194,16 @@ export function withEnrichment(
       next = merged;
       changed = true;
     }
+  }
+  // The learned kind follows the owner's confirmations: set when the stop sits at a confirmed
+  // charger, dropped when it no longer does (the visit was undone, the stop grew past 40 minutes).
+  if (e.learned && JSON.stringify(next.learnedKind) !== JSON.stringify(e.learned)) {
+    next = { ...next, learnedKind: e.learned };
+    changed = true;
+  } else if (e.learned === null && next.learnedKind !== undefined) {
+    const { learnedKind: _dropped, ...rest } = next;
+    next = rest;
+    changed = true;
   }
   return changed ? next : null;
 }

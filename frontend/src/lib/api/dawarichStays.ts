@@ -144,6 +144,17 @@ export interface DawarichStay {
     };
     /** The calendar event that belongs to the stop (spec 2026-11-23, P2); after an answer only its span. */
     calendar?: StayCalendarEvidence;
+    /**
+     * A short stop at a place the owner has confirmed as charging before (`learnedKind.ts`): learned
+     * from his own confirmations only. The accept form starts with that place and "charging".
+     */
+    learnedKind?: {
+      kind: "charging";
+      count: number;
+      confidence: number;
+      place: { id: string; name: string; lat: number; lon: number };
+      distanceM: number;
+    };
     /** What the evidence suggests for the visit's purpose; the accept dialog starts with it. */
     suggestedPurpose?: "private" | "business";
     suggestedPurposeFrom?: string;

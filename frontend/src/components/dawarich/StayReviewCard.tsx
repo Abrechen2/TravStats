@@ -15,6 +15,7 @@ import StayCalendarEvidence from "./StayCalendarEvidence";
 import StayPluginCandidates from "./StayPluginCandidates";
 import type { StayPluginEvidence } from "../../lib/api/dawarichStays";
 import StayCompactHeader from "./StayCompactHeader";
+import StayChargingKind from "./StayChargingKind";
 import { uncertaintyKey } from "../../lib/stayUncertainty";
 
 type Purpose = "private" | "business" | "";
@@ -51,17 +52,22 @@ export default function StayReviewCard({
   const showDetails = !compact || detailsOpen;
   // Mid-accept is still a question: a claim a crash left is taken over.
   const open = row.status === "pending" || row.status === "accepting";
-  const [name, setName] = useState(row.name ?? "");
+  // A place the owner confirmed as charging before leads, ahead of any plugin customer nearby.
+  const learned = travtrack && open ? row.evidence.learnedKind : undefined;
+  const [name, setName] = useState(learned?.place.name ?? row.name ?? "");
   // Set once the user types or picks; a late identity answer never overwrites them.
   const [nameTouched, setNameTouched] = useState(false);
   const pickName = (picked: string) => {
     setNameTouched(true);
     setName(picked);
   };
-  const [placeId, setPlaceId] = useState(row.placeId ?? "");
+  const [placeId, setPlaceId] = useState(learned?.place.id ?? row.placeId ?? "");
+  // Charging is the owner's word: preset by the learner, sent only when it is said (or unsaid).
+  const [charging, setCharging] = useState(!!learned);
+  const [chargingTouched, setChargingTouched] = useState(false);
   const [tripId, setTripId] = useState(row.tripId ?? "");
-  const [lat, setLat] = useState(String(row.lat));
-  const [lon, setLon] = useState(String(row.lon));
+  const [lat, setLat] = useState(String(learned?.place.lat ?? row.lat));
+  const [lon, setLon] = useState(String(learned?.place.lon ?? row.lon));
   const [start, setStart] = useState(
     (row.times?.startAt?.local ?? toLocal(row.startAt, row.zone).local).slice(0, 16)
   );
@@ -102,6 +108,11 @@ export default function StayReviewCard({
       startAt: { local: start },
       endAt: { local: end },
       ...(purposeTouched || row.evidence.suggestedPurpose ? { purpose: purpose || null } : {}),
+      ...(charging
+        ? { stopKind: "charging" as const }
+        : chargingTouched || learned
+          ? { stopKind: null }
+          : {}),
       ...(picked?.externalRef
         ? { pluginRef: { pluginId: picked.pluginId, externalRef: picked.externalRef } }
         : {}),
@@ -167,6 +178,7 @@ export default function StayReviewCard({
           open={detailsOpen}
           onToggle={() => setDetailsOpen((v) => !v)}
           nameOverride={name}
+          hint={charging && learned ? t("suggestionSources:inbox.charging.likely") : undefined}
         />
       )}
       {showDetails && (
@@ -219,6 +231,17 @@ export default function StayReviewCard({
           {travtrack && <StopEvidenceBadge view={stopEvidenceView(row.evidence)} />}
           {row.evidence.calendar && (
             <StayCalendarEvidence evidence={row.evidence.calendar} zone={row.evidence.zone} />
+          )}
+          {travtrack && open && (
+            <StayChargingKind
+              learnedCount={learned?.count ?? null}
+              checked={charging}
+              disabled={busy}
+              onChange={(v) => {
+                setChargingTouched(true);
+                setCharging(v);
+              }}
+            />
           )}
           {travtrack &&
           open &&

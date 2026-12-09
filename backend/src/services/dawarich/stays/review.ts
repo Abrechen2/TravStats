@@ -267,6 +267,7 @@ export async function applyStayAcceptance(
         ...start,
         writtenVia: "suggestion",
         ...(purpose ? { purpose } : {}),
+        ...(input.stopKind ? { stopKind: input.stopKind } : {}),
         ...(extra.createdBy ? { createdBy: extra.createdBy } : {}),
         // The finding that made it (TravTrack plan E4): never its own cover.
         ...(extra.suggestionRef ? { suggestionRef: extra.suggestionRef } : {}),
@@ -278,6 +279,9 @@ export async function applyStayAcceptance(
   // An explicit choice (null included: "deliberately unknown") is written as chosen.
   if (existing && (input.purpose !== undefined || (purpose && existing.purpose === null)))
     await tx.placeVisit.update({ where: { id: existing.id }, data: { purpose } });
+  // The owner's word on what the stop was; a visit already there takes it only when it is said.
+  if (existing && input.stopKind !== undefined)
+    await tx.placeVisit.update({ where: { id: existing.id }, data: { stopKind: input.stopKind } });
   // An automatic acceptance remembers whether it is what made the place visited, so undoing it
   // reverses exactly that and never a flag the owner had set (brandRules.undoAutoAccepted).
   // A visit on a shared trip reaches the other members (owner, 2026-11-29).
