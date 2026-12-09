@@ -59,19 +59,26 @@ const eventSpansAll = (c: CalendarPart, parts: readonly Part[]): boolean => {
   );
 };
 
-/** True when a fix of the silence between two parts is outside the radius, or one was cut out. */
-function leavesArea(
+/** True when a fix of the silence between two instants is outside the radius, or one was cut out. */
+export function gapLeavesArea(
   read: Pick<SafeSpan, "segments" | "removedAtMs">,
-  from: Part,
-  to: Part
+  here: { lat: number; lon: number },
+  t0: number,
+  t1: number
 ): boolean {
-  const [t0, t1] = [from.sourceEndAt.getTime(), to.sourceStartAt.getTime()];
   if ((read.removedAtMs ?? []).some((t) => t > t0 && t < t1)) return true;
-  const here = { lat: from.sourceLat, lon: from.sourceLon };
   return read.segments.some((seg) =>
     seg.some(([t, lat, lon]) => t > t0 && t < t1 && meters(here, { lat, lon }) > RADIUS_METERS * 2)
   );
 }
+
+const leavesArea = (read: Pick<SafeSpan, "segments" | "removedAtMs">, from: Part, to: Part) =>
+  gapLeavesArea(
+    read,
+    { lat: from.sourceLat, lon: from.sourceLon },
+    from.sourceEndAt.getTime(),
+    to.sourceStartAt.getTime()
+  );
 
 /** Consecutive parts that may become one: same event, same place, nothing leaves the area. */
 export function mergeGroups(
@@ -95,6 +102,9 @@ export function mergeGroups(
           { lat: run[0].sourceLat, lon: run[0].sourceLon },
           { lat: p.sourceLat, lon: p.sourceLon }
         ) <= RADIUS_METERS &&
+        // The same venue, not merely the same door: another name or place is another visit.
+        p.name === run[0].name &&
+        p.placeId === run[0].placeId &&
         !leavesArea(read, last, p);
       if (!joins && run.length > 1) groups.push(run);
       run = joins ? [...run, p] : [p];

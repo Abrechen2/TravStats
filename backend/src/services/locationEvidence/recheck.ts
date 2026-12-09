@@ -25,6 +25,7 @@ import { detectMarketVisits } from "../dawarich/marketVisits/detect";
 import type { VenueType } from "../dawarich/marketVisits/venueTypes";
 import { detectStays, meters, RADIUS_METERS, type StayPoint } from "../dawarich/stays/detect";
 import { deriveDay } from "../travtrack/dayDerivation";
+import { gapLeavesArea } from "../travtrack/visits/eventMerge";
 import { readTravTrackDerivation } from "./derivationRead";
 import { toDetectorInput } from "./toDetectorInput";
 
@@ -107,7 +108,16 @@ async function visitHolds(userId: string, row: RecheckRow): Promise<boolean> {
   // its parts does: the silence between them is assumed time that no stop covers, so the whole
   // window can never reach MIN_COVER.
   const parts = mergedParts(evidence);
-  if (parts.length > 0) return parts.every((part) => stopCovers(derived.whole, row, part));
+  if (parts.length > 0) {
+    // ...and the silence between them still holds nothing that leaves the place.
+    const here = { lat: row.sourceLat, lon: row.sourceLon };
+    const read = { segments: derived.read.segments, removedAtMs: derived.raw.removedAtMs };
+    const sorted = [...parts].sort((a, b) => a.fromMs - b.fromMs);
+    const gapsClear = sorted.every(
+      (p, i) => i === 0 || !gapLeavesArea(read, here, sorted[i - 1].untilMs, p.fromMs)
+    );
+    return gapsClear && parts.every((part) => stopCovers(derived.whole, row, part));
+  }
   return stopCovers(derived.whole, row, { fromMs: from, untilMs: until });
 }
 

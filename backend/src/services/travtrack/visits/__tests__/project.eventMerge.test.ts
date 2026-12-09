@@ -133,7 +133,7 @@ describe("one calendar event over two stays at one place", () => {
    * their own fixes were known), and the day now reads as ONE stop across the silence, so no run
    * grows either of them. B is a copy of A's row moved to 11:57-13:13, 30 m away.
    */
-  const bothFindings = async (laterEvent?: ReturnType<typeof event>) => {
+  const bothFindings = async (laterEvent?: ReturnType<typeof event>, nameOfB?: string) => {
     await run();
     const [a] = await byStatus("pending");
     const [from, until] = [new Date(at("11:57")), new Date(at("13:13"))];
@@ -142,6 +142,7 @@ describe("one calendar event over two stays at one place", () => {
       data: {
         ...a,
         id: undefined,
+        ...(nameOfB ? { name: nameOfB } : {}),
         fingerprint: "seeded-b",
         evidenceKey: "seeded-b",
         sourceStartAt: from,
@@ -244,6 +245,32 @@ describe("one calendar event over two stays at one place", () => {
     await bothFindings(event("u2", "08:30", "13:30"));
     expect(await byStatus("pending")).toHaveLength(2);
     expect(await byStatus("superseded")).toHaveLength(0);
+  });
+
+  it("keeps two visits when the second stay is another venue under the same event", async () => {
+    await bothFindings(undefined, "Kiosk Nebenan");
+    expect(await byStatus("pending")).toHaveLength(2);
+    expect(await byStatus("superseded")).toHaveLength(0);
+  });
+
+  it("does not hold on accept when a fix in the silence has since left the place", async () => {
+    await prisma.travTrackDeletedRange.create({
+      data: { userId, fromAt: new Date(at("10:00")), toAt: new Date(at("10:01")) },
+    });
+    await storePoint(userId, { t: at("10:30"), ...FAR });
+    await stand("11:57", "13:13");
+    const part = (from: string, until: string) => ({
+      startAt: new Date(at(from)).toISOString(),
+      endAt: new Date(at(until)).toISOString(),
+    });
+    const outcome = await recheckFinding(userId, {
+      sourceStartAt: new Date(at("09:00")),
+      sourceEndAt: new Date(at("13:13")),
+      sourceLat: AT.lat,
+      sourceLon: AT.lon,
+      evidence: { visit: { parts: [part("09:00", "09:49"), part("11:57", "13:13")] } },
+    });
+    expect(outcome.outcome).toBe("invalidated");
   });
 
   it("a merged finding still holds on accept when the day reads as two stops (each part is checked, not the silence)", async () => {

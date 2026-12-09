@@ -570,7 +570,8 @@ async function projectDay(ctx: RunContext, dirty: DirtyDay): Promise<boolean> {
       if (!step.go) return false;
     }
     // One event over several stays at one place makes them one visit (`eventMerge.ts`).
-    {
+    // A read cut short by its cap shows silence where fixes were left out: nothing is merged on it.
+    if (readCoverage === "complete") {
       const merge = await mergeFindingsByEvent({
         userId,
         generation,
