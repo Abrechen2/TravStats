@@ -1066,6 +1066,32 @@
         "providerError": "Die KI hat mit einem Fehler geantwortet.",
         "badAnswer": "Die KI hat keine brauchbare Antwort gegeben."
       }
+    },
+    "customer": {
+      "button": "Kunde wählen",
+      "title": "Kunde wählen",
+      "search": "Kunde suchen",
+      "help": "Sucht nur in dem, was dieser Server schon kennt: Plugin-Orte, Kalender und Mail. Es wird nichts gesendet.",
+      "helpLabel": "Was wird durchsucht?",
+      "none": "Keiner",
+      "free": "„{{text}}“ als Freitext übernehmen",
+      "empty": "Nichts gefunden – du kannst den Namen unten selbst eintragen.",
+      "failed": "Die Suche ist fehlgeschlagen.",
+      "truncated": "Weitere Treffer – Suche eingrenzen.",
+      "loading": "Suche …",
+      "chosen": "Gewählt: {{name}}",
+      "source": {
+        "plugin": "Plugin",
+        "calendar": "Kalender",
+        "mail": "Mail"
+      },
+      "why": {
+        "candidate": "Vorschlag des Plugins für diesen Stopp",
+        "name": "Name passt",
+        "address": "Adresse passt",
+        "distance": "{{meters}} m entfernt",
+        "sameDay": "am selben Tag"
+      }
     }
   },
   "recording": {

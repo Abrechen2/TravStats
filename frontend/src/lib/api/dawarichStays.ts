@@ -191,6 +191,26 @@ export interface StayCalendarEvidence {
   rule?: { id: string; kind: "calendar" | "keyword"; purpose: "private" | "business" | null };
   proposedName?: string;
 }
+/** A customer the server already holds (`GET /dawarich-stays/customers/search`). */
+export interface CustomerHit {
+  key: string;
+  name: string;
+  address: string | null;
+  source: "plugin" | "calendar" | "mail";
+  /** The plugin's name, the calendar's label or the sender's domain. */
+  sourceName: string | null;
+  why: {
+    code: "candidate" | "name" | "address" | "distance" | "sameDay";
+    distanceM: number | null;
+  };
+  lat: number | null;
+  lon: number | null;
+  /** An already existing place of the account (a plugin customer accepted before). */
+  placeId: string | null;
+  /** A plugin candidate stored on the stay; sent back on accept. */
+  pluginRef: { pluginId: string; externalRef: string } | null;
+  purpose: "private" | "business" | null;
+}
 export interface StayChoices {
   places: { id: string; name: string; lat: number; lon: number }[];
   trips: { id: string; name: string }[];
@@ -311,6 +331,11 @@ export const dawarichStaysApi = {
     return { rows: body.data, truncated: body.meta?.truncated === true };
   },
   choices: async (): Promise<StayChoices> => (await api.get(`${base}/choices`)).data.data,
+  searchCustomers: async (
+    params: { q?: string; stayId?: string },
+    signal?: AbortSignal
+  ): Promise<{ hits: CustomerHit[]; truncated: boolean }> =>
+    (await api.get(`${base}/customers/search`, { params, signal })).data.data,
   accept: async (id: string, input: StayReviewInput): Promise<void> => {
     await api.post(`${base}/${id}/accept`, input);
   },

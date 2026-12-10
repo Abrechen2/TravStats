@@ -17,6 +17,7 @@ import { publicMarketCoverage } from "../services/dawarich/stays/publicCoverage"
 import { startJob } from "../services/jobs/jobRegistry";
 import { assertTravTrackDerivationAllowed } from "../services/locationEvidence/allowed";
 import { rescanVisitDays, visitLookupStatus } from "../services/travtrack/visits/project";
+import { searchCustomers } from "../services/dawarich/stays/customerSearch";
 import { stayIdentityFor } from "../services/dawarich/stays/identity";
 import { stayPlaceTypeFor } from "../services/dawarich/stays/placeType";
 import { aiHelpAvailability, askStayAiHelp } from "../services/suggestionHelp/askStay";
@@ -66,6 +67,13 @@ const scanLimiter = rateLimit({
  * asks once when it comes into view, so 60 a minute is a fast scroll through
  * the inbox, not a script.
  */
+const customerSearchLimiter = rateLimit({
+  windowMs: 60_000,
+  max: patAwareMax(60),
+  keyGenerator: userOrIpKey,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 const identityLimiter = rateLimit({
   windowMs: 60_000,
   max: patAwareMax(60),
@@ -348,6 +356,24 @@ router.get("/choices", async (req: AuthRequest, res, next) => {
         },
       },
     });
+  } catch (e) {
+    next(e);
+  }
+});
+/**
+ * "Kunde wählen": a search over customers the server already holds (plugin places and the
+ * stay's plugin candidates, calendar events kept in stay evidence, mail intake headers).
+ * Read-only and outbound-free; the stay's position is compared here and never sent anywhere.
+ */
+const customerQuery = z
+  .object({ q: z.string().trim().max(100).optional(), stayId: z.string().uuid().optional() })
+  .strict()
+  .refine((v) => v.q || v.stayId, { message: "q or stayId is required" });
+router.get("/customers/search", customerSearchLimiter, async (req: AuthRequest, res, next) => {
+  try {
+    const userId = user(req);
+    const input = customerQuery.parse(req.query);
+    res.json({ success: true, data: await searchCustomers(userId, input) });
   } catch (e) {
     next(e);
   }

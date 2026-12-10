@@ -148,6 +148,7 @@ import "./sync";
 
 import "./dawarichStays";
 import "./dawarichStayIdentity";
+import "./dawarichStayCustomers";
 import "./locationSuggestions";
 
 import "./travplan";

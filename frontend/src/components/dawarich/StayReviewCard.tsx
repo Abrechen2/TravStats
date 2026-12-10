@@ -13,7 +13,8 @@ import StopEvidenceBadge from "./StopEvidenceBadge";
 import { stopEvidenceView } from "../../lib/stopEvidenceView";
 import StayCalendarEvidence from "./StayCalendarEvidence";
 import StayPluginCandidates from "./StayPluginCandidates";
-import type { StayPluginEvidence } from "../../lib/api/dawarichStays";
+import CustomerPicker from "./CustomerPicker";
+import type { CustomerHit, StayPluginEvidence } from "../../lib/api/dawarichStays";
 import StayCompactHeader from "./StayCompactHeader";
 import { uncertaintyKey } from "../../lib/stayUncertainty";
 
@@ -87,6 +88,55 @@ export default function StayReviewCard({
       setPurposeTouched(true);
       setPurpose(p.purpose);
     }
+  };
+  // A customer chosen from the picker that is already a place of the account but may not be in the
+  // capped place list: it gets its own option so the select can show it.
+  const [extraPlace, setExtraPlace] = useState<{ id: string; name: string } | null>(null);
+  // What a chosen customer overwrote (position, purpose) comes back when the choice is replaced or
+  // released — otherwise a later accept saves the previous customer's coordinates unseen.
+  const [customerApplied, setCustomerApplied] = useState(false);
+  const releaseCustomer = () => {
+    setPicked(null);
+    setPlaceId("");
+    setExtraPlace(null);
+    if (!customerApplied) return;
+    setCustomerApplied(false);
+    setLat(String(row.lat));
+    setLon(String(row.lon));
+    setPurpose(row.evidence.suggestedPurpose ?? "");
+    setPurposeTouched(false);
+  };
+  const pickCustomer = (hit: CustomerHit) => {
+    releaseCustomer();
+    setCustomerApplied(true);
+    if (hit.pluginRef) {
+      const candidate = row.evidence.plugins?.find(
+        (p) =>
+          p.pluginId === hit.pluginRef!.pluginId && p.externalRef === hit.pluginRef!.externalRef
+      );
+      if (candidate) {
+        pickPlugin(candidate);
+        return;
+      }
+    }
+    pickName(hit.name);
+    if (hit.lat !== null && hit.lon !== null) {
+      setLat(String(hit.lat));
+      setLon(String(hit.lon));
+    }
+    if (hit.placeId) {
+      setPlaceId(hit.placeId);
+      setExtraPlace({ id: hit.placeId, name: hit.name });
+    }
+    if (hit.purpose) {
+      setPurposeTouched(true);
+      setPurpose(hit.purpose);
+    }
+  };
+  // "Keiner": no customer; what was taken over is let go, the name stays for the owner to type.
+  const pickNoCustomer = () => {
+    releaseCustomer();
+    pickName("");
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -332,6 +382,9 @@ export default function StayReviewCard({
                   }}
                 >
                   <option value="">{text("newPlace")}</option>
+                  {extraPlace && !choices.places.some((p) => p.id === extraPlace.id) && (
+                    <option value={extraPlace.id}>{extraPlace.name}</option>
+                  )}
                   {choices.places.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -339,6 +392,18 @@ export default function StayReviewCard({
                   ))}
                 </select>
               </label>
+              {open && (
+                <CustomerPicker
+                  stayId={row.id}
+                  disabled={busy}
+                  onPick={pickCustomer}
+                  onNone={pickNoCustomer}
+                  onFreeText={(free) => {
+                    releaseCustomer();
+                    pickName(free);
+                  }}
+                />
+              )}
               <label>
                 {text("name")}
                 <input
