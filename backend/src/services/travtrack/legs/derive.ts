@@ -5,7 +5,7 @@ import { inFlightBy } from "../months/values";
 import type { StoredPoint } from "../../tripRecording/segments";
 import { distanceM, inPrivacyZone } from "../classify";
 import type { SafeSpan } from "../readSafe";
-import { classRuns, modeOfSteps, settleStill, stepClass } from "./autoMode";
+import { absorbQueues, classRuns, modeOfSteps, settleStill, stepClass } from "./autoMode";
 import { entryModeOf, isBroadEntry, tightestWindow } from "./entries";
 import { legFigures } from "./figures";
 import { inferUnansweredMode } from "./inferMode";
@@ -106,7 +106,11 @@ function piecesOfRun(
       segment.every(isBadVertex);
     const classes: LegMode[] = coarseOnly
       ? sub.slice(1).map(() => "unknown")
-      : settleStill(sub.slice(1).map((p, i) => stepClass(sub[i], p, read.rowOf)));
+      : absorbQueues(
+          sub,
+          settleStill(sub.slice(1).map((p, i) => stepClass(sub[i], p, read.rowOf))),
+          read.rowOf
+        );
     return classRuns(sub, cut.from, classes).map((r): Piece => {
       const fromMotion = modeOfSteps(sub, cut.from, classes, r.from, r.to);
       const runPoints = segment.slice(r.from, r.to + 2);
@@ -275,6 +279,7 @@ function placeOfTarget(t: FoldTarget): StopPlace {
         lon: t.place.lon,
         source: "fixed",
         placeId: t.place.id,
+        kind: t.place.kind,
       }
     : {
         name: t.lodging.name,

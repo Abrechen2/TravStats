@@ -138,7 +138,7 @@ export default function TrackLegCard({
         </h3>
         <span className="t-caption tabular-nums">{spanText(leg.fromMs, leg.untilMs, zone, t)}</span>
       </div>
-      <p className="t-caption" data-testid="track-leg-source">
+      <p className="t-caption" data-testid="track-leg-source" hidden={leg.possible === true}>
         {t(`track:legs.source.${leg.modeSource}`)}
         {entryHref && (
           <>
@@ -170,73 +170,82 @@ export default function TrackLegCard({
           </dd>
         </div>
       </dl>
-      <div role="group" aria-label={t("track:legs.modeGroup")} className="flex flex-wrap gap-2">
-        {PICKABLE_MODES.map((mode) => (
+      {leg.possible && (
+        <p className="t-caption" data-testid="track-leg-possible-note">
+          {t("track:legs.possibleNote")}
+        </p>
+      )}
+      {!leg.possible && (
+        <div role="group" aria-label={t("track:legs.modeGroup")} className="flex flex-wrap gap-2">
+          {PICKABLE_MODES.map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              disabled={busy}
+              aria-pressed={manual && leg.mode === mode}
+              data-mode={mode}
+              onClick={() => void choose(mode)}
+              style={pillStyle(manual && leg.mode === mode, coarse ? 44 : 36)}
+            >
+              {t(`track:legs.mode.${mode}`)}
+            </button>
+          ))}
           <button
-            key={mode}
             type="button"
             disabled={busy}
-            aria-pressed={manual && leg.mode === mode}
-            data-mode={mode}
-            onClick={() => void choose(mode)}
-            style={pillStyle(manual && leg.mode === mode, coarse ? 44 : 36)}
+            aria-pressed={!manual}
+            data-mode="auto"
+            onClick={() => void choose(null)}
+            style={pillStyle(!manual, coarse ? 44 : 36)}
           >
-            {t(`track:legs.mode.${mode}`)}
+            {t("track:legs.mode.auto")}
           </button>
-        ))}
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={!manual}
-          data-mode="auto"
-          onClick={() => void choose(null)}
-          style={pillStyle(!manual, coarse ? 44 : 36)}
-        >
-          {t("track:legs.mode.auto")}
-        </button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {onReplay && (
+        </div>
+      )}
+      {!leg.possible && (
+        <div className="flex flex-wrap gap-2">
+          {onReplay && (
+            <button
+              type="button"
+              data-testid="track-leg-replay"
+              onClick={onReplay}
+              style={pillStyle(false, coarse ? 44 : 36)}
+            >
+              {t("track:legs.replay")}
+            </button>
+          )}
           <button
             type="button"
-            data-testid="track-leg-replay"
-            onClick={onReplay}
-            style={pillStyle(false, coarse ? 44 : 36)}
+            data-testid="track-leg-points"
+            aria-pressed={pointsShown}
+            onClick={onTogglePoints}
+            style={pillStyle(pointsShown, coarse ? 44 : 36)}
           >
-            {t("track:legs.replay")}
+            {t(pointsShown ? "track:legs.hidePoints" : "track:legs.showPoints")}
           </button>
-        )}
-        <button
-          type="button"
-          data-testid="track-leg-points"
-          aria-pressed={pointsShown}
-          onClick={onTogglePoints}
-          style={pillStyle(pointsShown, coarse ? 44 : 36)}
-        >
-          {t(pointsShown ? "track:legs.hidePoints" : "track:legs.showPoints")}
-        </button>
-        {onOpenDay && (
-          <button
-            type="button"
-            data-testid="track-leg-open-day"
-            onClick={onOpenDay}
-            style={pillStyle(false, coarse ? 44 : 36)}
-          >
-            {t("track:legs.openDay")}
-          </button>
-        )}
-        {onDeleted && !confirmDelete && (
-          <button
-            type="button"
-            data-testid="track-leg-delete"
-            disabled={busy}
-            onClick={() => setConfirmDelete(true)}
-            style={pillStyle(false, coarse ? 44 : 36)}
-          >
-            {t("track:legs.delete")}
-          </button>
-        )}
-      </div>
+          {onOpenDay && (
+            <button
+              type="button"
+              data-testid="track-leg-open-day"
+              onClick={onOpenDay}
+              style={pillStyle(false, coarse ? 44 : 36)}
+            >
+              {t("track:legs.openDay")}
+            </button>
+          )}
+          {onDeleted && !confirmDelete && (
+            <button
+              type="button"
+              data-testid="track-leg-delete"
+              disabled={busy}
+              onClick={() => setConfirmDelete(true)}
+              style={pillStyle(false, coarse ? 44 : 36)}
+            >
+              {t("track:legs.delete")}
+            </button>
+          )}
+        </div>
+      )}
       {confirmDelete && (
         <div role="alertdialog" aria-label={t("track:legs.delete")} data-testid="track-leg-confirm">
           <p className="t-body">{t("track:legs.deleteConfirm", { n: number(vertices, 0) })}</p>
@@ -261,7 +270,7 @@ export default function TrackLegCard({
           </div>
         </div>
       )}
-      <TrackLegTools leg={leg} zone={zone} onChanged={onChanged} />
+      {!leg.possible && <TrackLegTools leg={leg} zone={zone} onChanged={onChanged} />}
       <button
         type="button"
         className="underline"

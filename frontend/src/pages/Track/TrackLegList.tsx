@@ -14,7 +14,8 @@ import { logger } from "../../lib/logger";
 import TrackStopCoverage from "./map/TrackStopCoverage";
 import StopEvidenceBadge from "../../components/dawarich/StopEvidenceBadge";
 import TrackStopPlace from "./map/TrackStopPlace";
-import { durationText, legModeLabel, makeNumber, spanText } from "./map/trackLegFormat";
+import { durationText, isHomeStop, legModeLabel, makeNumber, spanText } from "./map/trackLegFormat";
+import { Icon } from "../../components/ui/Icon";
 import type { TrackSelection } from "./map/trackLegs";
 import { TRACK_COLOR } from "./map/trackMapLayers";
 import InlineError from "../../components/ui/InlineError";
@@ -116,6 +117,33 @@ export default function TrackLegList({
           }
           if (row.kind === "stop") {
             const on = selection?.kind === "stop" && here && selection.fromMs === row.stop.fromMs;
+            if (isHomeStop(row.stop) && !on) {
+              // Home is the quiet part of a day: one grey line, no coverage bar, no lookup. A tap opens it.
+              return (
+                <li key={`stop-${row.stop.fromMs}`}>
+                  <button
+                    type="button"
+                    aria-pressed={false}
+                    data-testid="track-stop-row"
+                    data-home="true"
+                    onClick={() => onSelect({ kind: "stop", date, fromMs: row.stop.fromMs })}
+                    className="flex w-full flex-wrap items-center gap-3 t-body"
+                    style={{ ...rowStyle(false), color: token("muted") }}
+                  >
+                    <span className="t-caption tabular-nums">
+                      {spanText(row.stop.fromMs, row.stop.untilMs, zone, t)}
+                    </span>
+                    <span className="flex items-center gap-1" data-testid="track-stop-home">
+                      <Icon name="house" size={16} />
+                      {t("track:stop.place.home")}
+                    </span>
+                    <span className="t-caption">
+                      {durationText(row.stop.untilMs - row.stop.fromMs, t)}
+                    </span>
+                  </button>
+                </li>
+              );
+            }
             return (
               <li key={`stop-${row.stop.fromMs}`}>
                 <button
@@ -159,10 +187,20 @@ export default function TrackLegList({
                 </span>
                 <span style={{ fontWeight: 600 }}>{legModeLabel(leg, t)}</span>
                 <span className="tabular-nums">
+                  {leg.possible ? "≈ " : ""}
                   {t("track:map.totals.km", { km: number(leg.distanceM / 1000, 1) })}
                 </span>
                 <span className="t-caption">{durationText(leg.durationMs, t)}</span>
               </button>
+              {leg.possible && (
+                <p
+                  className="t-caption"
+                  style={{ padding: "0 8px 4px" }}
+                  data-testid="track-leg-possible-note"
+                >
+                  {t("track:legs.possibleNote")}
+                </p>
+              )}
             </li>
           );
         })}

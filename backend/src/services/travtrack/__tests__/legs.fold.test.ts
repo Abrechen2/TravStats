@@ -96,6 +96,14 @@ describe("deriveLegs — fixed places fold a run into one stop", () => {
     });
   });
 
+  it("names the home place as home, so the day view can say Daheim instead of the residence's name", () => {
+    const home = work({ id: "home", name: "Riedering", kind: "home" });
+    const { stops } = run(span(stay(at(0, 9), at(0, 12))), ctx([home]));
+    expect(stops[0].place).toMatchObject({ source: "fixed", placeId: "home", kind: "home" });
+    const office = run(span(stay(at(0, 9), at(0, 12))), ctx([work()])).stops[0];
+    expect(office.place?.kind).toBe("work");
+  });
+
   it("does not fold a stay outside the circle: the stop keeps its own anchor and no fold", () => {
     const { stops } = run(span(stay(at(0, 9), at(0, 12), 400, 10)), ctx([work()]));
     expect(stops).toHaveLength(1);

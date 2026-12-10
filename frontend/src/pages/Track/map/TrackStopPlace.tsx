@@ -13,7 +13,9 @@ import { logger } from "../../../lib/logger";
 import { loadStopIdentity } from "../../../lib/travtrackStopIdentity";
 import TrackStopPlaceSearch from "./TrackStopPlaceSearch";
 import TrackStopToPlaces from "./TrackStopToPlaces";
+import { isHomeStop } from "./trackLegFormat";
 import { pillStyle } from "./trackMapStyle";
+import { Icon } from "../../../components/ui/Icon";
 import InlineError from "../../../components/ui/InlineError";
 
 /**
@@ -161,10 +163,14 @@ export default function TrackStopPlace({
         }`
       : null;
   if (derivedSource !== null && name !== null) {
-    const label = t("track:stop.place.accepted", { name });
+    const home = accepted === undefined && isHomeStop(stop);
+    const label = home ? t("track:stop.place.home") : t("track:stop.place.accepted", { name });
     body = (
       <div className="flex flex-wrap items-center gap-2">
         <span className="t-body" style={{ fontWeight: 600 }} data-testid="track-stop-place-name">
+          {home && (
+            <Icon name="house" size={16} style={{ marginRight: 4, verticalAlign: "-2px" }} />
+          )}
           {visitHref ? (
             <Link to={visitHref} className="underline" data-testid="track-stop-place-visit">
               {label}
@@ -173,9 +179,11 @@ export default function TrackStopPlace({
             label
           )}
         </span>
-        <span className="t-caption" data-testid="track-stop-place-source">
-          {t(`track:stop.place.${derivedSource}`)}
-        </span>
+        {!home && (
+          <span className="t-caption" data-testid="track-stop-place-source">
+            {t(`track:stop.place.${derivedSource}`)}
+          </span>
+        )}
         {foldCount > 0 ? (
           <span className="t-caption" data-testid="track-stop-folded">
             {t("track:stop.place.folded", { count: foldCount })}
