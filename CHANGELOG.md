@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.8.** One new migration, additive: one nullable column on the visit stop so a learned kind (for example charging) can be remembered. Nothing is rewritten.
+
 **Upgrading to 2.9.0-rc.7.** One new migration, additive: one nullable column for the app's settings. Nothing is rewritten; the background re-cut of your history keeps running across the restart and resumes where it stopped.
 
 **Upgrading to 2.9.0-rc.4.** One new migration. Your whole history is re-cut to local time, once and automatically: the cutover that rc.1 set at the end of the migration day moves to the start of history, and per-trip re-cuts are removed because every trip is now counted this way. After the upgrade the server re-derives the country days, the months and each day's best source in the background (the explored map and the place visits do not depend on the cut and are left alone); it takes minutes for a short history and two to three days for ten years of tracks, the server stays responsive meanwhile, and the figures settle as it goes. Country days, the passport and the statistics can shift **once**, because a day that used to end at UTC midnight (or at midnight in your home zone) now ends at midnight where you were. Days that came from Dawarich carry no positions and stay on UTC. The log reports, per account, how many dates moved (`travelDayRecut.done`).
@@ -16,6 +18,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Added
 
+- **Visits of the same event are merged into one.** Several stops that belong to one calendar event no longer show up as separate visits; they grow into a single visit.
+- **The day view keeps Daheim quiet and shows possible drives.** A stay at home no longer clutters the day with stops, and a drive the track only hints at appears as a possible drive you can confirm.
+- **"Kunde wählen" picker on a stay review.** Choose the customer for a stay from a list that shows where each candidate comes from and why it was suggested.
+- **A learned charging suggestion.** When you mark a stop as charging, TravStats remembers it and suggests the same kind the next time you stop at that place.
 - **The Companion's inbox has queues, with answers in bulk.** The inbox feeds for suggestions are split by kind, four more kinds can be answered for many entries at once, and an open visit finding is pushed to the phone as it appears.
 - **The Companion keeps its settings on the server, and can send an optional anonymous usage ping.** Scout lists and device switches are stored with your account, so a new phone starts with them. The ping is off until you switch it on in the app, and withdrawing consent there tells the statistics receiver at once.
 - **Days are counted in the local time of the place you were.** Across the whole history, a flight landing after midnight in Tokyo counts toward the next Japanese day, not the UTC date. Country days, TravTrack days, trip status and the statistics all follow the same rule. The web shows the day window and the zone on each row, a clock per row where the zone differs from yours, and the travel day on every trip.
