@@ -111,6 +111,11 @@
         "sameDay": "Same day, time not checked"
       }
     },
+    "charging": {
+      "likely": "Probably charging",
+      "because": "Confirmed as charging here {{count}}×.",
+      "confirm": "Confirm as charging"
+    },
     "purposeSuggested": "Suggested: {{purpose}}",
     "plugins": {
       "title": "Suggestions from plugins",

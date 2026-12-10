@@ -111,6 +111,11 @@
         "sameDay": "Am selben Tag, Uhrzeit nicht geprüft"
       }
     },
+    "charging": {
+      "likely": "Wahrscheinlich Laden",
+      "because": "Hier schon {{count}}× als Laden bestätigt.",
+      "confirm": "Als Laden bestätigen"
+    },
     "purposeSuggested": "Vorgeschlagen: {{purpose}}",
     "plugins": {
       "title": "Vorschläge aus Plugins",

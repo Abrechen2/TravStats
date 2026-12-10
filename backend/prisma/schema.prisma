@@ -4171,6 +4171,10 @@ model PlaceVisit {
   /// The detailed purpose behind the kind in `purpose`: `builtin:<key>` or `custom:<uuid>`
   /// (shared/purposeCatalogue.ts). Null: the kind alone. Never shared or federated.
   purposeKey String?  @map("purpose_key")
+  /// What the stop was, as the owner confirmed it: `charging` (a short stop at a charger). NULL:
+  /// not said. Learned from the owner's own confirmations only (services/travtrack/visits/learnedKind.ts);
+  /// the member's own view, never a share fact.
+  stopKind   String?  @map("stop_kind")
   /// Trip sharing (2026-11-29): the same key on every member's copy of this visit. Null = never shared.
   shareKey   String?  @map("share_key")
   updatedAt  DateTime @updatedAt @map("updated_at")

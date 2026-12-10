@@ -15,6 +15,11 @@ export const stayReviewSchema = z
      */
     purpose: z.enum(["private", "business"]).nullable().optional(),
     /**
+     * What the stop was, as the owner confirms it: `charging` teaches the learner that this place
+     * is a charger (`travtrack/visits/learnedKind.ts`). Absent: untouched; null: not charging.
+     */
+    stopKind: z.enum(["charging"]).nullable().optional(),
+    /**
      * The plugin suggestion the user picked (spec 2026-11-23, Part B): the place it makes or finds
      * carries `externalRef = plugin:<pluginId>:<externalRef>`, so a second visit finds it again.
      */

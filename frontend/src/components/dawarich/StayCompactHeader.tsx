@@ -15,12 +15,15 @@ export default function StayCompactHeader({
   open,
   onToggle,
   nameOverride,
+  hint,
 }: {
   row: DawarichStay;
   open: boolean;
   onToggle: () => void;
   /** The name as the form holds it (the user may have picked another). */
   nameOverride: string;
+  /** A short suggestion beside the name, e.g. "Wahrscheinlich Laden". */
+  hint?: string;
 }): JSX.Element {
   const { t } = useTranslation(["trips", "places"]);
   const zone = row.evidence.zone;
@@ -43,6 +46,11 @@ export default function StayCompactHeader({
       </span>
       <h3 className="t-heading-sm">{name}</h3>
       <span className="t-caption">{span}</span>
+      {hint && (
+        <span className="t-caption" data-testid="stay-hint">
+          {hint}
+        </span>
+      )}
       <button
         type="button"
         className="t-caption underline"
