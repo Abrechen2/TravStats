@@ -167,4 +167,59 @@ describe("stay tile", () => {
     expect(screen.getByRole("alert").textContent).toBe("trips:dawarichStays.error");
     expect(screen.getByTestId("stay-answer-charging")).toBeTruthy();
   });
+
+  it("drops a waiting answer when the details are opened instead", async () => {
+    mount();
+    tap("none");
+    fireEvent.click(screen.getByTestId("stay-details-toggle"));
+    await wait();
+    expect(reject).not.toHaveBeenCalled();
+  });
+
+  it("saves a plugin customer picked under 'Kunde'", async () => {
+    vi.mocked(dawarichStaysApi.searchCustomers).mockResolvedValue({ hits: [], truncated: false });
+    const plugins = [
+      {
+        pluginId: "p1",
+        pluginName: "Archiv",
+        name: "Nordlicht",
+        externalRef: "ref-1",
+        distanceM: 20,
+      },
+    ] as unknown as NonNullable<DawarichStay["evidence"]["plugins"]>;
+    mount({ evidence: { ...row.evidence, plugins } });
+    tap("customer");
+    fireEvent.click(screen.getByText("suggestionSources:inbox.plugins.pick"));
+    await wait();
+    expect(accept).toHaveBeenCalledWith(
+      "finding",
+      expect.objectContaining({
+        name: "Nordlicht",
+        pluginRef: { pluginId: "p1", externalRef: "ref-1" },
+      })
+    );
+  });
+
+  it("keeps 'charging' when the stop still needs a name", async () => {
+    mount({ name: null, evidence: { ...row.evidence, chargerNearby: undefined } });
+    tap("charging");
+    fireEvent.change(screen.getByLabelText("trips:dawarichStays.name"), {
+      target: { value: "Ladepark" },
+    });
+    await act(async () => void fireEvent.click(screen.getByText("trips:dawarichStays.accept")));
+    expect(accept).toHaveBeenCalledWith(
+      "finding",
+      expect.objectContaining({ name: "Ladepark", stopKind: "charging" })
+    );
+  });
+
+  it("shows the customer search also when the details were open", async () => {
+    vi.mocked(dawarichStaysApi.searchCustomers).mockResolvedValue({ hits: [], truncated: false });
+    mount();
+    fireEvent.click(screen.getByTestId("stay-details-toggle"));
+    tap("customer");
+    expect(screen.queryByTestId("stay-details")).toBeNull();
+    expect(screen.getByTestId("customer-picker")).toBeTruthy();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+  });
 });

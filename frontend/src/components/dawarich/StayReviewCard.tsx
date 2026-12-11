@@ -243,6 +243,9 @@ export default function StayReviewCard({
     setAsking(null);
     // A place needs a name; without one the form is where it is typed.
     if (answer !== "none" && !review.name.trim() && !review.placeId) {
+      // The form is submitted later: it has to remember what was tapped.
+      setCharging(answer === "charging");
+      setChargingTouched(true);
       setDetailsOpen(true);
       return;
     }
@@ -257,12 +260,13 @@ export default function StayReviewCard({
   }, [customerChosen]);
   const answerStay = (answer: StayAnswer) => {
     if (answer === "customer") {
+      setDetailsOpen(false);
       setAsking((current) => (current === "customer" ? null : "customer"));
       return;
     }
     hold(answer);
   };
-  const pluginList =
+  const pluginList = (onPick: (p: StayPluginEvidence) => void) =>
     travtrack &&
     open &&
     (row.evidence.plugins?.length ||
@@ -273,7 +277,7 @@ export default function StayReviewCard({
         plugins={row.evidence.plugins ?? []}
         pending={(row.evidence.pluginsPending?.length ?? 0) > 0}
         picked={picked ? `${picked.pluginId}:${picked.externalRef ?? picked.name}` : null}
-        onPick={busy ? undefined : pickPlugin}
+        onPick={busy ? undefined : onPick}
       />
     ) : null;
   return (
@@ -287,6 +291,8 @@ export default function StayReviewCard({
           busy={busy}
           detailsOpen={detailsOpen}
           onToggle={() => {
+            // Looking closer takes the waiting answer back; the form may change it.
+            undo();
             setAsking(null);
             setDetailsOpen((v) => !v);
           }}
@@ -297,7 +303,10 @@ export default function StayReviewCard({
         >
           {asking === "customer" && !detailsOpen && (
             <>
-              {pluginList}
+              {pluginList((plugin) => {
+                pickPlugin(plugin);
+                setCustomerChosen(true);
+              })}
               <CustomerPicker
                 startOpen
                 stayId={row.id}
@@ -383,7 +392,7 @@ export default function StayReviewCard({
               }}
             />
           )}
-          {pluginList}
+          {pluginList(pickPlugin)}
           {section && <TrackSectionPanel {...section} />}
           <StayIdentityPanel
             stayId={row.id}
