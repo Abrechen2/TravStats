@@ -58,6 +58,15 @@ export const tripSuggestionsSettingsSchema = z
     enabled: z.boolean(),
     /** Days after a dismissal during which nothing over the same days is asked (v2). */
     quietDays: z.number().int().min(0).max(90),
+    /** No suggestion about days before this one (`YYYY-MM-DD`); null lifts the cut-off. */
+    notBefore: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((v) => {
+        const day = new Date(`${v}T00:00:00Z`);
+        return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(v);
+      }, "not a calendar day")
+      .nullable(),
     purposes: tripSuggestionPurposesSchema,
   })
   .partial()
@@ -112,6 +121,7 @@ type StaySuggestionsPatch = z.infer<typeof staySuggestionsSettingsSchema>;
 export const SUGGESTION_SWITCH_SELECT = {
   tripSuggestionsEnabled: true,
   tripSuggestionQuietDays: true,
+  tripSuggestionNotBefore: true,
   tripSuggestionPurposes: true,
   staySuggestionsEnabled: true,
   staySuggestionsImmichEvidence: true,
@@ -126,6 +136,7 @@ export const SUGGESTION_SWITCH_SELECT = {
 export interface SuggestionSwitchColumns {
   tripSuggestionsEnabled: boolean;
   tripSuggestionQuietDays: number;
+  tripSuggestionNotBefore: Date | null;
   /** JSON column; read through `readPurposes`. */
   tripSuggestionPurposes: unknown;
   staySuggestionsEnabled: boolean;
@@ -142,6 +153,7 @@ export interface SuggestionSwitchColumns {
 export const SUGGESTION_SWITCH_DEFAULTS: SuggestionSwitchColumns = {
   tripSuggestionsEnabled: true,
   tripSuggestionQuietDays: 14,
+  tripSuggestionNotBefore: null,
   tripSuggestionPurposes: null,
   staySuggestionsEnabled: true,
   staySuggestionsImmichEvidence: true,
@@ -154,7 +166,12 @@ export const SUGGESTION_SWITCH_DEFAULTS: SuggestionSwitchColumns = {
 };
 
 export interface SuggestionSwitchesView {
-  tripSuggestions: { enabled: boolean; quietDays: number; purposes: TripSuggestionPurposes };
+  tripSuggestions: {
+    enabled: boolean;
+    quietDays: number;
+    notBefore: string | null;
+    purposes: TripSuggestionPurposes;
+  };
   staySuggestions: { enabled: boolean; immichEvidence: boolean; llmPlaceClassification: boolean };
   /** Whether the server stores the Companion's trip positions (forgejo#316). */
   tripRecording: { enabled: boolean };
@@ -169,6 +186,7 @@ export function suggestionSwitchesView(record: SuggestionSwitchColumns): Suggest
     tripSuggestions: {
       enabled: record.tripSuggestionsEnabled,
       quietDays: record.tripSuggestionQuietDays,
+      notBefore: record.tripSuggestionNotBefore?.toISOString().slice(0, 10) ?? null,
       purposes: readPurposes(record.tripSuggestionPurposes),
     },
     staySuggestions: {
@@ -207,6 +225,12 @@ export function suggestionSwitchesUpdate(
     ...(recording?.enabled !== undefined ? { tripRecordingEnabled: recording.enabled } : {}),
     ...(trip?.enabled !== undefined ? { tripSuggestionsEnabled: trip.enabled } : {}),
     ...(trip?.quietDays !== undefined ? { tripSuggestionQuietDays: trip.quietDays } : {}),
+    ...(trip?.notBefore !== undefined
+      ? {
+          tripSuggestionNotBefore:
+            trip.notBefore === null ? null : new Date(`${trip.notBefore}T00:00:00Z`),
+        }
+      : {}),
     ...(trip?.purposes !== undefined
       ? { tripSuggestionPurposes: trip.purposes as unknown as Prisma.InputJsonValue }
       : {}),

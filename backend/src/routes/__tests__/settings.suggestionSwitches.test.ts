@@ -40,6 +40,7 @@ describe("settings — inbox suggestion switches", () => {
     expect(res.body.tripSuggestions).toEqual({
       enabled: true,
       quietDays: 14,
+      notBefore: null,
       // A new account: both purposes off until the user turns one on (spec 2026-12-01).
       purposes: {
         business: { enabled: false, requireEvidence: false },
@@ -69,18 +70,45 @@ describe("settings — inbox suggestion switches", () => {
       .expect(400);
   });
 
+  it("takes the 'no suggestions before' day as a date or null, nothing else", async () => {
+    for (const bad of ["01.09.2026", "2026-13-40", 5]) {
+      await request(app)
+        .put("/api/v1/settings")
+        .set("Cookie", cookie)
+        .send({ tripSuggestions: { notBefore: bad } })
+        .expect(400);
+    }
+    await request(app)
+      .put("/api/v1/settings")
+      .set("Cookie", cookie)
+      .send({ tripSuggestions: { notBefore: "2026-09-01" } })
+      .expect(200);
+    const cleared = await request(app)
+      .put("/api/v1/settings")
+      .set("Cookie", cookie)
+      .send({ tripSuggestions: { notBefore: null } })
+      .expect(200);
+    expect(cleared.body.tripSuggestions.notBefore).toBeNull();
+  });
+
   it("PUT persists each switch to its column and echoes it back", async () => {
     const put = await request(app)
       .put("/api/v1/settings")
       .set("Cookie", cookie)
       .send({
-        tripSuggestions: { enabled: false, quietDays: 30, purposes: OWNER_PURPOSES },
+        tripSuggestions: {
+          enabled: false,
+          quietDays: 30,
+          notBefore: "2026-09-01",
+          purposes: OWNER_PURPOSES,
+        },
         staySuggestions: { enabled: false, immichEvidence: false, llmPlaceClassification: true },
       })
       .expect(200);
     expect(put.body.tripSuggestions).toEqual({
       enabled: false,
       quietDays: 30,
+      notBefore: "2026-09-01",
       purposes: OWNER_PURPOSES,
     });
     expect(put.body.staySuggestions).toEqual({
