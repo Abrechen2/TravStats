@@ -3,6 +3,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { formatDuration, formatLocalClock, formatLocalDate } from "../../lib/format";
 import { toLocal } from "../../shared/time/zone";
 import type { DawarichStay } from "../../lib/api/dawarichStays";
+import { Icon } from "../ui/Icon";
 import StayTileMap from "./StayTileMap";
 
 export type StayAnswer = "charging" | "customer" | "place" | "none";
@@ -69,8 +70,9 @@ export default function StayTile({
       </p>
       {pending ? (
         <div className="flex flex-wrap items-center gap-2" role="status" data-testid="stay-undo">
-          <span>
-            ✓ {pending}
+          <span className="inline-flex items-center gap-1">
+            <Icon name="check" size={16} />
+            {pending}
             {tripName ? ` · ${tripName}` : ""}
           </span>
           <button type="button" className="btn-secondary" onClick={onUndo}>
@@ -91,7 +93,7 @@ export default function StayTile({
               title={answer === "none" ? text(answer) : undefined}
               onClick={() => onAnswer(answer)}
             >
-              {answer === "none" ? "✕" : text(answer)}
+              {answer === "none" ? <Icon name="x" size={16} /> : text(answer)}
             </button>
           ))}
         </div>
