@@ -2,6 +2,8 @@ import { feature } from "topojson-client";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { GeometryCollection, Topology } from "topojson-specification";
 
+import { splitAtDateLine } from "./splitAtDateLine";
+
 /**
  * The world's country shapes the frontend ships itself (`public/countries-110m.json`,
  * Natural Earth 1:110m) — same origin, no third-party request. Loaded once per
@@ -25,7 +27,8 @@ export async function loadWorldCountries(): Promise<FeatureCollection<Geometry>>
       return r.json() as Promise<Topology<{ countries: GeometryCollection }>>;
     })
     .then((world) => {
-      const fc = feature(world, world.objects.countries) as unknown as FeatureCollection<Geometry>;
+      const raw = feature(world, world.objects.countries) as unknown as FeatureCollection<Geometry>;
+      const fc = { ...raw, features: raw.features.map(splitAtDateLine) };
       cache = { status: "ready", data: fc };
       return fc;
     })
