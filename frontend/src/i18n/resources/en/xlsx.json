@@ -298,6 +298,8 @@
       "unknown_place": "That place is neither in your account nor on the “Places” sheet.",
       "invalid_rating": "A rating has to be between 1 and 5.",
       "unknown_airport": "That IATA code is not known.",
+      "zone_unknown": "No time zone is known for this place, so the visit's time was not imported.",
+      "airport_zone_unknown": "No time zone is known for this airport, so the clock was not read.",
       "flight_needs_route": "A new flight needs From, To, airline and flight number.",
       "invalid_status": "Unknown status.",
       "roadtrip_needs_name": "A new roadtrip needs a name.",

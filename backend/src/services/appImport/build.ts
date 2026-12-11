@@ -10,6 +10,7 @@
 
 import { findOrCreateAirport } from "../airportLookup";
 import { wallClockToInstant } from "../rides/rideEnds";
+import { TzUnresolvedError } from "../../shared/time/errors";
 import { zoneOf } from "../../shared/time/zoneOf";
 import type { AppReject, FlightRecord } from "./types";
 
@@ -69,8 +70,9 @@ export async function buildFlightRows(records: FlightRecord[]): Promise<BuiltFli
       if (!departure && rec.depLocal)
         departure = wallClockToInstant(rec.depLocal, zoneOfAirport(dep));
       if (!arrival && rec.arrLocal) arrival = wallClockToInstant(rec.arrLocal, zoneOfAirport(arr));
-    } catch {
-      reject("invalid_date");
+    } catch (error) {
+      // An airport with no zone has no clock to read: said, never read as UTC.
+      reject(error instanceof TzUnresolvedError ? "airport_zone_unknown" : "invalid_date");
       continue;
     }
     if (
@@ -88,13 +90,18 @@ export async function buildFlightRows(records: FlightRecord[]): Promise<BuiltFli
       // Move the arrival's CALENDAR date and read it in the arrival zone again:
       // adding 24 elapsed hours would change the clock across a DST change.
       let shifted = arrival;
-      for (let n = 1; n <= MAX_ARRIVAL_SHIFT_DAYS && shifted <= departure; n++) {
-        const next = new Date(`${rec.arrLocal.slice(0, 10)}T00:00:00Z`);
-        next.setUTCDate(next.getUTCDate() + n);
-        shifted = wallClockToInstant(
-          `${next.toISOString().slice(0, 10)}${rec.arrLocal.slice(10)}`,
-          zoneOfAirport(arr)
-        );
+      try {
+        for (let n = 1; n <= MAX_ARRIVAL_SHIFT_DAYS && shifted <= departure; n++) {
+          const next = new Date(`${rec.arrLocal.slice(0, 10)}T00:00:00Z`);
+          next.setUTCDate(next.getUTCDate() + n);
+          shifted = wallClockToInstant(
+            `${next.toISOString().slice(0, 10)}${rec.arrLocal.slice(10)}`,
+            zoneOfAirport(arr)
+          );
+        }
+      } catch (error) {
+        reject(error instanceof TzUnresolvedError ? "airport_zone_unknown" : "invalid_date");
+        continue;
       }
       if (shifted <= departure) {
         reject("invalid_date");

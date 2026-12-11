@@ -1,6 +1,6 @@
 import { instantOfFakeUtc, fakeUtcOf, type ResolvedTime } from "../../shared/time/resolveInput";
 import { toDbDate } from "../../shared/time/localDate";
-import { toInstant } from "../../shared/time/instant";
+import { toInstant, toLocal } from "../../shared/time/instant";
 import type { TimePrecision } from "../../shared/time/wire";
 import { zoneOf } from "../../shared/time/zoneOf";
 
@@ -96,4 +96,35 @@ export function visitColumnsFromSuggestedInstant(
   place: { lat: number | null; lon: number | null }
 ): VisitTimeColumns {
   return { ...visitColumnsFromDay(sent.toISOString().slice(0, 10), place), visitedAt: sent };
+}
+
+const HAS_OFFSET = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A visit time an IMPORT file names as text (POI import, Takeout): a bare day
+ * is a day at the place, a string with an offset is a real instant, anything
+ * else is the place's wall clock. The legacy column keeps the wall clock, the
+ * new columns the instant and the place's zone; with no zone derivable the
+ * precision is `unknown` and nothing is read as UTC (ADR 0002 D2).
+ */
+export function visitColumnsFromImportText(
+  text: string,
+  place: { lat: number | null; lon: number | null }
+): VisitTimeColumns {
+  const trimmed = text.trim();
+  if (DAY_ONLY.test(trimmed)) return visitColumnsFromDay(trimmed, place);
+  const parsed = new Date(HAS_OFFSET.test(trimmed) || !trimmed ? trimmed : `${trimmed}Z`);
+  if (Number.isNaN(parsed.getTime())) return NO_VISIT_TIME;
+  if (!HAS_OFFSET.test(trimmed)) return visitColumnsFromFakeUtc(parsed, place);
+  const zone = zoneOf(place);
+  if (!zone) {
+    return { visitedAt: parsed, visitedAtUtc: parsed, visitedZone: null, visitedPrecision: "unknown" };
+  }
+  return {
+    visitedAt: new Date(`${toLocal(parsed, zone).local}Z`),
+    visitedAtUtc: parsed,
+    visitedZone: zone,
+    visitedPrecision: "minute",
+  };
 }

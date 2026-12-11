@@ -31,16 +31,15 @@ export type ArrivalBeforeDepartureCode =
 /**
  * The instant a stop's wall clock names, read back from a STORED row or a
  * seed: a machine reading through `shared/time` (a skipped hour is not
- * refused). A stored row without a zone was written as UTC and is read back
- * as UTC — the one place this fallback survives, because it only restores
- * what that row already holds. A clock a request SENDS goes through
- * `sentWallClockToInstant`, which never falls back.
+ * refused). A stop without a zone has no instant to name: the clock used to be
+ * read as UTC in silence, which moves a local time by the zone's offset (ADR
+ * 0002 D2), so it is refused with `TZ_UNRESOLVED`. A clock a request SENDS
+ * goes through `sentWallClockToInstant`.
  */
 export function wallClockToInstant(wall: string, timezone: string | null): Date {
+  if (!timezone) throw new TzUnresolvedError("the stop has no zone");
   const normalised = wall.length === 16 ? `${wall}:00` : wall;
-  return timezone
-    ? toInstant(normalised, timezone, { origin: "machine" }).utc
-    : new Date(`${normalised}Z`);
+  return toInstant(normalised, timezone, { origin: "machine" }).utc;
 }
 
 /**
@@ -133,6 +132,9 @@ export function resolveEnd(args: {
   }
   if (!args.stopMoved) return { time: stored.time, precision: "minute" };
   if (!zone) throw new TzUnresolvedError("the stop has no zone", field);
+  // The stored clock was read in a zone nobody recorded: re-reading it at the
+  // new stop would shift the local time the ticket shows.
+  if (!stored.zone) throw new TzUnresolvedError("the stored clock has no zone", field);
   return {
     time: wallClockToInstant(instantToWallClock(stored.time, stored.zone), zone),
     precision: "minute",

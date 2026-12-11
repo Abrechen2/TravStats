@@ -1,5 +1,10 @@
 import { LocalTimeNonexistentError, TzUnresolvedError } from "../../../shared/time/errors";
-import { assertArrivalNotBefore, resolveDistance, resolveEnd } from "../rideEnds";
+import {
+  assertArrivalNotBefore,
+  resolveDistance,
+  resolveEnd,
+  wallClockToInstant,
+} from "../rideEnds";
 
 const SEOUL = "Asia/Seoul";
 const BERLIN = "Europe/Berlin";
@@ -117,5 +122,24 @@ describe("resolveDistance", () => {
     expect(resolveDistance(typed, { distanceKm: null }, coords).distanceSource).toBe(
       "great_circle"
     );
+  });
+});
+
+describe("a ride end without a zone is never read as UTC (rc.10 zone completeness)", () => {
+  it("wallClockToInstant refuses a null zone instead of reading the clock as UTC", () => {
+    expect(() => wallClockToInstant("2026-05-01T10:00", null)).toThrow(TzUnresolvedError);
+  });
+
+  it("refuses to re-read a stored clock whose zone is unknown when its stop moves", () => {
+    expect(() =>
+      resolveEnd({
+        sent: undefined,
+        fold: null,
+        zone: "Europe/Berlin",
+        stopMoved: true,
+        stored: { time: new Date("2026-05-01T10:00:00Z"), zone: null, precision: "minute" },
+        field: "departureLocal",
+      })
+    ).toThrow(TzUnresolvedError);
   });
 });

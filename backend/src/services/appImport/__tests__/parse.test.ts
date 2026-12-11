@@ -279,3 +279,24 @@ describe("review findings (Codex, forgejo#401)", () => {
     expect(bad.rejects[0].reason).toBe("invalid_date");
   });
 });
+
+describe("Polarsteps without a zone never reads a step in UTC (rc.10)", () => {
+  const zoneless = JSON.stringify({
+    name: "No zone",
+    all_steps: [{ name: "a", start_time: 1773061200, location: { lat: 95, lon: 2 } }],
+  });
+
+  it("leaves a trip's days open when no step names a zone", () => {
+    const out = parsePolarsteps(zoneless);
+    expect(out.trips[0].startDay).toBeUndefined();
+    expect(out.trips[0].endDay).toBeUndefined();
+  });
+
+  it("does not turn a zoneless step's instant into a UTC wall clock", () => {
+    const out = parsePolarsteps(zoneless);
+    expect(out.placeVisits).toEqual([]);
+    expect(out.rejects).toContainEqual(
+      expect.objectContaining({ sheet: "placeVisits", reason: "zone_unknown" })
+    );
+  });
+});

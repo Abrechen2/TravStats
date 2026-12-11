@@ -55,7 +55,7 @@ type TripDoc = z.infer<typeof tripDoc>;
  * One trip record per Polarsteps trip: its name and local first/last day. The
  * dates come from `start_date` / `end_date`, else from the earliest and latest
  * step; a trip with neither is still created, without dates. The day is read
- * in the zone of the trip's first step (UTC when it names none).
+ * in the zone of the trip's first step (none when it names no zone).
  */
 function readTrips(docs: TripDoc[], out: AppParse): void {
   const seen = new Set<string>();
@@ -81,11 +81,13 @@ function readTrips(docs: TripDoc[], out: AppParse): void {
           : lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)
             ? zoneOf({ lat, lon })
             : null;
+      // No zone, no day: a step the zone cannot place is not read in UTC.
+      if (!zone) return [];
       return [
         {
           epoch: r.data.start_time,
-          zone: zone ?? "UTC",
-          day: instantToWallClock(instant, zone ?? "UTC").slice(0, 10),
+          zone,
+          day: instantToWallClock(instant, zone).slice(0, 10),
         },
       ];
     });
@@ -99,8 +101,9 @@ function readTrips(docs: TripDoc[], out: AppParse): void {
     };
     const first = stepDays[0];
     const last = stepDays[stepDays.length - 1];
-    const startDay = dayAt(t.start_date, first?.zone ?? "UTC") ?? first?.day;
-    const endDay = dayAt(t.end_date, last?.zone ?? "UTC") ?? last?.day;
+    // Without a step zone the trip's own dates stay unread (no UTC fallback).
+    const startDay = (first ? dayAt(t.start_date, first.zone) : undefined) ?? first?.day;
+    const endDay = (last ? dayAt(t.end_date, last.zone) : undefined) ?? last?.day;
     if (startDay && endDay && endDay < startDay) {
       out.rejects.push({ sheet: "trips", row, label: name, reason: "invalid_date" });
       return;
@@ -188,6 +191,10 @@ export function parsePolarsteps(raw: string): AppParse {
       }
       const zone =
         st.timezone_id && isValidZone(st.timezone_id) ? st.timezone_id : zoneOf({ lat, lon });
+      if (!zone) {
+        out.rejects.push({ sheet: "placeVisits", row, label, reason: "zone_unknown" });
+        return;
+      }
       const wall = instantToWallClock(instant, zone);
       out.placeVisits.push({ row, label, cells: { placeId: name, visitedAt: `${wall}:00.000Z` } });
     }
