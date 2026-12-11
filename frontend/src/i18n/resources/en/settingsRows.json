@@ -42,6 +42,12 @@
       "days_one": "{{count}} day",
       "days_other": "{{count}} days"
     },
+    "vorab": {
+      "t": "No trip suggestions before",
+      "s": "Days before it are never suggested",
+      "h": "Trip suggestions and location-history questions that end before this date do not appear. Empty: no cut-off.",
+      "clear": "Remove"
+    },
     "abgelehnt": {
       "t": "Declined suggestions",
       "s": "Declined trips stay quiet until you reset them",

@@ -9,6 +9,7 @@ import { useRowCopy } from "./rowCopy";
 import JourneySuggestionsRow from "./JourneySuggestionsRow";
 import OpenSuggestionsRow from "./OpenSuggestionsRow";
 import TripSuggestionMemoryRows from "./TripSuggestionMemoryRows";
+import TripSuggestionNotBeforeRow from "./TripSuggestionNotBeforeRow";
 import TripSuggestionPurposeRows from "./TripSuggestionPurposeRows";
 
 /**
@@ -44,6 +45,7 @@ export default function InboxSuggestionsSection(): JSX.Element {
         <OpenSuggestionsRow />
         <JourneySuggestionsRow />
         <TripSuggestionMemoryRows />
+        <TripSuggestionNotBeforeRow />
       </SettingRows>
     </SectionCard>
   );
