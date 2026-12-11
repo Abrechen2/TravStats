@@ -1,5 +1,5 @@
 import DateField from "../../components/ui/DateField";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { dawarichStaysApi, type DawarichStay, type StayChoices } from "../../lib/api/dawarichStays";
 import { toLocal } from "../../shared/time/zone";
@@ -15,7 +15,8 @@ import StayCalendarEvidence from "./StayCalendarEvidence";
 import StayPluginCandidates from "./StayPluginCandidates";
 import CustomerPicker from "./CustomerPicker";
 import type { CustomerHit, StayPluginEvidence } from "../../lib/api/dawarichStays";
-import StayCompactHeader from "./StayCompactHeader";
+import StayTile, { type StayAnswer } from "./StayTile";
+import { useUndoableAnswer } from "./useUndoableAnswer";
 import StayChargingKind from "./StayChargingKind";
 import { uncertaintyKey } from "../../lib/stayUncertainty";
 
@@ -46,16 +47,16 @@ export default function StayReviewCard({
   const travtrack = row.evidence.source === "travtrack";
   // The section of the history behind it — TravTrack findings only.
   const section = staySectionProps(row);
-  // A stop-based finding is one short line (icon, place, time span, actions); everything else is
-  // behind its ⓘ (owner, 2026-11-29: "Warst du heute in …?" showed raw text and tokens).
-  const compact = travtrack && !!row.evidence.visit;
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const showDetails = !compact || detailsOpen;
   // Mid-accept is still a question: a claim a crash left is taken over.
   const open = row.status === "pending" || row.status === "accepting";
+  // An open question is a tile (owner, 2026-12-11); what it rests on and the form sit behind ⓘ.
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const showDetails = !open || detailsOpen;
   // A place the owner confirmed as charging before leads, ahead of any plugin customer nearby.
   const learned = travtrack && open ? row.evidence.learnedKind : undefined;
-  const [name, setName] = useState(learned?.place.name ?? row.name ?? "");
+  // A charger or rest area at a short stop preselects "charging" (owner, 2026-12-11).
+  const charger = travtrack && open ? row.evidence.chargerNearby : undefined;
+  const [name, setName] = useState(learned?.place.name ?? charger?.name ?? row.name ?? "");
   // Set once the user types or picks; a late identity answer never overwrites them.
   const [nameTouched, setNameTouched] = useState(false);
   const pickName = (picked: string) => {
@@ -64,7 +65,7 @@ export default function StayReviewCard({
   };
   const [placeId, setPlaceId] = useState(learned?.place.id ?? row.placeId ?? "");
   // Charging is the owner's word: preset by the learner, sent only when it is said (or unsaid).
-  const [charging, setCharging] = useState(!!learned);
+  const [charging, setCharging] = useState(!!(learned || charger));
   const [chargingTouched, setChargingTouched] = useState(false);
   // Another place than the learned charger: the preset belonged to that place, not to this stop.
   const leaveLearned = () => {
@@ -151,11 +152,13 @@ export default function StayReviewCard({
   };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const submit = async (accept: boolean) => {
-    setBusy(true);
-    setError(null);
-    const review = {
-      name,
+  const buildReview = (answer: StayAnswer | "form") => {
+    const stopKind =
+      answer === "form" ? charging : answer === "charging" ? true : (false as boolean);
+    // "Ort" keeps the stop's own name: the charger's was only the charging preset.
+    const own = answer === "place" && !nameTouched && !learned && charger ? row.name : name;
+    return {
+      name: own || choices.places.find((p) => p.id === placeId)?.name || "",
       placeId: placeId || null,
       tripId: tripId || null,
       lat: Number(lat),
@@ -163,15 +166,19 @@ export default function StayReviewCard({
       startAt: { local: start },
       endAt: { local: end },
       ...(purposeTouched || row.evidence.suggestedPurpose ? { purpose: purpose || null } : {}),
-      ...(charging
+      ...(stopKind
         ? { stopKind: "charging" as const }
-        : chargingTouched || learned
+        : chargingTouched || learned || charger
           ? { stopKind: null }
           : {}),
       ...(picked?.externalRef
         ? { pluginRef: { pluginId: picked.pluginId, externalRef: picked.externalRef } }
         : {}),
     };
+  };
+  const send = async (accept: boolean, review: ReturnType<typeof buildReview>) => {
+    setBusy(true);
+    setError(null);
     try {
       if (accept) {
         // Another tab or device is publishing this very accept (the answer will
@@ -225,19 +232,97 @@ export default function StayReviewCard({
       setBusy(false);
     }
   };
+  const submit = (accept: boolean) => send(accept, buildReview("form"));
+  const { pending, queue, undo } = useUndoableAnswer();
+  const [asking, setAsking] = useState<StayAnswer | null>(null);
+  // The picker's choice reaches the form through state; it is saved on the next render.
+  const [customerChosen, setCustomerChosen] = useState(false);
+  const hold = (answer: StayAnswer) => {
+    const review = buildReview(answer);
+    setError(null);
+    setAsking(null);
+    // A place needs a name; without one the form is where it is typed.
+    if (answer !== "none" && !review.name.trim() && !review.placeId) {
+      setDetailsOpen(true);
+      return;
+    }
+    queue(t(`trips:dawarichStays.tile.${answer}`), () => void send(answer !== "none", review));
+  };
+  const latestHold = useRef(hold);
+  latestHold.current = hold;
+  useEffect(() => {
+    if (!customerChosen) return;
+    setCustomerChosen(false);
+    latestHold.current("customer");
+  }, [customerChosen]);
+  const answerStay = (answer: StayAnswer) => {
+    if (answer === "customer") {
+      setAsking((current) => (current === "customer" ? null : "customer"));
+      return;
+    }
+    hold(answer);
+  };
+  const pluginList =
+    travtrack &&
+    open &&
+    (row.evidence.plugins?.length ||
+      row.evidence.pluginsPending?.length ||
+      row.evidence.pluginsAsked?.length) ? (
+      <StayPluginCandidates
+        stayId={row.id}
+        plugins={row.evidence.plugins ?? []}
+        pending={(row.evidence.pluginsPending?.length ?? 0) > 0}
+        picked={picked ? `${picked.pluginId}:${picked.externalRef ?? picked.name}` : null}
+        onPick={busy ? undefined : pickPlugin}
+      />
+    ) : null;
   return (
-    <Card>
-      {compact && (
-        <StayCompactHeader
+    <Card data-stay-details={detailsOpen} style={{ padding: "var(--ts-space-lg)" }}>
+      {open && (
+        <StayTile
           row={row}
-          open={detailsOpen}
-          onToggle={() => setDetailsOpen((v) => !v)}
-          nameOverride={name}
-          hint={charging && learned ? t("suggestionSources:inbox.charging.likely") : undefined}
-        />
+          title={name || row.name || text("unnamed")}
+          preset={charging ? "charging" : placeId ? "place" : null}
+          active={asking}
+          busy={busy}
+          detailsOpen={detailsOpen}
+          onToggle={() => {
+            setAsking(null);
+            setDetailsOpen((v) => !v);
+          }}
+          onAnswer={answerStay}
+          pending={pending}
+          tripName={choices.trips.find((trip) => trip.id === tripId)?.name ?? null}
+          onUndo={undo}
+        >
+          {asking === "customer" && !detailsOpen && (
+            <>
+              {pluginList}
+              <CustomerPicker
+                startOpen
+                stayId={row.id}
+                disabled={busy}
+                onPick={(hit) => {
+                  pickCustomer(hit);
+                  setCustomerChosen(true);
+                }}
+                onNone={() => {
+                  pickNoCustomer();
+                  setAsking(null);
+                  setDetailsOpen(true);
+                }}
+                onFreeText={(free) => {
+                  releaseCustomer();
+                  pickName(free);
+                  setCustomerChosen(true);
+                }}
+              />
+            </>
+          )}
+        </StayTile>
       )}
       {showDetails && (
-        <div data-testid={compact ? "stay-details" : undefined}>
+        <div data-testid={open ? "stay-details" : undefined}>
           {travtrack && <p className="t-caption">{text("source.travtrack")}</p>}
           {travtrack && row.beforeSourceSwitch && (
             <p className="t-caption">{text("beforeSourceSwitch")}</p>
@@ -248,7 +333,7 @@ export default function StayReviewCard({
               {text(`venues.types.${row.evidence.market?.venueType ?? "unknown"}`)}
             </p>
           )}
-          {!compact && <h3 className="t-heading-sm">{row.name || text("unnamed")}</h3>}
+          {!open && <h3 className="t-heading-sm">{row.name || text("unnamed")}</h3>}
           <p className="t-body">
             {(
               row.times?.sourceStartAt?.local ?? toLocal(row.sourceStartAt, row.evidence.zone).local
@@ -298,19 +383,7 @@ export default function StayReviewCard({
               }}
             />
           )}
-          {travtrack &&
-          open &&
-          (row.evidence.plugins?.length ||
-            row.evidence.pluginsPending?.length ||
-            row.evidence.pluginsAsked?.length) ? (
-            <StayPluginCandidates
-              stayId={row.id}
-              plugins={row.evidence.plugins ?? []}
-              pending={(row.evidence.pluginsPending?.length ?? 0) > 0}
-              picked={picked ? `${picked.pluginId}:${picked.externalRef ?? picked.name}` : null}
-              onPick={busy ? undefined : pickPlugin}
-            />
-          ) : null}
+          {pluginList}
           {section && <TrackSectionPanel {...section} />}
           <StayIdentityPanel
             stayId={row.id}
@@ -383,7 +456,7 @@ export default function StayReviewCard({
           </details>
         </div>
       )}
-      {open ? (
+      {open && !detailsOpen ? null : open ? (
         <form
           className="grid gap-3 mt-4"
           onSubmit={(e) => {

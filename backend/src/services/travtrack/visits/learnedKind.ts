@@ -6,9 +6,9 @@ import { meters, RADIUS_METERS } from "../../dawarich/stays/detect";
  * (owner decision 2026-12-09). Evidence day: a 21-minute stop at a public fast charger was offered
  * only the plugin customer 117 m away, because nothing knew the owner always charges there.
  *
- * Learned from the owner's OWN confirmations only — a visit he accepted with `stopKind =
- * "charging"` — and nothing leaves the server. A place that was never confirmed is never guessed
- * as a charger from its type or name.
+ * Two sources, neither sends anything off the server: the owner's OWN confirmations (a visit he
+ * accepted with `stopKind = "charging"`), and, for a stop never confirmed before, a mapped charger
+ * or motorway rest area at a short stop (owner decision 2026-12-11). Both only preselect.
  */
 
 export const CHARGING = "charging";
@@ -63,4 +63,37 @@ export async function learnChargingKind(
   return (
     [...byPlace.values()].sort((a, b) => b.count - a.count || a.distanceM - b.distanceM)[0] ?? null
   );
+}
+
+const CHARGER_RADIUS_M = 100;
+const REST_AREA_TYPES = new Set(["services", "rest_area"]);
+
+interface Nearby {
+  name?: string;
+  type?: string;
+  distanceM?: number;
+}
+
+/** The charger (or motorway rest area) a short stop stands at, read from its stored evidence. */
+export function chargerNearby(evidence: unknown): { name: string } | null {
+  const visit = (
+    evidence as {
+      visit?: {
+        durationMs?: number;
+        distanceM?: number;
+        venue?: Nearby | null;
+        alternatives?: Nearby[];
+      };
+    } | null
+  )?.visit;
+  if (visit?.durationMs === undefined || visit.durationMs > CHARGING_MAX_MS) return null;
+  const chargers = [
+    ...(visit.venue ? [{ ...visit.venue, distanceM: visit.distanceM }] : []),
+    ...(visit.alternatives ?? []),
+  ]
+    .filter((v) => v.type === "charging_station" && (v.distanceM ?? Infinity) <= CHARGER_RADIUS_M)
+    .sort((a, b) => (a.distanceM ?? 0) - (b.distanceM ?? 0));
+  const restArea = REST_AREA_TYPES.has(visit.venue?.type ?? "") ? visit.venue : undefined;
+  const name = chargers[0]?.name ?? restArea?.name;
+  return name ? { name } : null;
 }

@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import StayReviewCard from "../StayReviewCard";
+import { renderOpen } from "./renderOpen";
 import { dawarichStaysApi, type DawarichStay } from "../../../lib/api/dawarichStays";
 vi.mock("../../../hooks/useTranslation", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -51,7 +52,7 @@ const choices = {
 beforeEach(() => vi.clearAllMocks());
 const mount = (over: Partial<DawarichStay> = {}) => {
   const done = vi.fn();
-  render(
+  renderOpen(
     <MemoryRouter>
       <StayReviewCard row={{ ...row, ...over }} choices={choices} onDone={done} />
     </MemoryRouter>

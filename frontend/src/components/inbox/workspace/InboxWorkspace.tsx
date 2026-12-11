@@ -412,7 +412,8 @@ export default function InboxWorkspace({
           id={`${id}-detail`}
           className={
             view === "cards"
-              ? "grid items-start gap-5 xl:grid-cols-2"
+              ? // Stops are tiles, three to a row (owner, 2026-12-11); every other card keeps half.
+                "grid items-start gap-5 md:grid-cols-2 xl:grid-cols-6"
               : view === "list" && !mobileDetail
                 ? "hidden lg:block"
                 : "space-y-5"
@@ -445,7 +446,11 @@ export default function InboxWorkspace({
             <div
               key={item.key}
               hidden={!visibleKeys.has(item.key) || (view === "list" && selected?.key !== item.key)}
-              className="min-w-0"
+              className={`min-w-0 ${
+                item.source === "dawarich"
+                  ? "xl:col-span-2 has-[[data-stay-details=true]]:md:col-span-full"
+                  : "md:col-span-full xl:col-span-3"
+              }`}
             >
               {view === "journey" && firstInGroup.has(item.key) && (
                 <div className="mb-4 mt-5">
@@ -463,42 +468,62 @@ export default function InboxWorkspace({
                   />
                 </div>
               )}
-              <article
-                className={`rounded-xl border border-(--ts-border) bg-(--ts-surface) p-5 ${view === "journey" ? "border-l-4 border-l-(--ts-accent)" : ""}`}
-              >
-                <header className="mb-4 border-b border-(--ts-border) pb-3">
-                  <p className="t-caption">
-                    {t(`${W}.sources.${item.source}`)} · {day(item.day)}
-                  </p>
-                  <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
-                  <p className="mt-1 text-sm">{item.subject}</p>
-                  {view !== "journey" && item.tripId && item.groupName !== item.subject && (
-                    <p className="t-caption mt-1">
-                      <Link className="underline" to={`/trips/${item.tripId}`}>
-                        {item.groupName}
-                      </Link>
-                    </p>
-                  )}
-                </header>
-                <InboxCard
-                  item={item}
-                  disabled={data.failed.includes(item.source)}
-                  reload={data.reload}
-                  stayChoices={data.stayChoices}
-                  visitReview={visitReview}
-                />
-                <div className="mt-4 border-t border-(--ts-border) pt-3">
-                  <Button
-                    onClick={() => postpone(item.key)}
+              {item.source === "dawarich" ? (
+                <article>
+                  <InboxCard
+                    item={item}
+                    disabled={data.failed.includes(item.source)}
+                    reload={data.reload}
+                    stayChoices={data.stayChoices}
+                    visitReview={visitReview}
+                  />
+                  <button
+                    type="button"
+                    className="t-caption mt-1 min-h-8 underline"
                     title={deferred.has(item.key) ? undefined : t(`${W}.postponeHint`)}
+                    onClick={() => postpone(item.key)}
                   >
                     {t(`${W}.${deferred.has(item.key) ? "restore" : "postpone"}`)}
-                  </Button>
-                  {!deferred.has(item.key) && (
-                    <p className="t-caption mt-1">{t(`${W}.postponeHint`)}</p>
-                  )}
-                </div>
-              </article>
+                  </button>
+                </article>
+              ) : (
+                <article
+                  className={`rounded-xl border border-(--ts-border) bg-(--ts-surface) p-5 ${view === "journey" ? "border-l-4 border-l-(--ts-accent)" : ""}`}
+                >
+                  <header className="mb-4 border-b border-(--ts-border) pb-3">
+                    <p className="t-caption">
+                      {t(`${W}.sources.${item.source}`)} · {day(item.day)}
+                    </p>
+                    <h3 className="mt-1 text-lg font-semibold">{item.title}</h3>
+                    <p className="mt-1 text-sm">{item.subject}</p>
+                    {view !== "journey" && item.tripId && item.groupName !== item.subject && (
+                      <p className="t-caption mt-1">
+                        <Link className="underline" to={`/trips/${item.tripId}`}>
+                          {item.groupName}
+                        </Link>
+                      </p>
+                    )}
+                  </header>
+                  <InboxCard
+                    item={item}
+                    disabled={data.failed.includes(item.source)}
+                    reload={data.reload}
+                    stayChoices={data.stayChoices}
+                    visitReview={visitReview}
+                  />
+                  <div className="mt-4 border-t border-(--ts-border) pt-3">
+                    <Button
+                      onClick={() => postpone(item.key)}
+                      title={deferred.has(item.key) ? undefined : t(`${W}.postponeHint`)}
+                    >
+                      {t(`${W}.${deferred.has(item.key) ? "restore" : "postpone"}`)}
+                    </Button>
+                    {!deferred.has(item.key) && (
+                      <p className="t-caption mt-1">{t(`${W}.postponeHint`)}</p>
+                    )}
+                  </div>
+                </article>
+              )}
             </div>
           ))}
         </div>

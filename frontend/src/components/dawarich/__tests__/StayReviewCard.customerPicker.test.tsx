@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import StayReviewCard from "../StayReviewCard";
+import { renderOpen } from "./renderOpen";
 import type { CustomerHit, DawarichStay } from "../../../lib/api/dawarichStays";
 import { dawarichStaysApi } from "../../../lib/api/dawarichStays";
 
@@ -56,7 +57,7 @@ const hit = (over: Partial<CustomerHit>): CustomerHit => ({
 const search = vi.mocked(dawarichStaysApi.searchCustomers);
 beforeEach(() => vi.clearAllMocks());
 const mount = () =>
-  render(
+  renderOpen(
     <MemoryRouter>
       <StayReviewCard row={row} choices={choices} onDone={vi.fn()} />
     </MemoryRouter>
@@ -105,7 +106,7 @@ describe("customer picker on the review card", () => {
       truncated: false,
     });
     vi.mocked(dawarichStaysApi.accept).mockResolvedValue(undefined);
-    render(
+    renderOpen(
       <MemoryRouter>
         <StayReviewCard row={withPlugin} choices={choices} onDone={vi.fn()} />
       </MemoryRouter>
@@ -167,7 +168,7 @@ describe("customer picker on the review card", () => {
   });
 
   it("is absent once the finding is answered", () => {
-    render(
+    renderOpen(
       <MemoryRouter>
         <StayReviewCard row={{ ...row, status: "accepted" }} choices={choices} onDone={vi.fn()} />
       </MemoryRouter>

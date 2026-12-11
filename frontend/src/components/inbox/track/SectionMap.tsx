@@ -27,10 +27,16 @@ export interface SectionMapProps {
   label: string;
   ring?: { lat: number; lon: number; radiusM: number } | null;
   country?: Feature<Geometry> | null;
+  /** Tailwind height of the box; the panel's size unless a tile asks for less. */
+  height?: string;
+  /** Caps the fit, so a single point does not zoom to the pavement. */
+  maxZoom?: number;
 }
 
 /** The section's layers: country under the line, ring under the markers, one path per stretch. */
-export function sectionLayers(props: Omit<SectionMapProps, "label">): Layer[] {
+export function sectionLayers(
+  props: Omit<SectionMapProps, "label" | "height" | "maxZoom">
+): Layer[] {
   const paths = props.stretches.map((s) => s.map(lonLat));
   const first = props.stretches[0]?.[0];
   const lastStretch = props.stretches[props.stretches.length - 1];
@@ -116,18 +122,27 @@ export default function SectionMap(props: SectionMapProps): JSX.Element | null {
   if (!bounds) return null;
   return (
     <div
-      className="relative h-56 w-full overflow-hidden rounded-xl border border-[var(--color-border)]"
+      className={`relative ${props.height ?? "h-56"} w-full overflow-hidden rounded-xl border border-[var(--color-border)]`}
       role="img"
       aria-label={props.label}
       data-testid="section-map"
     >
       <MapGL
-        initialViewState={{ bounds, fitBoundsOptions: { padding: 28 } }}
+        initialViewState={{ bounds, fitBoundsOptions: { padding: 28, maxZoom: props.maxZoom } }}
         interactive={false}
         attributionControl={{ compact: true }}
         mapStyle={mapStyle}
         style={{ position: "absolute", inset: "0" }}
-        onLoad={(): void => setLoaded(true)}
+        onLoad={(event): void => {
+          setLoaded(true);
+          // MapLibre opens the compact credit by default; on a tile it covers half the picture.
+          // It stays one tap away behind its ⓘ.
+          if (props.height)
+            event.target
+              .getContainer()
+              .querySelector(".maplibregl-ctrl-attrib")
+              ?.classList.remove("maplibregl-compact-show");
+        }}
       >
         {loaded && <DeckGLOverlay layers={layers} />}
       </MapGL>

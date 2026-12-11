@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StayReviewCard from "../StayReviewCard";
+import { renderOpen } from "./renderOpen";
 import { dawarichStaysApi, type DawarichStay } from "../../../lib/api/dawarichStays";
 
 /**
@@ -67,7 +68,7 @@ const row = {
 } as unknown as DawarichStay;
 
 const mount = () =>
-  render(
+  renderOpen(
     <MemoryRouter>
       <StayReviewCard row={row} choices={{ places: [], trips: [] }} onDone={vi.fn()} />
     </MemoryRouter>
@@ -123,7 +124,7 @@ const withPlugin = {
 
 describe("a finding with a plugin suggestion", () => {
   it("names the plugin as source and links without a referrer", () => {
-    render(
+    renderOpen(
       <MemoryRouter>
         <StayReviewCard row={withPlugin} choices={{ places: [], trips: [] }} onDone={vi.fn()} />
       </MemoryRouter>
@@ -135,7 +136,7 @@ describe("a finding with a plugin suggestion", () => {
 
   it("taking the suggestion over sends its reference with the accept", async () => {
     vi.mocked(dawarichStaysApi.accept).mockResolvedValue(undefined as never);
-    render(
+    renderOpen(
       <MemoryRouter>
         <StayReviewCard row={withPlugin} choices={{ places: [], trips: [] }} onDone={vi.fn()} />
       </MemoryRouter>
@@ -162,7 +163,7 @@ describe("a finding a plugin answered with nothing", () => {
       ...row,
       evidence: { ...row.evidence, pluginsAsked: ["11111111-1111-4111-8111-111111111111"] },
     } as unknown as DawarichStay;
-    render(
+    renderOpen(
       <MemoryRouter>
         <StayReviewCard row={empty} choices={{ places: [], trips: [] }} onDone={vi.fn()} />
       </MemoryRouter>

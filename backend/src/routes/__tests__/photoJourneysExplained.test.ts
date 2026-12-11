@@ -19,8 +19,8 @@ import { hashPassword } from "../../utils/password";
  * scan grouped a customer visit's pictures with the next day's elsewhere, asked
  * about both days, and showed the already confirmed pictures as the preview.
  */
-const OFFICE = { lat: 47.89192, lon: 11.72124 };
-const INN = { lat: 47.83859, lon: 12.20793 };
+const OFFICE = { lat: 50.1, lon: 9.2 };
+const INN = { lat: 50.4, lon: 9.9 };
 
 const asset = (id: string, takenAt: string, at: { lat: number; lon: number }) => ({
   id,

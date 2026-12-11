@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StayReviewCard from "../StayReviewCard";
+import { renderOpen } from "./renderOpen";
 import { dawarichStaysApi, type DawarichStay } from "../../../lib/api/dawarichStays";
 
 /**
@@ -63,7 +64,7 @@ const refusal = (code: string) => ({ response: { data: { code } } });
 
 const mount = (row: DawarichStay = travtrackRow) => {
   const done = vi.fn();
-  render(
+  renderOpen(
     <MemoryRouter>
       <StayReviewCard row={row} choices={choices} onDone={done} />
     </MemoryRouter>
@@ -117,9 +118,6 @@ describe("a TravTrack finding on the review card", () => {
         },
       },
     });
-    // One short line first; the explanation sits behind the ⓘ.
-    expect(screen.queryByText(/trips:dawarichStays\.explanation\./)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("stay-details-toggle"));
     expect(
       screen.getByText(/trips:dawarichStays\.explanation\.stay\.stop .*"observedMinutes":20/)
     ).toBeInTheDocument();

@@ -1092,6 +1092,14 @@
         "distance": "{{meters}} m entfernt",
         "sameDay": "am selben Tag"
       }
+    },
+    "tile": {
+      "charging": "⚡ Laden",
+      "customer": "Kunde",
+      "place": "Ort",
+      "none": "Kein Besuch",
+      "undo": "Rückgängig",
+      "map": "Lage des Stopps"
     }
   },
   "recording": {

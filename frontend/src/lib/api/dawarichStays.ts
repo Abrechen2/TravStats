@@ -148,6 +148,8 @@ export interface DawarichStay {
      * A short stop at a place the owner has confirmed as charging before (`learnedKind.ts`): learned
      * from his own confirmations only. The accept form starts with that place and "charging".
      */
+    /** A charger or rest area at a short pending stop; preselects charging. */
+    chargerNearby?: { name: string };
     learnedKind?: {
       kind: "charging";
       count: number;

@@ -74,7 +74,7 @@ describe("a stop card carries no raw token", () => {
     }
   });
 
-  it("the collapsed card is one short line with the actions, no explanation text", () => {
+  it("the closed tile is a name, a time and the answers, no explanation text", () => {
     render(
       <MemoryRouter>
         <StayReviewCard
@@ -84,7 +84,7 @@ describe("a stop card carries no raw token", () => {
         />
       </MemoryRouter>
     );
-    expect(screen.getByTestId("stay-compact")).toHaveTextContent("Tempel");
+    expect(screen.getByTestId("stay-tile")).toHaveTextContent("Tempel");
     expect(screen.queryByTestId("stay-details")).toBeNull();
     expect(screen.queryByText(/Minuten an diesem Ort/)).toBeNull();
     expect(screen.getAllByRole("button").length).toBeGreaterThanOrEqual(2);

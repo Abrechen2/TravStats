@@ -2,6 +2,8 @@ import { Router } from "express";
 import { z } from "../schemas/zod";
 import rateLimit from "express-rate-limit";
 import { prisma } from "../db";
+import type { Prisma } from "../prisma";
+import { chargerNearby } from "../services/travtrack/visits/learnedKind";
 import { authenticate, requireWriteScope, type AuthRequest } from "../middleware/auth";
 import { rejectDemo } from "../middleware/demoGuard";
 import { userOrIpKey, patAwareMax } from "../middleware/rateLimit";
@@ -240,6 +242,12 @@ router.post("/visits/scan", rejectDemo, scanLimiter, async (req: AuthRequest, re
 const STAY_LIST_CAP = 200;
 /** Rows read to find up to `STAY_LIST_CAP` matches of a source filter. */
 const STAY_SOURCE_SCAN_CAP = 2000;
+/** Read at answer time, so findings made before this rule get the preselection too. */
+function withChargerNearby(row: { status: string; evidence: Prisma.JsonValue }) {
+  const charger = row.status === "pending" ? chargerNearby(row.evidence) : null;
+  const evidence = row.evidence as Prisma.JsonObject;
+  return charger ? { evidence: { ...evidence, chargerNearby: charger } } : {};
+}
 router.get("/", async (req: AuthRequest, res, next) => {
   try {
     const userId = user(req);
@@ -305,6 +313,7 @@ router.get("/", async (req: AuthRequest, res, next) => {
       meta: { truncated },
       data: sourced.map(({ row, sources }) => ({
         ...withStayTimes(row),
+        ...withChargerNearby(row),
         source: sources[0],
         sources,
         ...(row.provider === "travtrack" && rev !== undefined && row.providerRev < rev

@@ -22,17 +22,20 @@ export default function CustomerPicker({
   onPick,
   onNone,
   onFreeText,
+  startOpen = false,
 }: {
   stayId: string;
   disabled: boolean;
   onPick: (hit: CustomerHit) => void;
   onNone: () => void;
   onFreeText: (text: string) => void;
+  /** The tile opens it as the follow-up to "Kunde": the search is shown at once. */
+  startOpen?: boolean;
 }): JSX.Element {
   const { t } = useTranslation(["trips"]);
   const text = (key: string, values?: Record<string, unknown>) =>
     t(`trips:dawarichStays.customer.${key}`, values);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [helpOpen, setHelpOpen] = useState(false);
   const [q, setQ] = useState("");
   const [state, setState] = useState<State>({ phase: "loading" });

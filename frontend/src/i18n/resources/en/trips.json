@@ -1092,6 +1092,14 @@
         "distance": "{{meters}} m away",
         "sameDay": "same day"
       }
+    },
+    "tile": {
+      "charging": "⚡ Charging",
+      "customer": "Customer",
+      "place": "Place",
+      "none": "No visit",
+      "undo": "Undo",
+      "map": "Where the stop was"
     }
   },
   "recording": {

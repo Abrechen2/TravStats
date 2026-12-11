@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StayReviewCard from "../StayReviewCard";
+import { renderOpen } from "./renderOpen";
 import {
   dawarichStaysApi,
   type DawarichStay,
@@ -94,12 +95,12 @@ const mount = (answer: StayIdentity = identity) => {
       resolve = r;
     })
   );
-  render(
+  renderOpen(
     <MemoryRouter>
       <StayReviewCard row={row} choices={{ places: [], trips: [] }} onDone={vi.fn()} />
     </MemoryRouter>
   );
-  act(() => io.observers[0].trigger(true));
+  act(() => io.observers.forEach((o) => o.trigger(true)));
   return async () => {
     await act(async () => resolve(answer));
     await screen.findByTestId("mini-map");

@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StayReviewCard from "../StayReviewCard";
+import { renderOpen } from "./renderOpen";
 import { dawarichStaysApi, type DawarichStay } from "../../../lib/api/dawarichStays";
 
 /**
@@ -67,7 +68,7 @@ const learnedRow = {
 } as unknown as DawarichStay;
 
 const mount = (row: DawarichStay) =>
-  render(
+  renderOpen(
     <MemoryRouter>
       <StayReviewCard row={row} choices={{ places: [], trips: [] }} onDone={vi.fn()} />
     </MemoryRouter>
