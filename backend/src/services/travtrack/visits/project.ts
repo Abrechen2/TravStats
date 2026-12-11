@@ -692,11 +692,13 @@ export async function projectVisitSuggestions(
       pluginDeps: deps.plugins,
     };
     // The run's days, read once, half a day either side (a local day spills over the UTC one).
+    // `days` comes newest first, so the window is taken from its ends by value, not by position.
+    const span = days.map((d) => d.day).sort();
     ctx.calendar = await loadCalendarContext(
       userId,
       {
-        fromMs: utcMidnight(days[0].day).getTime() - DAY_MS / 2,
-        untilMs: utcMidnight(days[days.length - 1].day).getTime() + DAY_MS * 1.5,
+        fromMs: utcMidnight(span[0]).getTime() - DAY_MS / 2,
+        untilMs: utcMidnight(span[span.length - 1]).getTime() + DAY_MS * 1.5,
       },
       ctx.profileZone,
       deps.calendar

@@ -122,6 +122,19 @@ describe("a calendar event on the stop's day", () => {
     });
   });
 
+  it("reads the calendar for every day of a run that covers several", async () => {
+    await prisma.$transaction((tx) =>
+      markTravTrackDaysDirty(tx, userId, ["2026-11-08", "2026-11-09"])
+    );
+    // Like a real source: only what lies in the asked window comes back.
+    const held = event("Kundenbesuch Santo", `${DAY}T10:00:00Z`, null);
+    read.mockImplementation(async (_userId, { fromMs, untilMs }) =>
+      held.event.startMs < untilMs && held.event.endMs > fromMs ? calendar(held) : calendar()
+    );
+    await projectVisitSuggestions(userId, deps);
+    expect((await row()).evidence).toMatchObject({ calendar: { title: "Kundenbesuch Santo" } });
+  });
+
   it("a title naming the venue also counts when the clock fits", async () => {
     read.mockResolvedValue(calendar(event("Kundenbesuch Santo", `${DAY}T10:00:00Z`, null)));
     await projectVisitSuggestions(userId, deps);

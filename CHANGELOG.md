@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.9.** No migration.
+
 **Upgrading to 2.9.0-rc.8.** One new migration, additive: one nullable column on the visit stop so a learned kind (for example charging) can be remembered. Nothing is rewritten.
 
 **Upgrading to 2.9.0-rc.7.** One new migration, additive: one nullable column for the app's settings. Nothing is rewritten; the background re-cut of your history keeps running across the restart and resumes where it stopped.
@@ -33,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **Calendar events are no longer missed when several days are evaluated at once.** The search window for the calendar was built from the days in the wrong order and came out empty from three days on, so stops got no calendar evidence and visits of one event were not merged.
 - **A calendar event matches a stop by its date, not its clock.** An event that names the place on the same day now finds the stop whatever time the calendar gives it, and an event added late still reaches a stop that was already recorded; a title match needs a fitting clock and an address needs its town, so unrelated events stay out.
 - **The year in review with "only recorded" no longer shows remembered entries** when the unfiltered review of the same account was being built at the same moment; the two shared one build (forgejo#443).
 - **A backup from before 2.8 can be restored again.** The restore brings an older archive up to this version's schema in one transaction, and one 2.8 migration built its index in a way PostgreSQL refuses there, so every such restore was rolled back (forgejo#442).
