@@ -35,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **Photos of a visit you have confirmed no longer come back as a question.** They were grouped with photos from other places and days, so the inbox asked again about a day you had already answered and showed those very pictures. They now stay with the visit, and an open question built on them is withdrawn at the next photo scan.
 - **The world map in the passport no longer has wedges and lines across it.** Russia and Fiji reach over the date line, and the map drew those edges right across the world, through Canada among others. The country shapes are now cut at the date line.
 - **Calendar events are no longer missed when several days are evaluated at once.** The search window for the calendar was built from the days in the wrong order and came out empty from three days on, so stops got no calendar evidence and visits of one event were not merged.
 - **A calendar event matches a stop by its date, not its clock.** An event that names the place on the same day now finds the stop whatever time the calendar gives it, and an event added late still reaches a stop that was already recorded; a title match needs a fitting clock and an address needs its town, so unrelated events stay out.

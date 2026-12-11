@@ -27,6 +27,7 @@ import {
 } from "./cluster";
 import { loadAnsweredIndex } from "./answeredMatch";
 import { journeyFingerprint } from "./fingerprint";
+import { explainedByVisits, withdrawExplained } from "./explained";
 import { travelWindows } from "./windows";
 import { scanVisitFindings } from "./visitScan";
 import { coverContextForPhotos, photoCoverTarget } from "./coverAtScan";
@@ -120,11 +121,6 @@ export async function scanPhotoJourneys(
     lon: asset.lon,
   }));
 
-  const clusters = clusterPhotosByTime(photos, {
-    gapHours: PHOTO_SCAN_GAP_HOURS,
-    minPhotos: PHOTO_SCAN_MIN_PHOTOS,
-  });
-
   const [flights, trips, cruises, stays, places] = await Promise.all([
     prisma.flight.findMany({
       where: { userId },
@@ -173,6 +169,15 @@ export async function scanPhotoJourneys(
     }),
   ]);
 
+  // The shared "already recorded" rule (forgejo#439) decides at creation too,
+  // so a covered finding is never offered in the first place.
+  const cover = await coverContextForPhotos(userId, photos);
+  const explained = await explainedByVisits(userId, photos, cover);
+  const clusters = clusterPhotosByTime(
+    photos.filter((p) => !explained.has(p.id)),
+    { gapHours: PHOTO_SCAN_GAP_HOURS, minPhotos: PHOTO_SCAN_MIN_PHOTOS }
+  );
+
   const uncovered = findUncoveredClusters(
     clusters,
     travelWindows({ flights, trips, cruises, stays }),
@@ -182,10 +187,6 @@ export async function scanPhotoJourneys(
   );
 
   const findings = readFindings(uncovered, flights, places, stays);
-  // The shared "already recorded" rule (forgejo#439) decides at creation too,
-  // so a covered finding is never offered in the first place.
-  const cover = await coverContextForPhotos(userId, photos);
-
   let created = 0;
   let updated = 0;
   let lookups = 0;
@@ -270,6 +271,12 @@ export async function scanPhotoJourneys(
       updated += 1;
     }
   }
+
+  await withdrawExplained(
+    userId,
+    photos.filter((p) => explained.has(p.id)),
+    findings.map((f) => journeyFingerprint(f.cluster))
+  );
 
   // The other question the library can answer (forgejo#211): the stops INSIDE
   // those trips that no visit explains. Read from the same photos and the
