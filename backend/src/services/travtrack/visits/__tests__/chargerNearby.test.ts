@@ -31,7 +31,9 @@ describe("chargerNearby", () => {
   });
   it("takes a motorway rest area even without a mapped charger", () => {
     const venue = { name: "Rastplatz Sued", type: "rest_area" };
-    expect(chargerNearby(evidence({ venue, alternatives: [] }))).toEqual({ name: "Rastplatz Sued" });
+    expect(chargerNearby(evidence({ venue, alternatives: [] }))).toEqual({
+      name: "Rastplatz Sued",
+    });
   });
   it("abstains past 40 minutes, past 100 m, and without a stop", () => {
     expect(chargerNearby(evidence({ durationMs: 41 * MIN }))).toBeNull();
