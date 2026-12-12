@@ -338,7 +338,9 @@ export async function updateStayRecord(
     if (key in timeClears) return null;
     return stay[key];
   };
-  const lodgingZone = await zoneOfLodging(stay.lodgingId);
+  // A hotel that lost its position keeps the zone the stay was stored with: an
+  // edit must not turn a known zone and its instants into nulls (rc.10).
+  const lodgingZone = (await zoneOfLodging(stay.lodgingId)) ?? stay.stayZone;
   const timeColumns = stayTimeColumns(
     {
       checkIn: effectiveCheckIn,

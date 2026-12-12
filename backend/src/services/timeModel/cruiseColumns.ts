@@ -39,6 +39,32 @@ export async function portZones(
   );
 }
 
+/**
+ * The zone of the port a booking NAMES in words ("Hamburg"): the catalogue
+ * ports whose name or city equals it, and a zone only when every candidate
+ * agrees. A name that matches nothing, or ports in different zones, gives no
+ * zone — never a guess (ADR 0002 D2).
+ */
+export async function portZoneByName(name: string | null | undefined): Promise<string | null> {
+  const wanted = name?.trim();
+  if (!wanted) return null;
+  const ports = await prisma.port.findMany({
+    where: {
+      OR: [
+        { name: { equals: wanted, mode: "insensitive" } },
+        { city: { equals: wanted, mode: "insensitive" } },
+      ],
+    },
+    select: { timezone: true, lat: true, lon: true },
+    take: 20,
+  });
+  const zones = new Set(
+    ports.map((p) => zoneOf({ catalogueZone: p.timezone, lat: p.lat, lon: p.lon }))
+  );
+  const [only] = zones;
+  return zones.size === 1 && only ? only : null;
+}
+
 export interface CruiseDayColumns {
   startDay: Date | null;
   endDay: Date | null;

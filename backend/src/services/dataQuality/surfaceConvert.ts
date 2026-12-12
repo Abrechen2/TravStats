@@ -114,9 +114,11 @@ export async function prepareSurfaceConversion(flag: DataQualityFlag): Promise<P
   // An instant read back as a wall clock is ambiguous in the autumn hour that
   // happens twice; name the later occurrence when the earlier one is not it.
   const foldOf = (wall: string, zone: string | null, instant: Date): "later" | null =>
+    // No zone, no repeated hour to tell apart (and no clock to read as UTC).
+    !zone ||
     // Minute precision: the wall clock carries no seconds.
     Math.floor(wallClockToInstant(wall, zone).getTime() / 60_000) ===
-    Math.floor(instant.getTime() / 60_000)
+      Math.floor(instant.getTime() / 60_000)
       ? null
       : "later";
   const departureLocal = instantToWallClock(record.departureAt, depZone);

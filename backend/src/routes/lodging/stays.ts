@@ -23,7 +23,7 @@ import { createStaySchema, updateStaySchema } from "../../schemas/lodging";
 import logger from "../../utils/logger";
 import { requireUser } from "../../middleware/auth";
 import { createStayRecord, updateStayRecord } from "../../services/lodging/stayWrites";
-import { withStayTimes } from "../../services/lodging/timesDto";
+import { stayTimeWarnings, withStayTimes } from "../../services/lodging/timesDto";
 
 const router = Router();
 
@@ -76,7 +76,9 @@ router.post("/:id/stays", async (req: AuthRequest, res: Response, next: NextFunc
         userId,
       });
     }
-    res.status(created ? 201 : 200).json({ success: true, data: withStayTimes(stay) });
+    res
+      .status(created ? 201 : 200)
+      .json({ success: true, data: withStayTimes(stay), timeWarnings: stayTimeWarnings(stay) });
   } catch (err) {
     next(err);
   }
@@ -105,7 +107,11 @@ router.patch("/:id/stays/:stayId", async (req: AuthRequest, res: Response, next:
     );
 
     await recheckAchievements(userId, "lodging");
-    res.json({ success: true, data: withStayTimes(updated) });
+    res.json({
+      success: true,
+      data: withStayTimes(updated),
+      timeWarnings: stayTimeWarnings(updated),
+    });
   } catch (err) {
     next(err);
   }

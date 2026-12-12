@@ -5,6 +5,7 @@ import { prisma } from "../../db";
 import { canonicalPlaceRef, findPlaceIdByRef } from "./placeRefs";
 import { confirmOwnStay, visitTripId, writeTripStop } from "./takeout/takeoutCommit";
 import logger from "../../utils/logger";
+import { NO_VISIT_TIME, visitColumnsFromImportText } from "../timeModel/visitColumns";
 import { linkDocuments } from "../documents/documentService";
 import {
   PLACE_IMPORT_FAILURE_MESSAGES,
@@ -125,7 +126,8 @@ export async function commitPlaceImport(
         continue;
       }
 
-      const visitedAt = row.visitedAt ? new Date(row.visitedAt) : null;
+      const visitedText = row.visitedAt?.trim() || null;
+      const visitedAt = visitedText ? new Date(visitedText) : null;
       const usableVisitedAt = visitedAt && !Number.isNaN(visitedAt.getTime()) ? visitedAt : null;
       // Three states, not two. NO date means the user saved the place — that
       // was always right and stays right. A date that has PASSED means they
@@ -178,7 +180,26 @@ export async function commitPlaceImport(
           // `visited: true` and no `PlaceVisit` at all, which left the place
           // counted as visited while every visit figure read zero (AUD-074).
           ...(usableVisitedAt !== null
-            ? { visits: { create: [{ userId, tripId, visitedAt: usableVisitedAt, orderIdx: 0 }] } }
+            ? {
+                visits: {
+                  create: [
+                    {
+                      userId,
+                      tripId,
+                      orderIdx: 0,
+                      // The zone is the PLACE's (ADR 0002 D2); a place with none
+                      // is stored `unknown`, never as UTC.
+                      ...(visitedText
+                        ? visitColumnsFromImportText(visitedText, {
+                            lat: row.lat as number,
+                            lon: row.lon as number,
+                          })
+                        : NO_VISIT_TIME),
+                      writtenVia: "import",
+                    },
+                  ],
+                },
+              }
             : {}),
           dataSource: "import",
         },

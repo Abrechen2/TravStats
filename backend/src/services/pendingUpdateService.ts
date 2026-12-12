@@ -10,6 +10,8 @@ import { PrismaClient, PendingFlightUpdate, Flight, Prisma } from "../prisma";
 import { prisma } from "../db";
 import logger from "../utils/logger";
 import { getCachedAirports } from "./airportCache";
+import { TzUnresolvedError } from "../shared/time/errors";
+import { zoneOf } from "../shared/time/zoneOf";
 import { isDeviceSource } from "./flightDevice/deviceSource";
 import {
   calculateStatisticsImpact,
@@ -230,6 +232,10 @@ export async function applyPendingUpdate(id: string, userId: string): Promise<Fl
     let depLon = flight.depLon;
     let arrLat = flight.arrLat;
     let arrLon = flight.arrLon;
+    // The zone follows the airport (ADR 0002 D2): set when the airport changes,
+    // otherwise derived below where a row still lacks one.
+    let depZone: string | null | undefined;
+    let arrZone: string | null | undefined;
 
     if (dataToApply.depIata || dataToApply.depIcao) {
       const airportCodes = new Set<string>();
@@ -245,10 +251,12 @@ export async function applyPendingUpdate(id: string, userId: string): Promise<Fl
       if (depAirport) {
         depLat = depAirport.lat;
         depLon = depAirport.lon;
+        depZone = zoneOf({ catalogueZone: depAirport.timezone, lat: depLat, lon: depLon });
       }
       if (arrAirport) {
         arrLat = arrAirport.lat;
         arrLon = arrAirport.lon;
+        arrZone = zoneOf({ catalogueZone: arrAirport.timezone, lat: arrLat, lon: arrLon });
       }
     }
 
@@ -323,11 +331,19 @@ export async function applyPendingUpdate(id: string, userId: string): Promise<Fl
       // shifting every shown time by the airport's UTC offset.
       if (dataToApply.departureTime && flight.depTimeSemantics !== "UTC") {
         updateData.depTimeSemantics = "UTC";
+        depZone ??= flight.depTimezone ?? zoneOf({ lat: depLat, lon: depLon });
+        if (!depZone) throw new TzUnresolvedError("the departure airport has no zone");
       }
       if (dataToApply.arrivalTime && flight.arrTimeSemantics !== "UTC") {
         updateData.arrTimeSemantics = "UTC";
+        arrZone ??= flight.arrTimezone ?? zoneOf({ lat: arrLat, lon: arrLon });
+        if (!arrZone) throw new TzUnresolvedError("the arrival airport has no zone");
       }
     }
+    // Never leave a zone behind that belongs to the old airport or is missing
+    // next to an instant: the flip above and an airport change both write it.
+    if (depZone && depZone !== flight.depTimezone) updateData.depTimezone = depZone;
+    if (arrZone && arrZone !== flight.arrTimezone) updateData.arrTimezone = arrZone;
 
     // Set data source and last modified by
     if (isHistoricalEnrichment) {

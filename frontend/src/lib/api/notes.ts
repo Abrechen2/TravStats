@@ -24,7 +24,7 @@ export interface Note {
   id: string;
   body: string;
   occurredAt: string;
-  occurredZone: string;
+  occurredZone: string | null;
   occurredPrecision: "minute" | "day";
   placeName: string | null;
   lat: number | null;

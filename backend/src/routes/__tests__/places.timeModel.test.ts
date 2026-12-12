@@ -145,6 +145,17 @@ describe("Place visits — time model (phase 2)", () => {
     expect(row.writtenVia).toBe("companion");
   });
 
+  it("derives the visit's day from the PLACE's zone when the app sends an instant (rc.10)", async () => {
+    const bearer = await mintWriteToken(userId, { deviceId: "phone-2" });
+    // 22:30 UTC is 00:30 on the 4th in Rome (+02:00): the day belongs to the place, not to UTC.
+    const res = await post({ visitedAt: "2025-07-03T22:30:00.000Z" }, { bearer });
+    expect(res.status).toBe(201);
+    const row = await prisma.placeVisit.findUniqueOrThrow({ where: { id: res.body.data.id } });
+    expect(row.visitedZone).toBe("Europe/Rome");
+    expect(row.visitedAt?.toISOString()).toBe("2025-07-04T00:30:00.000Z");
+    expect(res.body.data.times.visitedAt.local.slice(0, 10)).toBe("2025-07-04");
+  });
+
   it("records a script's token as `api` and a PATCH re-derives the columns", async () => {
     const bearer = await mintWriteToken(userId);
     const created = await post({ visitedAt: "2025-07-03T12:30:00+00:00" }, { bearer });

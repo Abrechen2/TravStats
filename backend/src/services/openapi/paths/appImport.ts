@@ -19,7 +19,7 @@ const rowOutcome = z.object({
       description:
         "A code. For `error` the reason the record was refused: `invalid_file`, " +
         "`invalid_record`, `invalid_date`, `missing_airport_code`, `missing_flight_number`, " +
-        "`missing_name`, `missing_coordinates`, `unknown_airport`, `unknown_station`, " +
+        "`missing_name`, `missing_coordinates`, `unknown_airport`, `airport_zone_unknown`, `zone_unknown`, `unknown_station`, " +
         "`domain_off` (the area is switched off for the account), `unsupported_event`, `unsupported_object:<car|transport|...>`, or a code of the " +
         "spreadsheet import (`flight_needs_route`, `ambiguous_place`, ...). For `skip`: " +
         "`exists` (already stored) or `duplicate_in_file`.",

@@ -20,7 +20,7 @@ export const pluginStopSchema = z
   .object({
     start: z.string().datetime(),
     end: z.string().datetime(),
-    timeZone: z.string().max(64),
+    timeZone: z.string().max(64).nullable(),
     lat: z.number().min(-90).max(90),
     lon: z.number().min(-180).max(180),
     /** How far the coordinates were rounded before they left: 1, 100 or 1000. */

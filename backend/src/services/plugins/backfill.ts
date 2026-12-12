@@ -149,7 +149,7 @@ export async function runBackfill(
           result.skipped.private++;
           continue;
         }
-        const zone = zoneOf(stop.anchor) ?? "UTC";
+        const zone = zoneOf(stop.anchor);
         const forPlugin = { fromMs: stop.fromMs, untilMs: stop.untilMs, ...stop.anchor, zone };
         // Waits for the next free call; a plugin that keeps failing ends the job, said in the result.
         let outcome = await askPlugin(plugin, forPlugin, "stop", deps);

@@ -69,7 +69,8 @@ export interface StopForPlugins {
   untilMs: number;
   lat: number;
   lon: number;
-  zone: string;
+  /** The place's IANA zone; null when none resolves (never guessed as UTC). */
+  zone: string | null;
   nearestPlace?: { name: string; distanceMeters: number };
   venue?: { name: string; category?: string };
   address?: { street?: string; postcode?: string; town?: string; country?: string };

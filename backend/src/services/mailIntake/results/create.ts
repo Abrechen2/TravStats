@@ -23,6 +23,7 @@ import { revertImportBatch } from "../../importBatchService";
 import { AlreadyRecorded, createKind, type KindUndo } from "./createKinds";
 import { deleteEntries, updatedAtOf } from "./entryWrites";
 import type { EntryRefView } from "./view";
+import { typedTripDays } from "../../timeModel/tripColumns";
 
 export { AlreadyRecorded };
 
@@ -234,6 +235,11 @@ export async function resolveTrip(
       name: body.newTrip.name,
       startDate: day(facts.startDate),
       endDate: day(facts.endDate ?? facts.startDate),
+      // The typed day columns next to the anchors (ADR 0002): a mail names days, not places.
+      ...typedTripDays({
+        startDate: day(facts.startDate),
+        endDate: day(facts.endDate ?? facts.startDate),
+      }),
     },
     select: { id: true },
   });

@@ -49,7 +49,7 @@ import { withAirportTimezones } from "../../flightTimezoneDefaults";
 import { buildLodgingCreateData } from "../../lodging/createLodging";
 import { normalizeBoard } from "../../lodging/lodgingFieldNormalization";
 import { buildStayCreateData, type StayCreateColumns } from "../../lodging/stayWrites";
-import { cruiseDayColumns } from "../../timeModel/cruiseColumns";
+import { cruiseDayColumns, portZoneByName } from "../../timeModel/cruiseColumns";
 import { typedTripDays } from "../../timeModel/tripColumns";
 import { zoneOfLodging } from "../../timeModel/stayColumns";
 import { recomputeTripStatus } from "../../tripStatusService";
@@ -226,6 +226,10 @@ async function cruiseRow(
       now: await dayAnchorNowFor(userId),
     }),
     ...(await cruiseDayColumns({ startDate, endDate, departurePortId: null, arrivalPortId: null })),
+    // The contract names the ports in words, so the zone is the named port's
+    // (or none): a cruise day without its zone is read by the account's own.
+    ...(startDate ? { startZone: await portZoneByName(contract.cruiseFrom) } : {}),
+    ...(endDate ? { endZone: await portZoneByName(contract.cruiseTo) } : {}),
   };
 }
 
