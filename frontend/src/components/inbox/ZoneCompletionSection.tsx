@@ -12,16 +12,20 @@ import { Button } from "../ui";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import InfoLine from "../ui/InfoLine";
+import { LEAVE } from "./zoneCompletion/ZoneChoiceRow";
+import ZoneChoiceSections, { isChoiceRow } from "./zoneCompletion/ZoneChoiceSections";
 
 /**
  * "Zeitzonen einmal prüfen" — the one card of the zone completion (spec 2026-12-11). It shows what
  * the server's dry run found per domain, the exceptions in their own sections and a before/after
- * sample; "Übernehmen" confirms exactly the shown rows (the card's token). Nothing is written
- * before that. A failure is said in place, never a silently empty card.
+ * sample; "Übernehmen" confirms exactly the shown rows (the card's token) plus the entries the
+ * account picked an answer for one by one. Nothing is written before that, and nothing is picked
+ * by default. A failure is said in place, never a silently empty card.
  */
 
 const POLL_MS = 3000;
 const RUNNING = new Set(["confirmed", "applying", "undoing"]);
+const OPEN = new Set(["dry_run", "failed"]);
 type ErrorKey = "load" | "confirm" | "tokenMismatch" | "undo" | "recheck";
 
 const httpStatus = (err: unknown): number | undefined =>
@@ -32,6 +36,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
   const [card, setCard] = useState<ZoneCompletionCard | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
+  const [picks, setPicks] = useState<Record<string, string>>({});
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -58,6 +63,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
     try {
       await work();
       setError(null);
+      setPicks({});
     } catch (err) {
       logger.warn(`Zone completion ${key} failed:`, err);
       setError(key === "confirm" && httpStatus(err) === 409 ? "tokenMismatch" : key);
@@ -86,6 +92,9 @@ export default function ZoneCompletionSection(): JSX.Element | null {
     ]
       .filter(Boolean)
       .join(" · ");
+  const chosen = Object.fromEntries(Object.entries(picks).filter(([, key]) => key !== LEAVE));
+  const pickCount = Object.keys(chosen).length;
+  const open = Boolean(run && OPEN.has(run.status) && card?.confirmToken);
 
   return (
     <Card
@@ -145,26 +154,41 @@ export default function ZoneCompletionSection(): JSX.Element | null {
               </ul>
             </div>
           )}
-          {Object.entries(card.sections).map(([key, section]) => (
-            <details
-              key={key}
-              style={{ marginTop: "var(--ts-space-md)" }}
-              data-testid={`zone-section-${key}`}
-            >
-              <summary className="text-sm">
-                {t(`pendingUpdates:zoneCompletion.sections.${key}`, { defaultValue: key })} (
-                {section.count})
-              </summary>
-              <ul className="t-caption">
-                {section.rows.map((r, i) => (
-                  <li key={`${key}-${i}`}>
-                    {rowLine(r)}{" "}
-                    {r.link && <Link to={r.link}>{t("pendingUpdates:zoneCompletion.open")}</Link>}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ))}
+          <ZoneChoiceSections
+            card={card}
+            open={open}
+            picks={picks}
+            onPick={(rowId, key) => setPicks((p) => ({ ...p, [rowId]: key }))}
+          />
+          {Object.entries(card.sections)
+            .filter(
+              ([, section]) =>
+                section.rows.length === 0 || section.rows.some((r) => !isChoiceRow(r))
+            )
+            .map(([key, section]) => (
+              <details
+                key={key}
+                style={{ marginTop: "var(--ts-space-md)" }}
+                data-testid={`zone-section-${key}`}
+              >
+                <summary className="text-sm">
+                  {t(`pendingUpdates:zoneCompletion.sections.${key}`, { defaultValue: key })} (
+                  {section.count})
+                </summary>
+                <ul className="t-caption">
+                  {section.rows
+                    .filter((r) => !isChoiceRow(r))
+                    .map((r, i) => (
+                      <li key={`${key}-${i}`}>
+                        {rowLine(r)}{" "}
+                        {r.link && (
+                          <Link to={r.link}>{t("pendingUpdates:zoneCompletion.open")}</Link>
+                        )}
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            ))}
           <ZoneCompletionStatus card={card} />
           <p className="t-caption" style={{ marginTop: "var(--ts-space-xs)" }}>
             {t("pendingUpdates:zoneCompletion.meta", {
@@ -173,16 +197,20 @@ export default function ZoneCompletionSection(): JSX.Element | null {
             })}
           </p>
           <div className="flex flex-wrap gap-2" style={{ marginTop: "var(--ts-space-md)" }}>
-            {card.confirmToken && counts.write > 0 && (
+            {open && (counts.write > 0 || pickCount > 0) && (
               <Button
                 disabled={busy}
                 onClick={() =>
                   void act("confirm", () =>
-                    zoneCompletionApi.confirm(run.id, card.confirmToken as string)
+                    zoneCompletionApi.confirm(run.id, card.confirmToken as string, chosen)
                   )
                 }
               >
-                {t("pendingUpdates:zoneCompletion.actions.confirm")}
+                {pickCount > 0
+                  ? t("pendingUpdates:zoneCompletion.actions.confirmWithPicks", {
+                      count: pickCount,
+                    })
+                  : t("pendingUpdates:zoneCompletion.actions.confirm")}
               </Button>
             )}
             {(run.status === "applied" || run.status === "undo_failed") && (

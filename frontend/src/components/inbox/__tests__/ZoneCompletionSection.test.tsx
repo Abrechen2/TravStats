@@ -16,6 +16,8 @@ vi.mock("../../../lib/api/zoneCompletion", () => ({
 }));
 const api = vi.mocked(zoneCompletionApi);
 
+const base = { status: "proposed", zoneSource: null, options: [], evidence: null };
+
 const card: ZoneCompletionCard = {
   run: {
     id: "run-1",
@@ -39,6 +41,9 @@ const card: ZoneCompletionCard = {
   confirmToken: "a".repeat(64),
   samples: [
     {
+      ...base,
+      id: "r-1",
+      rowId: "s1",
       domain: "lodging_stays",
       part: "row",
       classification: "wall_clock",
@@ -54,6 +59,9 @@ const card: ZoneCompletionCard = {
       count: 1,
       rows: [
         {
+          ...base,
+          id: "r-2",
+          rowId: "s2",
           domain: "lodging_stays",
           part: "row",
           classification: "no_place",
@@ -96,7 +104,7 @@ describe("ZoneCompletionSection", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /Übernehmen|Apply|actions\.confirm/ })
     );
-    expect(api.confirm).toHaveBeenCalledWith("run-1", "a".repeat(64));
+    expect(api.confirm).toHaveBeenCalledWith("run-1", "a".repeat(64), {});
   });
 
   it("says on the card when the server refuses a confirmation for a changed list", async () => {

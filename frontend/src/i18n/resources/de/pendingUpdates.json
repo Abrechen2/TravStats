@@ -164,11 +164,11 @@
     },
     "samples": "Beispiele (vorher → nachher)",
     "sections": {
-      "dst_gap": "Uhrzeit fällt in die Zeitumstellung – nicht geschrieben",
+      "dst_gap": "Uhrzeit fällt in die Zeitumstellung",
       "repeated_hour": "Doppelte Stunde – frühere Uhrzeit übernommen",
       "border_conflict": "Grenzlage – Zone bitte selbst wählen",
       "classification_conflict": "Widersprüchliche Zeiten – nicht geschrieben",
-      "legacy_fake_utc": "Alte Ortszeit-Werte – nur gelistet",
+      "legacy_fake_utc": "Alte Ortszeit-Markierung – ohne Zone nur gelistet",
       "date_only": "Nur Datum – nur gelistet",
       "semantics_unknown": "Bedeutung unklar – nur gelistet",
       "day_anchor_ambiguous": "Tag nicht eindeutig – nicht geschrieben",
@@ -181,7 +181,8 @@
     "actions": {
       "confirm": "Übernehmen",
       "recheck": "Neu prüfen",
-      "undo": "Rückgängig"
+      "undo": "Rückgängig",
+      "confirmWithPicks": "Übernehmen ({{count}} gewählt)"
     },
     "status": {
       "confirmed": "Wartet auf einen freien Hintergrund-Platz …",
@@ -197,6 +198,63 @@
       "tokenMismatch": "Die Liste hat sich geändert – bitte neu prüfen.",
       "undo": "Rückgängig machen fehlgeschlagen.",
       "recheck": "Neu prüfen fehlgeschlagen."
+    },
+    "choice": {
+      "zone": "{{zone}} – {{at}}",
+      "gap": {
+        "earlier": "Früher: {{at}}",
+        "later": "Später: {{at}}"
+      },
+      "reading": {
+        "wall": "Gespeichert ist die Ortszeit – Abflug bleibt {{at}}",
+        "utc": "Gespeichert ist schon UTC – Abflug {{at}} Ortszeit"
+      },
+      "leave": "Unverändert lassen",
+      "chosen": "Gewählt: {{answer}} · {{status}}"
+    },
+    "rowStatus": {
+      "proposed": "noch nicht übernommen",
+      "applied": "übernommen",
+      "skipped_changed": "übersprungen (inzwischen geändert)",
+      "undone": "rückgängig gemacht",
+      "undo_skipped_edited": "nicht rückgängig (bearbeitet)"
+    },
+    "choiceSections": {
+      "closed": "Zum Wählen bitte „Neu prüfen“.",
+      "default": {
+        "help": "Bitte pro Eintrag wählen. Ohne Auswahl bleibt er unverändert.",
+        "helpMore": "TravStats entscheidet diese Einträge nicht selbst. Nur was du hier auswählst, wird mit „Übernehmen“ geschrieben; Rückgängig geht wie beim Rest."
+      },
+      "legacy_fake_utc": {
+        "title": "Altmarke-Flüge",
+        "help": "Ist die gespeicherte Zeit Ortszeit oder schon UTC? Bitte pro Flug wählen.",
+        "helpMore": "Diese Flüge tragen eine alte Markierung, die nicht verlässlich ist: Ein Teil wurde schon umgerechnet. Die Flugzeit je Lesart gegen die Strecke und das Originaldokument helfen bei der Wahl. „Ortszeit“ rechnet in echte UTC um und behält jede Ortszeit; „schon UTC“ korrigiert nur die Markierung."
+      },
+      "border_conflict": {
+        "title": "Grenzlage – Zone wählen",
+        "help": "Katalog und Koordinaten zeigen verschiedene Uhren. Bitte Zone wählen.",
+        "helpMore": "Der Ort liegt an einer Zeitzonengrenze, oder der Katalog nennt eine andere Zone als die Koordinaten. Die gewählte Zone wird gespeichert; die Ortszeit des Eintrags bleibt so, wie sie getippt wurde."
+      },
+      "dst_gap": {
+        "title": "Uhrzeit in der Zeitumstellung",
+        "help": "Diese Uhrzeit gab es am Ort nicht. Früher oder später?",
+        "helpMore": "In der Nacht der Sommerzeit-Umstellung wird eine Stunde übersprungen. „Früher“ und „Später“ zeigen die Uhrzeit, die dann gespeichert wird."
+      }
+    },
+    "legacy": {
+      "stored": "Gespeichert: {{dep}} → {{arr}} ({{zones}})",
+      "dep": "Abflug",
+      "arr": "Ankunft",
+      "duration": "Flugzeit",
+      "asWall": "Als Ortszeit",
+      "asUtc": "Als UTC",
+      "fits": "{{hours}} h – passt zur Strecke",
+      "doesNotFit": "{{hours}} h – passt nicht zur Strecke",
+      "noCheck": "nicht prüfbar",
+      "gap": "Fällt in die Zeitumstellung – so nicht lesbar",
+      "distance": "{{km}} km · üblich {{min}}–{{max}} h",
+      "document": "Originaldokument",
+      "noDocument": "Kein Originaldokument abgelegt."
     }
   }
 }

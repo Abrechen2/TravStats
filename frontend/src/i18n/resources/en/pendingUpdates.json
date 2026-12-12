@@ -164,11 +164,11 @@
     },
     "samples": "Samples (before → after)",
     "sections": {
-      "dst_gap": "Time falls into a clock change – not written",
+      "dst_gap": "Time falls into a clock change",
       "repeated_hour": "Repeated hour – earlier time taken",
       "border_conflict": "Near a border – please choose the zone",
       "classification_conflict": "Contradicting times – not written",
-      "legacy_fake_utc": "Old local-time values – listed only",
+      "legacy_fake_utc": "Old local-time marker – listed only without a zone",
       "date_only": "Date only – listed only",
       "semantics_unknown": "Meaning unclear – listed only",
       "day_anchor_ambiguous": "Day not certain – not written",
@@ -181,7 +181,8 @@
     "actions": {
       "confirm": "Apply",
       "recheck": "Check again",
-      "undo": "Undo"
+      "undo": "Undo",
+      "confirmWithPicks": "Apply ({{count}} picked)"
     },
     "status": {
       "confirmed": "Waiting for a free background slot …",
@@ -197,6 +198,63 @@
       "tokenMismatch": "The list has changed – please check again.",
       "undo": "Undo failed.",
       "recheck": "Checking again failed."
+    },
+    "choice": {
+      "zone": "{{zone}} – {{at}}",
+      "gap": {
+        "earlier": "Earlier: {{at}}",
+        "later": "Later: {{at}}"
+      },
+      "reading": {
+        "wall": "Stored value is local time – departure stays {{at}}",
+        "utc": "Stored value is already UTC – departure {{at}} local"
+      },
+      "leave": "Leave as is",
+      "chosen": "Picked: {{answer}} · {{status}}"
+    },
+    "rowStatus": {
+      "proposed": "not applied yet",
+      "applied": "applied",
+      "skipped_changed": "skipped (changed since)",
+      "undone": "undone",
+      "undo_skipped_edited": "not undone (edited)"
+    },
+    "choiceSections": {
+      "closed": "To pick, please “Check again”.",
+      "default": {
+        "help": "Please pick per entry. Without a pick it stays unchanged.",
+        "helpMore": "TravStats does not decide these entries itself. Only what you pick here is written by “Apply”; undo works as for the rest."
+      },
+      "legacy_fake_utc": {
+        "title": "Legacy-tagged flights",
+        "help": "Is the stored time local time or already UTC? Please pick per flight.",
+        "helpMore": "These flights carry an old marker that is not reliable: some were already converted. The flight time per reading against the distance and the original document help you pick. “Local time” converts to real UTC and keeps every local time; “already UTC” only fixes the marker."
+      },
+      "border_conflict": {
+        "title": "Border location – pick a zone",
+        "help": "Catalogue and coordinates show different clocks. Please pick a zone.",
+        "helpMore": "The place sits on a time-zone border, or the catalogue names another zone than the coordinates. The picked zone is stored; the entry's local time stays as it was typed."
+      },
+      "dst_gap": {
+        "title": "Time inside the clock change",
+        "help": "This time did not exist at the place. Earlier or later?",
+        "helpMore": "On the night clocks spring forward, an hour is skipped. “Earlier” and “Later” show the time that will then be stored."
+      }
+    },
+    "legacy": {
+      "stored": "Stored: {{dep}} → {{arr}} ({{zones}})",
+      "dep": "Departure",
+      "arr": "Arrival",
+      "duration": "Flight time",
+      "asWall": "As local time",
+      "asUtc": "As UTC",
+      "fits": "{{hours}} h – fits the distance",
+      "doesNotFit": "{{hours}} h – does not fit the distance",
+      "noCheck": "cannot be checked",
+      "gap": "Falls into the clock change – cannot be read this way",
+      "distance": "{{km}} km · typically {{min}}–{{max}} h",
+      "document": "Original document",
+      "noDocument": "No original document filed."
     }
   }
 }

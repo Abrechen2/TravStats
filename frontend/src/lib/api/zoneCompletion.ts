@@ -11,7 +11,45 @@ interface Envelope<T> {
   data: T;
 }
 
+export interface ZoneCardOption {
+  key: string;
+  zone: string;
+  gap: "earlier" | "later" | null;
+  reading: "wall" | "utc" | null;
+  sample: { before: string | null; after: string | null } | null;
+}
+
+/** One reading of a legacy-tagged flight's stored value. */
+export interface LegacyReading {
+  dep: string | null;
+  arr: string | null;
+  hours: number | null;
+  plausible: boolean | null;
+}
+
+/** What the card shows beside the two readings of a legacy-tagged flight. */
+export interface LegacyEvidence {
+  zones: { dep: string; arr: string };
+  stored: { dep: string | null; arr: string | null };
+  km: number | null;
+  typicalHours: { min: number; max: number } | null;
+  wall: LegacyReading | null;
+  wallGap: boolean;
+  wallAmbiguous: boolean;
+  utc: LegacyReading;
+  documents: Array<{ id: string; name: string | null; url: string }>;
+}
+
 export interface ZoneCardRow {
+  /** The run's row: what a pick names. */
+  id: string;
+  rowId: string;
+  status: string;
+  /** `chosen` once written with the account's pick. */
+  zoneSource: string | null;
+  /** The answers the account may pick; never one by default. */
+  options: ZoneCardOption[];
+  evidence: Record<string, unknown> | null;
   domain: string;
   part: string;
   classification: string;
@@ -52,8 +90,10 @@ export const zoneCompletionApi = {
     const res = await api.post<Envelope<ZoneCompletionCard | null>>("/zone-completion/dry-run");
     return res.data.data;
   },
-  async confirm(runId: string, token: string): Promise<void> {
-    await api.post(`/zone-completion/runs/${encodeURIComponent(runId)}/confirm`, { token });
+  /** `choices`: run row id → picked answer key; entries without a pick stay as they are. */
+  async confirm(runId: string, token: string, choices: Record<string, string> = {}): Promise<void> {
+    const body = Object.keys(choices).length > 0 ? { token, choices } : { token };
+    await api.post(`/zone-completion/runs/${encodeURIComponent(runId)}/confirm`, body);
   },
   async undo(runId: string): Promise<void> {
     await api.post(`/zone-completion/runs/${encodeURIComponent(runId)}/undo`);
