@@ -30,7 +30,10 @@ const card: ZoneCompletionCard = {
     error: null,
   },
   counts: {
-    domains: { flights: { write: 1, report: 2, ask: 0 }, lodging_stays: { write: 1, report: 0, ask: 1 } },
+    domains: {
+      flights: { write: 1, report: 2, ask: 0 },
+      lodging_stays: { write: 1, report: 0, ask: 1 },
+    },
     exceptions: { legacy_fake_utc: 2, no_place: 1 },
   },
   confirmToken: "a".repeat(64),
@@ -90,15 +93,21 @@ describe("ZoneCompletionSection", () => {
   it("confirms with exactly the card's token", async () => {
     api.confirm.mockResolvedValue(undefined);
     renderIt();
-    await userEvent.click(await screen.findByRole("button", { name: /Übernehmen|Apply|actions\.confirm/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Übernehmen|Apply|actions\.confirm/ })
+    );
     expect(api.confirm).toHaveBeenCalledWith("run-1", "a".repeat(64));
   });
 
   it("says on the card when the server refuses a confirmation for a changed list", async () => {
     api.confirm.mockRejectedValue({ response: { status: 409 } });
     renderIt();
-    await userEvent.click(await screen.findByRole("button", { name: /Übernehmen|Apply|actions\.confirm/ }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/neu prüfen|check again|errors\.tokenMismatch/i);
+    await userEvent.click(
+      await screen.findByRole("button", { name: /Übernehmen|Apply|actions\.confirm/ })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /neu prüfen|check again|errors\.tokenMismatch/i
+    );
   });
 
   it("renders nothing when there is no card", async () => {

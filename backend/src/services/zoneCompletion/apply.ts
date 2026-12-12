@@ -40,11 +40,17 @@ function groupByEntry(rows: readonly LoadedRow[]): LoadedRow[][] {
  * crash can never leave an entry written while its row still reads `proposed` (a resume would
  * then see a changed hash and lose the undo for it). A skip writes nothing and is recorded alone.
  */
-async function stepOne(mode: Mode, runId: string, userId: string, parts: LoadedRow[]): Promise<void> {
+async function stepOne(
+  mode: Mode,
+  runId: string,
+  userId: string,
+  parts: LoadedRow[]
+): Promise<void> {
   let result: StepResult;
   try {
     result = await prisma.$transaction(async (tx) => {
-      const r = mode === "apply" ? await applyStep(tx, userId, parts) : await undoStep(tx, userId, parts);
+      const r =
+        mode === "apply" ? await applyStep(tx, userId, parts) : await undoStep(tx, userId, parts);
       if (r.ok) await record(tx, mode, runId, parts, r);
       return r;
     });
@@ -72,7 +78,10 @@ async function record(
         ? { status: "undone", undoneAt: now }
         : { status: "undo_skipped_edited" };
   await tx.zoneCompletionRow.updateMany({
-    where: { id: { in: parts.map((p) => p.id) }, status: mode === "apply" ? "proposed" : "applied" },
+    where: {
+      id: { in: parts.map((p) => p.id) },
+      status: mode === "apply" ? "proposed" : "applied",
+    },
     data,
   });
   await tx.zoneCompletionRun.update({
@@ -115,13 +124,20 @@ async function finish(runId: string, mode: Mode, error: unknown): Promise<void> 
     logger.warn({ operation: `zoneCompletion.${mode}Failed`, runId, error });
     await prisma.zoneCompletionRun.update({
       where: { id: runId },
-      data: { status: "failed", error: error instanceof Error ? error.message : String(error), finishedAt: now },
+      data: {
+        status: "failed",
+        error: error instanceof Error ? error.message : String(error),
+        finishedAt: now,
+      },
     });
     return;
   }
   await prisma.zoneCompletionRun.update({
     where: { id: runId },
-    data: mode === "apply" ? { status: "applied", finishedAt: now } : { status: "undone", undoneAt: now },
+    data:
+      mode === "apply"
+        ? { status: "applied", finishedAt: now }
+        : { status: "undone", undoneAt: now },
   });
 }
 

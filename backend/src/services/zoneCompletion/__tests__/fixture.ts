@@ -75,9 +75,17 @@ export async function createMixedFixture(userId: string): Promise<Record<string,
     })
   ).id;
 
-  const hotel = await prisma.lodging.create({ data: { userId, name: "Hotel Beispiel", ...BERLIN } });
+  const hotel = await prisma.lodging.create({
+    data: { userId, name: "Hotel Beispiel", ...BERLIN },
+  });
   const nowhere = await prisma.lodging.create({ data: { userId, name: "Pension ohne Ort" } });
-  const stay = (lodgingId: string, inDay: string, inTime: string | null, outDay: string, outTime: string | null) =>
+  const stay = (
+    lodgingId: string,
+    inDay: string,
+    inTime: string | null,
+    outDay: string,
+    outTime: string | null
+  ) =>
     prisma.lodgingStay.create({
       data: {
         userId,
@@ -103,24 +111,51 @@ export async function createMixedFixture(userId: string): Promise<Record<string,
     prisma.placeVisit.create({ data: { userId, placeId: place.id, ...data } });
   // Web meaning: 10:00 on the place's clock as fake UTC, the instant 08:00Z (CEST).
   ids.vOk = (
-    await visit({ visitedAt: d("2027-06-01T10:00:00.000Z"), visitedAtUtc: d("2027-06-01T08:00:00.000Z"), visitedPrecision: "minute", writtenVia: "web" })
+    await visit({
+      visitedAt: d("2027-06-01T10:00:00.000Z"),
+      visitedAtUtc: d("2027-06-01T08:00:00.000Z"),
+      visitedPrecision: "minute",
+      writtenVia: "web",
+    })
   ).id;
-  ids.vNoInstant = (await visit({ visitedAt: d("2027-06-02T10:00:00.000Z"), visitedPrecision: "unknown" })).id;
+  ids.vNoInstant = (
+    await visit({ visitedAt: d("2027-06-02T10:00:00.000Z"), visitedPrecision: "unknown" })
+  ).id;
   ids.vConflict = (
-    await visit({ visitedAt: d("2027-06-03T10:00:00.000Z"), visitedAtUtc: d("2027-06-03T09:00:00.000Z"), writtenVia: "web" })
+    await visit({
+      visitedAt: d("2027-06-03T10:00:00.000Z"),
+      visitedAtUtc: d("2027-06-03T09:00:00.000Z"),
+      writtenVia: "web",
+    })
   ).id;
 
-  const port = await prisma.port.create({ data: { name: "Hafen Beispiel", ...OSLO, timezone: "Europe/Oslo" } });
+  const port = await prisma.port.create({
+    data: { name: "Hafen Beispiel", ...OSLO, timezone: "Europe/Oslo" },
+  });
   const cruise = await prisma.cruise.create({
-    data: { userId, departurePortId: port.id, startDate: d("2027-07-01T00:00:00.000Z"), startDay: d("2027-07-01T00:00:00.000Z") },
+    data: {
+      userId,
+      departurePortId: port.id,
+      startDate: d("2027-07-01T00:00:00.000Z"),
+      startDay: d("2027-07-01T00:00:00.000Z"),
+    },
   });
   ids.cruise = cruise.id;
   ids.cStop = (
     await prisma.cruiseStop.create({
-      data: { cruiseId: cruise.id, dayNumber: 1, portId: port.id, date: d("2027-07-01T00:00:00.000Z"), arrivalTime: d("2027-07-01T08:00:00.000Z"), departureTime: d("2027-07-01T17:00:00.000Z") },
+      data: {
+        cruiseId: cruise.id,
+        dayNumber: 1,
+        portId: port.id,
+        date: d("2027-07-01T00:00:00.000Z"),
+        arrivalTime: d("2027-07-01T08:00:00.000Z"),
+        departureTime: d("2027-07-01T17:00:00.000Z"),
+      },
     })
   ).id;
-  ids.cSea = (await prisma.cruiseStop.create({ data: { cruiseId: cruise.id, dayNumber: 2, isAtSea: true } })).id;
+  ids.cSea = (
+    await prisma.cruiseStop.create({ data: { cruiseId: cruise.id, dayNumber: 2, isAtSea: true } })
+  ).id;
 
   const trip = await prisma.trip.create({ data: { userId, name: "Reise Beispiel" } });
   ids.trip = trip.id;
@@ -128,6 +163,8 @@ export async function createMixedFixture(userId: string): Promise<Record<string,
     prisma.tripStop.create({ data: { tripId: trip.id, title: "Halt", ...ROME, ...data } });
   ids.tStop = (await stop({ startDate: d("2027-05-05T09:00:00.000Z") })).id;
   ids.tStation = (await stop({ domain: "roadtrip", startDate: d("2027-05-06T00:00:00.000Z") })).id;
-  ids.tAmbiguous = (await stop({ domain: "roadtrip", startDate: d("2027-05-07T10:30:00.000Z") })).id;
+  ids.tAmbiguous = (
+    await stop({ domain: "roadtrip", startDate: d("2027-05-07T10:30:00.000Z") })
+  ).id;
   return ids;
 }

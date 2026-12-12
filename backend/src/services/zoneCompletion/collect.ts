@@ -44,7 +44,8 @@ export function resolverVersion(): string {
   if (geoTzVersion === undefined) {
     try {
       const pkg = path.join(path.dirname(require.resolve("geo-tz")), "..", "package.json");
-      geoTzVersion = (JSON.parse(readFileSync(pkg, "utf-8")) as { version?: string }).version ?? null;
+      geoTzVersion =
+        (JSON.parse(readFileSync(pkg, "utf-8")) as { version?: string }).version ?? null;
     } catch {
       geoTzVersion = null;
     }

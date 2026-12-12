@@ -1,11 +1,6 @@
 import { fakeUtcToInstant } from "../../../shared/time/legacyValues";
 import type { ProbeResult } from "../resolve";
-import type {
-  Candidate,
-  Classification,
-  Sample,
-  ZoneCompletionException,
-} from "../types";
+import type { Candidate, Classification, Sample, ZoneCompletionException } from "../types";
 
 /**
  * The verdicts every domain module hands out, so each module only decides WHICH one applies.
@@ -20,7 +15,10 @@ export type Base = Pick<
 const NONE = { zone: null, zoneSource: null, proposal: null, candidates: [] as string[] };
 
 /** No position, an unresolved port, or a point geo-tz names no zone for: asked per entry. */
-export const noPlace = (base: Base, exception: ZoneCompletionException = "no_place"): Candidate => ({
+export const noPlace = (
+  base: Base,
+  exception: ZoneCompletionException = "no_place"
+): Candidate => ({
   ...base,
   ...NONE,
   classification: "no_place",

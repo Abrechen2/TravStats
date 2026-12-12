@@ -1,7 +1,15 @@
 import { prisma, type DbTransaction } from "../../../db";
 import { col, localMinute, probeZone, utcDays } from "../resolve";
 import type { Candidate, Columns, DomainWriter } from "../types";
-import { borderConflict, firstFailure, noPlace, readWall, reported, wallOf, type Base } from "./judge";
+import {
+  borderConflict,
+  firstFailure,
+  noPlace,
+  readWall,
+  reported,
+  wallOf,
+  type Base,
+} from "./judge";
 
 /**
  * Cruise stops. `arrivalTime`/`departureTime` are the PORT's wall clock stored as if it were UTC

@@ -22,7 +22,10 @@ const cardRow = z.object({
 });
 
 const counts = z.object({
-  domains: z.record(z.string(), z.object({ write: z.number(), report: z.number(), ask: z.number() })),
+  domains: z.record(
+    z.string(),
+    z.object({ write: z.number(), report: z.number(), ask: z.number() })
+  ),
   exceptions: z.record(z.string(), z.number()),
 });
 

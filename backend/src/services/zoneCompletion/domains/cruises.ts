@@ -79,7 +79,11 @@ function endCandidate(r: Row, end: End): Candidate | null {
     days: utcDays([day ?? anchor]),
     link: `/cruises/${r.id}`,
   };
-  const classification = day ? ("date_only" as const) : anchor ? ("unknown" as const) : ("no_time" as const);
+  const classification = day
+    ? ("date_only" as const)
+    : anchor
+      ? ("unknown" as const)
+      : ("no_time" as const);
   if (!port) return noPlace(base);
   const probe = probeZone({ catalogueZone: port.timezone, lat: port.lat, lon: port.lon });
   if (probe.kind === "none") return noPlace(base);

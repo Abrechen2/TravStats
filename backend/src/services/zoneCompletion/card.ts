@@ -100,7 +100,10 @@ export async function zoneCompletionCard(userId: string): Promise<ZoneCompletion
     },
     counts: run.counts as unknown as RunCounts,
     confirmToken: run.status === "dry_run" || run.status === "failed" ? confirmTokenOf(rows) : null,
-    samples: rows.filter((r) => r.action === "write").slice(0, SAMPLE_ROWS).map(toCardRow),
+    samples: rows
+      .filter((r) => r.action === "write")
+      .slice(0, SAMPLE_ROWS)
+      .map(toCardRow),
     sections,
   };
 }
@@ -113,7 +116,8 @@ function startInSlot(name: string, runId: string, work: () => Promise<boolean>):
   });
 }
 
-export type ConfirmOutcome = "started" | "notFound" | "notOpen" | "tokenMismatch" | "nothingToWrite";
+export type ConfirmOutcome =
+  "started" | "notFound" | "notOpen" | "tokenMismatch" | "nothingToWrite";
 
 /** Confirms the run the card showed and starts the apply in the heavy slot. */
 export async function confirmZoneCompletion(

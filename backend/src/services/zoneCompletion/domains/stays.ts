@@ -95,7 +95,8 @@ function readEnd(
     }
     return { ok: true, utc: r.utc, ambiguous: r.ambiguous, wall };
   } catch (error) {
-    if (error instanceof LocalTimeNonexistentError) return { ok: false, exception: "dst_gap", wall };
+    if (error instanceof LocalTimeNonexistentError)
+      return { ok: false, exception: "dst_gap", wall };
     throw error;
   }
 }

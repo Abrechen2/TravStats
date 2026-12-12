@@ -7,12 +7,7 @@ import type { RunCounts } from "./dryRun";
  */
 
 export type ZoneCompletionStatus =
-  | "idle"
-  | "pending"
-  | "running"
-  | "done"
-  | "failed"
-  | "needsConfirmation";
+  "idle" | "pending" | "running" | "done" | "failed" | "needsConfirmation";
 
 export interface ZoneCompletionSummary {
   runId: string;
@@ -78,7 +73,11 @@ export async function zoneCompletionState(userId: string): Promise<ZoneCompletio
   if (!run) return base;
   const t = totals(run.counts);
   const status =
-    run.status === "dry_run" ? (t.writes > 0 ? "needsConfirmation" : "done") : (STATUS_OF[run.status] ?? "idle");
+    run.status === "dry_run"
+      ? t.writes > 0
+        ? "needsConfirmation"
+        : "done"
+      : (STATUS_OF[run.status] ?? "idle");
   const progress =
     status === "running" || status === "pending" || run.status === "applied"
       ? { done: run.done, total: run.total }
@@ -95,6 +94,12 @@ export async function zoneCompletionState(userId: string): Promise<ZoneCompletio
     startedAt: run.startedAt?.toISOString() ?? null,
     finishedAt: (run.undoneAt ?? run.finishedAt)?.toISOString() ?? null,
     etaSeconds,
-    summary: { runId: run.id, runStatus: run.status, ...t, applied: run.applied, skipped: run.skipped },
+    summary: {
+      runId: run.id,
+      runStatus: run.status,
+      ...t,
+      applied: run.applied,
+      skipped: run.skipped,
+    },
   };
 }

@@ -3,7 +3,15 @@ import { legacyDayOf, startOfDayAt } from "../../../shared/time/legacyValues";
 import { wrappedPlace } from "../../timeMigration/tripStops";
 import { col, localMinute, probeZone, utcDays, type ProbeResult } from "../resolve";
 import type { Candidate, Columns, DomainWriter, ZoneCompletionException } from "../types";
-import { borderConflict, firstFailure, noPlace, readWall, reported, wallOf, type Base } from "./judge";
+import {
+  borderConflict,
+  firstFailure,
+  noPlace,
+  readWall,
+  reported,
+  wallOf,
+  type Base,
+} from "./judge";
 
 /**
  * Trip stops (not trips: a trip carries days only). Two kinds share the table, as in phase 3b:
@@ -81,7 +89,10 @@ type Reading =
 
 /** A station day: the instant it begins at the station, or why it cannot be named. */
 function readDay(anchor: Date | null, stored: Date | null, zone: string): Reading {
-  if (!anchor) return stored ? { ok: false, exception: "classification_conflict" } : { ok: true, utc: null, ambiguous: false };
+  if (!anchor)
+    return stored
+      ? { ok: false, exception: "classification_conflict" }
+      : { ok: true, utc: null, ambiguous: false };
   const day = legacyDayOf(anchor);
   if (day.ambiguous) return { ok: false, exception: "day_anchor_ambiguous" };
   const utc = startOfDayAt(day.day, zone);
@@ -131,11 +142,22 @@ async function candidateOf(r: Row): Promise<Candidate | null> {
   const failure = firstFailure([start, end]);
   if (failure || !start.ok || !end.ok) {
     const cls = failure === "classification_conflict" ? "unknown" : classification;
-    return reported(base, cls, failure ?? "classification_conflict", zone, { before: shown, after: null }, probe.source);
+    return reported(
+      base,
+      cls,
+      failure ?? "classification_conflict",
+      zone,
+      { before: shown, after: null },
+      probe.source
+    );
   }
   const precision = !hasTime ? r.precision : station ? "day" : "minute";
   const firstUtc = start.utc ?? end.utc;
-  const after = station ? (firstUtc ? localMinute(firstUtc, zone)?.slice(0, 10) ?? null : null) : localMinute(firstUtc, zone);
+  const after = station
+    ? firstUtc
+      ? (localMinute(firstUtc, zone)?.slice(0, 10) ?? null)
+      : null
+    : localMinute(firstUtc, zone);
   return {
     ...base,
     classification,
@@ -167,7 +189,8 @@ const toData = (values: Columns) =>
   Object.fromEntries(
     TOUCHED.map((k) => {
       const v = values[k];
-      if (k === "startUtc" || k === "endUtc") return [k, typeof v === "string" ? new Date(v) : null];
+      if (k === "startUtc" || k === "endUtc")
+        return [k, typeof v === "string" ? new Date(v) : null];
       return [k, v];
     })
   );
@@ -180,12 +203,18 @@ export const tripStopWriter: DomainWriter = {
   },
   async apply(tx: DbTransaction, rowId: string, _part: string, values: Columns) {
     // share-exempt: each account confirms its own copies; no write into another account
-    const r = await tx.tripStop.updateMany({ where: { id: rowId, stopZone: null }, data: toData(values) });
+    const r = await tx.tripStop.updateMany({
+      where: { id: rowId, stopZone: null },
+      data: toData(values),
+    });
     return r.count;
   },
   async restore(tx: DbTransaction, rowId: string, _part: string, before: Columns, zone: string) {
     // share-exempt: zone completion undo, the account's own rows only
-    const r = await tx.tripStop.updateMany({ where: { id: rowId, stopZone: zone }, data: toData(before) });
+    const r = await tx.tripStop.updateMany({
+      where: { id: rowId, stopZone: zone },
+      data: toData(before),
+    });
     return r.count;
   },
 };

@@ -34,10 +34,12 @@ export interface StepRow {
 }
 
 export type StepResult =
-  | { ok: true; afterHash: string | null }
-  | { ok: false; reason: "changed" | "gone" };
+  { ok: true; afterHash: string | null } | { ok: false; reason: "changed" | "gone" };
 
-async function lockRow(tx: DbTransaction, domain: string): Promise<(rowId: string) => Promise<void>> {
+async function lockRow(
+  tx: DbTransaction,
+  domain: string
+): Promise<(rowId: string) => Promise<void>> {
   const table = TABLE[domain as ZoneCompletionDomain];
   if (!table) throw new Error(`zone completion: unknown domain ${domain}`);
   return async (rowId: string) => {
@@ -61,7 +63,9 @@ export async function applyStep(
 ): Promise<StepResult> {
   const { domain, rowId } = parts[0];
   const writer = writerOf(domain);
-  await (await lockRow(tx, domain))(rowId);
+  await (
+    await lockRow(tx, domain)
+  )(rowId);
   const now = await writer.snapshot(tx, rowId, parts[0].part);
   if (!now) return { ok: false, reason: "gone" };
   if (parts.some((p) => hashColumns(now) !== p.rowHash)) return { ok: false, reason: "changed" };
@@ -71,7 +75,11 @@ export async function applyStep(
     if (count !== 1) throw new PartChangedError();
   }
   const after = await writer.snapshot(tx, rowId, parts[0].part);
-  await markDays(tx, userId, parts.flatMap((p) => p.days));
+  await markDays(
+    tx,
+    userId,
+    parts.flatMap((p) => p.days)
+  );
   return { ok: true, afterHash: after ? hashColumns(after) : null };
 }
 
@@ -82,7 +90,9 @@ export async function undoStep(
 ): Promise<StepResult> {
   const { domain, rowId } = parts[0];
   const writer = writerOf(domain);
-  await (await lockRow(tx, domain))(rowId);
+  await (
+    await lockRow(tx, domain)
+  )(rowId);
   const now = await writer.snapshot(tx, rowId, parts[0].part);
   if (!now) return { ok: false, reason: "gone" };
   if (parts.some((p) => !p.afterHash || !p.zone || hashColumns(now) !== p.afterHash)) {
@@ -92,7 +102,11 @@ export async function undoStep(
     const count = await writer.restore(tx, rowId, p.part, p.before as Columns, p.zone as string);
     if (count !== 1) throw new PartChangedError();
   }
-  await markDays(tx, userId, parts.flatMap((p) => p.days));
+  await markDays(
+    tx,
+    userId,
+    parts.flatMap((p) => p.days)
+  );
   return { ok: true, afterHash: null };
 }
 

@@ -119,7 +119,10 @@ describe("zone completion", () => {
     expect(skipped.stayZone).toBeNull();
     expect(pick(await rowsOf(runId), ids.sDay)?.status).toBe("skipped_changed");
 
-    const dirty = await prisma.travTrackDirtyDay.findMany({ where: { userId }, select: { day: true } });
+    const dirty = await prisma.travTrackDirtyDay.findMany({
+      where: { userId },
+      select: { day: true },
+    });
     const days = dirty.map((r) => r.day.toISOString().slice(0, 10));
     expect(days).toEqual(expect.arrayContaining(["2027-03-09", "2027-03-18"]));
   });
@@ -129,7 +132,9 @@ describe("zone completion", () => {
     expect(await applyRun(runId)).toBe(false);
     expect(await readAll(userId)).toEqual(snapshot);
     const again = await createDryRun(userId);
-    const writes = (await rowsOf((again as { runId: string }).runId)).filter((r) => r.action === "write");
+    const writes = (await rowsOf((again as { runId: string }).runId)).filter(
+      (r) => r.action === "write"
+    );
     expect(writes.map((r) => r.rowId)).toEqual([ids.sDay]);
   });
 

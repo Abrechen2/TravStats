@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { useTranslation } from "../../hooks/useTranslation";
-import { zoneCompletionApi, type ZoneCardRow, type ZoneCompletionCard } from "../../lib/api/zoneCompletion";
+import {
+  zoneCompletionApi,
+  type ZoneCardRow,
+  type ZoneCompletionCard,
+} from "../../lib/api/zoneCompletion";
 import { logger } from "../../lib/logger";
 import { Button } from "../ui";
 import { Card } from "../ui/Card";
@@ -67,7 +71,11 @@ export default function ZoneCompletionSection(): JSX.Element | null {
 
   const run = card?.run;
   const counts = Object.values(card?.counts.domains ?? {}).reduce(
-    (acc, d) => ({ write: acc.write + d.write, report: acc.report + d.report, ask: acc.ask + d.ask }),
+    (acc, d) => ({
+      write: acc.write + d.write,
+      report: acc.report + d.report,
+      ask: acc.ask + d.ask,
+    }),
     { write: 0, report: 0, ask: 0 }
   );
   const rowLine = (r: ZoneCardRow): string =>
@@ -80,7 +88,11 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       .join(" · ");
 
   return (
-    <Card id="zone-completion" style={{ marginBottom: "var(--ts-space-xl)" }} aria-labelledby="zone-completion-title">
+    <Card
+      id="zone-completion"
+      style={{ marginBottom: "var(--ts-space-xl)" }}
+      aria-labelledby="zone-completion-title"
+    >
       <h3
         id="zone-completion-title"
         className="flex items-center gap-2"
@@ -91,24 +103,35 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       </h3>
       <InfoLine
         style={{ marginTop: "var(--ts-space-xs)" }}
-        text={t("pendingUpdates:zoneCompletion.intro", { count: counts.write + counts.ask + counts.report })}
+        text={t("pendingUpdates:zoneCompletion.intro", {
+          count: counts.write + counts.ask + counts.report,
+        })}
         more={t("pendingUpdates:zoneCompletion.introMore")}
         subject={t("pendingUpdates:zoneCompletion.title")}
       />
       {error && (
-        <p role="alert" className="t-caption" style={{ marginTop: "var(--ts-space-md)", color: "var(--ts-warn)" }}>
+        <p
+          role="alert"
+          className="t-caption"
+          style={{ marginTop: "var(--ts-space-md)", color: "var(--ts-warn)" }}
+        >
           {t(`pendingUpdates:zoneCompletion.errors.${error}`)}
         </p>
       )}
       {run && card && (
         <>
-          <p className="text-sm" style={{ marginTop: "var(--ts-space-md)" }} data-testid="zone-completion-counts">
+          <p
+            className="text-sm"
+            style={{ marginTop: "var(--ts-space-md)" }}
+            data-testid="zone-completion-counts"
+          >
             {t("pendingUpdates:zoneCompletion.counts", counts)}
           </p>
           <ul className="t-caption" style={{ marginTop: "var(--ts-space-xs)" }}>
             {Object.entries(card.counts.domains).map(([domain, d]) => (
               <li key={domain}>
-                {t(`pendingUpdates:zoneCompletion.domains.${domain}`)}: {d.write} / {d.report} / {d.ask}
+                {t(`pendingUpdates:zoneCompletion.domains.${domain}`)}: {d.write} / {d.report} /{" "}
+                {d.ask}
               </li>
             ))}
           </ul>
@@ -123,9 +146,14 @@ export default function ZoneCompletionSection(): JSX.Element | null {
             </div>
           )}
           {Object.entries(card.sections).map(([key, section]) => (
-            <details key={key} style={{ marginTop: "var(--ts-space-md)" }} data-testid={`zone-section-${key}`}>
+            <details
+              key={key}
+              style={{ marginTop: "var(--ts-space-md)" }}
+              data-testid={`zone-section-${key}`}
+            >
               <summary className="text-sm">
-                {t(`pendingUpdates:zoneCompletion.sections.${key}`, { defaultValue: key })} ({section.count})
+                {t(`pendingUpdates:zoneCompletion.sections.${key}`, { defaultValue: key })} (
+                {section.count})
               </summary>
               <ul className="t-caption">
                 {section.rows.map((r, i) => (
@@ -139,26 +167,37 @@ export default function ZoneCompletionSection(): JSX.Element | null {
           ))}
           <ZoneCompletionStatus card={card} />
           <p className="t-caption" style={{ marginTop: "var(--ts-space-xs)" }}>
-            {t("pendingUpdates:zoneCompletion.meta", { tzdata: run.tzdata ?? "?", resolver: run.resolver })}
+            {t("pendingUpdates:zoneCompletion.meta", {
+              tzdata: run.tzdata ?? "?",
+              resolver: run.resolver,
+            })}
           </p>
           <div className="flex flex-wrap gap-2" style={{ marginTop: "var(--ts-space-md)" }}>
             {card.confirmToken && counts.write > 0 && (
               <Button
                 disabled={busy}
                 onClick={() =>
-                  void act("confirm", () => zoneCompletionApi.confirm(run.id, card.confirmToken as string))
+                  void act("confirm", () =>
+                    zoneCompletionApi.confirm(run.id, card.confirmToken as string)
+                  )
                 }
               >
                 {t("pendingUpdates:zoneCompletion.actions.confirm")}
               </Button>
             )}
             {run.status === "applied" && (
-              <Button disabled={busy} onClick={() => void act("undo", () => zoneCompletionApi.undo(run.id))}>
+              <Button
+                disabled={busy}
+                onClick={() => void act("undo", () => zoneCompletionApi.undo(run.id))}
+              >
                 {t("pendingUpdates:zoneCompletion.actions.undo")}
               </Button>
             )}
             {!RUNNING.has(run.status) && (
-              <Button disabled={busy} onClick={() => void act("recheck", () => zoneCompletionApi.dryRun())}>
+              <Button
+                disabled={busy}
+                onClick={() => void act("recheck", () => zoneCompletionApi.dryRun())}
+              >
                 {t("pendingUpdates:zoneCompletion.actions.recheck")}
               </Button>
             )}

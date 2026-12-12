@@ -61,10 +61,17 @@ describe("zone completion on a Prod-shaped account", () => {
     });
     for (const day of ["2026-07-01", "2026-07-10"]) {
       await prisma.lodgingStay.create({
-        data: { userId, lodgingId: hotel.id, checkIn: d(`${day}T00:00:00.000Z`), checkInTime: "16:00" },
+        data: {
+          userId,
+          lodgingId: hotel.id,
+          checkIn: d(`${day}T00:00:00.000Z`),
+          checkInTime: "16:00",
+        },
       });
     }
-    const place = await prisma.place.create({ data: { userId, name: "Platz Muster", lat: 48.2, lon: 16.37 } });
+    const place = await prisma.place.create({
+      data: { userId, name: "Platz Muster", lat: 48.2, lon: 16.37 },
+    });
     for (const hour of ["09", "13"]) {
       await prisma.placeVisit.create({
         data: {
