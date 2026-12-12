@@ -1,4 +1,4 @@
-import { prisma } from "../../db";
+import { prisma, type DbTransaction } from "../../db";
 import logger from "../../utils/logger";
 import { applyStep, PartChangedError, undoStep, type StepResult, type StepRow } from "./rowStep";
 
@@ -35,19 +35,33 @@ function groupByEntry(rows: readonly LoadedRow[]): LoadedRow[][] {
   return [...groups.values()];
 }
 
-async function stepOne(mode: Mode, userId: string, parts: LoadedRow[]): Promise<StepResult> {
+/**
+ * One entry: the write (or restore) and the run's record of it commit in ONE transaction, so a
+ * crash can never leave an entry written while its row still reads `proposed` (a resume would
+ * then see a changed hash and lose the undo for it). A skip writes nothing and is recorded alone.
+ */
+async function stepOne(mode: Mode, runId: string, userId: string, parts: LoadedRow[]): Promise<void> {
+  let result: StepResult;
   try {
-    return await prisma.$transaction((tx) =>
-      mode === "apply" ? applyStep(tx, userId, parts) : undoStep(tx, userId, parts)
-    );
+    result = await prisma.$transaction(async (tx) => {
+      const r = mode === "apply" ? await applyStep(tx, userId, parts) : await undoStep(tx, userId, parts);
+      if (r.ok) await record(tx, mode, runId, parts, r);
+      return r;
+    });
   } catch (error) {
-    if (error instanceof PartChangedError) return { ok: false, reason: "changed" };
-    throw error;
+    if (!(error instanceof PartChangedError)) throw error;
+    result = { ok: false, reason: "changed" };
   }
+  if (!result.ok) await prisma.$transaction((tx) => record(tx, mode, runId, parts, result));
 }
 
-async function recordStep(mode: Mode, runId: string, parts: LoadedRow[], r: StepResult) {
-  const ids = parts.map((p) => p.id);
+async function record(
+  tx: DbTransaction,
+  mode: Mode,
+  runId: string,
+  parts: LoadedRow[],
+  r: StepResult
+): Promise<void> {
   const now = new Date();
   const data =
     mode === "apply"
@@ -57,17 +71,18 @@ async function recordStep(mode: Mode, runId: string, parts: LoadedRow[], r: Step
       : r.ok
         ? { status: "undone", undoneAt: now }
         : { status: "undo_skipped_edited" };
-  await prisma.$transaction([
-    prisma.zoneCompletionRow.updateMany({ where: { id: { in: ids } }, data }),
-    prisma.zoneCompletionRun.update({
-      where: { id: runId },
-      data: {
-        done: { increment: parts.length },
-        ...(r.ok ? { applied: { increment: mode === "apply" ? parts.length : 0 } } : {}),
-        ...(r.ok ? {} : { skipped: { increment: parts.length } }),
-      },
-    }),
-  ]);
+  await tx.zoneCompletionRow.updateMany({
+    where: { id: { in: parts.map((p) => p.id) }, status: mode === "apply" ? "proposed" : "applied" },
+    data,
+  });
+  await tx.zoneCompletionRun.update({
+    where: { id: runId },
+    data: {
+      done: { increment: parts.length },
+      ...(r.ok && mode === "apply" ? { applied: { increment: parts.length } } : {}),
+      ...(r.ok ? {} : { skipped: { increment: parts.length } }),
+    },
+  });
 }
 
 async function work(runId: string, userId: string, mode: Mode): Promise<void> {
@@ -89,7 +104,7 @@ async function work(runId: string, userId: string, mode: Mode): Promise<void> {
     })) as LoadedRow[];
     const seen = new Set(rows.map((r) => r.id));
     for (const group of groupByEntry([...rows, ...rest.filter((r) => !seen.has(r.id))])) {
-      await recordStep(mode, runId, group, await stepOne(mode, userId, group));
+      await stepOne(mode, runId, userId, group);
     }
   }
 }
