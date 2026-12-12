@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import * as api from "../../../lib/api/backgroundTasks";
 import type { BackgroundTaskState } from "../../../lib/api/backgroundTasks";
@@ -119,7 +119,9 @@ describe("the header chip", () => {
       withMock([running], new Error("down"));
       wrap(<BackgroundTaskChip />);
       await screen.findByRole("button");
-      await vi.advanceTimersByTimeAsync(31_000);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(31_000);
+      });
       const button = await screen.findByRole("button");
       expect(button.getAttribute("aria-label")).toBe("backgroundTasks:chip.aria");
       fireEvent.click(button);

@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 
 const mocks = vi.hoisted(() => ({ count: vi.fn(), docCount: vi.fn(), provCount: vi.fn() }));
 
+vi.mock("../BackgroundTasks/BackgroundTaskChip", () => ({ default: () => null }));
 vi.mock("../../hooks/useTranslation", () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
