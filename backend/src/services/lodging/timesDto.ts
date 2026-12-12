@@ -79,3 +79,21 @@ export function withLodgingStayTimes<S extends StayTimeColumns, T extends { stay
 ): T & { stays: Array<StayWithTimes<S>> } {
   return { ...lodging, stays: lodging.stays.map(withStayTimes) };
 }
+
+/**
+ * Why a time the stay carries has no instant: the hotel has no position, so no
+ * zone (code `TZ_UNRESOLVED`, the time-model refusal's own). The wall-clock
+ * "HH:mm" stays stored and shown; the response names the fields instead of
+ * letting the missing instant pass silently.
+ */
+export function stayTimeWarnings(s: {
+  checkInTime: string | null;
+  checkOutTime: string | null;
+  checkInAt: Date | null;
+  checkOutAt: Date | null;
+}): { code: "TZ_UNRESOLVED"; field: "checkInTime" | "checkOutTime" }[] {
+  const out: { code: "TZ_UNRESOLVED"; field: "checkInTime" | "checkOutTime" }[] = [];
+  if (s.checkInTime && !s.checkInAt) out.push({ code: "TZ_UNRESOLVED", field: "checkInTime" });
+  if (s.checkOutTime && !s.checkOutAt) out.push({ code: "TZ_UNRESOLVED", field: "checkOutTime" });
+  return out;
+}
