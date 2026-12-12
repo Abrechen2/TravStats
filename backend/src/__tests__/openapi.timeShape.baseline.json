@@ -7,6 +7,7 @@
     "GET /cruises/{id}/tracks .data.tracks[].startedAt",
     "GET /cruises/{id}/tracks .data.window.endAt",
     "GET /cruises/{id}/tracks .data.window.startAt",
+    "GET /background-tasks .data.tasks[].startedAt",
     "GET /jobs/{id} .data.startedAt",
     "GET /photo-journeys .data[].endDate",
     "GET /photo-journeys .data[].startDate",

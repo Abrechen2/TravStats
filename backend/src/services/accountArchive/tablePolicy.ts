@@ -326,6 +326,12 @@ export const TABLE_POLICY: Readonly<Record<string, TablePolicy>> = {
   reroute_runs: excluded(
     "Bulk re-routing progress of this server (forgejo#436): the cursor and counts describe a pass over this server's rows"
   ),
+  zone_completion_runs: excluded(
+    "A zone-completion dry run is a before-image of this server's rows, bound to its tzdata and a confirm token; the target starts its own"
+  ),
+  zone_completion_rows: excluded(
+    "Rows of a zone-completion run (zone_completion_runs); they travel with neither the run nor the account"
+  ),
   travtrack_deleted_points: excluded(
     "a deleted point is kept as a digest keyed by the account id; it cannot be re-keyed without the position, which is not kept"
   ),

@@ -173,6 +173,8 @@ export const NON_TRAVEL_RELATIONS = [
   "dayRuleSpans",
   // The upgrade's one-time whole-history re-cut: this server's job state, not a record.
   "travelDayRecut",
+  // A zone-completion dry run is a before-image of this server's rows with a token bound to them.
+  "zoneCompletionRuns",
   // The change history stays on this server and never travels to a peer (spec 2026-11-22).
   "changeLedgerEntries",
   "comparisonDevices",

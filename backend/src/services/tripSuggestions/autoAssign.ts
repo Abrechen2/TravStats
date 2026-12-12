@@ -216,19 +216,10 @@ export async function undoAutoAssign(
   if (log.userId !== userId) throw new Error("This run belongs to another account");
   let restored = 0;
   for (const item of log.items) {
-    const entity = SHARE_ENTITY[item.domain];
-    restored += await prisma.$transaction(
-      async (tx) => {
-        const before = await shareSnapshots(tx, entity, [item.id]);
-        const where = { id: item.id, userId, tripId: item.tripId };
-        const data = { tripId: null };
-        const result = await unlink(tx, item.domain, where, data);
-        // share-exempt: leaving a shared trip is propagated right here
-        if (result > 0) await propagateWrites(tx, userId, entity, [item.id], before);
-        return result;
-      },
-      { timeout: SHARE_TX_TIMEOUT_MS, maxWait: 5_000 }
-    );
+    restored += await prisma.$transaction((tx) => unlinkAndPropagate(tx, userId, item), {
+      timeout: SHARE_TX_TIMEOUT_MS,
+      maxWait: 5_000,
+    });
   }
   const keys = log.items.flatMap((i) => (i.key ? [i.key] : []));
   if (keys.length > 0) {
@@ -243,36 +234,54 @@ export async function undoAutoAssign(
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-async function unlink(
+
+/** Leaves the trip and tells the other side of a shared trip in the same transaction. */
+async function unlinkAndPropagate(
   tx: Tx,
-  domain: LinkableDomain,
-  where: { id: string; userId: string; tripId: string },
-  data: { tripId: null }
+  userId: string,
+  item: UndoLog["items"][number]
 ): Promise<number> {
+  const domain = item.domain;
+  const entity = SHARE_ENTITY[domain];
+  const where = { id: item.id, userId, tripId: item.tripId };
+  const data = { tripId: null };
+  const before = await shareSnapshots(tx, entity, [item.id]);
+  let result: number;
   switch (domain) {
     case "flight":
-      return (await tx.flight.updateMany({ where, data })).count;
+      result = (await tx.flight.updateMany({ where, data })).count;
+      break;
     case "rail":
-      return (await tx.railJourney.updateMany({ where, data })).count;
+      result = (await tx.railJourney.updateMany({ where, data })).count;
+      break;
     case "bus":
-      return (await tx.busJourney.updateMany({ where, data })).count;
+      result = (await tx.busJourney.updateMany({ where, data })).count;
+      break;
     case "ferry":
-      return (await tx.ferryJourney.updateMany({ where, data })).count;
+      result = (await tx.ferryJourney.updateMany({ where, data })).count;
+      break;
     case "rental":
-      return (await tx.rentalBooking.updateMany({ where, data })).count;
+      result = (await tx.rentalBooking.updateMany({ where, data })).count;
+      break;
     case "cruise":
-      return (await tx.cruise.updateMany({ where, data })).count;
+      result = (await tx.cruise.updateMany({ where, data })).count;
+      break;
     case "lodging":
-      return (await tx.lodgingStay.updateMany({ where, data })).count;
+      result = (await tx.lodgingStay.updateMany({ where, data })).count;
+      break;
     case "place":
-      return (await tx.placeVisit.updateMany({ where, data })).count;
+      result = (await tx.placeVisit.updateMany({ where, data })).count;
+      break;
     case "roadtrip":
     case "tour":
-      return (
+      result = (
         await tx.tripRoute.updateMany({
           where: { ...where, kind: domain === "tour" ? "tour" : "roadtrip" },
           data,
         })
       ).count;
+      break;
   }
+  if (result > 0) await propagateWrites(tx, userId, entity, [item.id], before);
+  return result;
 }

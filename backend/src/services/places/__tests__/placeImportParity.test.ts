@@ -75,7 +75,9 @@ describe("POI import matches what a manual create would have written", () => {
       // The date used to be reduced to a boolean and discarded, so the place
       // was "visited" with no visit anywhere to show for it.
       expect(place.visits).toHaveLength(1);
-      expect(place.visits[0]!.visitedAt?.toISOString()).toBe("2020-01-02T00:00:00.000Z");
+      // The file named an instant (Z); the legacy column keeps the wall clock of the
+      // place's own zone (Berlin, UTC+1 in January), not the UTC reading (rc.10).
+      expect(place.visits[0]!.visitedAt?.toISOString()).toBe("2020-01-02T01:00:00.000Z");
     });
 
     it("does not mark a place visited because of a date in 2099", async () => {

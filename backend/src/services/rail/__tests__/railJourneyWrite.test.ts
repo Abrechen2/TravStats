@@ -1,3 +1,4 @@
+import { TzUnresolvedError } from "../../../shared/time/errors";
 import {
   greatCircleKm,
   instantToWallClock,
@@ -20,10 +21,8 @@ describe("railJourneyWrite", () => {
     );
   });
 
-  it("keeps the wall clock as UTC when no zone is known, rather than guessing one", () => {
-    expect(wallClockToInstant("2026-07-15T08:00", null).toISOString()).toBe(
-      "2026-07-15T08:00:00.000Z"
-    );
+  it("refuses to guess a zone: a stop without one is TZ_UNRESOLVED, not UTC", () => {
+    expect(() => wallClockToInstant("2026-07-15T08:00", null)).toThrow(TzUnresolvedError);
   });
 
   it("round-trips an instant back to the station clock", () => {
