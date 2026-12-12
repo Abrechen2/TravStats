@@ -460,6 +460,52 @@ describe("POST /trips/package/{preview,commit}", () => {
     });
   });
 
+  it("writes the cruise's start and end zone from the ports it names, and none when they are unknown", async () => {
+    const ports = await Promise.all([
+      prisma.port.create({
+        data: { name: `Zonetest Alpha ${stamp}`, lat: 53.54, lon: 9.97, timezone: "Europe/Berlin" },
+      }),
+      prisma.port.create({
+        data: { name: `Zonetest Beta ${stamp}`, lat: 60.39, lon: 5.32, timezone: "Europe/Oslo" },
+      }),
+    ]);
+    try {
+      const reading = {
+        bookingReference: "CRU-Z",
+        issuedOn: "2025-12-02",
+        cruiseShip: "Example Star",
+        cruiseFrom: `Zonetest Alpha ${stamp}`,
+        cruiseTo: `Zonetest Beta ${stamp}`,
+        cruiseStart: "2026-05-28",
+        cruiseEnd: "2026-06-04",
+      };
+      const res = await commit({ reading }).expect(201);
+      const stored = await prisma.cruise.findUniqueOrThrow({
+        where: { id: res.body.data.cruise.id },
+      });
+      expect(stored.startZone).toBe("Europe/Berlin");
+      expect(stored.endZone).toBe("Europe/Oslo");
+      expect(stored.startDay?.toISOString().slice(0, 10)).toBe("2026-05-28");
+
+      const unknown = await commit({
+        reading: {
+          ...reading,
+          bookingReference: "CRU-Z2",
+          cruiseFrom: "Nowhere Quay",
+          cruiseTo: "Nowhere Pier",
+        },
+      }).expect(201);
+      const none = await prisma.cruise.findUniqueOrThrow({
+        where: { id: unknown.body.data.cruise.id },
+      });
+      expect(none.startZone).toBeNull();
+      expect(none.endZone).toBeNull();
+    } finally {
+      await prisma.cruise.deleteMany({ where: { userId } });
+      await prisma.port.deleteMany({ where: { id: { in: ports.map((p) => p.id) } } });
+    }
+  });
+
   it("refuses a leg that cannot be a flight with its own reason, and writes nothing", async () => {
     const trips = await prisma.trip.count({ where: { userId } });
     const res = await commit({
