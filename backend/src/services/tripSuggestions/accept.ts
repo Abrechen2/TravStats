@@ -65,7 +65,7 @@ const selectionError = (): AppError =>
 type Tx = DbTransaction;
 
 /** Link the chosen members to `tripId`; throws stale when any has moved. */
-async function linkMembers(
+export async function linkMembers(
   tx: Tx,
   userId: string,
   tripId: string,

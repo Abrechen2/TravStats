@@ -38,6 +38,7 @@ export type SchedulerJob =
   | "statusSweep"
   | "elapsedPlanSweep"
   | "suggestionReconcile"
+  | "autoAssign"
   | "syncRetention"
   | "changeHistoryRetention"
   | "publicUrlCheck"
