@@ -148,5 +148,54 @@
     "rejectDone": "{{count}} updates rejected.",
     "partial": "{{done}} done, {{failed}} failed – they stay in the inbox.",
     "failed": "The bulk action failed. The list was reloaded."
+  },
+  "zoneCompletion": {
+    "title": "Check time zones once",
+    "intro": "{{count}} entries lack their place's time zone. Local times stay the same.",
+    "introMore": "TravStats derives the zone from the place (catalogue first, then coordinates) and changes no stored time. Country days and statistics may shift once afterwards. Undo works as long as an entry has not been edited.",
+    "counts": "{{write}} to apply · {{report}} listed only · {{ask}} check yourself",
+    "domains": {
+      "flights": "Flights",
+      "lodging_stays": "Stays",
+      "place_visits": "Place visits",
+      "cruise_stops": "Cruise stops",
+      "cruises": "Cruises",
+      "trip_stops": "Trip stops"
+    },
+    "samples": "Samples (before → after)",
+    "sections": {
+      "dst_gap": "Time falls into a clock change – not written",
+      "repeated_hour": "Repeated hour – earlier time taken",
+      "border_conflict": "Near a border – please choose the zone",
+      "classification_conflict": "Contradicting times – not written",
+      "legacy_fake_utc": "Old local-time values – listed only",
+      "date_only": "Date only – listed only",
+      "semantics_unknown": "Meaning unclear – listed only",
+      "day_anchor_ambiguous": "Day not certain – not written",
+      "no_place": "No place – please check yourself",
+      "no_instant": "No point in time – stays \"unknown\"",
+      "sea_day": "Sea day – ship's time, no zone"
+    },
+    "meta": "Time zone data {{tzdata}} · {{resolver}}",
+    "open": "Open",
+    "actions": {
+      "confirm": "Apply",
+      "recheck": "Check again",
+      "undo": "Undo"
+    },
+    "status": {
+      "confirmed": "Waiting for a free background slot …",
+      "applying": "Applying: {{done}} of {{total}}",
+      "undoing": "Undoing: {{done}} of {{total}}",
+      "applied": "{{applied}} applied, {{skipped}} skipped (changed meanwhile).",
+      "failed": "Failed: {{error}}"
+    },
+    "errors": {
+      "load": "The time zone check could not be loaded.",
+      "confirm": "Applying failed. Please try again.",
+      "tokenMismatch": "The list has changed – please check again.",
+      "undo": "Undo failed.",
+      "recheck": "Checking again failed."
+    }
   }
 }

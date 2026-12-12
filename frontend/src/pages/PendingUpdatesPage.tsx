@@ -36,6 +36,7 @@ import PasswordResetRequestsSection from "../components/inbox/PasswordResetReque
 import UnfiledDocumentsSection from "../components/inbox/UnfiledDocumentsSection";
 import DocumentLinkSuggestionsSection from "../components/inbox/DocumentLinkSuggestionsSection";
 import ProvenanceNoticesSection from "../components/inbox/ProvenanceNoticesSection";
+import ZoneCompletionSection from "../components/inbox/ZoneCompletionSection";
 import MailIntakeSection from "../components/inbox/MailIntakeSection";
 import MailImportResultsSection from "../components/inbox/MailImportResultsSection";
 import MailboxScanSection from "../components/inbox/MailboxScanSection";
@@ -124,6 +125,7 @@ export default function PendingUpdatesPage(): JSX.Element {
           )}
           <DocumentLinkSuggestionsSection />
           <ProvenanceNoticesSection />
+          <ZoneCompletionSection />
           <PlaceCapturesSection />
           <InboxWorkspace
             photosVisible={photoJourneysVisible}
