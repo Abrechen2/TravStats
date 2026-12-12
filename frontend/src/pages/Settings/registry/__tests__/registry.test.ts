@@ -44,16 +44,16 @@ describe("the settings registry follows the settings v3 page model", () => {
     }
   });
 
-  it("counts 35 pages, 131 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 279 rows", () => {
+  it("counts 36 pages, 132 groups and cards (51 of them service cards: 19 the account's, 32 the server's) and 280 rows", () => {
     const sections = SETTINGS_REGISTRY.flatMap((p) => p.sections);
     // +1 page, group and row: Quellen & Automatik's overview (owner, 2026-12-04).
-    expect(SETTINGS_REGISTRY).toHaveLength(35);
+    expect(SETTINGS_REGISTRY).toHaveLength(36);
     // +2 since rc.46: the AI help and road matching cards (owner 2026-11-25); +1 the public routing fallback, +1 the Overpass fallback.
-    expect(sections).toHaveLength(131);
+    expect(sections).toHaveLength(132);
     expect(sections.filter((s) => s.serviceCategory)).toHaveLength(51);
     expect(registryPage("dienstek")!.sections).toHaveLength(19);
     expect(registryPage("dienste")!.sections).toHaveLength(32);
-    expect(sections.flatMap((s) => s.rows)).toHaveLength(279);
+    expect(sections.flatMap((s) => s.rows)).toHaveLength(280);
   });
 
   it("lists the rows added after the first generation, so search can find them (forgejo#407)", () => {
