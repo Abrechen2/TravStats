@@ -73,7 +73,7 @@ describe("zone completion", () => {
   });
 
   it("applies exactly the confirmed rows: every local time reads back identical, an entry edited since the dry run is skipped", async () => {
-    await prisma.lodgingStay.update({ where: { id: ids.sDay }, data: { bookingId: "EDIT-1" } });
+    await prisma.lodgingStay.update({ where: { id: ids.sDay }, data: { checkOutTime: "12:00" } });
     const card = await zoneCompletionCard(userId);
     expect(card?.run.id).toBe(runId);
     expect(await confirmZoneCompletion(userId, runId, card!.confirmToken!)).toBe("started");
