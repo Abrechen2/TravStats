@@ -3,7 +3,6 @@ import type { Note } from "../../prisma";
 import { AppError } from "../../middleware/errorHandler";
 import type { CreateNoteInput, NoteVisibility, UpdateNoteInput } from "../../schemas/note";
 import type { NoteTimes } from "../../schemas/times";
-import { TzUnresolvedError } from "../../shared/time/errors";
 import { localDay } from "../../shared/time/instant";
 import { resolveTimeField, zoneOfCoordinates } from "../../shared/time/resolveInput";
 import type { TimeFieldInput } from "../../shared/time/timeInput";
@@ -39,7 +38,11 @@ export function notePhotoUrl(note: Pick<Note, "id" | "updatedAt">): string {
 
 export function toNoteDto(note: Note): NoteDto {
   const { photoFilename, photoMimetype, photoSizeBytes, ...rest } = note;
-  const precision = note.occurredPrecision === "day" ? "day" : "minute";
+  const unknown = note.occurredPrecision === "unknown";
+  const precision = unknown ? "unknown" : note.occurredPrecision === "day" ? "day" : "minute";
+  // A note filed without any zone stores the UTC placeholder the column needs;
+  // it is never read as the note's zone (precision "unknown").
+  const zone = unknown ? null : note.occurredZone;
   return {
     ...rest,
     // A stored value outside the vocabulary reads as the safe one.
@@ -49,8 +52,12 @@ export function toNoteDto(note: Note): NoteDto {
         ? { url: notePhotoUrl(note), mimetype: photoMimetype, sizeBytes: photoSizeBytes }
         : null,
     times: {
-      occurredAt: serializeTime(note.occurredAt, note.occurredZone, precision),
-      day: serializeDay(localDay(note.occurredAt, note.occurredZone), note.occurredZone),
+      occurredAt: serializeTime(note.occurredAt, zone, precision),
+      day: serializeDay(
+        localDay(note.occurredAt, note.occurredZone),
+        zone,
+        unknown ? "unknown" : "day"
+      ),
     },
   };
 }
@@ -58,7 +65,7 @@ export function toNoteDto(note: Note): NoteDto {
 interface TimeColumns {
   occurredAt: Date;
   occurredZone: string;
-  occurredPrecision: "minute" | "day";
+  occurredPrecision: "minute" | "day" | "unknown";
 }
 
 /**
@@ -81,7 +88,10 @@ async function timeColumns(
     viaToken,
   });
   if (!resolved.zone) {
-    throw new TzUnresolvedError("send `zone` (or a position) with the instant", "occurredAt");
+    // A note without a position or zone (a thought typed on the way) is still
+    // a note: the instant is kept, precision "unknown", and nothing reads its
+    // day as a place's day (the column's UTC value is a placeholder only).
+    return { occurredAt: resolved.utc, occurredZone: "UTC", occurredPrecision: "unknown" };
   }
   return {
     occurredAt: resolved.utc,

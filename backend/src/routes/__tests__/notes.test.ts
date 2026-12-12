@@ -111,11 +111,13 @@ describe("Notes API", () => {
     expect(res.body.data.placeName).toBe("Bayrischzell");
   });
 
-  it("refuses an instant with no zone anywhere instead of guessing UTC", async () => {
+  it("files an instant with no zone anywhere as precision unknown, never as a place's day", async () => {
     const res = await create({ body: "x", occurredAt: "2026-09-27T22:30:00.000Z" });
-    expect(res.status).toBe(422);
-    expect(res.body.code).toBe("TZ_UNRESOLVED");
-    expect(await prisma.note.count({ where: { userId } })).toBe(0);
+    expect(res.status).toBe(201);
+    expect(res.body.data.occurredPrecision).toBe("unknown");
+    expect(res.body.data.times.occurredAt).toMatchObject({ zone: null, precision: "unknown" });
+    expect(res.body.data.times.day).toMatchObject({ zone: null, precision: "unknown" });
+    expect(await prisma.note.count({ where: { userId } })).toBe(1);
   });
 
   it("refuses an offset-less datetime string, which the host would have to interpret", async () => {

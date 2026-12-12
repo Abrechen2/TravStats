@@ -10,7 +10,7 @@ import { isValidZone } from "../shared/time/zonedParts";
 /** Longer than a phone's sentence (the Companion caps a moment at 600), shorter than an essay. */
 export const NOTE_BODY_MAX = 4000;
 export const NOTE_PLACE_NAME_MAX = 200;
-export const NOTE_PRECISIONS = ["minute", "day"] as const;
+export const NOTE_PRECISIONS = ["minute", "day", "unknown"] as const;
 /**
  * Who may read a note besides its owner (forgejo#146). `private` — nobody;
  * `shareable` — the places the owner deliberately shares a trip: the other
