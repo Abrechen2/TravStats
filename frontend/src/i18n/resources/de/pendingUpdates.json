@@ -239,7 +239,8 @@
         "title": "Uhrzeit in der Zeitumstellung",
         "help": "Diese Uhrzeit gab es am Ort nicht. Früher oder später?",
         "helpMore": "In der Nacht der Sommerzeit-Umstellung wird eine Stunde übersprungen. „Früher“ und „Später“ zeigen die Uhrzeit, die dann gespeichert wird."
-      }
+      },
+      "partial": "{{shown}} von {{count}}"
     },
     "legacy": {
       "stored": "Gespeichert: {{dep}} → {{arr}} ({{zones}})",

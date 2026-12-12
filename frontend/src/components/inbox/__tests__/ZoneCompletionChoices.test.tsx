@@ -190,3 +190,20 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     expect(confirmButton()).toBeNull();
   });
 });
+
+describe("ZoneCompletionSection — a failed run with picked entries", () => {
+  it("still offers the retry when only picks were confirmed (Codex review)", async () => {
+    vi.resetAllMocks();
+    const failed = cardOf("dry_run");
+    api.card.mockResolvedValue({
+      ...failed,
+      run: { ...failed.run, status: "failed", error: "boom" },
+    });
+    api.confirm.mockResolvedValue(undefined);
+    renderIt();
+    await userEvent.click(
+      (await screen.findByRole("button", { name: /Übernehmen|Apply|confirm/ })) as HTMLElement
+    );
+    expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {});
+  });
+});

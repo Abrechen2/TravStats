@@ -239,7 +239,8 @@
         "title": "Time inside the clock change",
         "help": "This time did not exist at the place. Earlier or later?",
         "helpMore": "On the night clocks spring forward, an hour is skipped. “Earlier” and “Later” show the time that will then be stored."
-      }
+      },
+      "partial": "{{shown}} of {{count}}"
     },
     "legacy": {
       "stored": "Stored: {{dep}} → {{arr}} ({{zones}})",

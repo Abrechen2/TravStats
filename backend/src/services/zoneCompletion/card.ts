@@ -15,8 +15,11 @@ import { confirmTokenOf, lockAccount, type RunCounts } from "./dryRun";
 const APPLIED_CARD_DAYS = 14;
 const SAMPLE_ROWS = 5;
 const SECTION_ROWS = 25;
-/** Entries offered for a pick are shown one by one; the card holds this many per section. */
-const CHOICE_ROWS = 100;
+/**
+ * Entries offered for a pick are shown one by one; the card holds this many per section (the
+ * route accepts as many picks). Beyond it the card says "N of M" instead of hiding the rest.
+ */
+const CHOICE_ROWS = 500;
 const VISIBLE = ["dry_run", "confirmed", "applying", "undoing", "failed", "undo_failed", "applied"];
 
 export interface CardOption {

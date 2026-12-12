@@ -63,7 +63,11 @@ export default function ZoneChoiceSections({ card, open, picks, onPick }: Props)
               style={{ fontWeight: 700 }}
             >
               <Icon name={ICONS[key] ?? "list"} />
-              {title} ({rows.length})
+              {title} (
+              {rows.length < card.sections[key].count
+                ? t(`${base}.partial`, { shown: rows.length, count: card.sections[key].count })
+                : rows.length}
+              )
             </h4>
             <InfoLine
               text={t(`${base}.${key}.help`, { defaultValue: t(`${base}.default.help`) })}

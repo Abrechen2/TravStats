@@ -197,7 +197,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
             })}
           </p>
           <div className="flex flex-wrap gap-2" style={{ marginTop: "var(--ts-space-md)" }}>
-            {open && (counts.write > 0 || pickCount > 0) && (
+            {open && (counts.write > 0 || pickCount > 0 || run.status === "failed") && (
               <Button
                 disabled={busy}
                 onClick={() =>
