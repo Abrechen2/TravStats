@@ -67,22 +67,44 @@ async function loadAutoTrips(userId: string): Promise<AutoTrip[]> {
   );
 }
 
-async function planFor(userId: string, sinceDay?: string): Promise<AutoAssignment[]> {
-  const [{ entries }, trips] = await Promise.all([
+const excludedPath = (userId: string): string => join(logDir(), `excluded-${userId}.json`);
+
+/** Entries whose auto link the owner took back: never linked again by any run. */
+async function readExcluded(userId: string): Promise<Set<string>> {
+  try {
+    return new Set(JSON.parse(await readFile(excludedPath(userId), "utf8")) as string[]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Set();
+    throw error;
+  }
+}
+
+async function planFor(
+  userId: string,
+  sinceDay?: string
+): Promise<{ plan: AutoAssignment[]; truncated: boolean }> {
+  const [{ entries, truncated }, trips, excluded] = await Promise.all([
     computeTripSuggestions(userId),
     loadAutoTrips(userId),
+    readExcluded(userId),
   ]);
-  return planAutoAssign(entries, trips, { sinceDay });
+  const plan = planAutoAssign(entries, trips, { sinceDay }).filter(
+    (a) => !excluded.has(a.entry.key)
+  );
+  return { plan, truncated };
 }
 
 /** What a run would link — writes nothing. */
 export async function dryRunAutoAssign(userId: string) {
-  return reportOf(await planFor(userId));
+  const { plan, truncated } = await planFor(userId);
+  // A truncated read means the report may miss entries: say so instead of showing a clean total.
+  return { ...reportOf(plan), truncated };
 }
 
 export interface UndoItem {
   domain: LinkableDomain;
   id: string;
+  key?: string;
   tripId: string;
   shared: boolean;
 }
@@ -115,7 +137,11 @@ async function apply(
   mode: UndoLog["mode"],
   sinceDay?: string
 ): Promise<AutoAssignResult> {
-  const plan = await planFor(userId, sinceDay);
+  const { plan, truncated } = await planFor(userId, sinceDay);
+  if (truncated && mode === "stock") {
+    throw new Error("The entry read was truncated; the stock plan would be incomplete");
+  }
+  const runId = randomUUID();
   const items: UndoItem[] = [];
   let skipped = 0;
   for (const a of plan) {
@@ -138,7 +164,9 @@ async function apply(
           ]),
         { timeout: SHARE_TX_TIMEOUT_MS, maxWait: 5_000 }
       );
-      items.push({ domain, id: a.entry.id, tripId: a.tripId, shared: a.shared });
+      items.push({ domain, id: a.entry.id, key: a.entry.key, tripId: a.tripId, shared: a.shared });
+      // Logged after every link, so a crash mid-run still leaves everything undoable.
+      await writeLog({ runId, userId, at: new Date().toISOString(), mode, items });
     } catch (error) {
       skipped++;
       logger.warn(
@@ -147,15 +175,12 @@ async function apply(
       );
     }
   }
-  let runId: string | null = null;
   if (items.length > 0) {
-    runId = randomUUID();
-    await writeLog({ runId, userId, at: new Date().toISOString(), mode, items });
     invalidateTripSuggestions(userId);
     for (const tripId of new Set(items.map((i) => i.tripId))) await recomputeTripStatus(tripId);
   }
   return {
-    runId,
+    runId: items.length > 0 ? runId : null,
     linked: items.length,
     sharedLinked: items.filter((i) => i.shared).length,
     skipped,
@@ -204,6 +229,13 @@ export async function undoAutoAssign(
       },
       { timeout: SHARE_TX_TIMEOUT_MS, maxWait: 5_000 }
     );
+  }
+  const keys = log.items.flatMap((i) => (i.key ? [i.key] : []));
+  if (keys.length > 0) {
+    const excluded = await readExcluded(userId);
+    keys.forEach((k) => excluded.add(k));
+    await mkdir(logDir(), { recursive: true });
+    await writeFile(excludedPath(userId), JSON.stringify([...excluded]), { mode: 0o600 });
   }
   invalidateTripSuggestions(userId);
   for (const tripId of new Set(log.items.map((i) => i.tripId))) await recomputeTripStatus(tripId);

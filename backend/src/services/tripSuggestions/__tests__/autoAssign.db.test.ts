@@ -103,5 +103,8 @@ describe("auto-assign: stock job", () => {
     const undone = await undoAutoAssign(userId, first.runId as string);
     expect(undone.restored).toBe(1);
     expect(await tripOf(looseVisitId)).toBeNull();
+    // A taken-back link is never made again by a later run.
+    expect((await applyAutoAssignStock(userId, { confirmed: true })).linked).toBe(0);
+    expect(await tripOf(looseVisitId)).toBeNull();
   });
 });
