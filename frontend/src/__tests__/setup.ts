@@ -48,6 +48,18 @@ vi.mock("../lib/api/featureNotices", async (importActual) => {
   };
 });
 
+// The header chip (`useBackgroundTasks`) and the inbox's zone-completion card read their state
+// on mount. By default nothing runs and nothing waits, so no request escapes; a test about
+// either mocks its module itself.
+vi.mock("../lib/api/backgroundTasks", async (importActual) => {
+  const actual = await importActual<typeof import("../lib/api/backgroundTasks")>();
+  return { ...actual, fetchBackgroundTasks: async () => [] };
+});
+vi.mock("../lib/api/zoneCompletion", async (importActual) => {
+  const actual = await importActual<typeof import("../lib/api/zoneCompletion")>();
+  return { ...actual, zoneCompletionApi: { ...actual.zoneCompletionApi, card: async () => null } };
+});
+
 // Every lodging view that labels a rating category asks for the account's categories once
 // (an own category is named there). Same treatment as the chips above: the call stays pending,
 // so the view shows the built-in defaults, and no request escapes. A test about the categories

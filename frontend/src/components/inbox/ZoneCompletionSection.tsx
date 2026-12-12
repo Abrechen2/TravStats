@@ -134,7 +134,11 @@ export default function ZoneCompletionSection(): JSX.Element | null {
             style={{ marginTop: "var(--ts-space-md)" }}
             data-testid="zone-completion-counts"
           >
-            {t("pendingUpdates:zoneCompletion.counts", counts)}
+            {t("pendingUpdates:zoneCompletion.counts", {
+              write: counts.write,
+              report: counts.report,
+              ask: counts.ask,
+            })}
           </p>
           <ul className="t-caption" style={{ marginTop: "var(--ts-space-xs)" }}>
             {Object.entries(card.counts.domains).map(([domain, d]) => (
