@@ -40,7 +40,7 @@ interface StopRow {
 }
 
 /** Coordinates of the entry a coordinate-less stop wraps, if it names one. */
-async function wrappedPlace(
+export async function wrappedPlace(
   sourceId: string
 ): Promise<{ lat: number | null; lon: number | null } | null> {
   const place = await prisma.place.findUnique({
