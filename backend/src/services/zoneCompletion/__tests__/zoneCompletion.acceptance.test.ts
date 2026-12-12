@@ -44,11 +44,12 @@ describe("zone completion", () => {
 
     expect(verdict(ids.fUtc, "dep")).toEqual(["write", null, "Europe/Berlin"]);
     expect(verdict(ids.fUtc, "arr")).toBeNull();
-    expect(verdict(ids.fFake, "dep")?.slice(0, 2)).toEqual(["report", "legacy_fake_utc"]);
+    expect(verdict(ids.fFake, "dep")).toBeNull();
+    expect(verdict(ids.fFake, "semantics")).toEqual(["ask", "legacy_fake_utc", "Asia/Tokyo"]);
     expect(verdict(ids.fDateOnly, "arr")?.slice(0, 2)).toEqual(["report", "date_only"]);
     expect(verdict(ids.fNoPlace, "dep")).toEqual(["ask", "no_place", null]);
     expect(verdict(ids.sWall)).toEqual(["write", null, "Europe/Berlin"]);
-    expect(verdict(ids.sGap)?.slice(0, 2)).toEqual(["report", "dst_gap"]);
+    expect(verdict(ids.sGap)).toEqual(["ask", "dst_gap", "Europe/Berlin"]);
     expect(verdict(ids.sRepeat)).toEqual(["write", "repeated_hour", "Europe/Berlin"]);
     expect(verdict(ids.sDay)).toEqual(["write", null, "Europe/Berlin"]);
     expect(verdict(ids.sNoPlace)).toEqual(["ask", "no_place", null]);

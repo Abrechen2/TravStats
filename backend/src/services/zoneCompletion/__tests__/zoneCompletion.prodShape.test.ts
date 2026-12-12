@@ -7,7 +7,7 @@ import { readAll, waitForRun } from "./helpers";
 /**
  * The stock measured on Prod 2026-12-11 (spec 2026-12-11-zone-audit-findings), in miniature:
  * 12 LEGACY_FAKE_UTC flights, 3 DATE_ONLY, 3 real flights without a zone, stays and visits
- * without one. The tagged flights are listed and stay byte-identical; only the rest is written.
+ * without one. The tagged flights are offered for review and, unpicked, stay byte-identical.
  */
 
 describe("zone completion on a Prod-shaped account", () => {
@@ -94,15 +94,15 @@ describe("zone completion on a Prod-shaped account", () => {
     if (outcome.kind !== "created") throw new Error(outcome.kind);
     const run = await prisma.zoneCompletionRun.findUniqueOrThrow({ where: { id: outcome.runId } });
     const counts = run.counts as unknown as RunCounts;
-    expect(counts.exceptions.legacy_fake_utc).toBe(24);
+    expect(counts.exceptions.legacy_fake_utc).toBe(12);
     expect(counts.exceptions.date_only).toBe(6);
-    expect(counts.domains.flights).toEqual({ write: 6, report: 30, ask: 0 });
+    expect(counts.domains.flights).toEqual({ write: 6, report: 6, ask: 12 });
     expect(counts.domains.lodging_stays).toEqual({ write: 2, report: 0, ask: 0 });
     expect(counts.domains.place_visits).toEqual({ write: 2, report: 0, ask: 0 });
 
     const before = await readAll(userId);
     const card = await zoneCompletionCard(userId);
-    expect(card?.sections.legacy_fake_utc.count).toBe(24);
+    expect(card?.sections.legacy_fake_utc.count).toBe(12);
     expect(await confirmZoneCompletion(userId, run.id, card!.confirmToken!)).toBe("started");
     expect(await waitForRun(run.id, ["applied", "failed"])).toBe("applied");
 
