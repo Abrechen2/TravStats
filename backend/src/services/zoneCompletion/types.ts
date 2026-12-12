@@ -92,6 +92,28 @@ export interface Candidate {
   sample: Sample | null;
   days: string[];
   link: string | null;
+  /** What the account may pick for an entry the job does not decide (owner, 2026-12-12). */
+  options?: ChoiceOption[];
+  /** The facts the card shows beside the options (a legacy-tagged flight's two readings). */
+  evidence?: Record<string, unknown> | null;
+}
+
+/** One pickable answer for an `ask` entry; picking it turns the entry into this write. */
+export interface ChoiceOption {
+  /** Stable within the entry: `zone:<zone>`, `zone:<zone>|gap:<earlier|later>`, `reading:<…>`. */
+  key: string;
+  zone: string;
+  gap: "earlier" | "later" | null;
+  /** For a legacy-tagged flight: which reading of the stored value is true. */
+  reading?: "wall" | "utc";
+  values: Columns;
+  sample: Sample | null;
+}
+
+/** The judgement of one row, forced onto a zone (and a gap choice) the account may pick. */
+export interface JudgeOpts {
+  zone?: string;
+  gap?: "earlier" | "later";
 }
 
 /**

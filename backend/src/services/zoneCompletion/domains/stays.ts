@@ -1,8 +1,14 @@
 import { prisma, type DbTransaction } from "../../../db";
-import { LocalTimeNonexistentError } from "../../../shared/time/errors";
-import { toInstant } from "../../../shared/time/instant";
+import { wallToInstant, type GapChoice } from "../gap";
+import { forcedProbe, withOptions } from "../options";
 import { col, localMinute, probeZone, utcDays } from "../resolve";
-import type { Candidate, Columns, DomainWriter, ZoneCompletionException } from "../types";
+import type {
+  Candidate,
+  Columns,
+  DomainWriter,
+  JudgeOpts,
+  ZoneCompletionException,
+} from "../types";
 
 /**
  * Lodging stays. The truth a person typed is the hotel's DAY plus an optional "HH:mm" on the
@@ -80,7 +86,8 @@ function readEnd(
   stored: Date | null,
   legacy: Date | null,
   date: Date | null,
-  zone: string
+  zone: string,
+  gap?: GapChoice
 ): EndReading {
   const wall = day && time ? `${day}T${time}` : null;
   // The two day columns disagree: nothing says which one the person meant.
@@ -88,20 +95,15 @@ function readEnd(
     return { ok: false, exception: "classification_conflict", wall };
   }
   if (!wall) return { ok: true, utc: stored, ambiguous: false, wall };
-  try {
-    const r = toInstant(wall, zone, { origin: "typed" });
-    if (stored && stored.getTime() !== r.utc.getTime()) {
-      return { ok: false, exception: "classification_conflict", wall };
-    }
-    return { ok: true, utc: r.utc, ambiguous: r.ambiguous, wall };
-  } catch (error) {
-    if (error instanceof LocalTimeNonexistentError)
-      return { ok: false, exception: "dst_gap", wall };
-    throw error;
+  const r = wallToInstant(wall, zone, gap);
+  if (!r) return { ok: false, exception: "dst_gap", wall };
+  if (stored && stored.getTime() !== r.utc.getTime()) {
+    return { ok: false, exception: "classification_conflict", wall };
   }
+  return { ok: true, utc: r.utc, ambiguous: r.ambiguous, wall };
 }
 
-function candidateOf(r: Row): Candidate {
+function candidateOf(r: Row, opts: JudgeOpts = {}): Candidate {
   const before: Columns = {
     stayZone: r.stayZone,
     checkInAt: col(r.checkInAt),
@@ -123,7 +125,7 @@ function candidateOf(r: Row): Candidate {
   };
   const classification = hasTime ? ("wall_clock" as const) : ("date_only" as const);
   const wallIn = inDay && r.checkInTime ? `${inDay}T${r.checkInTime}` : null;
-  const probe = probeZone(r.lodging, []);
+  const probe = forcedProbe(opts) ?? probeZone(r.lodging, []);
   if (probe.kind === "none") {
     return {
       ...base,
@@ -151,8 +153,8 @@ function candidateOf(r: Row): Candidate {
   }
   const zone = probe.zone;
   const ends = [
-    readEnd(inDay, r.checkInTime, r.checkInAt, r.checkIn, r.checkInDate, zone),
-    readEnd(outDay, r.checkOutTime, r.checkOutAt, r.checkOut, r.checkOutDate, zone),
+    readEnd(inDay, r.checkInTime, r.checkInAt, r.checkIn, r.checkInDate, zone, opts.gap),
+    readEnd(outDay, r.checkOutTime, r.checkOutAt, r.checkOut, r.checkOutDate, zone, opts.gap),
   ];
   const failed = ends.find((e) => !e.ok);
   if (failed && !failed.ok) {
@@ -186,7 +188,8 @@ export async function stayCandidates(userId: string): Promise<Candidate[]> {
     select: SELECT,
     orderBy: { id: "asc" },
   });
-  return rows.map(candidateOf);
+  const out = await Promise.all(rows.map((r) => withOptions((o) => candidateOf(r, o))));
+  return out.filter((c): c is Candidate => c !== null);
 }
 
 const toData = (values: Columns) =>

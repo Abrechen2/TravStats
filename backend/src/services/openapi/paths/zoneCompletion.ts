@@ -12,8 +12,29 @@ import { errorContent } from "./shared";
 const tags = ["Zone completion"];
 
 const cardRow = z.object({
+  id: z.string().describe("The run's row: what a pick in `choices` names"),
+  rowId: z.string(),
+  status: z.string(),
+  zoneSource: z.string().nullable().describe("`chosen` once written with the account's pick"),
+  options: z
+    .array(
+      z.object({
+        key: z.string(),
+        zone: z.string(),
+        gap: z.enum(["earlier", "later"]).nullable(),
+        reading: z.enum(["wall", "utc"]).nullable(),
+        sample: z
+          .object({ before: z.string().nullable(), after: z.string().nullable() })
+          .nullable(),
+      })
+    )
+    .describe("The answers the account may pick; never one by default"),
+  evidence: z
+    .record(z.string(), z.unknown())
+    .nullable()
+    .describe("A legacy-tagged flight's two readings, distance and original documents"),
   domain: z.string(),
-  part: z.string().describe("dep | arr | start | end | row"),
+  part: z.string().describe("dep | arr | start | end | row | semantics"),
   classification: z.string(),
   zone: z.string().nullable(),
   candidates: z.array(z.string()).describe("The zones a border conflict offers"),
@@ -118,10 +139,25 @@ registry.registerPath({
   tags,
   request: {
     params: runParams,
-    body: { content: { "application/json": { schema: z.object({ token: z.string() }) } } },
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            token: z.string(),
+            choices: z
+              .record(z.string(), z.string())
+              .optional()
+              .describe(
+                "Run row id → the key of the picked answer; unpicked entries stay as they are"
+              ),
+          }),
+        },
+      },
+    },
   },
   responses: {
     202: ok(state, "Started in the background"),
+    400: { description: "`INVALID_CHOICE`", content: errorContent },
     404: { description: "`RUN_NOT_FOUND`", content: errorContent },
     409: {
       description: "`RUN_NOT_OPEN`, `CONFIRM_TOKEN_MISMATCH`, `NOTHING_TO_WRITE`",
@@ -138,6 +174,7 @@ registry.registerPath({
   request: { params: runParams },
   responses: {
     202: ok(state, "Started in the background"),
+    400: { description: "`INVALID_CHOICE`", content: errorContent },
     404: { description: "`RUN_NOT_FOUND`", content: errorContent },
     409: { description: "`RUN_NOT_UNDOABLE`", content: errorContent },
   },

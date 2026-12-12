@@ -1,106 +1,25 @@
 import { prisma, type DbTransaction } from "../../../db";
 import { toLocal } from "../../../shared/time/instant";
 import { catalogueZones, flightEndPlace } from "../../timeMigration/flights";
-import { col, localMinute, probeZone, utcDays } from "../resolve";
-import type { Candidate, Columns, DomainWriter } from "../types";
+import { offsetMinutes } from "../gap";
+import { forcedProbe, withOptions } from "../options";
+import { localMinute, probeZone, utcDays } from "../resolve";
+import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
+import { SELECT, ZONE_FIELD, greatCircleKm, plausibleHours, snapshotOf } from "./flightShared";
+import type { End, Row } from "./flightShared";
+import { legacyDocuments } from "./legacyDocuments";
+import { LEGACY, LEGACY_PART, legacyFlightCandidate } from "./legacyFlights";
+import { applyLegacy, restoreLegacy } from "./legacyWriter";
 
 /**
  * Flights. A missing end zone comes from the airport (catalogue by IATA, then ICAO, then the
  * stored coordinates). Only an end tagged `UTC` holds a real instant, so only it gets a zone —
  * and only while its duration is a plausible flight: an import that once read a wall clock as UTC
  * (zone-audit gap 2) still carries `UTC`, and then only the fake reading flies at a believable
- * speed. `LEGACY_FAKE_UTC` (an unreliable tag: the 3b script converted some rows and kept it),
- * `DATE_ONLY` and anything unclassified are listed, never written — whether or not they lack a zone.
- * The stored instants are never touched.
+ * speed. `DATE_ONLY` and anything unclassified are listed, never written — whether or not they
+ * lack a zone. A `LEGACY_FAKE_UTC` flight (an unreliable tag: the 3b script converted some rows and
+ * kept it) is reviewed per flight instead (`legacyFlights.ts`); only the account's pick writes it.
  */
-
-const SELECT = {
-  id: true,
-  userId: true,
-  depIata: true,
-  depIcao: true,
-  arrIata: true,
-  arrIcao: true,
-  depLat: true,
-  depLon: true,
-  arrLat: true,
-  arrLon: true,
-  departureTime: true,
-  arrivalTime: true,
-  depTimeSemantics: true,
-  arrTimeSemantics: true,
-  depTimezone: true,
-  arrTimezone: true,
-  updatedAt: true,
-} as const;
-
-type Row = {
-  id: string;
-  userId: string;
-  depIata: string | null;
-  depIcao: string | null;
-  arrIata: string | null;
-  arrIcao: string | null;
-  depLat: number;
-  depLon: number;
-  arrLat: number;
-  arrLon: number;
-  departureTime: Date | null;
-  arrivalTime: Date | null;
-  depTimeSemantics: string;
-  arrTimeSemantics: string;
-  depTimezone: string | null;
-  arrTimezone: string | null;
-  updatedAt: Date;
-};
-
-type End = "dep" | "arr";
-const ZONE_FIELD = { dep: "depTimezone", arr: "arrTimezone" } as const;
-
-function snapshotOf(r: Row): Columns {
-  return {
-    departureTime: col(r.departureTime),
-    arrivalTime: col(r.arrivalTime),
-    depTimeSemantics: r.depTimeSemantics,
-    arrTimeSemantics: r.arrTimeSemantics,
-    depTimezone: r.depTimezone,
-    arrTimezone: r.arrTimezone,
-    depIata: r.depIata,
-    depIcao: r.depIcao,
-    arrIata: r.arrIata,
-    arrIcao: r.arrIcao,
-    depLat: r.depLat,
-    depLon: r.depLon,
-    arrLat: r.arrLat,
-    arrLon: r.arrLon,
-    updatedAt: col(r.updatedAt),
-  };
-}
-
-const EARTH_KM = 6371;
-function greatCircleKm(r: Row): number | null {
-  const pts = [r.depLat, r.depLon, r.arrLat, r.arrLon];
-  if ((r.depLat === 0 && r.depLon === 0) || (r.arrLat === 0 && r.arrLon === 0)) return null;
-  if (!pts.every(Number.isFinite)) return null;
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(r.arrLat - r.depLat);
-  const dLon = rad(r.arrLon - r.depLon);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(r.depLat)) * Math.cos(rad(r.arrLat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_KM * Math.asin(Math.sqrt(a));
-}
-
-/** Block time a flight of this length can take: 250 to 1000 km/h plus up to 90 minutes on the ground. */
-function plausibleHours(km: number, hours: number): boolean {
-  return hours > 0 && hours >= km / 1000 && hours <= km / 250 + 1.5;
-}
-
-const offsetMinutes = (offset: string): number => {
-  const sign = offset.startsWith("-") ? -1 : 1;
-  const [h, m] = offset.slice(1).split(":").map(Number);
-  return sign * (h * 60 + m);
-};
 
 /**
  * True when the instant reading of a `UTC` flight is implausible and the wall-clock reading is
@@ -124,7 +43,8 @@ function endCandidate(
   r: Row,
   end: End,
   catalogue: Map<string, string>,
-  otherZone: string | null
+  otherZone: string | null,
+  opts: JudgeOpts = {}
 ): Candidate | null {
   const stored = end === "dep" ? r.depTimezone : r.arrTimezone;
   const time = end === "dep" ? r.departureTime : r.arrivalTime;
@@ -142,9 +62,11 @@ function endCandidate(
     candidates: [] as string[],
   };
   const place = flightEndPlace(r, end, catalogue);
-  const probe = probeZone(place, time ? [time] : []);
+  const probe = forcedProbe(opts) ?? probeZone(place, time ? [time] : []);
   const catalogueReading = localMinute(time, place.catalogueZone);
 
+  // The per-flight legacy review covers this end.
+  if (semantics === LEGACY && time) return null;
   if (semantics !== "UTC" && time) {
     const exception =
       semantics === "LEGACY_FAKE_UTC"
@@ -246,13 +168,19 @@ export async function flightCandidates(userId: string): Promise<Candidate[]> {
     orderBy: { id: "asc" },
   });
   const catalogue = await catalogueZones(rows);
+  const documents = await legacyDocuments(
+    userId,
+    rows.filter((r) => r.depTimeSemantics === LEGACY || r.arrTimeSemantics === LEGACY)
+  );
   const out: Candidate[] = [];
   for (const r of rows) {
     for (const end of ["dep", "arr"] as const) {
       const other = zoneOfEnd(r, end === "dep" ? "arr" : "dep", catalogue);
-      const c = endCandidate(r, end, catalogue, other);
+      const c = await withOptions((o) => endCandidate(r, end, catalogue, other, o));
       if (c) out.push(c);
     }
+    const legacy = legacyFlightCandidate(r, catalogue, documents.get(r.id) ?? []);
+    if (legacy) out.push(legacy);
   }
   return out;
 }
@@ -264,6 +192,7 @@ export const flightWriter: DomainWriter = {
     return r ? snapshotOf(r) : null;
   },
   apply(tx: DbTransaction, rowId: string, part: string, values: Columns) {
+    if (part === LEGACY_PART) return applyLegacy(tx, rowId, values);
     const field = ZONE_FIELD[part as End];
     // share-exempt: zone completion runs per account; each copy's owner confirms their own rows
     return tx.flight
@@ -271,6 +200,7 @@ export const flightWriter: DomainWriter = {
       .then((r) => r.count);
   },
   restore(tx: DbTransaction, rowId: string, part: string, before: Columns, zone: string) {
+    if (part === LEGACY_PART) return restoreLegacy(tx, rowId, before);
     const field = ZONE_FIELD[part as End];
     // share-exempt: zone completion undo, the account's own rows only
     return tx.flight

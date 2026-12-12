@@ -37,7 +37,7 @@ export interface ProbePlace {
 }
 
 export type ProbeResult =
-  | { kind: "zone"; zone: string; source: "catalogue" | "coordinates" }
+  | { kind: "zone"; zone: string; source: "catalogue" | "coordinates" | "chosen" }
   | { kind: "conflict"; candidates: string[] }
   | { kind: "none" };
 

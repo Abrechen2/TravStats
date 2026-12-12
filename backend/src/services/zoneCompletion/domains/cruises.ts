@@ -1,6 +1,7 @@
 import { prisma, type DbTransaction } from "../../../db";
 import { col, probeZone, utcDays } from "../resolve";
-import type { Candidate, Columns, DomainWriter } from "../types";
+import { forcedProbe, withOptions } from "../options";
+import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
 import { borderConflict, noPlace, reported, type Base } from "./judge";
 
 /**
@@ -69,7 +70,7 @@ function snapshotOf(r: Row): Columns {
   };
 }
 
-function endCandidate(r: Row, end: End): Candidate | null {
+function endCandidate(r: Row, end: End, opts: JudgeOpts = {}): Candidate | null {
   const field = ZONE_FIELD[end];
   if (r[field]) return null;
   const day = end === "start" ? r.startDay : r.endDay;
@@ -92,7 +93,8 @@ function endCandidate(r: Row, end: End): Candidate | null {
       ? ("unknown" as const)
       : ("no_time" as const);
   if (!port) return noPlace(base);
-  const probe = probeZone({ catalogueZone: port.timezone, lat: port.lat, lon: port.lon });
+  const probe =
+    forcedProbe(opts) ?? probeZone({ catalogueZone: port.timezone, lat: port.lat, lon: port.lon });
   if (probe.kind === "none") return noPlace(base);
   if (probe.kind === "conflict") return borderConflict(base, classification, probe, dayText);
   if (!day && anchor) {
@@ -117,9 +119,12 @@ export async function cruiseCandidates(userId: string): Promise<Candidate[]> {
     select: SELECT,
     orderBy: { id: "asc" },
   });
-  return rows.flatMap((r) =>
-    (["start", "end"] as const).map((end) => endCandidate(r, end)).filter((c) => c !== null)
+  const out = await Promise.all(
+    rows.flatMap((r) =>
+      (["start", "end"] as const).map((end) => withOptions((o) => endCandidate(r, end, o)))
+    )
   );
+  return out.filter((c): c is Candidate => c !== null);
 }
 
 export const cruiseWriter: DomainWriter = {

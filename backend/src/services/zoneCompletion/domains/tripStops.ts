@@ -2,7 +2,14 @@ import { prisma, type DbTransaction } from "../../../db";
 import { legacyDayOf, startOfDayAt } from "../../../shared/time/legacyValues";
 import { wrappedPlace } from "../../timeMigration/tripStops";
 import { col, localMinute, probeZone, utcDays, type ProbeResult } from "../resolve";
-import type { Candidate, Columns, DomainWriter, ZoneCompletionException } from "../types";
+import { forcedProbe, withOptions } from "../options";
+import type {
+  Candidate,
+  Columns,
+  DomainWriter,
+  JudgeOpts,
+  ZoneCompletionException,
+} from "../types";
 import {
   borderConflict,
   firstFailure,
@@ -120,7 +127,7 @@ function probeStop(r: Row, wrapped: Wrapped): ProbeResult {
   return probeZone(wrapped);
 }
 
-async function candidateOf(r: Row): Promise<Candidate | null> {
+async function candidateOf(r: Row, opts: JudgeOpts = {}): Promise<Candidate | null> {
   const userId = r.trip?.userId ?? r.route?.userId;
   if (!userId) return null;
   const station = r.domain === "roadtrip";
@@ -143,12 +150,12 @@ async function candidateOf(r: Row): Promise<Candidate | null> {
   };
   const classification = !hasTime ? "no_time" : station ? "date_only" : "wall_clock";
   const shown = station ? (r.startDate?.toISOString().slice(0, 10) ?? null) : wallOf(r.startDate);
-  const probe = probeStop(r, wrapped);
+  const probe = forcedProbe(opts) ?? probeStop(r, wrapped);
   if (probe.kind === "none") return noPlace(base);
   if (probe.kind === "conflict") return borderConflict(base, classification, probe, shown);
   const zone = probe.zone;
   const read = (anchor: Date | null, stored: Date | null): Reading =>
-    station ? readDay(anchor, stored, zone) : readWall(anchor, stored, zone);
+    station ? readDay(anchor, stored, zone) : readWall(anchor, stored, zone, opts.gap);
   const start = read(r.startDate, r.startUtc);
   const end = read(r.endDate, r.endUtc);
   const failure = firstFailure([start, end]);
@@ -191,7 +198,7 @@ export async function tripStopCandidates(userId: string): Promise<Candidate[]> {
   });
   const out: Candidate[] = [];
   for (const r of rows) {
-    const c = await candidateOf(r);
+    const c = await withOptions((o) => candidateOf(r, o));
     if (c) out.push(c);
   }
   return out;

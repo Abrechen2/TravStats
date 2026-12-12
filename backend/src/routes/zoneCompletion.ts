@@ -16,19 +16,28 @@ import { zoneCompletionState } from "../services/zoneCompletion/state";
  * `/api/v1/zone-completion` — the zone completion of the caller's own entries (spec
  * 2026-12-11-zone-completeness, job 2). `GET /card` is the one inbox card, `GET /state` the
  * background-task entry, `POST /dry-run` looks again, `POST /runs/:id/confirm` applies exactly
- * the rows the card showed (its `confirmToken`), `POST /runs/:id/undo` restores them. Enveloped.
+ * the rows the card showed (its `confirmToken`) plus the entries the account picked an answer for, `POST /runs/:id/undo` restores them. Enveloped.
  */
 const router = Router();
 router.use(authenticate);
 router.use(requireWriteScope);
 
 const runParams = z.object({ id: z.string().uuid() });
-const confirmBody = z.object({ token: z.string().regex(/^[0-9a-f]{64}$/) });
+const MAX_CHOICES = 500;
+const confirmBody = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+  /** The account's picks for entries offered one by one: run row id → answer key. */
+  choices: z
+    .record(z.string().uuid(), z.string().min(1).max(200))
+    .refine((c) => Object.keys(c).length <= MAX_CHOICES)
+    .optional(),
+});
 
 const CONFIRM_ERRORS = {
   notFound: [404, "RUN_NOT_FOUND"],
   notOpen: [409, "RUN_NOT_OPEN"],
   tokenMismatch: [409, "CONFIRM_TOKEN_MISMATCH"],
+  invalidChoice: [400, "INVALID_CHOICE"],
   nothingToWrite: [409, "NOTHING_TO_WRITE"],
 } as const;
 
@@ -85,8 +94,8 @@ router.post(
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id } = runParams.parse(req.params);
-      const { token } = confirmBody.parse(req.body ?? {});
-      const outcome = await confirmZoneCompletion(req.userId!, id, token);
+      const { token, choices } = confirmBody.parse(req.body ?? {});
+      const outcome = await confirmZoneCompletion(req.userId!, id, token, choices);
       if (outcome !== "started") {
         const [status, code] = CONFIRM_ERRORS[outcome];
         res.status(status).json({ success: false, error: code, code });

@@ -1,6 +1,7 @@
 import { prisma, type DbTransaction } from "../../../db";
 import { col, localMinute, probeZone, utcDays } from "../resolve";
-import type { Candidate, Columns, DomainWriter } from "../types";
+import { forcedProbe, withOptions } from "../options";
+import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
 import { borderConflict, noPlace, reported, wallOf, type Base } from "./judge";
 
 /**
@@ -63,7 +64,7 @@ export function legacyAgrees(r: Row, utc: Date, zone: string): boolean {
   return webMeaning || companionMeaning;
 }
 
-function candidateOf(r: Row): Candidate {
+function candidateOf(r: Row, opts: JudgeOpts = {}): Candidate {
   const base: Base = {
     domain: "place_visits",
     rowId: r.id,
@@ -79,7 +80,7 @@ function candidateOf(r: Row): Candidate {
     const cls = r.visitedAt ? ("unknown" as const) : ("no_time" as const);
     return reported(base, cls, "no_instant", null);
   }
-  const probe = probeZone(r.place, [utc]);
+  const probe = forcedProbe(opts) ?? probeZone(r.place, [utc]);
   if (probe.kind === "none") return noPlace(base);
   const shown = localMinute(utc, null);
   if (probe.kind === "conflict") return borderConflict(base, "real_instant", probe, shown);
@@ -107,7 +108,8 @@ export async function placeVisitCandidates(userId: string): Promise<Candidate[]>
     select: SELECT,
     orderBy: { id: "asc" },
   });
-  return rows.map(candidateOf);
+  const out = await Promise.all(rows.map((r) => withOptions((o) => candidateOf(r, o))));
+  return out.filter((c): c is Candidate => c !== null);
 }
 
 export const placeVisitWriter: DomainWriter = {

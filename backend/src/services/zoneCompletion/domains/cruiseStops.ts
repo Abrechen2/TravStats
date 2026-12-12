@@ -1,6 +1,7 @@
 import { prisma, type DbTransaction } from "../../../db";
 import { col, localMinute, probeZone, utcDays } from "../resolve";
-import type { Candidate, Columns, DomainWriter } from "../types";
+import { forcedProbe, withOptions } from "../options";
+import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
 import {
   borderConflict,
   firstFailure,
@@ -81,7 +82,7 @@ function snapshotOf(r: Row): Columns {
   };
 }
 
-function candidateOf(r: Row): Candidate {
+function candidateOf(r: Row, opts: JudgeOpts = {}): Candidate {
   const base: Base = {
     domain: "cruise_stops",
     rowId: r.id,
@@ -102,12 +103,14 @@ function candidateOf(r: Row): Candidate {
   if (r.isAtSea) return reported(base, classification, "sea_day", null);
   if (!r.port) return noPlace(base);
   const wall = wallOf(r.arrivalTime ?? r.departureTime);
-  const probe = probeZone({ catalogueZone: r.port.timezone, lat: r.port.lat, lon: r.port.lon });
+  const probe =
+    forcedProbe(opts) ??
+    probeZone({ catalogueZone: r.port.timezone, lat: r.port.lat, lon: r.port.lon });
   if (probe.kind === "none") return noPlace(base);
   if (probe.kind === "conflict") return borderConflict(base, classification, probe, wall);
   const zone = probe.zone;
-  const arrival = readWall(r.arrivalTime, r.arrivalUtc, zone);
-  const departure = readWall(r.departureTime, r.departureUtc, zone);
+  const arrival = readWall(r.arrivalTime, r.arrivalUtc, zone, opts.gap);
+  const departure = readWall(r.departureTime, r.departureUtc, zone, opts.gap);
   const failure = firstFailure([arrival, departure]);
   if (failure || !arrival.ok || !departure.ok) {
     const cls = failure === "classification_conflict" ? "unknown" : classification;
@@ -141,7 +144,8 @@ export async function cruiseStopCandidates(userId: string): Promise<Candidate[]>
     select: SELECT,
     orderBy: { id: "asc" },
   });
-  return rows.map(candidateOf);
+  const out = await Promise.all(rows.map((r) => withOptions((o) => candidateOf(r, o))));
+  return out.filter((c): c is Candidate => c !== null);
 }
 
 const toData = (values: Columns) =>

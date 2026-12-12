@@ -37,15 +37,25 @@ export function countsOf(candidates: readonly Candidate[]): RunCounts {
 
 const json = (v: unknown) => v as unknown as Prisma.InputJsonValue;
 
+/** A write's values, or an `ask` entry's answers (and evidence) the card offers for a pick. */
+function proposalOf(c: Candidate): Prisma.InputJsonValue | undefined {
+  if (c.proposal) return json(c.proposal);
+  if (c.action === "ask" && c.options && c.options.length > 0) {
+    return json({ options: c.options, evidence: c.evidence ?? null });
+  }
+  return undefined;
+}
+
 /**
  * The token a confirmation must echo: it covers exactly the rows the apply would write and what
- * it would write into them, so a confirmation given for one card cannot apply another.
+ * it would write into them — and every entry offered for a pick with the answers it offered —
+ * so a confirmation given for one card cannot apply another, nor pick an answer it never showed.
  */
 export function confirmTokenOf(
   rows: ReadonlyArray<{ id: string; rowHash: string; proposal: unknown; action: string }>
 ): string {
   const writes = rows
-    .filter((r) => r.action === "write")
+    .filter((r) => r.action === "write" || (r.action === "ask" && r.proposal != null))
     .map((r) => [r.id, r.rowHash, JSON.stringify(r.proposal)])
     .sort((a, b) => (a[0] < b[0] ? -1 : 1));
   return createHash("sha256").update(JSON.stringify(writes)).digest("hex");
@@ -123,7 +133,7 @@ export async function createDryRun(
           candidates: c.candidates,
           rowHash: hashColumns(c.snapshot),
           before: json(c.before),
-          proposal: c.proposal ? json(c.proposal) : undefined,
+          proposal: proposalOf(c),
           sample: c.sample ? json(c.sample) : undefined,
           days: c.days,
           link: c.link,

@@ -1,4 +1,4 @@
-import { fakeUtcToInstant } from "../../../shared/time/legacyValues";
+import { wallToInstant, type GapChoice } from "../gap";
 import type { ProbeResult } from "../resolve";
 import type { Candidate, Classification, Sample, ZoneCompletionException } from "../types";
 
@@ -70,15 +70,20 @@ const okEmpty: WallReading = { ok: true, utc: null, ambiguous: false };
 
 /**
  * A legacy wall clock (stored as if it were UTC) read on `zone`. A clock the zone skipped is a
- * `dst_gap`; a real instant already stored that the wall clock does not reproduce is a
+ * `dst_gap` (placed only by an explicit `gap` choice); a real instant already stored that the wall clock does not reproduce is a
  * `classification_conflict` — the columns contradict each other and nothing is proven.
  */
-export function readWall(fake: Date | null, stored: Date | null, zone: string): WallReading {
+export function readWall(
+  fake: Date | null,
+  stored: Date | null,
+  zone: string,
+  gap?: GapChoice
+): WallReading {
   if (!fake) {
     return stored ? { ok: false, exception: "classification_conflict" } : okEmpty;
   }
-  const reading = fakeUtcToInstant(fake, zone);
-  if (reading.status === "nonexistent") return { ok: false, exception: "dst_gap" };
+  const reading = wallToInstant(fake.toISOString().slice(0, 19), zone, gap);
+  if (!reading) return { ok: false, exception: "dst_gap" };
   if (stored && stored.getTime() !== reading.utc.getTime()) {
     return { ok: false, exception: "classification_conflict" };
   }
