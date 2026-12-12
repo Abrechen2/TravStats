@@ -119,7 +119,12 @@ export function visitColumnsFromImportText(
   if (!HAS_OFFSET.test(trimmed)) return visitColumnsFromFakeUtc(parsed, place);
   const zone = zoneOf(place);
   if (!zone) {
-    return { visitedAt: parsed, visitedAtUtc: parsed, visitedZone: null, visitedPrecision: "unknown" };
+    return {
+      visitedAt: parsed,
+      visitedAtUtc: parsed,
+      visitedZone: null,
+      visitedPrecision: "unknown",
+    };
   }
   return {
     visitedAt: new Date(`${toLocal(parsed, zone).local}Z`),

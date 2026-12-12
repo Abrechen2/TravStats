@@ -118,7 +118,7 @@ export async function prepareSurfaceConversion(flag: DataQualityFlag): Promise<P
     !zone ||
     // Minute precision: the wall clock carries no seconds.
     Math.floor(wallClockToInstant(wall, zone).getTime() / 60_000) ===
-    Math.floor(instant.getTime() / 60_000)
+      Math.floor(instant.getTime() / 60_000)
       ? null
       : "later";
   const departureLocal = instantToWallClock(record.departureAt, depZone);

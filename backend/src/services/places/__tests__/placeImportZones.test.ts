@@ -35,9 +35,7 @@ describe("POI import writes the visit's zone (rc.10)", () => {
   };
 
   it("stores zone, real instant and precision for a dated row; the local time is unchanged", async () => {
-    await commitPlaceImport(userId, "csv", null, [
-      row({ visitedAt: "2024-05-03T14:30:00" }),
-    ]);
+    await commitPlaceImport(userId, "csv", null, [row({ visitedAt: "2024-05-03T14:30:00" })]);
     const v = await visitOf();
     expect(v.visitedZone).toBe("Europe/Rome");
     expect(v.visitedAtUtc?.toISOString()).toBe("2024-05-03T12:30:00.000Z");
