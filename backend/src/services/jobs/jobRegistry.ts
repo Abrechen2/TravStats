@@ -231,6 +231,16 @@ export function findRunningJob(kinds: readonly JobKind[]): JobView | null {
   return null;
 }
 
+/** The most recently started job of any of `kinds`, whoever started it, running or finished. */
+export function findLatestJob(kinds: readonly JobKind[]): JobView | null {
+  let latest: JobRecord | null = null;
+  for (const job of jobs.values()) {
+    if (!kinds.includes(job.kind)) continue;
+    if (!latest || Date.parse(job.startedAt) >= Date.parse(latest.startedAt)) latest = job;
+  }
+  return latest ? toView(latest) : null;
+}
+
 /** Test seam: resolves once no job is running any more. */
 export async function settleAllJobs(): Promise<void> {
   while ([...jobs.values()].some((j) => j.status === "running" || !j.finishedAt)) {

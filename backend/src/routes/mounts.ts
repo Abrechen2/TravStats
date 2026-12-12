@@ -208,6 +208,7 @@ import appSettingsRoutes from "./appSettings";
 import appPingRoutes from "./appPing";
 import readinessRoutes from "./readiness";
 import sourcesRoutes from "./sources";
+import backgroundTasksRoutes from "./backgroundTasks";
 import jobRoutes from "./jobs";
 import geoRoutes from "./geo";
 import geoServerRoutes from "./geoServer";
@@ -696,6 +697,7 @@ export const apiMounts: ApiMount[] = [
   // Setup & readiness: what is missing now, what an update changed (spec 2026-11-14).
   { id: "readiness", base: "/api/v1/readiness", router: readinessRoutes },
   { id: "sources", base: "/api/v1/sources", router: sourcesRoutes },
+  { id: "backgroundTasks", base: "/api/v1/background-tasks", router: backgroundTasksRoutes },
   { id: "geo-server", base: "/api/v1/geo-server", router: geoServerRoutes },
   { id: "geo", base: "/api/v1/geo", router: geoRoutes },
   // Background jobs a long-running request started (backup, restore, import, scans).

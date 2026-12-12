@@ -116,6 +116,25 @@ describe("the whole-history re-cut", () => {
     expect(row.before).toBeNull();
   });
 
+  it("counts the days it marked and how many are still owed, so the page can show progress", async () => {
+    await legacyThenMigrate();
+    await advanceWholeHistoryRecut(userId);
+    let row = await prisma.travelDayRecut.findUniqueOrThrow({ where: { userId } });
+    expect(row.daysTotal).toBeGreaterThan(0);
+    expect(row.daysDone).toBe(0);
+
+    await advanceWholeHistoryRecut(userId);
+    row = await prisma.travelDayRecut.findUniqueOrThrow({ where: { userId } });
+    expect(row.daysDone).toBe(0);
+
+    await projectTravTrackCountryDays(userId, { countryAt });
+    await drained();
+    await advanceWholeHistoryRecut(userId);
+    row = await prisma.travelDayRecut.findUniqueOrThrow({ where: { userId } });
+    expect(row.status).toBe("done");
+    expect(row.daysDone).toBe(row.daysTotal);
+  });
+
   it("leaves Dawarich-sourced days on UTC and does not count them", async () => {
     await legacyThenMigrate();
     await prisma.countryDay.create({
