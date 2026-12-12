@@ -87,6 +87,12 @@ export const CRON_JOBS: CronJob[] = [
     stop: async () =>
       (await import("./suggestionReconcileScheduler")).stopSuggestionReconcileScheduler(),
   },
+  // Nightly: trip-less entries of the last 30 days that lie inside exactly one trip.
+  {
+    name: "auto_assign",
+    start: async () => (await import("./autoAssignScheduler")).startAutoAssignScheduler(),
+    stop: async () => (await import("./autoAssignScheduler")).stopAutoAssignScheduler(),
+  },
   {
     name: "place_address_backfill",
     start: async () =>

@@ -32,6 +32,8 @@ interface SuggestionSwitchesState {
   trips: boolean;
   /** Days after a dismissed trip suggestion during which nothing over the same days is asked (v2). */
   tripQuietDays: number;
+  /** No trip suggestion about days before this one (`YYYY-MM-DD`); null: no cut-off. */
+  tripNotBefore: string | null;
   /** Per-purpose switches inside `trips` (spec 2026-12-01); a new account: both off. */
   tripPurposes: TripPurposes;
   stays: boolean;
@@ -129,6 +131,14 @@ const quietDaysIn = (group: unknown): number | undefined => {
   const value = (group as Record<string, unknown> | null | undefined)?.quietDays;
   return typeof value === "number" && Number.isInteger(value) ? value : undefined;
 };
+/** `tripSuggestions.notBefore`: a day, or null for no cut-off; anything else is no answer. */
+const notBeforeIn = (group: unknown): string | null | undefined => {
+  if (group === null || typeof group !== "object" || !("notBefore" in group)) return undefined;
+  const value = (group as { notBefore: unknown }).notBefore;
+  return value === null || (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))
+    ? value
+    : undefined;
+};
 /** `tripDefaults.color`: a string, or null for automatic; anything else is no answer. */
 const colorIn = (group: unknown): string | null | undefined => {
   if (group === null || typeof group !== "object" || !("color" in group)) return undefined;
@@ -139,6 +149,7 @@ const colorIn = (group: unknown): string | null | undefined => {
 export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, get) => ({
   trips: true,
   tripQuietDays: 14,
+  tripNotBefore: null,
   tripPurposes: {
     business: { enabled: false, requireEvidence: false },
     private: { enabled: false },
@@ -175,9 +186,11 @@ export const useSuggestionSwitchesStore = create<SuggestionSwitchesState>((set, 
     // `null` is an answer (automatic), not an absence: only `undefined` keeps
     // the old value, or a previous account's colour would survive a login.
     const color = colorIn(body?.tripDefaults);
+    const notBefore = notBeforeIn(body?.tripSuggestions);
     set({
       trips: enabledIn(body?.tripSuggestions) ?? get().trips,
       tripQuietDays: quietDaysIn(body?.tripSuggestions) ?? get().tripQuietDays,
+      tripNotBefore: notBefore === undefined ? get().tripNotBefore : notBefore,
       tripPurposes: purposesIn(body?.tripSuggestions) ?? get().tripPurposes,
       stays: enabledIn(stay) ?? get().stays,
       stayImmichEvidence: booleanIn(stay, "immichEvidence") ?? get().stayImmichEvidence,

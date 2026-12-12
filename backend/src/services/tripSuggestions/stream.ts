@@ -138,6 +138,26 @@ export function mergeStream(input: {
   };
 }
 
+/**
+ * The account's cut-off (`tripSuggestions.notBefore`, owner 2026-12-11): no suggestion about days
+ * before it. Applied FIRST — before the range, the calendar read, the merge and the counts — so the
+ * list, the badge, "Alle anzeigen" and an answer all see the same set, and a cut candidate is not
+ * counted as hidden by purpose. A candidate is cut when it ENDS before the day; one that reaches
+ * the day stays whole.
+ */
+export function cutBefore<T>(
+  items: readonly T[],
+  endOf: (item: T) => string,
+  notBefore: string | null
+): T[] {
+  return notBefore ? items.filter((item) => endOf(item) >= notBefore) : [...items];
+}
+
+/** The stored column as `YYYY-MM-DD` (null: no cut-off). */
+export function notBeforeDay(column: Date | null): string | null {
+  return column ? column.toISOString().slice(0, 10) : null;
+}
+
 /** The span of days the candidates cover, for the calendar read (null: no candidate). */
 export function rangeOf(
   spans: readonly { startDay: string; endDay: string }[]
@@ -203,17 +223,20 @@ export function gateEngine(
 export async function gatedEngineSuggestions(userId: string): Promise<TripSuggestion[] | null> {
   const switches = await readSuggestionSwitches(userId);
   if (!switches.tripSuggestionsEnabled) return null;
-  const [result, rows] = await Promise.all([
+  const notBefore = notBeforeDay(switches.tripSuggestionNotBefore);
+  const [result, allRows] = await Promise.all([
     computeTripSuggestions(userId),
     pendingTravTrackTrips(userId),
   ]);
+  const rows = cutBefore(allRows, (r) => r.toDay, notBefore);
+  const suggestions = cutBefore(result.suggestions, (p) => p.endDay, notBefore);
   const ctx = await loadGateContext(
     userId,
     switches.tripSuggestionPurposes,
     new Set(rows.flatMap((r) => r.nights ?? [])),
-    rangeOf(result.suggestions)
+    rangeOf(suggestions)
   );
-  return gateEngine(result.suggestions, result.entries, ctx).shown;
+  return gateEngine(suggestions, result.entries, ctx).shown;
 }
 
 /** One TravTrack question under the purpose switches; only its own nights back it. */
@@ -257,7 +280,7 @@ export async function openTripCards(
 ): Promise<TripCardStream | null> {
   const switches = await readSuggestionSwitches(userId);
   if (!switches.tripSuggestionsEnabled) return null;
-  const [result, rows, answered, trips, scope, home] = await Promise.all([
+  const [result, allRows, answered, trips, scope, home] = await Promise.all([
     computeTripSuggestions(userId),
     pendingTravTrackTrips(userId),
     loadAnswered(userId),
@@ -265,13 +288,16 @@ export async function openTripCards(
     readUserScope(userId),
     resolveHome(userId),
   ]);
+  const notBefore = notBeforeDay(switches.tripSuggestionNotBefore);
+  const rows = cutBefore(allRows, (r) => r.toDay, notBefore);
+  const suggestions = cutBefore(result.suggestions, (p) => p.endDay, notBefore);
   const ctx = await loadGateContext(
     userId,
     switches.tripSuggestionPurposes,
     new Set(rows.flatMap((r) => r.nights ?? [])),
-    rangeOf([...result.suggestions, ...rows.map((r) => ({ startDay: r.fromDay, endDay: r.toDay }))])
+    rangeOf([...suggestions, ...rows.map((r) => ({ startDay: r.fromDay, endDay: r.toDay }))])
   );
-  const engine = gateEngine(result.suggestions, result.entries, ctx);
+  const engine = gateEngine(suggestions, result.entries, ctx);
   const travTrackMeta = new Map<string, PurposeMeta>();
   const travTrackHidden = new Map<string, keyof HiddenCounts | null>();
   for (const row of rows) {
@@ -307,7 +333,7 @@ export async function openTripCards(
   // are counted, the rest of the merge runs on what the switches let through.
   const ungated = mergeStream({
     ...mergeInput,
-    engine: result.suggestions,
+    engine: suggestions,
     travTrack: rows,
     cap: Number.POSITIVE_INFINITY,
   });
