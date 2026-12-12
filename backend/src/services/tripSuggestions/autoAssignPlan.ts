@@ -34,7 +34,10 @@ export interface AutoAssignment {
 
 const norm = (country: string | null): string | null => country?.trim().toLowerCase() || null;
 
-function reasonFor(entry: PresenceEntry, refs: readonly PresenceEntry[]): "country" | "near" | null {
+function reasonFor(
+  entry: PresenceEntry,
+  refs: readonly PresenceEntry[]
+): "country" | "near" | null {
   const country = norm(entry.country);
   if (country && refs.some((r) => norm(r.country) === country)) return "country";
   const near = entry.points.some((p) =>
@@ -54,7 +57,8 @@ export function planAutoAssign(
   }
   const out: AutoAssignment[] = [];
   for (const entry of entries) {
-    if (entry.tripId || !entry.linkable || entry.state !== "happened" || entry.zoneUnknown) continue;
+    if (entry.tripId || !entry.linkable || entry.state !== "happened" || entry.zoneUnknown)
+      continue;
     if (options.sinceDay && entry.endDay < options.sinceDay) continue;
     const overlapping = trips.filter(
       (t) => t.startDay <= entry.endDay && entry.startDay <= t.endDay

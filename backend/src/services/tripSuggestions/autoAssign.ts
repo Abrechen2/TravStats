@@ -45,7 +45,12 @@ const SHARE_ENTITY: Record<LinkableDomain, ShareEntity> = {
 
 async function loadAutoTrips(userId: string): Promise<AutoTrip[]> {
   const rows = await prisma.trip.findMany({
-    where: { userId, status: { not: "cancelled" }, startDate: { not: null }, endDate: { not: null } },
+    where: {
+      userId,
+      status: { not: "cancelled" },
+      startDate: { not: null },
+      endDate: { not: null },
+    },
     select: { id: true, startDate: true, endDate: true, shareGroupId: true },
   });
   return rows.flatMap((t) =>
@@ -136,7 +141,10 @@ async function apply(
       items.push({ domain, id: a.entry.id, tripId: a.tripId, shared: a.shared });
     } catch (error) {
       skipped++;
-      logger.warn({ operation: "auto_assign_skip", key: a.entry.key, error }, "Auto-assign skipped");
+      logger.warn(
+        { operation: "auto_assign_skip", key: a.entry.key, error },
+        "Auto-assign skipped"
+      );
     }
   }
   let runId: string | null = null;
