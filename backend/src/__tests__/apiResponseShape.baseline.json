@@ -243,6 +243,7 @@
     "inboxBulk.ts",
     "documentLinkSuggestions.ts",
     "provenance.ts",
+    "zoneCompletion.ts",
     "purpose.ts",
     "documents.ts",
     "documents/extractValues.ts",
