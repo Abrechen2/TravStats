@@ -1,0 +1,209 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+
+import ZoneCompletionSection from "../ZoneCompletionSection";
+import {
+  zoneCompletionApi,
+  type LegacyEvidence,
+  type ZoneCardRow,
+  type ZoneCompletionCard,
+} from "../../../lib/api/zoneCompletion";
+
+/**
+ * Per-entry choice on the zone-completion card (owner, 2026-12-12): conflicts, DST gaps and the
+ * "Altmarke-Flüge" are shown one by one with their answers, none picked by default; only picked
+ * entries travel with the confirmation; a refusal is said on the card.
+ */
+
+vi.mock("../../../lib/api/zoneCompletion", () => ({
+  zoneCompletionApi: { card: vi.fn(), dryRun: vi.fn(), confirm: vi.fn(), undo: vi.fn() },
+}));
+const api = vi.mocked(zoneCompletionApi);
+
+const evidence: LegacyEvidence = {
+  zones: { dep: "Europe/Berlin", arr: "America/New_York" },
+  stored: { dep: "2026-04-10T10:00", arr: "2026-04-10T12:45" },
+  km: 6206,
+  typicalHours: { min: 6.2, max: 26.3 },
+  wall: { dep: "2026-04-10T10:00", arr: "2026-04-10T12:45", hours: 8.75, plausible: true },
+  wallGap: false,
+  wallAmbiguous: false,
+  utc: { dep: "2026-04-10T12:00", arr: "2026-04-10T08:45", hours: 2.75, plausible: false },
+  documents: [{ id: "d1", name: "Buchung-Muster.pdf", url: "/api/v1/documents/d1/file" }],
+};
+
+const row = (over: Partial<ZoneCardRow>): ZoneCardRow => ({
+  id: "x",
+  rowId: "x",
+  status: "proposed",
+  zoneSource: null,
+  options: [],
+  evidence: null,
+  domain: "flights",
+  part: "row",
+  classification: "real_instant",
+  zone: null,
+  candidates: [],
+  sample: null,
+  link: null,
+  ...over,
+});
+
+const legacy = row({
+  id: "r-legacy",
+  rowId: "f1",
+  part: "semantics",
+  classification: "legacy_fake_utc",
+  zone: "Europe/Berlin",
+  sample: { before: "2026-04-10T10:00", after: null },
+  link: "/flights/f1",
+  evidence: evidence as unknown as Record<string, unknown>,
+  options: [
+    { key: "reading:wall", zone: "Europe/Berlin", gap: null, reading: "wall", sample: null },
+    { key: "reading:utc", zone: "Europe/Berlin", gap: null, reading: "utc", sample: null },
+  ],
+});
+const conflict = row({
+  id: "r-border",
+  rowId: "c1",
+  domain: "cruise_stops",
+  sample: { before: "2027-07-01T08:00", after: null },
+  options: [
+    { key: "zone:Asia/Tokyo", zone: "Asia/Tokyo", gap: null, reading: null, sample: null },
+    { key: "zone:Europe/Berlin", zone: "Europe/Berlin", gap: null, reading: null, sample: null },
+  ],
+});
+const gap = row({
+  id: "r-gap",
+  rowId: "s1",
+  domain: "lodging_stays",
+  options: ["earlier", "later"].map((g, i) => ({
+    key: `zone:Europe/Berlin|gap:${g}`,
+    zone: "Europe/Berlin",
+    gap: g as "earlier" | "later",
+    reading: null,
+    sample: {
+      before: "2027-03-28T02:30",
+      after: i === 0 ? "2027-03-28T01:30" : "2027-03-28T03:30",
+    },
+  })),
+});
+
+const cardOf = (status = "dry_run"): ZoneCompletionCard => ({
+  run: {
+    id: "run-1",
+    status,
+    createdAt: "2026-12-12T08:00:00.000Z",
+    tzdata: "2025b",
+    resolver: "zoneOf/geo-tz@8.1.11",
+    total: 0,
+    done: 0,
+    applied: 0,
+    skipped: 0,
+    error: null,
+  },
+  counts: { domains: { flights: { write: 0, report: 0, ask: 3 } }, exceptions: {} },
+  confirmToken: status === "dry_run" ? "b".repeat(64) : null,
+  samples: [],
+  sections: {
+    legacy_fake_utc: { count: 1, rows: [legacy] },
+    border_conflict: { count: 1, rows: [conflict] },
+    dst_gap: { count: 1, rows: [gap] },
+  },
+});
+
+const renderIt = () =>
+  render(
+    <MemoryRouter>
+      <ZoneCompletionSection />
+    </MemoryRouter>
+  );
+const confirmButton = () => screen.queryByRole("button", { name: /Übernehmen|Apply|confirm/ });
+
+describe("ZoneCompletionSection — per-entry choice", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.card.mockResolvedValue(cardOf());
+  });
+
+  it("shows every entry one by one with its answers and picks none by default", async () => {
+    renderIt();
+    const border = await screen.findByTestId("zone-choice-c1-row");
+    expect(within(border).getAllByRole("radio")).toHaveLength(3);
+    const all = screen.getAllByRole("radio") as HTMLInputElement[];
+    expect(all.filter((r) => r.checked)).toHaveLength(0);
+    expect(within(screen.getByTestId("zone-choice-s1-row")).getAllByRole("radio")).toHaveLength(3);
+    // Nothing to write and nothing picked: no confirmation offered.
+    expect(confirmButton()).toBeNull();
+  });
+
+  it("shows both readings of a legacy flight with the flight-time check and the document", async () => {
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    // The UTC reading lands before departure in New York: flagged as not fitting the distance.
+    expect(within(flight).getByText("2026-04-10T08:45")).toBeInTheDocument();
+    expect(within(flight).getByText(/legacy\.fits|passt zur|fits the/)).toBeInTheDocument();
+    expect(
+      within(flight).getByText(/legacy\.doesNotFit|passt nicht|does not fit/)
+    ).toBeInTheDocument();
+    expect(within(flight).getByRole("link", { name: "Buchung-Muster.pdf" })).toHaveAttribute(
+      "href",
+      "/api/v1/documents/d1/file"
+    );
+  });
+
+  it("confirms with exactly the picked answers; 'leave as is' is not sent", async () => {
+    api.confirm.mockResolvedValue(undefined);
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    const [wall] = within(flight).getAllByRole("radio");
+    await userEvent.click(wall);
+    const border = screen.getByTestId("zone-choice-c1-row");
+    await userEvent.click(within(border).getAllByRole("radio")[1]);
+    const gapRow = screen.getByTestId("zone-choice-s1-row");
+    await userEvent.click(within(gapRow).getAllByRole("radio")[2]);
+    await userEvent.click(confirmButton() as HTMLElement);
+    expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {
+      "r-legacy": "reading:wall",
+      "r-border": "zone:Europe/Berlin",
+    });
+  });
+
+  it("says on the card when the server refuses the picks", async () => {
+    api.confirm.mockRejectedValue({ response: { status: 400 } });
+    renderIt();
+    const border = await screen.findByTestId("zone-choice-c1-row");
+    await userEvent.click(within(border).getAllByRole("radio")[0]);
+    await userEvent.click(confirmButton() as HTMLElement);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /fehlgeschlagen|failed|errors\.confirm/i
+    );
+  });
+
+  it("disables the picks once the card's run is no longer open", async () => {
+    api.card.mockResolvedValue(cardOf("applied"));
+    renderIt();
+    const border = await screen.findByTestId("zone-choice-c1-row");
+    for (const radio of within(border).getAllByRole("radio")) expect(radio).toBeDisabled();
+    expect(confirmButton()).toBeNull();
+  });
+});
+
+describe("ZoneCompletionSection — a failed run with picked entries", () => {
+  it("still offers the retry when only picks were confirmed (Codex review)", async () => {
+    vi.resetAllMocks();
+    const failed = cardOf("dry_run");
+    api.card.mockResolvedValue({
+      ...failed,
+      run: { ...failed.run, status: "failed", error: "boom" },
+    });
+    api.confirm.mockResolvedValue(undefined);
+    renderIt();
+    await userEvent.click(
+      (await screen.findByRole("button", { name: /Übernehmen|Apply|confirm/ })) as HTMLElement
+    );
+    expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {});
+  });
+});

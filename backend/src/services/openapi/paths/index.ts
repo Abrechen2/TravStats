@@ -135,6 +135,7 @@ import "./settingsRouting";
 import "./documents";
 import "./documentLinkSuggestions";
 import "./provenance";
+import "./zoneCompletion";
 import "./purpose";
 import "./notes";
 import "./passportOverrides";

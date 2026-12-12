@@ -263,6 +263,7 @@ model User {
   homeZoneSpans              HomeZoneSpan[]
   dayRuleSpans               DayRuleSpan[]
   travelDayRecut             TravelDayRecut?
+  zoneCompletionRuns         ZoneCompletionRun[]
   travTrackExploredCells     TravTrackExploredCell[]
   travTrackExploredFineCells TravTrackExploredFineCell[]
   travTrackMonthValues       TravTrackMonthValue[]
@@ -9197,4 +9198,85 @@ model TimeAtPlaceState {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("time_at_place_state")
+}
+
+/// Zone completion (spec 2026-12-11-zone-completeness, job 2): one dry run per account over the
+/// entries whose place zone is missing. Nothing is written before the account confirms the run it
+/// was shown; the apply and the undo run in the heavy slot. See `services/zoneCompletion/`.
+model ZoneCompletionRun {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  /// dry_run | empty | confirmed | applying | applied | undoing | undone | failed | undo_failed | superseded
+  status      String    @default("dry_run")
+  /// The tzdata of the runtime that resolved the zones (`process.versions.tz`).
+  tzdata      String?
+  /// The resolver and its data, e.g. `zoneOf/geo-tz@8.1.4`.
+  resolver    String
+  /// Per domain: rows to write, to report, to ask about, left alone by design.
+  counts      Json
+  /// Rows the apply (or the undo) works through, and how far it got.
+  total       Int       @default(0)
+  done        Int       @default(0)
+  applied     Int       @default(0)
+  /// Rows edited between the dry run and the apply (or since the apply, for an undo).
+  skipped     Int       @default(0)
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  confirmedAt DateTime? @map("confirmed_at")
+  startedAt   DateTime? @map("started_at")
+  finishedAt  DateTime? @map("finished_at")
+  undoneAt    DateTime? @map("undone_at")
+
+  user User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rows ZoneCompletionRow[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("zone_completion_runs")
+}
+
+/// One entry (or one end of it) a zone-completion run looked at: how it was classified, what it
+/// would write, the before-image of every column it touches and the hash of the row as reviewed.
+model ZoneCompletionRow {
+  id             String    @id @default(uuid())
+  runId          String    @map("run_id")
+  /// flights | lodging_stays | place_visits | cruise_stops | cruises | trip_stops
+  domain         String
+  rowId          String    @map("row_id")
+  /// Which end the row stands for: dep | arr | start | end | row | semantics.
+  part           String
+  /// real_instant | wall_clock | date_only | legacy_fake_utc | unknown | no_place | no_time
+  classification String
+  /// write | report | ask
+  action         String
+  /// Why it is not a plain write (dst_gap, repeated_hour, border_conflict, …); null otherwise.
+  exception      String?
+  zone           String?
+  zoneSource     String?   @map("zone_source")
+  /// The zones a border conflict offers the account to choose from.
+  candidates     String[]  @default([])
+  /// Hash of the row's witness columns at the dry run; the apply writes only while it still holds.
+  rowHash        String    @map("row_hash")
+  /// The touched columns before the apply (JSON-safe: instants as ISO strings).
+  before         Json
+  /// The values the apply writes; null for a row it only reports.
+  proposal       Json?
+  /// The local reading before and after, as the card shows it.
+  sample         Json?
+  /// UTC days the entry covers; the apply marks D-1..D+8 of each dirty.
+  days           String[]  @default([])
+  /// Where the account fixes the entry itself (an entry without a clear place).
+  link           String?
+  /// proposed | applied | skipped_changed | undone | undo_skipped_edited
+  status         String    @default("proposed")
+  /// Hash of the witness columns right after the apply; the undo restores only while it holds.
+  afterHash      String?   @map("after_hash")
+  appliedAt      DateTime? @map("applied_at")
+  undoneAt       DateTime? @map("undone_at")
+
+  run ZoneCompletionRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, action])
+  @@index([domain, rowId])
+  @@map("zone_completion_rows")
 }

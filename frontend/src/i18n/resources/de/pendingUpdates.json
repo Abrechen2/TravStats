@@ -148,5 +148,114 @@
     "rejectDone": "{{count}} Updates verworfen.",
     "partial": "{{done}} erledigt, {{failed}} fehlgeschlagen – sie bleiben im Posteingang.",
     "failed": "Die Sammelaktion ist fehlgeschlagen. Der Stand wurde neu geladen."
+  },
+  "zoneCompletion": {
+    "title": "Zeitzonen einmal prüfen",
+    "intro": "Bei {{count}} Einträgen fehlt die Zeitzone des Ortes. Die Ortszeit bleibt gleich.",
+    "introMore": "TravStats leitet die Zone aus dem Ort ab (erst Katalog, dann Koordinaten) und ändert keine gespeicherte Uhrzeit. Länder-Tage und Statistiken können sich danach einmalig verschieben. Rückgängig geht, solange ein Eintrag nicht bearbeitet wurde.",
+    "counts": "{{write}} übernehmen · {{report}} nur gemeldet · {{ask}} selbst prüfen",
+    "domains": {
+      "flights": "Flüge",
+      "lodging_stays": "Aufenthalte",
+      "place_visits": "Ortsbesuche",
+      "cruise_stops": "Kreuzfahrt-Stopps",
+      "cruises": "Kreuzfahrten",
+      "trip_stops": "Reise-Stopps"
+    },
+    "samples": "Beispiele (vorher → nachher)",
+    "sections": {
+      "dst_gap": "Uhrzeit fällt in die Zeitumstellung",
+      "repeated_hour": "Doppelte Stunde – frühere Uhrzeit übernommen",
+      "border_conflict": "Grenzlage – Zone bitte selbst wählen",
+      "classification_conflict": "Widersprüchliche Zeiten – nicht geschrieben",
+      "legacy_fake_utc": "Alte Ortszeit-Markierung – ohne Zone nur gelistet",
+      "date_only": "Nur Datum – nur gelistet",
+      "semantics_unknown": "Bedeutung unklar – nur gelistet",
+      "day_anchor_ambiguous": "Tag nicht eindeutig – nicht geschrieben",
+      "no_place": "Kein Ort – bitte selbst prüfen",
+      "no_instant": "Ohne Zeitpunkt – bleibt „unbekannt“",
+      "sea_day": "Seetag – Bordzeit, keine Zone"
+    },
+    "meta": "Zeitzonendaten {{tzdata}} · {{resolver}}",
+    "open": "Öffnen",
+    "actions": {
+      "confirm": "Übernehmen",
+      "recheck": "Neu prüfen",
+      "undo": "Rückgängig",
+      "confirmWithPicks": "Übernehmen ({{count}} gewählt)"
+    },
+    "status": {
+      "confirmed": "Wartet auf einen freien Hintergrund-Platz …",
+      "applying": "Wird übernommen: {{done}} von {{total}}",
+      "undoing": "Wird rückgängig gemacht: {{done}} von {{total}}",
+      "applied": "{{applied}} übernommen, {{skipped}} übersprungen (inzwischen geändert).",
+      "failed": "Fehlgeschlagen: {{error}}",
+      "undo_failed": "Rückgängig machen fehlgeschlagen: {{error}}"
+    },
+    "errors": {
+      "load": "Die Zeitzonen-Prüfung konnte nicht geladen werden.",
+      "confirm": "Übernehmen fehlgeschlagen. Bitte erneut versuchen.",
+      "tokenMismatch": "Die Liste hat sich geändert – bitte neu prüfen.",
+      "undo": "Rückgängig machen fehlgeschlagen.",
+      "recheck": "Neu prüfen fehlgeschlagen."
+    },
+    "choice": {
+      "zone": "{{zone}} – {{at}}",
+      "gap": {
+        "earlier": "Früher: {{at}}",
+        "later": "Später: {{at}}"
+      },
+      "reading": {
+        "wall": "Gespeichert ist die Ortszeit – Abflug bleibt {{at}}",
+        "utc": "Gespeichert ist schon UTC – Abflug {{at}} Ortszeit"
+      },
+      "leave": "Unverändert lassen",
+      "chosen": "Gewählt: {{answer}} · {{status}}"
+    },
+    "rowStatus": {
+      "proposed": "noch nicht übernommen",
+      "applied": "übernommen",
+      "skipped_changed": "übersprungen (inzwischen geändert)",
+      "undone": "rückgängig gemacht",
+      "undo_skipped_edited": "nicht rückgängig (bearbeitet)"
+    },
+    "choiceSections": {
+      "closed": "Zum Wählen bitte „Neu prüfen“.",
+      "default": {
+        "help": "Bitte pro Eintrag wählen. Ohne Auswahl bleibt er unverändert.",
+        "helpMore": "TravStats entscheidet diese Einträge nicht selbst. Nur was du hier auswählst, wird mit „Übernehmen“ geschrieben; Rückgängig geht wie beim Rest."
+      },
+      "legacy_fake_utc": {
+        "title": "Altmarke-Flüge",
+        "help": "Ist die gespeicherte Zeit Ortszeit oder schon UTC? Bitte pro Flug wählen.",
+        "helpMore": "Diese Flüge tragen eine alte Markierung, die nicht verlässlich ist: Ein Teil wurde schon umgerechnet. Die Flugzeit je Lesart gegen die Strecke und das Originaldokument helfen bei der Wahl. „Ortszeit“ rechnet in echte UTC um und behält jede Ortszeit; „schon UTC“ korrigiert nur die Markierung."
+      },
+      "border_conflict": {
+        "title": "Grenzlage – Zone wählen",
+        "help": "Katalog und Koordinaten zeigen verschiedene Uhren. Bitte Zone wählen.",
+        "helpMore": "Der Ort liegt an einer Zeitzonengrenze, oder der Katalog nennt eine andere Zone als die Koordinaten. Die gewählte Zone wird gespeichert; die Ortszeit des Eintrags bleibt so, wie sie getippt wurde."
+      },
+      "dst_gap": {
+        "title": "Uhrzeit in der Zeitumstellung",
+        "help": "Diese Uhrzeit gab es am Ort nicht. Früher oder später?",
+        "helpMore": "In der Nacht der Sommerzeit-Umstellung wird eine Stunde übersprungen. „Früher“ und „Später“ zeigen die Uhrzeit, die dann gespeichert wird."
+      },
+      "partial": "{{shown}} von {{count}}"
+    },
+    "legacy": {
+      "stored": "Gespeichert: {{dep}} → {{arr}} ({{zones}})",
+      "dep": "Abflug",
+      "arr": "Ankunft",
+      "duration": "Flugzeit",
+      "asWall": "Als Ortszeit",
+      "asUtc": "Als UTC",
+      "fits": "{{hours}} h – passt zur Strecke",
+      "doesNotFit": "{{hours}} h – passt nicht zur Strecke",
+      "noCheck": "nicht prüfbar",
+      "gap": "Fällt in die Zeitumstellung – so nicht lesbar",
+      "distance": "{{km}} km · üblich {{min}}–{{max}} h",
+      "document": "Originaldokument",
+      "noDocument": "Kein Originaldokument abgelegt."
+    }
   }
 }

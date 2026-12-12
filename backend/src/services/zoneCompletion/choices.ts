@@ -1,0 +1,70 @@
+import type { DbTransaction } from "../../db";
+import type { Prisma } from "../../prisma";
+import type { ChoiceOption } from "./types";
+
+/**
+ * The account's picks for the entries the job does not decide (owner, 2026-12-12). A pick names
+ * one answer the card offered for one entry; it turns that entry into the write the answer
+ * carries, inside the same transaction that confirms the run. An entry without a pick stays
+ * untouched — there is no default answer and no "pick all".
+ */
+
+/** Row id (of the run's row) → the key of the picked answer. */
+export type Choices = Record<string, string>;
+
+export interface AskPayload {
+  options: ChoiceOption[];
+  evidence: Record<string, unknown> | null;
+}
+
+/** The answers an `ask` row offers, read back from its stored proposal; null when it offers none. */
+export function askOf(action: string, proposal: unknown): AskPayload | null {
+  if (action !== "ask" || !proposal || typeof proposal !== "object") return null;
+  const p = proposal as Partial<AskPayload>;
+  if (!Array.isArray(p.options) || p.options.length === 0) return null;
+  return { options: p.options, evidence: p.evidence ?? null };
+}
+
+export interface Pick {
+  id: string;
+  option: ChoiceOption;
+}
+
+/** Each pick must name an `ask` row of this run and one of its offered answers; else null. */
+export function resolvePicks(
+  rows: ReadonlyArray<{ id: string; action: string; proposal: unknown }>,
+  choices: Choices
+): Pick[] | null {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const picks: Pick[] = [];
+  for (const [id, key] of Object.entries(choices)) {
+    const row = byId.get(id);
+    const ask = row ? askOf(row.action, row.proposal) : null;
+    const option = ask?.options.find((o) => o.key === key);
+    if (!option) return null;
+    picks.push({ id, option });
+  }
+  return picks;
+}
+
+const json = (v: unknown) => v as unknown as Prisma.InputJsonValue;
+
+/**
+ * Turns each picked entry into the write its answer carries. `zoneSource: chosen` records that
+ * the account, not the job, decided; the undo restores the before-image the dry run kept.
+ */
+export async function writePicks(tx: DbTransaction, runId: string, picks: Pick[]): Promise<void> {
+  for (const { id, option } of picks) {
+    const r = await tx.zoneCompletionRow.updateMany({
+      where: { id, runId, action: "ask", status: "proposed" },
+      data: {
+        action: "write",
+        zone: option.zone,
+        zoneSource: "chosen",
+        proposal: json(option.values),
+        sample: option.sample ? json(option.sample) : undefined,
+      },
+    });
+    if (r.count !== 1) throw new Error("zone completion: a picked entry is no longer open");
+  }
+}

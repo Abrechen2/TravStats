@@ -47,6 +47,7 @@ export type SchedulerJob =
   | "travTrackOrphanLinks"
   | "travTrackProjections"
   | "travelDayRecut"
+  | "zoneCompletion"
   | "travTrackTrips"
   | "timeAtPlaces"
   | "travTrackVisitsNightly"

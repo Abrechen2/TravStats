@@ -141,6 +141,12 @@ export const CRON_JOBS: CronJob[] = [
     start: async () => (await import("./travelDayRecutScheduler")).startTravelDayRecutScheduler(),
     stop: async () => (await import("./travelDayRecutScheduler")).stopTravelDayRecutScheduler(),
   },
+  // Spec 2026-12-11: zone completion — resume a confirmed run, open a dry run for stragglers.
+  {
+    name: "zone_completion",
+    start: async () => (await import("./zoneCompletionScheduler")).startZoneCompletionScheduler(),
+    stop: async () => (await import("./zoneCompletionScheduler")).stopZoneCompletionScheduler(),
+  },
   {
     name: "data_quality_sweep",
     start: async () =>
