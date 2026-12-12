@@ -38,7 +38,8 @@ export default function BackgroundTaskChip(): JSX.Element | null {
 
   const markSeen = (): void => {
     const next: Record<string, string> = { ...seen };
-    for (const task of shown) if (task.finishedAt && !isRunning(task)) next[task.id] = task.finishedAt;
+    for (const task of shown)
+      if (task.finishedAt && !isRunning(task)) next[task.id] = task.finishedAt;
     setSeen(next);
     writeSeen(next);
   };
@@ -74,10 +75,7 @@ export default function BackgroundTaskChip(): JSX.Element | null {
           padding: "0 var(--ts-space-md)",
           borderRadius: "var(--ts-radius-chip)",
           border: "1px solid var(--ts-border)",
-          background: alpha(
-            unreadable ? "var(--ts-warn)" : "var(--ts-accent)",
-            12
-          ),
+          background: alpha(unreadable ? "var(--ts-warn)" : "var(--ts-accent)", 12),
           color: "var(--ts-text)",
           cursor: "pointer",
         }}

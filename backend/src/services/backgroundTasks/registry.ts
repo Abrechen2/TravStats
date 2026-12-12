@@ -8,12 +8,7 @@ import logger from "../../utils/logger";
  */
 
 export type BackgroundTaskStatus =
-  | "idle"
-  | "pending"
-  | "running"
-  | "done"
-  | "failed"
-  | "needsConfirmation";
+  "idle" | "pending" | "running" | "done" | "failed" | "needsConfirmation";
 
 export interface BackgroundTaskState {
   id: string;

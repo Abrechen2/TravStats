@@ -7,12 +7,7 @@ import { api } from "./client";
  */
 
 export type BackgroundTaskStatus =
-  | "idle"
-  | "pending"
-  | "running"
-  | "done"
-  | "failed"
-  | "needsConfirmation";
+  "idle" | "pending" | "running" | "done" | "failed" | "needsConfirmation";
 
 export interface BackgroundTaskState {
   id: string;

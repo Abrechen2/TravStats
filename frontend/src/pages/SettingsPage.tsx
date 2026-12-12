@@ -120,7 +120,14 @@ function scopeLineKey(page: AreaPageDef): string {
  * address lands on their own pages with a line that says why.
  */
 export default function SettingsPage(): JSX.Element {
-  const { t } = useTranslation(["settings", "common", "settingsRows", "readiness", "sources", "backgroundTasks"]);
+  const { t } = useTranslation([
+    "settings",
+    "common",
+    "settingsRows",
+    "readiness",
+    "sources",
+    "backgroundTasks",
+  ]);
   // The Einrichtung entry glows while something needs attention (owner, 2026-11-23).
   const attention = useAttention();
   const params = useParams<{ page?: string }>();

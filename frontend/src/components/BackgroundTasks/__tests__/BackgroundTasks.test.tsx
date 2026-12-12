@@ -27,8 +27,10 @@ const running = task({
 });
 const withMock = (...answers: Array<BackgroundTaskState[] | Error>) => {
   const fn = vi.spyOn(api, "fetchBackgroundTasks");
-  for (const a of answers)
-    a instanceof Error ? fn.mockRejectedValueOnce(a) : fn.mockResolvedValueOnce(a);
+  for (const a of answers) {
+    if (a instanceof Error) fn.mockRejectedValueOnce(a);
+    else fn.mockResolvedValueOnce(a);
+  }
   return fn;
 };
 const wrap = (ui: JSX.Element) => render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -51,7 +53,9 @@ describe("the Hintergrundaufgaben page", () => {
     ]);
     wrap(<BackgroundTasksOverview />);
     const line = await screen.findByTestId("background-task-line");
-    expect(line.textContent).toBe("backgroundTasks:status.done · backgroundTasks:summary.daysChanged");
+    expect(line.textContent).toBe(
+      "backgroundTasks:status.done · backgroundTasks:summary.daysChanged"
+    );
     expect(screen.getByRole("link", { name: "backgroundTasks:detail" })).toHaveAttribute(
       "href",
       "/settings/tt-daten"

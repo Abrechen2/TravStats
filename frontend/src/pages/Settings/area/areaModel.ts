@@ -64,7 +64,8 @@ export type AreaPageId =
   | "stamm";
 
 /** Whose component draws the mount. `about` is the shared Über-TravStats card. */
-export type MountSource = "personal" | "admin" | "about" | "readiness" | "sources" | "backgroundTasks";
+export type MountSource =
+  "personal" | "admin" | "about" | "readiness" | "sources" | "backgroundTasks";
 
 export interface AreaSectionDef extends SectionDef<string> {
   source: MountSource;
