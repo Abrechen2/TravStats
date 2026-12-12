@@ -53,9 +53,17 @@ export function confirmTokenOf(
 
 export type DryRunOutcome =
   | { kind: "created"; runId: string; writes: number }
-  | { kind: "busy"; runId: string };
+  | { kind: "busy"; runId: string }
+  | { kind: "nothingNew" };
 
-export async function createDryRun(userId: string): Promise<DryRunOutcome> {
+/**
+ * `stragglersOnly` (the recurring check): a new dry run only when something could be written and
+ * no card is already open — rows that are only reported or asked about do not re-open a card.
+ */
+export async function createDryRun(
+  userId: string,
+  opts: { stragglersOnly?: boolean } = {}
+): Promise<DryRunOutcome> {
   const busy = await prisma.zoneCompletionRun.findFirst({
     where: { userId, status: { in: [...BUSY_STATUSES] } },
     select: { id: true },
@@ -65,6 +73,12 @@ export async function createDryRun(userId: string): Promise<DryRunOutcome> {
   const candidates = await collectCandidates(userId);
   const counts = countsOf(candidates);
   const writes = candidates.filter((c) => c.action === "write").length;
+  if (opts.stragglersOnly) {
+    const open = await prisma.zoneCompletionRun.count({
+      where: { userId, status: { in: [...OPEN_STATUSES] } },
+    });
+    if (writes === 0 || open > 0) return { kind: "nothingNew" };
+  }
   const runId = await prisma.$transaction(async (tx) => {
     await tx.zoneCompletionRun.updateMany({
       where: { userId, status: { in: [...OPEN_STATUSES] } },
