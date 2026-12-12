@@ -70,6 +70,12 @@ export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
         titleKey: "entries.v290.tasks.title",
         bodyKey: "entries.v290.tasks.body",
       },
+      {
+        icon: "🧪",
+        titleKey: "entries.v280.beta.title",
+        bodyKey: "entries.v280.beta.body",
+        beta: true,
+      },
     ],
   },
   {
