@@ -29,7 +29,10 @@ const note = registry.register(
       userId: z.string().uuid(),
       body: z.string(),
       occurredAt: z.string().datetime().describe("Real UTC instant the note is filed under"),
-      occurredZone: z.string().describe("IANA zone it was written in, frozen at write time"),
+      occurredZone: z
+        .string()
+        .nullable()
+        .describe("IANA zone it was written in, frozen at write time; null when none was known"),
       occurredPrecision: z.enum(NOTE_PRECISIONS),
       placeName: z.string().nullable().describe("Where it was written, as text — a snapshot"),
       lat: z.number().nullable(),

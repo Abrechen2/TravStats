@@ -83,6 +83,9 @@ export async function notesInSpan(
       ...(cursor && { cursor: { id: cursor }, skip: 1 }),
     });
     for (const note of page) {
+      // Unknown zone (NULL): the note's day is not a place's day, so it falls
+      // on no trip day (ADR 0002 D2 / 0004: abstain, never read as UTC).
+      if (!note.occurredZone) continue;
       const day = localDay(note.occurredAt, note.occurredZone);
       if (day >= span.start && day <= span.end) inSpan.push(note);
     }

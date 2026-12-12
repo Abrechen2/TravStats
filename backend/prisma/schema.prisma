@@ -6363,7 +6363,7 @@ model Note {
   /// ... plus the IANA zone it was written in, frozen at write time. The zone
   /// decides the DAY a note belongs to (00:30 in Berlin is still yesterday in
   /// London).
-  occurredZone      String   @map("occurred_zone")
+  occurredZone      String?  @map("occurred_zone")
   /// `minute`, or `day` for a note dated to the day only.
   occurredPrecision String   @default("minute") @map("occurred_precision")
 

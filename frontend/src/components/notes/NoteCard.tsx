@@ -50,7 +50,7 @@ export default function NoteCard({
                 {note.placeName}
               </span>
             )}
-            {note.occurredZone !== readerZone && (
+            {note.occurredZone && note.occurredZone !== readerZone && (
               <span>{t("notes:card.writtenIn", { zone: note.occurredZone })}</span>
             )}
             {note.visibility === "shareable" && (

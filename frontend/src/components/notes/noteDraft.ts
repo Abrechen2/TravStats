@@ -42,7 +42,7 @@ export function draftOfNote(note: Note): NoteDraft {
     body: note.body,
     date: local.slice(0, 10),
     time: note.occurredPrecision === "day" ? "" : local.slice(11, 16),
-    zone: note.occurredZone,
+    zone: note.occurredZone ?? "",
     placeName: note.placeName ?? "",
     shareable: note.visibility === "shareable",
   };
