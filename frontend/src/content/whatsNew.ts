@@ -53,6 +53,26 @@ export interface WhatsNewDeveloperNote {
 
 export const WHATS_NEW_ENTRIES: WhatsNewEntry[] = [
   {
+    version: "2.9.0",
+    highlights: [
+      {
+        icon: "🌍",
+        titleKey: "entries.v290.zones.title",
+        bodyKey: "entries.v290.zones.body",
+      },
+      {
+        icon: "✅",
+        titleKey: "entries.v290.confirm.title",
+        bodyKey: "entries.v290.confirm.body",
+      },
+      {
+        icon: "⏳",
+        titleKey: "entries.v290.tasks.title",
+        bodyKey: "entries.v290.tasks.body",
+      },
+    ],
+  },
+  {
     version: "2.8.0",
     highlights: [
       {

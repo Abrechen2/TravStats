@@ -2373,6 +2373,39 @@
       ]
     },
     {
+      "id": "hintergrund",
+      "g": "konto",
+      "de": "Hintergrundaufgaben",
+      "en": "Background tasks",
+      "s": [
+        {
+          "id": "hintergrund-liste",
+          "de": "Hintergrundaufgaben",
+          "en": "Background tasks",
+          "rows": [
+            {
+              "id": "hintergrund",
+              "t": "status",
+              "inv": "Background tasks overview (owner 2026-12-11)",
+              "de": [
+                "Hintergrundaufgaben",
+                "",
+                "Was im Hintergrund läuft, wie weit es ist und wie lange es noch dauert."
+              ],
+              "en": [
+                "Background tasks",
+                "",
+                "What runs in the background, how far it is and how long it takes."
+              ],
+              "m": "backgroundTasks",
+              "x": 0,
+              "d": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "ueber",
       "g": "konto",
       "de": "Über TravStats",

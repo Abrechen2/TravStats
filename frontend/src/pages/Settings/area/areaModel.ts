@@ -41,6 +41,7 @@ export type AreaPageId =
   | "daten"
   | "einrichtung"
   | "quellen"
+  | "hintergrund"
   | "ueber"
   | "tt-aufz"
   | "tt-erk"
@@ -63,7 +64,7 @@ export type AreaPageId =
   | "stamm";
 
 /** Whose component draws the mount. `about` is the shared Über-TravStats card. */
-export type MountSource = "personal" | "admin" | "about" | "readiness" | "sources";
+export type MountSource = "personal" | "admin" | "about" | "readiness" | "sources" | "backgroundTasks";
 
 export interface AreaSectionDef extends SectionDef<string> {
   source: MountSource;
@@ -129,6 +130,12 @@ const SOURCES_DEF: SectionDef<string> = {
   level: "standard",
 };
 
+const BACKGROUND_TASKS_DEF: SectionDef<string> = {
+  id: "backgroundTasks",
+  labelKey: "backgroundTasks:title",
+  level: "standard",
+};
+
 function mount(
   id: string,
   source: MountSource,
@@ -144,7 +151,9 @@ function mount(
           ? READINESS_DEF
           : source === "sources"
             ? SOURCES_DEF
-            : ABOUT_DEF;
+            : source === "backgroundTasks"
+              ? BACKGROUND_TASKS_DEF
+              : ABOUT_DEF;
   if (!base) throw new Error(`settings area: no ${source} section "${component}"`);
   return {
     ...base,
@@ -296,6 +305,7 @@ export const AREA_PAGES: readonly AreaPageDef[] = [
     P("backup", { anchors: ["export"] }),
     P("import", { anchors: ["railImport"] }),
   ]),
+  page("hintergrund", "clock", [mount("backgroundTasks", "backgroundTasks", "backgroundTasks")]),
   page("ueber", "info", [mount("about", "about", "about")]),
   // ---- TravTrack (only where the server offers it, or the account holds data)
   page("tt-aufz", "map-pin", [P("ttRecording", LOC), P("ttPlaces", TT), P("ttZones", TT)]),

@@ -1,0 +1,57 @@
+{
+  "title": "Background tasks",
+  "intro": "What TravStats does in the background: one-off conversions and regular jobs, with progress and time left.",
+  "loading": "Reading the state …",
+  "empty": "Nothing is running in the background right now.",
+  "unreadable": "The state of the background tasks cannot be read right now. The tasks keep running; it will be tried again.",
+  "detail": "Open details",
+  "startedAt": "Started",
+  "finishedAt": "Finished",
+  "progress": "Step {{done}} of {{total}} · {{percent}} %",
+  "status": {
+    "idle": "idle",
+    "pending": "waiting",
+    "running": "running",
+    "done": "done",
+    "failed": "failed",
+    "needsConfirmation": "waiting for you"
+  },
+  "eta": {
+    "remaining": "about {{value}} left",
+    "hours": "{{count}} h",
+    "minutes": "{{count}} min",
+    "lessThanMinute": "less than 1 min"
+  },
+  "summary": {
+    "daysChanged_one": "{{count}} day changed",
+    "daysChanged_other": "{{count}} days changed",
+    "step": {
+      "check": "Check run",
+      "apply": "Corrections applied"
+    }
+  },
+  "chip": {
+    "running_one": "{{count}} task running",
+    "running_other": "{{count}} tasks running",
+    "finished_one": "{{count}} task done",
+    "finished_other": "{{count}} tasks done",
+    "unreadable": "State unavailable",
+    "aria": "Background tasks: {{label}}",
+    "doneAnnounce": "A background task has finished.",
+    "openPage": "All background tasks"
+  },
+  "tasks": {
+    "travelDayRecut": {
+      "title": "Re-cut travel days",
+      "what": "Assigns every day of your recording to the day at the place you were; runs once in the background."
+    },
+    "zoneReResolve": {
+      "title": "Re-resolve time zones",
+      "what": "Checks the stored time zones and applies corrections (admins only)."
+    },
+    "zoneCompletion": {
+      "title": "Complete time zones of existing entries",
+      "what": "Adds the time zone to existing entries in every travel type; the inbox then asks once."
+    }
+  }
+}

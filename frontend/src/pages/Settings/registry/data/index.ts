@@ -14,6 +14,7 @@ import { FREUNDE_PAGE } from "./freunde";
 import { TELEFONE_PAGE } from "./telefone";
 import { DIENSTEK_PAGE } from "./dienstek";
 import { DATEN_PAGE } from "./daten";
+import { HINTERGRUND_PAGE } from "./hintergrund";
 import { UEBER_PAGE } from "./ueber";
 import { TT_AUFZ_PAGE } from "./tt-aufz";
 import { TT_ERK_PAGE } from "./tt-erk";
@@ -52,6 +53,7 @@ export const REGISTRY_PAGES: readonly RegistryPage[] = [
   TELEFONE_PAGE,
   DIENSTEK_PAGE,
   DATEN_PAGE,
+  HINTERGRUND_PAGE,
   UEBER_PAGE,
   TT_AUFZ_PAGE,
   TT_ERK_PAGE,
