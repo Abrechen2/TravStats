@@ -1,5 +1,6 @@
 import { prisma } from "../../db";
 import { findLatestJob } from "../jobs/jobRegistry";
+import { zoneCompletionState } from "../zoneCompletion/state";
 import {
   etaFromRate,
   registerBackgroundTask,
@@ -78,18 +79,22 @@ registerBackgroundTask({
   },
 });
 
-/**
- * Placeholder until the zone-backfill worker's `zoneCompletionState` is wired at integration:
- * the completion of stored zones across all domains reads `idle` until then.
- */
+/** The zone completion of stored entries: read from the account's latest run. */
 registerBackgroundTask({
   id: "zoneCompletion",
-  async read(): Promise<BackgroundTaskState> {
+  async read({ userId }): Promise<BackgroundTaskState> {
+    const state = await zoneCompletionState(userId);
     return taskState({
       id: "zoneCompletion",
-      kind: "oneShot",
+      kind: state.kind,
       titleKey: "tasks.zoneCompletion.title",
-      actionPath: "/settings/hintergrund",
+      actionPath: state.actionPath,
+      status: state.status,
+      progress: state.progress,
+      startedAt: state.startedAt,
+      finishedAt: state.finishedAt,
+      etaSeconds: state.etaSeconds,
+      ...(state.summary ? { summary: { ...state.summary } } : {}),
     });
   },
 });

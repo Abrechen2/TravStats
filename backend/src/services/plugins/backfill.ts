@@ -231,6 +231,11 @@ export async function runBackfill(
           lon: stop.anchor.lon,
         });
         const startDay = localDay(startAt, profileZone);
+        // No zone for this place: nothing is stored from the answer, never a guessed UTC.
+        if (zone === null) {
+          result.skipped.answered++;
+          continue;
+        }
         // The plugin answered: that breaks a two-rejection silence (owner, 01.12.2026); home never.
         if (suppressionReason(stop.anchor, startDay, suppression) === "home") {
           result.skipped.suppressed++;

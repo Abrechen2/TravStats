@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.10.** Five new migrations, all additive (a trip-suggestion cut-off day, re-cut progress counters, the tables of the zone completion, and the note zone column becomes nullable). Nothing is rewritten on upgrade: the zone completion and the trip auto-assign first make a dry run and write only after you confirm in the inbox.
+
 **Upgrading to 2.9.0-rc.9.** No migration.
 
 **Upgrading to 2.9.0-rc.8.** One new migration, additive: one nullable column on the visit stop so a learned kind (for example charging) can be remembered. Nothing is rewritten.
@@ -20,6 +22,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Added
 
+- **Background tasks have a page and a status chip.** Settings → Hintergrundaufgaben lists what runs in the background (the travel-day re-cut with progress and remaining time, the zone completion, the time-zone re-check); a small chip next to the search field shows a running task and links there.
+- **Trip suggestions can be switched off before a chosen day.** "Keine Reisevorschläge vor …" hides every suggestion about days before it, in the list, the badge and "Alle anzeigen".
+- **Entries inside exactly one trip are linked to it automatically.** A day tour, place visit or roadtrip without a trip, lying entirely within one trip's dates and in the same country or within 300 km of it, is linked without asking. Links into a shared trip wait for the other account's confirmation, the stock run asks first, and every run can be undone.
+- **Missing time zones are completed once, with your confirmation.** The inbox shows one card with what would be filled in (flights, stays, visits, cruise and trip stops); nothing is written before you confirm, no stored local time changes, and every run can be undone. Border cases, times inside a clock change and the twelve flights with a legacy mark are decided entry by entry.
 - **Visits of the same event are merged into one.** Several stops that belong to one calendar event no longer show up as separate visits; they grow into a single visit.
 - **The day view keeps Daheim quiet and shows possible drives.** A stay at home no longer clutters the day with stops, and a drive the track only hints at appears as a possible drive you can confirm.
 - **"Kunde wählen" picker on a stay review.** Choose the customer for a stay from a list that shows where each candidate comes from and why it was suggested.
@@ -35,6 +41,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **A note written without a place no longer fails or pretends to be UTC.** It is filed with precision "unknown" and no zone, and appears on no trip day.
+- **Flights no longer lose their airport zone.** A live update no longer flips a flight to UTC without its zones, and an airport change moves the zone. Place imports, app imports and package cruises no longer read a clock as UTC, and a stay at a hotel without a position names the missing check-in instant instead of dropping it silently.
 - **A suggested stop is now a small tile that asks what it was.** Each stop filled a screen with facts, two maps and a whole form. It is now a map strip, the name, the time and four answers (charging, customer, place, no visit); one tap saves it after five seconds, with an undo. Three fit side by side, and everything else is behind ⓘ.
 - **A short stop at a charger or motorway rest area has "charging" preselected.** Such a stop was offered as the restaurant beside the chargers, because the charger was only listed as an alternative.
 - **Photos of a visit you have confirmed no longer come back as a question.** They were grouped with photos from other places and days, so the inbox asked again about a day you had already answered and showed those very pictures. They now stay with the visit, and an open question built on them is withdrawn at the next photo scan.
