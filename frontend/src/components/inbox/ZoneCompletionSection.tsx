@@ -185,7 +185,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
                 {t("pendingUpdates:zoneCompletion.actions.confirm")}
               </Button>
             )}
-            {run.status === "applied" && (
+            {(run.status === "applied" || run.status === "undo_failed") && (
               <Button
                 disabled={busy}
                 onClick={() => void act("undo", () => zoneCompletionApi.undo(run.id))}
@@ -212,7 +212,7 @@ function ZoneCompletionStatus({ card }: { card: ZoneCompletionCard }): JSX.Eleme
   const { t } = useTranslation(["pendingUpdates"]);
   const { run } = card;
   if (run.status === "dry_run") return null;
-  const failed = run.status === "failed";
+  const failed = run.status === "failed" || run.status === "undo_failed";
   return (
     <p
       role={failed ? "alert" : "status"}

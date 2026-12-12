@@ -2,7 +2,7 @@ import { prisma } from "../../db";
 import logger from "../../utils/logger";
 import { runHeavyJob } from "../jobs/heavySlot";
 import { applyRun, undoRun } from "./apply";
-import { confirmTokenOf, type RunCounts } from "./dryRun";
+import { confirmTokenOf, lockAccount, type RunCounts } from "./dryRun";
 
 /**
  * The ONE inbox card of the zone completion: what the dry run found, the exceptions in their
@@ -14,7 +14,7 @@ import { confirmTokenOf, type RunCounts } from "./dryRun";
 const APPLIED_CARD_DAYS = 14;
 const SAMPLE_ROWS = 5;
 const SECTION_ROWS = 25;
-const VISIBLE = ["dry_run", "confirmed", "applying", "undoing", "failed", "applied"];
+const VISIBLE = ["dry_run", "confirmed", "applying", "undoing", "failed", "undo_failed", "applied"];
 
 export interface CardRow {
   domain: string;
@@ -134,9 +134,12 @@ export async function confirmZoneCompletion(
   });
   if (confirmTokenOf(rows) !== token) return "tokenMismatch";
   if (!rows.some((r) => r.action === "write")) return "nothingToWrite";
-  const claimed = await prisma.zoneCompletionRun.updateMany({
-    where: { id: runId, status: run.status },
-    data: { status: "confirmed", confirmedAt: new Date() },
+  const claimed = await prisma.$transaction(async (tx) => {
+    await lockAccount(tx, userId);
+    return tx.zoneCompletionRun.updateMany({
+      where: { id: runId, status: run.status },
+      data: { status: "confirmed", confirmedAt: new Date() },
+    });
   });
   if (claimed.count !== 1) return "notOpen";
   // Overlap leaves the run `confirmed`: the scheduler resumes it in its next turn.
@@ -149,7 +152,7 @@ export type UndoOutcome = "started" | "notFound" | "notUndoable";
 export async function undoZoneCompletion(userId: string, runId: string): Promise<UndoOutcome> {
   const run = await prisma.zoneCompletionRun.findFirst({ where: { id: runId, userId } });
   if (!run) return "notFound";
-  if (run.status !== "applied" && run.status !== "failed") return "notUndoable";
+  if (!["applied", "failed", "undo_failed"].includes(run.status)) return "notUndoable";
   const claimed = await prisma.zoneCompletionRun.updateMany({
     where: { id: runId, status: run.status },
     data: { status: "undoing" },

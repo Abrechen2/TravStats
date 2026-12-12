@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 
-import { prisma } from "../../db";
+import { prisma, type DbTransaction } from "../../db";
 import type { Prisma } from "../../prisma";
 import { collectCandidates, resolverVersion, tzdataVersion } from "./collect";
 import { hashColumns } from "./resolve";
@@ -51,6 +51,14 @@ export function confirmTokenOf(
   return createHash("sha256").update(JSON.stringify(writes)).digest("hex");
 }
 
+/**
+ * One account's dry runs and confirmations take turns: without it two requests could each
+ * supersede nothing and leave two open, confirmable cards (Codex review, 2026-12-12).
+ */
+export async function lockAccount(tx: DbTransaction, userId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext('zone_completion'), hashtext(${userId}))) AS l`;
+}
+
 export type DryRunOutcome =
   | { kind: "created"; runId: string; writes: number }
   | { kind: "busy"; runId: string }
@@ -80,6 +88,11 @@ export async function createDryRun(
     if (writes === 0 || open > 0) return { kind: "nothingNew" };
   }
   const runId = await prisma.$transaction(async (tx) => {
+    await lockAccount(tx, userId);
+    const busyNow = await tx.zoneCompletionRun.count({
+      where: { userId, status: { in: [...BUSY_STATUSES] } },
+    });
+    if (busyNow > 0) return null;
     await tx.zoneCompletionRun.updateMany({
       where: { userId, status: { in: [...OPEN_STATUSES] } },
       data: { status: "superseded" },
@@ -119,5 +132,6 @@ export async function createDryRun(
     }
     return run.id;
   });
+  if (runId === null) return createDryRun(userId, opts);
   return { kind: "created", runId, writes };
 }

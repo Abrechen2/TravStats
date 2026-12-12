@@ -188,7 +188,8 @@
       "applying": "Wird übernommen: {{done}} von {{total}}",
       "undoing": "Wird rückgängig gemacht: {{done}} von {{total}}",
       "applied": "{{applied}} übernommen, {{skipped}} übersprungen (inzwischen geändert).",
-      "failed": "Fehlgeschlagen: {{error}}"
+      "failed": "Fehlgeschlagen: {{error}}",
+      "undo_failed": "Rückgängig machen fehlgeschlagen: {{error}}"
     },
     "errors": {
       "load": "Die Zeitzonen-Prüfung konnte nicht geladen werden.",

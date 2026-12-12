@@ -125,7 +125,8 @@ async function finish(runId: string, mode: Mode, error: unknown): Promise<void> 
     await prisma.zoneCompletionRun.update({
       where: { id: runId },
       data: {
-        status: "failed",
+        // A failed undo stays an undo: retrying it must never turn into an apply.
+        status: mode === "apply" ? "failed" : "undo_failed",
         error: error instanceof Error ? error.message : String(error),
         finishedAt: now,
       },
@@ -162,7 +163,7 @@ export async function applyRun(runId: string): Promise<boolean> {
 /** Restores the before-image of every entry the run wrote and nobody edited since. */
 export async function undoRun(runId: string): Promise<boolean> {
   const claimed = await prisma.zoneCompletionRun.updateMany({
-    where: { id: runId, status: { in: ["applied", "undoing", "failed"] } },
+    where: { id: runId, status: { in: ["applied", "undoing", "failed", "undo_failed"] } },
     data: { status: "undoing", done: 0, skipped: 0, error: null },
   });
   if (claimed.count !== 1) return false;

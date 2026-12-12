@@ -188,7 +188,8 @@
       "applying": "Applying: {{done}} of {{total}}",
       "undoing": "Undoing: {{done}} of {{total}}",
       "applied": "{{applied}} applied, {{skipped}} skipped (changed meanwhile).",
-      "failed": "Failed: {{error}}"
+      "failed": "Failed: {{error}}",
+      "undo_failed": "Undo failed: {{error}}"
     },
     "errors": {
       "load": "The time zone check could not be loaded.",

@@ -58,6 +58,13 @@ function snapshotOf(r: Row): Columns {
     endDay: col(r.endDay),
     startZone: r.startZone,
     endZone: r.endZone,
+    // What the zones were derived from: a corrected port invalidates the reviewed proposal.
+    depPort: r.departurePort
+      ? [r.departurePort.timezone, r.departurePort.lat, r.departurePort.lon].join("|")
+      : null,
+    arrPort: r.arrivalPort
+      ? [r.arrivalPort.timezone, r.arrivalPort.lat, r.arrivalPort.lon].join("|")
+      : null,
     updatedAt: col(r.updatedAt),
   };
 }

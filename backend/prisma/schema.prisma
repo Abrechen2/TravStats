@@ -9206,7 +9206,7 @@ model TimeAtPlaceState {
 model ZoneCompletionRun {
   id          String    @id @default(uuid())
   userId      String    @map("user_id")
-  /// dry_run | empty | confirmed | applying | applied | undoing | undone | failed | superseded
+  /// dry_run | empty | confirmed | applying | applied | undoing | undone | failed | undo_failed | superseded
   status      String    @default("dry_run")
   /// The tzdata of the runtime that resolved the zones (`process.versions.tz`).
   tzdata      String?

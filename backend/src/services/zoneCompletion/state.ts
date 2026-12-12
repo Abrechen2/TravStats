@@ -41,6 +41,7 @@ const STATUS_OF: Record<string, ZoneCompletionStatus> = {
   applied: "done",
   undone: "done",
   failed: "failed",
+  undo_failed: "failed",
 };
 
 function totals(counts: unknown): { writes: number; reports: number; asks: number } {

@@ -67,8 +67,20 @@ type Row = {
 
 const TOUCHED = ["stopZone", "startUtc", "endUtc", "precision"] as const;
 
-function snapshotOf(r: Row): Columns {
+type Wrapped = { lat: number | null; lon: number | null } | null;
+
+/** The wrapped entry's position, when the stop's zone would come from it. */
+async function wrappedOf(r: Row): Promise<Wrapped> {
+  const own =
+    typeof r.lat === "number" && typeof r.lon === "number" && !(r.lat === 0 && r.lon === 0);
+  return own || !r.sourceId ? null : wrappedPlace(r.sourceId);
+}
+
+/** `wrapped` is part of the witness: a moved wrapped entry invalidates the reviewed proposal. */
+function snapshotOf(r: Row, wrapped: Wrapped): Columns {
   return {
+    wrappedLat: wrapped?.lat ?? null,
+    wrappedLon: wrapped?.lon ?? null,
     domain: r.domain,
     sourceId: r.sourceId,
     lat: r.lat,
@@ -102,11 +114,10 @@ function readDay(anchor: Date | null, stored: Date | null, zone: string): Readin
   return { ok: true, utc, ambiguous: false };
 }
 
-async function probeStop(r: Row): Promise<ProbeResult> {
+function probeStop(r: Row, wrapped: Wrapped): ProbeResult {
   const own = probeZone({ lat: r.lat, lon: r.lon });
-  if (own.kind !== "none" || !r.sourceId) return own;
-  const wrapped = await wrappedPlace(r.sourceId);
-  return wrapped ? probeZone(wrapped) : own;
+  if (own.kind !== "none" || !wrapped) return own;
+  return probeZone(wrapped);
 }
 
 async function candidateOf(r: Row): Promise<Candidate | null> {
@@ -114,12 +125,13 @@ async function candidateOf(r: Row): Promise<Candidate | null> {
   if (!userId) return null;
   const station = r.domain === "roadtrip";
   const hasTime = Boolean(r.startDate || r.endDate);
+  const wrapped = await wrappedOf(r);
   const base: Base = {
     domain: "trip_stops",
     rowId: r.id,
     part: "row",
     userId,
-    snapshot: snapshotOf(r),
+    snapshot: snapshotOf(r, wrapped),
     before: {
       stopZone: r.stopZone,
       startUtc: col(r.startUtc),
@@ -131,7 +143,7 @@ async function candidateOf(r: Row): Promise<Candidate | null> {
   };
   const classification = !hasTime ? "no_time" : station ? "date_only" : "wall_clock";
   const shown = station ? (r.startDate?.toISOString().slice(0, 10) ?? null) : wallOf(r.startDate);
-  const probe = await probeStop(r);
+  const probe = probeStop(r, wrapped);
   if (probe.kind === "none") return noPlace(base);
   if (probe.kind === "conflict") return borderConflict(base, classification, probe, shown);
   const zone = probe.zone;
@@ -199,7 +211,7 @@ export const tripStopWriter: DomainWriter = {
   marksDaysItself: false,
   async snapshot(tx: DbTransaction, rowId: string) {
     const r = await tx.tripStop.findUnique({ where: { id: rowId }, select: SELECT });
-    return r ? snapshotOf(r) : null;
+    return r ? snapshotOf(r, await wrappedOf(r)) : null;
   },
   async apply(tx: DbTransaction, rowId: string, _part: string, values: Columns) {
     // share-exempt: each account confirms its own copies; no write into another account

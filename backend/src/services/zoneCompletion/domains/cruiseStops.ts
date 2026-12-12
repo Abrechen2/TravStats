@@ -73,6 +73,10 @@ function snapshotOf(r: Row): Columns {
     stopDate: col(r.stopDate),
     timePrecision: r.timePrecision,
     unresolvedPortName: r.unresolvedPortName,
+    // What the zone was derived from: a corrected port invalidates the reviewed proposal.
+    portZone: r.port?.timezone ?? null,
+    portLat: r.port?.lat ?? null,
+    portLon: r.port?.lon ?? null,
     updatedAt: col(r.updatedAt),
   };
 }
