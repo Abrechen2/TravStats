@@ -5,6 +5,7 @@ import { useEscapeClose } from "../../hooks/useEscapeClose";
 import { useTranslation } from "../../hooks/useTranslation";
 import { Icon } from "../ui/Icon";
 import { alpha } from "../ui/tokens";
+import type { BackgroundTaskState } from "../../lib/api/backgroundTasks";
 import { chipTasks, copyKeyOf, isRunning, type SeenMarks } from "./model";
 import { readSeen, writeSeen } from "./seenMarks";
 import TaskProgress from "./TaskProgress";
@@ -26,13 +27,20 @@ export default function BackgroundTaskChip(): JSX.Element | null {
   const boxRef = useRef<HTMLDivElement>(null);
   const wasRunning = useRef(false);
 
-  const shown = useMemo(() => chipTasks(tasks, seen, Date.now()), [tasks, seen]);
+  const [pinned, setPinned] = useState<BackgroundTaskState[] | null>(null);
+  const live = useMemo(() => chipTasks(tasks, seen, Date.now()), [tasks, seen]);
+  // While the popover is open it keeps what was shown on opening: looking marks tasks as seen,
+  // and that must not pull the result out from under the reader.
+  const shown = pinned ?? live;
   const running = shown.filter(isRunning);
   useEffect(() => {
     if (running.length > 0) wasRunning.current = true;
   }, [running.length]);
 
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => {
+    setOpen(false);
+    setPinned(null);
+  }, []);
   useClickOutside(boxRef, close);
   useEscapeClose(open, close);
 
@@ -64,6 +72,7 @@ export default function BackgroundTaskChip(): JSX.Element | null {
         onClick={() => {
           if (open) close();
           else {
+            setPinned(live);
             setOpen(true);
             markSeen();
           }

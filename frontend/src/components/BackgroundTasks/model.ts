@@ -34,7 +34,8 @@ export function chipTasks(
   return tasks.filter((task) => {
     if (task.status === "running" || task.status === "needsConfirmation") return true;
     if (task.status !== "done" && task.status !== "failed") return false;
-    if (!task.finishedAt) return false;
+    // A failure without an end time is a task the server could not read: say so, never hide it.
+    if (!task.finishedAt) return task.status === "failed";
     const age = now - Date.parse(task.finishedAt);
     return age <= FINISHED_VISIBLE_MS && seen[task.id] !== task.finishedAt;
   });

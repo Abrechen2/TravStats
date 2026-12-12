@@ -134,4 +134,18 @@ describe("the header chip", () => {
       vi.useRealTimers();
     }
   });
+
+  it("opening a finished task keeps its popover readable instead of hiding the chip", async () => {
+    withMock([task({ status: "done", finishedAt: new Date().toISOString() })]);
+    wrap(<BackgroundTaskChip />);
+    fireEvent.click(await screen.findByRole("button", { name: "backgroundTasks:chip.aria" }));
+    expect(screen.getByText("backgroundTasks:tasks.travelDayRecut.title")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "backgroundTasks:chip.openPage" })).toBeInTheDocument();
+  });
+
+  it("a task the server could not read stays in the chip as a failure, never vanishes", async () => {
+    withMock([task({ status: "failed", summary: { reason: "unreadable" } })]);
+    wrap(<BackgroundTaskChip />);
+    expect(await screen.findByRole("button")).toBeInTheDocument();
+  });
 });
