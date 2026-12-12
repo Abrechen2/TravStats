@@ -252,7 +252,7 @@ export async function reaskPlugins(
       fromMs: stop.fromMs,
       untilMs: stop.untilMs,
       ...at,
-      zone: zoneOf(at) ?? "UTC",
+      zone: zoneOf(at),
       nearestPlace: { name: named.name, distanceMeters: 0 },
       placeName: named.name,
     };

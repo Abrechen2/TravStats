@@ -71,6 +71,12 @@ beforeEach(async () => {
   clearPluginInFlight();
 });
 
+describe("a stop without a zone (rc.10)", () => {
+  it("leaves the plugin's timeZone null instead of claiming UTC", () => {
+    expect(stopPayload({ ...STOP, zone: null }, "100m").timeZone).toBeNull();
+  });
+});
+
 describe("rounding", () => {
   it.each([
     ["exact", 48.12346, 1],
