@@ -52,6 +52,15 @@ export function changedDates(before: readonly string[], after: readonly string[]
   return dates.size;
 }
 
+/** Days marked on or before `startedDay` that a projection of the cut still owes. */
+async function owedDays(userId: string, startedDay: string): Promise<number> {
+  const rows = await prisma.$queryRaw<{ n: bigint }[]>`
+    SELECT count(*) AS n FROM travtrack_dirty_days
+     WHERE user_id = ${userId} AND day <= ${startedDay}::date
+       AND (done & ${TRAVEL_DAY_BITS}) <> ${TRAVEL_DAY_BITS}`;
+  return Number(rows[0]?.n ?? 0n);
+}
+
 async function mark(userId: string): Promise<RecutStep> {
   const settings = await prisma.userSettings.findUnique({
     where: { userId },
@@ -72,15 +81,40 @@ async function mark(userId: string): Promise<RecutStep> {
         create: { userId, inferredRebuildDue: true },
         update: { inferredRebuildDue: true },
       });
+      const startedAt = new Date();
+      // What the progress counts: the days just marked (all of them owe the projections now).
+      const owed = await tx.$queryRaw<{ n: bigint }[]>`
+        SELECT count(*) AS n FROM travtrack_dirty_days
+         WHERE user_id = ${userId} AND day <= ${utcDayOf(startedAt.getTime())}::date
+           AND (done & ${TRAVEL_DAY_BITS}) <> ${TRAVEL_DAY_BITS}`;
       await tx.travelDayRecut.update({
         where: { userId },
-        data: { status: "marked", before, startedAt: new Date() },
+        data: {
+          status: "marked",
+          before,
+          startedAt,
+          daysTotal: Number(owed[0]?.n ?? 0n),
+          daysDone: 0,
+        },
       });
     },
     { timeout: 120_000 }
   );
   logger.info({ operation: "travelDayRecut.marked", userId, pairs: before.length });
   return "marked";
+}
+
+/** The progress counter the Hintergrundaufgaben page reads: days no longer owed, never above the total. */
+async function recordProgress(userId: string, owed: number): Promise<void> {
+  const row = await prisma.travelDayRecut.findUnique({
+    where: { userId },
+    select: { daysTotal: true },
+  });
+  if (row?.daysTotal == null) return;
+  await prisma.travelDayRecut.update({
+    where: { userId },
+    data: { daysDone: Math.max(0, Math.min(row.daysTotal, row.daysTotal - owed)) },
+  });
 }
 
 async function finish(
@@ -90,27 +124,32 @@ async function finish(
   now: Date
 ): Promise<RecutStep> {
   const startedDay = utcDayOf(startedAt.getTime());
-  const [owed, state] = await Promise.all([
-    prisma.$queryRaw<{ n: bigint }[]>`
-      SELECT count(*) AS n FROM travtrack_dirty_days
-       WHERE user_id = ${userId} AND day <= ${startedDay}::date
-         AND (done & ${TRAVEL_DAY_BITS}) <> ${TRAVEL_DAY_BITS}`,
+  const [owedCount, state] = await Promise.all([
+    owedDays(userId, startedDay),
     prisma.travTrackDerivationState.findUnique({
       where: { userId },
       select: { inferredRebuildDue: true },
     }),
   ]);
   const stalled = now.getTime() - startedAt.getTime() > STALL_MS;
-  const pending = Number(owed[0]?.n ?? 0n) > 0 || state?.inferredRebuildDue === true;
+  const pending = owedCount > 0 || state?.inferredRebuildDue === true;
   if (pending) {
+    await recordProgress(userId, owedCount);
     // Switched off or failing projections: the baseline stays, so the count is true once they run.
     if (stalled) logger.warn({ operation: "travelDayRecut.stalled", userId });
     return "waiting";
   }
   const daysChanged = changedDates(before, await pairsOf(userId));
+  const total = (await prisma.travelDayRecut.findUnique({ where: { userId } }))?.daysTotal ?? null;
   await prisma.travelDayRecut.update({
     where: { userId },
-    data: { status: "done", daysChanged, before: Prisma.DbNull, finishedAt: now },
+    data: {
+      status: "done",
+      daysChanged,
+      before: Prisma.DbNull,
+      finishedAt: now,
+      daysDone: total,
+    },
   });
   logger.info({ operation: "travelDayRecut.done", userId, daysChanged });
   return "done";

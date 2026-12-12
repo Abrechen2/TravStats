@@ -19,6 +19,7 @@ import MoreMenu from "./Nav/MoreMenu";
 import UserMenu from "./Nav/UserMenu";
 import { DemoAccountNotice } from "./DemoAccountNotice";
 import GlobalSearch from "./Nav/GlobalSearch";
+import BackgroundTaskChip from "./BackgroundTasks/BackgroundTaskChip";
 import { Icon } from "./ui/Icon";
 import { useSettingsStore } from "../store/settingsStore";
 import {
@@ -243,6 +244,7 @@ export default function NavigationBar(): JSX.Element {
 
           <div className="flex shrink-0 items-center gap-1">
             <GlobalSearch />
+            <BackgroundTaskChip />
             <div className={wide ? "lg:hidden" : "md:hidden"} data-testid="nav-fold">
               {areaItems ? (
                 <MoreMenu

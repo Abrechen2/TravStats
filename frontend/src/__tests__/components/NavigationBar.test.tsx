@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 
 // Mock the lib/api module: keep everything real except for the endpoints
 // NavigationBar calls so the tests do not hit the network.
+vi.mock("../../components/BackgroundTasks/BackgroundTaskChip", () => ({ default: () => null }));
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
   return {

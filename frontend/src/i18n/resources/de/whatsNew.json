@@ -5,6 +5,20 @@
   "next": "Weiter",
   "betaBadge": "Beta",
   "entries": {
+    "v290": {
+      "zones": {
+        "title": "Zeitzonen werden im Hintergrund korrigiert",
+        "body": "Die Aufzeichnung wird neu den Reisetagen zugeordnet und bestehende Einträge bekommen ihre Zeitzone ergänzt, beides im Hintergrund. Das ist für einen fehlerfreien Betrieb von TravStats und aller Reisearten nötig. Länder-Tage, Pass und Statistiken können sich dabei einmalig verschieben."
+      },
+      "confirm": {
+        "title": "Der Eingang fragt einmal nach",
+        "body": "Der Eingang bittet dich ein einziges Mal, die bestehenden Einträge zu bestätigen."
+      },
+      "tasks": {
+        "title": "Neu: Hintergrundaufgaben",
+        "body": "Unter Einstellungen → Hintergrundaufgaben siehst du, was läuft, wie weit es ist und wie lange es noch dauert. Ein kleiner Hinweis neben der Suche zeigt es, solange etwas läuft."
+      }
+    },
     "v280": {
       "travtrack": {
         "title": "TravTrack: dein Tag auf der Karte",

@@ -127,6 +127,7 @@ import "./mailIntake";
 import "./mailImportResults";
 import "./readiness";
 import "./sources";
+import "./backgroundTasks";
 import "./runtime";
 import "./xlsxImport";
 import "./checkinImport";

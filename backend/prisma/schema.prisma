@@ -7203,6 +7203,10 @@ model TravelDayRecut {
   before      Json?
   /// Distinct dates whose country set differs before and after; null until `done`.
   daysChanged Int?      @map("days_changed")
+  /// Days marked for the re-derivation when `marked` began; null before and on rows closed earlier.
+  daysTotal   Int?      @map("days_total")
+  /// How many of those no projection owes any more, as of the last run (progress for the web).
+  daysDone    Int?      @map("days_done")
   startedAt   DateTime? @map("started_at")
   finishedAt  DateTime? @map("finished_at")
   createdAt   DateTime  @default(now()) @map("created_at")

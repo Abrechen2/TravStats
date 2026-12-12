@@ -5,6 +5,20 @@
   "next": "Next",
   "betaBadge": "Beta",
   "entries": {
+    "v290": {
+      "zones": {
+        "title": "Time zones are fixed in the background",
+        "body": "Your recording is re-assigned to travel days and existing entries get their time zone completed, both in the background. This is needed for error-free operation of TravStats and every travel type. Country days, passport and statistics may shift once."
+      },
+      "confirm": {
+        "title": "The inbox asks once",
+        "body": "The inbox asks you exactly once to confirm the existing entries."
+      },
+      "tasks": {
+        "title": "New: background tasks",
+        "body": "Under Settings → Background tasks you see what is running, how far it is and how long it will take. A small marker next to the search shows it while something runs."
+      }
+    },
     "v280": {
       "travtrack": {
         "title": "TravTrack: your day on the map",

@@ -215,6 +215,7 @@
     "version.ts"
   ],
   "enveloped": [
+    "backgroundTasks.ts",
     "activity.ts",
     "entryPhotos.ts",
     "accountArchive.ts",

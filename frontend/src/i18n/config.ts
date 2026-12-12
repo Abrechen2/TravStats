@@ -121,6 +121,7 @@ i18n.use(initReactI18next).init({
     "externalServices",
     "suggestionSources",
     "sources",
+    "backgroundTasks",
     "loyalty",
     "notes",
   ],

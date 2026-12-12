@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { NavSection } from "../Nav/useNavItems";
 
 const mocks = vi.hoisted(() => ({ capabilities: vi.fn() }));
+vi.mock("../BackgroundTasks/BackgroundTaskChip", () => ({ default: () => null }));
 
 vi.mock("../../hooks/useTranslation", () => ({
   useTranslation: () => ({ t: (k: string) => k }),

@@ -1,0 +1,57 @@
+{
+  "title": "Hintergrundaufgaben",
+  "intro": "Was TravStats im Hintergrund erledigt: einmalige Umstellungen und regelmäßige Arbeiten, mit Stand und Restzeit.",
+  "loading": "Stand wird gelesen …",
+  "empty": "Gerade ist nichts im Hintergrund unterwegs.",
+  "unreadable": "Der Stand der Hintergrundaufgaben ist gerade nicht abrufbar. Die Aufgaben laufen weiter; es wird erneut versucht.",
+  "detail": "Details öffnen",
+  "startedAt": "Gestartet",
+  "finishedAt": "Beendet",
+  "progress": "Schritt {{done}} von {{total}} · {{percent}} %",
+  "status": {
+    "idle": "ruht",
+    "pending": "wartet",
+    "running": "läuft",
+    "done": "fertig",
+    "failed": "fehlgeschlagen",
+    "needsConfirmation": "wartet auf dich"
+  },
+  "eta": {
+    "remaining": "noch ca. {{value}}",
+    "hours": "{{count}} Std.",
+    "minutes": "{{count}} Min.",
+    "lessThanMinute": "weniger als 1 Min."
+  },
+  "summary": {
+    "daysChanged_one": "{{count}} Tag geändert",
+    "daysChanged_other": "{{count}} Tage geändert",
+    "step": {
+      "check": "Prüflauf",
+      "apply": "Korrekturen angewendet"
+    }
+  },
+  "chip": {
+    "running_one": "{{count}} Aufgabe läuft",
+    "running_other": "{{count}} Aufgaben laufen",
+    "finished_one": "{{count}} Aufgabe fertig",
+    "finished_other": "{{count}} Aufgaben fertig",
+    "unreadable": "Stand nicht abrufbar",
+    "aria": "Hintergrundaufgaben: {{label}}",
+    "doneAnnounce": "Eine Hintergrundaufgabe ist fertig.",
+    "openPage": "Alle Hintergrundaufgaben"
+  },
+  "tasks": {
+    "travelDayRecut": {
+      "title": "Reisetage neu zuschneiden",
+      "what": "Ordnet jeden Tag deiner Aufzeichnung dem Tag am Reiseort zu; läuft einmal im Hintergrund."
+    },
+    "zoneReResolve": {
+      "title": "Zeitzonen neu bestimmen",
+      "what": "Prüft die gespeicherten Zeitzonen und wendet Korrekturen an (nur Admins)."
+    },
+    "zoneCompletion": {
+      "title": "Zeitzonen bestehender Einträge ergänzen",
+      "what": "Ergänzt die Zeitzone bestehender Einträge in allen Reisearten; danach fragt der Eingang einmal nach."
+    }
+  }
+}
