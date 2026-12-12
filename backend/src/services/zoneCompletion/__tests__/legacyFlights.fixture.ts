@@ -35,6 +35,8 @@ export async function createLegacyFlights(userId: string): Promise<LegacyFixture
           arrTimeSemantics: "LEGACY_FAKE_UTC",
           depTimezone: "Europe/Berlin",
           ...FRA,
+          arrLat: 0,
+          arrLon: 0,
           ...data,
         },
       })
