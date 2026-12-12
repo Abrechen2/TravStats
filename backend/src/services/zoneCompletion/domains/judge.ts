@@ -1,0 +1,98 @@
+import { fakeUtcToInstant } from "../../../shared/time/legacyValues";
+import type { ProbeResult } from "../resolve";
+import type {
+  Candidate,
+  Classification,
+  Sample,
+  ZoneCompletionException,
+} from "../types";
+
+/**
+ * The verdicts every domain module hands out, so each module only decides WHICH one applies.
+ * A verdict that is not `write` carries no proposal: nothing of it can reach the database.
+ */
+
+export type Base = Pick<
+  Candidate,
+  "domain" | "rowId" | "part" | "userId" | "snapshot" | "before" | "days" | "link"
+>;
+
+const NONE = { zone: null, zoneSource: null, proposal: null, candidates: [] as string[] };
+
+/** No position, an unresolved port, or a point geo-tz names no zone for: asked per entry. */
+export const noPlace = (base: Base, exception: ZoneCompletionException = "no_place"): Candidate => ({
+  ...base,
+  ...NONE,
+  classification: "no_place",
+  action: "ask",
+  exception,
+  sample: null,
+});
+
+/** Catalogue vs coordinates, or the coordinates vs their neighbourhood, show different clocks. */
+export const borderConflict = (
+  base: Base,
+  classification: Classification,
+  probe: Extract<ProbeResult, { kind: "conflict" }>,
+  before: string | null
+): Candidate => ({
+  ...base,
+  ...NONE,
+  classification,
+  action: "ask",
+  exception: "border_conflict",
+  candidates: probe.candidates,
+  sample: { before, after: null },
+});
+
+/** Listed in the card, never written. */
+export const reported = (
+  base: Base,
+  classification: Classification,
+  exception: ZoneCompletionException,
+  zone: string | null,
+  sample: Sample | null = null,
+  zoneSource: Candidate["zoneSource"] = null
+): Candidate => ({
+  ...base,
+  ...NONE,
+  zone,
+  zoneSource,
+  classification,
+  action: "report",
+  exception,
+  sample,
+});
+
+export type WallReading =
+  | { ok: true; utc: Date | null; ambiguous: boolean }
+  | { ok: false; exception: ZoneCompletionException };
+
+const okEmpty: WallReading = { ok: true, utc: null, ambiguous: false };
+
+/**
+ * A legacy wall clock (stored as if it were UTC) read on `zone`. A clock the zone skipped is a
+ * `dst_gap`; a real instant already stored that the wall clock does not reproduce is a
+ * `classification_conflict` — the columns contradict each other and nothing is proven.
+ */
+export function readWall(fake: Date | null, stored: Date | null, zone: string): WallReading {
+  if (!fake) {
+    return stored ? { ok: false, exception: "classification_conflict" } : okEmpty;
+  }
+  const reading = fakeUtcToInstant(fake, zone);
+  if (reading.status === "nonexistent") return { ok: false, exception: "dst_gap" };
+  if (stored && stored.getTime() !== reading.utc.getTime()) {
+    return { ok: false, exception: "classification_conflict" };
+  }
+  return { ok: true, utc: reading.utc, ambiguous: reading.ambiguous };
+}
+
+/** The first failure of several readings, or null when all hold. */
+export function firstFailure(readings: readonly WallReading[]): ZoneCompletionException | null {
+  for (const r of readings) if (!r.ok) return r.exception;
+  return null;
+}
+
+/** `YYYY-MM-DDTHH:mm` of a fake-UTC wall clock. */
+export const wallOf = (fake: Date | null): string | null =>
+  fake ? fake.toISOString().slice(0, 16) : null;

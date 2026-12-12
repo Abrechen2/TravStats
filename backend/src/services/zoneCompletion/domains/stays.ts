@@ -27,6 +27,7 @@ const SELECT = {
   checkOutAt: true,
   stayZone: true,
   lodging: { select: { lat: true, lon: true } },
+  updatedAt: true,
 } as const;
 
 type Row = {
@@ -43,6 +44,7 @@ type Row = {
   checkOutAt: Date | null;
   stayZone: string | null;
   lodging: { lat: number | null; lon: number | null };
+  updatedAt: Date;
 };
 
 const TOUCHED = ["stayZone", "checkInAt", "checkOutAt"] as const;
@@ -60,6 +62,7 @@ function snapshotOf(r: Row): Columns {
     stayZone: r.stayZone,
     lodgingLat: r.lodging.lat,
     lodgingLon: r.lodging.lon,
+    updatedAt: col(r.updatedAt),
   };
 }
 

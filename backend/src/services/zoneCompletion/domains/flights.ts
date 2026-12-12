@@ -31,6 +31,7 @@ const SELECT = {
   arrTimeSemantics: true,
   depTimezone: true,
   arrTimezone: true,
+  updatedAt: true,
 } as const;
 
 type Row = {
@@ -50,6 +51,7 @@ type Row = {
   arrTimeSemantics: string;
   depTimezone: string | null;
   arrTimezone: string | null;
+  updatedAt: Date;
 };
 
 type End = "dep" | "arr";
@@ -71,6 +73,7 @@ function snapshotOf(r: Row): Columns {
     depLon: r.depLon,
     arrLat: r.arrLat,
     arrLon: r.arrLon,
+    updatedAt: col(r.updatedAt),
   };
 }
 
