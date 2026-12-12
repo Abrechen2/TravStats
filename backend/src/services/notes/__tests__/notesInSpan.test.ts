@@ -55,4 +55,18 @@ describe("notesInSpan", () => {
     expect(notes.map((n) => n.body)).toEqual(["in span 1"]);
     expect(truncated).toBe(true);
   });
+
+  it("places no note of unknown zone on a trip day: its UTC date is not a place's day", async () => {
+    await prisma.note.create({
+      data: {
+        userId: anna.id,
+        body: "thought on the way",
+        occurredAt: new Date("2025-05-02T12:00:00Z"),
+        occurredZone: null,
+        occurredPrecision: "unknown",
+      },
+    });
+    const { notes } = await notesInSpan(anna.id, span);
+    expect(notes.map((n) => n.body)).toEqual(["in span 1", "in span 2"]);
+  });
 });

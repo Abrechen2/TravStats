@@ -120,6 +120,15 @@ describe("Notes API", () => {
     expect(await prisma.note.count({ where: { userId } })).toBe(1);
   });
 
+  it("stores NULL as the zone of a note without place and zone, never a placeholder UTC", async () => {
+    const res = await create({ body: "x", occurredAt: "2026-09-27T22:30:00.000Z" });
+    expect(res.status).toBe(201);
+    expect(res.body.data.occurredZone).toBeNull();
+    const row = await prisma.note.findFirstOrThrow({ where: { userId } });
+    expect(row.occurredZone).toBeNull();
+    expect(row.occurredPrecision).toBe("unknown");
+  });
+
   it("refuses an offset-less datetime string, which the host would have to interpret", async () => {
     const res = await create({ body: "x", occurredAt: "2026-09-27T22:30", zone: "Europe/Berlin" });
     expect(res.status).toBe(422);
