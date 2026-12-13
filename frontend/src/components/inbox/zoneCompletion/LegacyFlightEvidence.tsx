@@ -28,6 +28,10 @@ function Verdict({ reading }: { reading: LegacyReading }): JSX.Element {
   );
 }
 
+// A two-row comparison, drawn as an ARIA table: it is not a list of records, so ui/Table does not fit.
+const CELL = { display: "table-cell", paddingRight: 8, textAlign: "left" } as const;
+const ROW = { display: "table-row" } as const;
+
 function ReadingRow({
   label,
   reading,
@@ -37,22 +41,28 @@ function ReadingRow({
 }): JSX.Element {
   const { t } = useTranslation(["pendingUpdates"]);
   return (
-    <tr>
-      <th scope="row" style={{ textAlign: "left", fontWeight: 600, paddingRight: 8 }}>
+    <div role="row" style={ROW}>
+      <div role="rowheader" style={{ ...CELL, fontWeight: 600 }}>
         {label}
-      </th>
+      </div>
       {reading ? (
         <>
-          <td style={{ paddingRight: 8 }}>{reading.dep ?? "–"}</td>
-          <td style={{ paddingRight: 8 }}>{reading.arr ?? "–"}</td>
-          <td>
+          <div role="cell" style={CELL}>
+            {reading.dep ?? "–"}
+          </div>
+          <div role="cell" style={CELL}>
+            {reading.arr ?? "–"}
+          </div>
+          <div role="cell" style={CELL}>
             <Verdict reading={reading} />
-          </td>
+          </div>
         </>
       ) : (
-        <td colSpan={3}>{t("pendingUpdates:zoneCompletion.legacy.gap")}</td>
+        <div role="cell" style={{ ...CELL, display: "table-cell" }}>
+          {t("pendingUpdates:zoneCompletion.legacy.gap")}
+        </div>
       )}
-    </tr>
+    </div>
   );
 }
 
@@ -65,33 +75,29 @@ export default function LegacyFlightEvidence({
   const key = "pendingUpdates:zoneCompletion.legacy";
   return (
     <div className="t-caption" style={{ margin: "var(--ts-space-xs) 0" }}>
-      <table>
-        <caption style={{ textAlign: "left" }}>
-          {t(`${key}.stored`, {
-            dep: evidence.stored.dep ?? "–",
-            arr: evidence.stored.arr ?? "–",
-            zones: `${evidence.zones.dep} → ${evidence.zones.arr}`,
-          })}
-        </caption>
-        <thead>
-          <tr>
-            <td />
-            <th scope="col" style={{ textAlign: "left" }}>
-              {t(`${key}.dep`)}
-            </th>
-            <th scope="col" style={{ textAlign: "left" }}>
-              {t(`${key}.arr`)}
-            </th>
-            <th scope="col" style={{ textAlign: "left" }}>
-              {t(`${key}.duration`)}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+      <p style={{ margin: 0 }}>
+        {t(`${key}.stored`, {
+          dep: evidence.stored.dep ?? "–",
+          arr: evidence.stored.arr ?? "–",
+          zones: `${evidence.zones.dep} → ${evidence.zones.arr}`,
+        })}
+      </p>
+      <div role="table" style={{ display: "table" }}>
+        <div role="rowgroup" style={{ display: "table-header-group" }}>
+          <div role="row" style={ROW}>
+            <div role="columnheader" style={CELL} />
+            {(["dep", "arr", "duration"] as const).map((col) => (
+              <div key={col} role="columnheader" style={CELL}>
+                {t(`${key}.${col}`)}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div role="rowgroup" style={{ display: "table-row-group" }}>
           <ReadingRow label={t(`${key}.asWall`)} reading={evidence.wall} />
           <ReadingRow label={t(`${key}.asUtc`)} reading={evidence.utc} />
-        </tbody>
-      </table>
+        </div>
+      </div>
       {evidence.km !== null && evidence.typicalHours && (
         <p>
           {t(`${key}.distance`, {

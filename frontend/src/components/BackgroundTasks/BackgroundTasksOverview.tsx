@@ -60,7 +60,7 @@ function TaskCard({ task }: { task: BackgroundTaskState }): JSX.Element {
       </p>
       {isRunning(task) ? <TaskProgress task={task} /> : null}
       {started || finished ? (
-        <p className="t-caption" style={{ margin: 0, color: "var(--ts-text-muted, inherit)" }}>
+        <p className="t-caption" style={{ margin: 0, color: "var(--ts-muted)" }}>
           {started ? `${t("backgroundTasks:startedAt")}: ${started}` : null}
           {started && finished ? " · " : null}
           {finished ? `${t("backgroundTasks:finishedAt")}: ${finished}` : null}

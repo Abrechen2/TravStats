@@ -26,6 +26,7 @@ describe("settings menu order", () => {
       "telefone",
       "dienstek",
       "daten",
+      "hintergrund",
       "ueber",
       // TravTrack, TravPlan
       "tt-aufz",
