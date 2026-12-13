@@ -73,6 +73,7 @@ export default function LegacyFlightEvidence({
 }): JSX.Element {
   const { t } = useTranslation(["pendingUpdates"]);
   const key = "pendingUpdates:zoneCompletion.legacy";
+  if (!evidence.utc || !evidence.stored || !evidence.zones) return <></>;
   return (
     <div className="t-caption" style={{ margin: "var(--ts-space-xs) 0" }}>
       <p style={{ margin: 0 }}>
@@ -94,11 +95,11 @@ export default function LegacyFlightEvidence({
           </div>
         </div>
         <div role="rowgroup" style={{ display: "table-row-group" }}>
-          <ReadingRow label={t(`${key}.asWall`)} reading={evidence.wall} />
+          <ReadingRow label={t(`${key}.asWall`)} reading={evidence.wall ?? null} />
           <ReadingRow label={t(`${key}.asUtc`)} reading={evidence.utc} />
         </div>
       </div>
-      {evidence.km !== null && evidence.typicalHours && (
+      {evidence.km != null && evidence.typicalHours && (
         <p>
           {t(`${key}.distance`, {
             km: evidence.km,

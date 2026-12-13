@@ -78,6 +78,7 @@ describe("zone completion: legacy-tagged flights reviewed per row", () => {
     const choices = Object.fromEntries([
       ...[...wallPicks, edited].map((f) => [id(f), "reading:wall"]),
       ...utcPicks.map((f) => [id(f), "reading:utc"]),
+      ...left.map((f) => [id(f), "keep"]),
     ]);
     const card = await zoneCompletionCard(userId);
     await prisma.flight.update({ where: { id: edited }, data: { notes: "nachgetragen" } });

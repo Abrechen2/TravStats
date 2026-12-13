@@ -46,20 +46,21 @@ describe("zone completion", () => {
     expect(verdict(ids.fUtc, "arr")).toBeNull();
     expect(verdict(ids.fFake, "dep")).toBeNull();
     expect(verdict(ids.fFake, "semantics")).toEqual(["ask", "legacy_fake_utc", "Asia/Tokyo"]);
-    expect(verdict(ids.fDateOnly, "arr")?.slice(0, 2)).toEqual(["report", "date_only"]);
-    expect(verdict(ids.fNoPlace, "dep")).toEqual(["ask", "no_place", null]);
+    // Entries the system cannot or need not ask about are not rows at all.
+    expect(verdict(ids.fDateOnly, "arr")).toBeNull();
+    expect(verdict(ids.fNoPlace, "dep")).toBeNull();
     expect(verdict(ids.sWall)).toEqual(["write", null, "Europe/Berlin"]);
     expect(verdict(ids.sGap)).toEqual(["ask", "dst_gap", "Europe/Berlin"]);
     expect(verdict(ids.sRepeat)).toEqual(["write", "repeated_hour", "Europe/Berlin"]);
     expect(verdict(ids.sDay)).toEqual(["write", null, "Europe/Berlin"]);
-    expect(verdict(ids.sNoPlace)).toEqual(["ask", "no_place", null]);
+    expect(verdict(ids.sNoPlace)).toBeNull();
     expect(verdict(ids.vOk)).toEqual(["write", null, "Europe/Paris"]);
-    expect(verdict(ids.vNoInstant)).toEqual(["report", "no_instant", null]);
+    expect(verdict(ids.vNoInstant)).toBeNull();
     expect(verdict(ids.vConflict)?.slice(0, 2)).toEqual(["report", "classification_conflict"]);
     expect(verdict(ids.cruise, "start")).toEqual(["write", null, "Europe/Oslo"]);
-    expect(verdict(ids.cruise, "end")).toEqual(["ask", "no_place", null]);
+    expect(verdict(ids.cruise, "end")).toBeNull();
     expect(verdict(ids.cStop)).toEqual(["write", null, "Europe/Oslo"]);
-    expect(verdict(ids.cSea)?.slice(0, 2)).toEqual(["report", "sea_day"]);
+    expect(verdict(ids.cSea)).toBeNull();
     expect(verdict(ids.tStop)).toEqual(["write", null, "Europe/Rome"]);
     expect(verdict(ids.tStation)).toEqual(["write", null, "Europe/Rome"]);
     expect(verdict(ids.tAmbiguous)?.slice(0, 2)).toEqual(["report", "day_anchor_ambiguous"]);
@@ -77,7 +78,11 @@ describe("zone completion", () => {
     await prisma.lodgingStay.update({ where: { id: ids.sDay }, data: { checkOutTime: "12:00" } });
     const card = await zoneCompletionCard(userId);
     expect(card?.run.id).toBe(runId);
-    expect(await confirmZoneCompletion(userId, runId, card!.confirmToken!)).toBe("started");
+    const fakeRow = pick(await rowsOf(runId), ids.fFake, "semantics")!;
+    // An unpicked legacy flight gets its default reading; "keep" leaves it byte-identical.
+    expect(
+      await confirmZoneCompletion(userId, runId, card!.confirmToken!, { [fakeRow.id]: "keep" })
+    ).toBe("started");
     expect(await waitForRun(runId, ["applied", "failed"])).toBe("applied");
 
     const f = await prisma.flight.findUniqueOrThrow({ where: { id: ids.fUtc } });

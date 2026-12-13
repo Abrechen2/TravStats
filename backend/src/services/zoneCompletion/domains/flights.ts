@@ -7,8 +7,14 @@ import { localMinute, probeZone, utcDays } from "../resolve";
 import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
 import { SELECT, ZONE_FIELD, greatCircleKm, plausibleHours, snapshotOf } from "./flightShared";
 import type { End, Row } from "./flightShared";
-import { legacyDocuments } from "./legacyDocuments";
-import { LEGACY, LEGACY_PART, legacyFlightCandidate } from "./legacyFlights";
+import { legacyDocuments, legacySiblings } from "./legacyDocuments";
+import {
+  LEGACY,
+  LEGACY_PART,
+  batchKeyOf,
+  batchVerdicts,
+  legacyFlightCandidate,
+} from "./legacyFlights";
 import { applyLegacy, restoreLegacy } from "./legacyWriter";
 
 /**
@@ -96,7 +102,7 @@ function endCandidate(
     return {
       ...base,
       classification: "no_place",
-      action: "ask",
+      action: "report",
       exception: "no_place",
       zone: null,
       zoneSource: null,
@@ -168,10 +174,12 @@ export async function flightCandidates(userId: string): Promise<Candidate[]> {
     orderBy: { id: "asc" },
   });
   const catalogue = await catalogueZones(rows);
-  const documents = await legacyDocuments(
-    userId,
-    rows.filter((r) => r.depTimeSemantics === LEGACY || r.arrTimeSemantics === LEGACY)
+  const legacyRows = rows.filter(
+    (r) => r.depTimeSemantics === LEGACY || r.arrTimeSemantics === LEGACY
   );
+  const documents = await legacyDocuments(userId, legacyRows);
+  const siblings = await legacySiblings(userId, legacyRows);
+  const batches = batchVerdicts(legacyRows, catalogue);
   const out: Candidate[] = [];
   for (const r of rows) {
     for (const end of ["dep", "arr"] as const) {
@@ -179,7 +187,13 @@ export async function flightCandidates(userId: string): Promise<Candidate[]> {
       const c = await withOptions((o) => endCandidate(r, end, catalogue, other, o));
       if (c) out.push(c);
     }
-    const legacy = legacyFlightCandidate(r, catalogue, documents.get(r.id) ?? []);
+    const legacy = legacyFlightCandidate(
+      r,
+      catalogue,
+      documents.get(r.id) ?? [],
+      siblings.get(r.id) ?? [],
+      batches.get(batchKeyOf(r)) ?? null
+    );
     if (legacy) out.push(legacy);
   }
   return out;

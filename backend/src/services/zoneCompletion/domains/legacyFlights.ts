@@ -34,6 +34,13 @@ export const LEGACY_TOUCHED = [
   ...Object.values(ZONE),
 ];
 
+/** A flight of the same number and route whose stored times are reliable: the schedule's witness. */
+export interface SiblingFlight {
+  day: string;
+  /** The sibling's departure as `HH:MM` UTC. */
+  depUtc: string;
+}
+
 export interface LegacyDocument {
   id: string;
   name: string | null;
@@ -75,7 +82,7 @@ function wallInstant(f: EndFacts): { utc: Date | null; ambiguous: boolean } | un
   return r ? { utc: r.utc, ambiguous: r.ambiguous } : undefined;
 }
 
-interface Reading {
+export interface Reading {
   dep: string | null;
   arr: string | null;
   /** Flight time this reading gives, in hours; null without both times. */
@@ -94,6 +101,105 @@ function readingOf(dep: Date | null, arr: Date | null, f: EndFacts[], km: number
     plausible: hours === null || km === null ? null : plausibleHours(km, hours),
   };
 }
+
+/** `HH:MM` of a stored instant within 10 minutes of the sibling's departure clock. */
+function sameClock(siblingUtc: string, stored: Date | null): boolean {
+  if (!stored) return false;
+  const [h, m] = siblingUtc.split(":").map(Number);
+  const diff = Math.abs(h * 60 + m - (stored.getUTCHours() * 60 + stored.getUTCMinutes()));
+  return Math.min(diff, 1440 - diff) <= 10;
+}
+
+export type Verdict = "wall" | "utc";
+/** Why a flight gets the reading it gets without a pick; the card says it in words. */
+export type Basis = "sibling" | "flightTime" | "batch" | "gap" | "kept";
+
+interface Readings {
+  f: EndFacts[];
+  km: number | null;
+  wallOk: boolean;
+  wDep: { utc: Date | null; ambiguous: boolean } | undefined;
+  wArr: { utc: Date | null; ambiguous: boolean } | undefined;
+  asWall: Reading | null;
+  asUtc: Reading;
+}
+
+/** Both readings of one flight, or null while an end has no zone (nothing can be read then). */
+function readingsOf(r: Row, catalogue: Map<string, string>): Readings | null {
+  const f = [factsOf(r, "dep", catalogue), factsOf(r, "arr", catalogue)];
+  if (!f[0].zone || !f[1].zone) return null;
+  const km = greatCircleKm(r);
+  const [wDep, wArr] = [wallInstant(f[0]), wallInstant(f[1])];
+  const wallOk = wDep !== undefined && wArr !== undefined;
+  return {
+    f,
+    km,
+    wallOk,
+    wDep,
+    wArr,
+    asWall: wallOk ? readingOf(wDep.utc, wArr.utc, f, km) : null,
+    asUtc: readingOf(r.departureTime, r.arrivalTime, f, km),
+  };
+}
+
+/** The reading the flight time ALONE decides (exactly one fits the distance); else null. */
+function flightTimeVerdict(x: Readings): Verdict | null {
+  if (x.asWall?.plausible === false && x.asUtc.plausible === true) return "utc";
+  if (x.asWall?.plausible === true && x.asUtc.plausible === false) return "wall";
+  return null;
+}
+
+/** Legacy flights of one source and one creation day came in together and share a reading. */
+export const batchKeyOf = (r: Row): string =>
+  `${r.dataSource ?? ""}|${r.createdAt.toISOString().slice(0, 10)}`;
+
+/**
+ * The reading each import batch shows: what its flights with a decisive flight time agree on
+ * (a flight across zones tells wall clocks from instants). A batch with none, or whose decisive
+ * flights disagree, has no reading.
+ */
+export function batchVerdicts(
+  rows: readonly Row[],
+  catalogue: Map<string, string>
+): Map<string, Verdict | null> {
+  const seen = new Map<string, Set<Verdict>>();
+  for (const r of rows.filter(isLegacy)) {
+    const x = readingsOf(r, catalogue);
+    const v = x ? flightTimeVerdict(x) : null;
+    const set = seen.get(batchKeyOf(r)) ?? new Set<Verdict>();
+    if (v) set.add(v);
+    seen.set(batchKeyOf(r), set);
+  }
+  return new Map([...seen].map(([k, set]) => [k, set.size === 1 ? [...set][0] : null]));
+}
+
+/**
+ * What a flight gets when the account does not pick (owner, 2026-12-13: nobody reads 155 rows),
+ * strongest evidence first:
+ *  1. a reliable flight of the same number and route departs at this stored clock in UTC;
+ *  2. exactly one reading fits the distance;
+ *  3. the flight's import batch shows one reading;
+ *  4. otherwise the displayed local time is kept (`wall`): a stored time never shifts on a guess.
+ */
+function defaultOf(
+  x: Readings,
+  siblingAgrees: boolean,
+  batch: Verdict | null
+): { key: "reading:wall" | "reading:utc"; basis: Basis } {
+  if (!x.wallOk) return { key: "reading:utc", basis: "gap" };
+  if (siblingAgrees) return { key: "reading:utc", basis: "sibling" };
+  const own = flightTimeVerdict(x);
+  if (own) return { key: `reading:${own}`, basis: "flightTime" };
+  if (batch) return { key: `reading:${batch}`, basis: "batch" };
+  return { key: "reading:wall", basis: "kept" };
+}
+
+/** A hand-typed entry at a round clock time with no arrival: a placeholder, not a reading. */
+const isPlaceholder = (r: Row): boolean =>
+  r.dataSource === "manual" &&
+  r.departureTime !== null &&
+  r.arrivalTime === null &&
+  r.departureTime.getUTCMinutes() === 0;
 
 function wallOption(f: EndFacts[], dep: Date | null, arr: Date | null): ChoiceOption {
   const values: Columns = {};
@@ -129,18 +235,26 @@ function utcOption(f: EndFacts[]): ChoiceOption {
   };
 }
 
+const routeOf = (r: Row) => ({
+  flightNumber: r.flightNumber,
+  dep: { iata: r.depIata, name: r.depName },
+  arr: { iata: r.arrIata, name: r.arrName },
+});
+
 /**
- * The review row of one legacy-tagged flight, or null when no end carries the tag. Without both
- * zones it is listed only; otherwise it is an `ask` with the readings that can be built.
+ * The review row of one legacy-tagged flight, or null when no end carries the tag. It is an
+ * `ask` only to keep the readings pickable; `evidence.defaultKey` is what a confirmation writes
+ * for it, and `unverified` is always true — no stored fact proves the time (LH2192, 2026-12-13,
+ * was wrong under BOTH readings). A placeholder or a flight without both zones is listed only.
  */
 export function legacyFlightCandidate(
   r: Row,
   catalogue: Map<string, string>,
-  documents: readonly LegacyDocument[]
+  documents: readonly LegacyDocument[],
+  siblings: readonly SiblingFlight[] = [],
+  batch: Verdict | null = null
 ): Candidate | null {
   if (!isLegacy(r)) return null;
-  const f = [factsOf(r, "dep", catalogue), factsOf(r, "arr", catalogue)];
-  const km = greatCircleKm(r);
   const before: Columns = Object.fromEntries(
     LEGACY_TOUCHED.map((k) => [k, col(r[k as keyof Row] as Date | string | null)])
   );
@@ -159,22 +273,33 @@ export function legacyFlightCandidate(
     candidates: [] as string[],
     proposal: null,
   };
-  const wallSample = { before: local(f[0].stored ?? f[1].stored, "UTC"), after: null };
-  if (!f[0].zone || !f[1].zone) {
-    return { ...base, action: "report", zone: null, sample: wallSample, evidence: null };
-  }
-  const [wDep, wArr] = [wallInstant(f[0]), wallInstant(f[1])];
-  const wallOk = wDep !== undefined && wArr !== undefined;
-  const asUtc = readingOf(r.departureTime, r.arrivalTime, f, km);
-  const asWall = wallOk ? readingOf(wDep.utc, wArr.utc, f, km) : null;
-  const options = [...(wallOk ? [wallOption(f, wDep.utc, wArr.utc)] : []), utcOption(f)];
+  const shown = local(r.departureTime ?? r.arrivalTime, "UTC");
+  const listed = (extra: Record<string, unknown>): Candidate => ({
+    ...base,
+    action: "report",
+    zone: null,
+    sample: { before: shown, after: null },
+    evidence: { route: routeOf(r), unverified: true, documents, ...extra },
+  });
+  if (isPlaceholder(r)) return listed({ placeholder: true });
+  const x = readingsOf(r, catalogue);
+  if (!x) return listed({ noZone: true });
+  const { f, km, wallOk, wDep, wArr, asWall, asUtc } = x;
+  const options = [...(wallOk ? [wallOption(f, wDep!.utc, wArr!.utc)] : []), utcOption(f)];
+  const matching = siblings.filter((sib) => sameClock(sib.depUtc, r.departureTime));
+  const { key, basis } = defaultOf(x, matching.length > 0, batch);
   return {
     ...base,
     action: "ask",
     zone: f[0].zone,
-    sample: wallSample,
+    sample: { before: shown, after: null },
     options,
     evidence: {
+      route: routeOf(r),
+      defaultKey: key,
+      basis,
+      unverified: true,
+      siblings: matching.slice(0, 3),
       zones: { dep: f[0].zone, arr: f[1].zone },
       tagged: { dep: f[0].tagged, arr: f[1].tagged },
       stored: { dep: local(f[0].stored, "UTC"), arr: local(f[1].stored, "UTC") },

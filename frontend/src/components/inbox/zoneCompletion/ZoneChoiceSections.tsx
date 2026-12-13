@@ -1,12 +1,9 @@
 import { useTranslation } from "../../../hooks/useTranslation";
-import type {
-  LegacyEvidence,
-  ZoneCardRow,
-  ZoneCompletionCard,
-} from "../../../lib/api/zoneCompletion";
+import type { ZoneCardRow, ZoneCompletionCard } from "../../../lib/api/zoneCompletion";
 import { Icon, type IconName } from "../../ui/Icon";
 import InfoLine from "../../ui/InfoLine";
 import LegacyFlightEvidence from "./LegacyFlightEvidence";
+import { legacyOf, routeText, shownDeparture } from "./rowText";
 import ZoneChoiceRow from "./ZoneChoiceRow";
 
 /**
@@ -75,26 +72,45 @@ export default function ZoneChoiceSections({ card, open, picks, onPick }: Props)
               subject={title}
             />
             {!open && <p className="t-caption">{t(`${base}.closed`)}</p>}
-            {rows.map((r) => (
-              <ZoneChoiceRow
-                key={r.id}
-                row={r}
-                open={open}
-                value={picks[r.id]}
-                onPick={onPick}
-                showZone={key === "border_conflict"}
-                legend={[
-                  t(`pendingUpdates:zoneCompletion.domains.${r.domain}`),
-                  r.sample?.before ?? null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              >
-                {key === "legacy_fake_utc" && r.evidence && (
-                  <LegacyFlightEvidence evidence={r.evidence as unknown as LegacyEvidence} />
-                )}
-              </ZoneChoiceRow>
-            ))}
+            {rows.map((r) => {
+              const legacy = legacyOf(r);
+              const legend = legacy
+                ? routeText(legacy.route)
+                : [t(`pendingUpdates:zoneCompletion.domains.${r.domain}`), r.sample?.before ?? null]
+                    .filter(Boolean)
+                    .join(" · ");
+              const choice = (
+                <ZoneChoiceRow
+                  key={r.id}
+                  row={r}
+                  open={open}
+                  value={picks[r.id]}
+                  onPick={onPick}
+                  showZone={key === "border_conflict"}
+                  legend={legend}
+                >
+                  {legacy && <LegacyFlightEvidence evidence={legacy} />}
+                </ZoneChoiceRow>
+              );
+              if (!legacy) return choice;
+              // A legacy flight is one line with its reason; the readings open on demand.
+              return (
+                <details
+                  key={r.id}
+                  style={{ marginTop: "var(--ts-space-xs)" }}
+                  data-testid={`zone-legacy-${r.rowId}`}
+                >
+                  <summary className="text-sm">
+                    {legend} · {shownDeparture(legacy, r.sample?.before ?? null)}
+                    {" — "}
+                    <span className="t-caption">
+                      {t(`${base}.legacy_fake_utc.basis.${legacy.basis ?? "kept"}`)}
+                    </span>
+                  </summary>
+                  {choice}
+                </details>
+              );
+            })}
           </section>
         );
       })}

@@ -153,7 +153,7 @@
     "title": "Check time zones once",
     "intro": "{{count}} entries lack their place's time zone. Local times stay the same.",
     "introMore": "TravStats derives the zone from the place (catalogue first, then coordinates) and changes no stored time. Country days and statistics may shift once afterwards. Undo works as long as an entry has not been edited.",
-    "counts": "{{write}} to apply · {{report}} listed only · {{ask}} check yourself",
+    "counts": "{{write}} will be applied · {{report}} listed only · {{ask}} need your choice",
     "domains": {
       "flights": "Flights",
       "lodging_stays": "Stays",
@@ -168,7 +168,7 @@
       "repeated_hour": "Repeated hour – earlier time taken",
       "border_conflict": "Near a border – please choose the zone",
       "classification_conflict": "Contradicting times – not written",
-      "legacy_fake_utc": "Old local-time marker – listed only without a zone",
+      "legacy_fake_utc": "Flights with an unconfirmed time – listed only",
       "date_only": "Date only – listed only",
       "semantics_unknown": "Meaning unclear – listed only",
       "day_anchor_ambiguous": "Day not certain – not written",
@@ -210,7 +210,8 @@
         "utc": "Stored value is already UTC – departure {{at}} local"
       },
       "leave": "Leave as is",
-      "chosen": "Picked: {{answer}} · {{status}}"
+      "chosen": "Picked: {{answer}} · {{status}}",
+      "suggested": "suggested"
     },
     "rowStatus": {
       "proposed": "not applied yet",
@@ -226,9 +227,16 @@
         "helpMore": "TravStats does not decide these entries itself. Only what you pick here is written by “Apply”; undo works as for the rest."
       },
       "legacy_fake_utc": {
-        "title": "Legacy-tagged flights",
-        "help": "Is the stored time local time or already UTC? Please pick per flight.",
-        "helpMore": "These flights carry an old marker that is not reliable: some were already converted. The flight time per reading against the distance and the original document help you pick. “Local time” converts to real UTC and keeps every local time; “already UTC” only fixes the marker."
+        "title": "Flights with an unconfirmed time",
+        "help": "The time is not proven. The most likely reading is suggested; open a flight to change it.",
+        "helpMore": "These flights carry an old, unreliable marker. “Apply” writes the suggested reading, “Leave as is” does not touch the flight. Without evidence the displayed local time stays.",
+        "basis": {
+          "sibling": "The same flight with a reliable time confirms the clock.",
+          "flightTime": "Only this reading fits the flight time.",
+          "batch": "Like the other flights of the same import.",
+          "gap": "That local time did not exist (clock change) – read as UTC.",
+          "kept": "Not proven – the displayed local time stays. Time unconfirmed."
+        }
       },
       "border_conflict": {
         "title": "Border location – pick a zone",
@@ -255,7 +263,9 @@
       "gap": "Falls into the clock change – cannot be read this way",
       "distance": "{{km}} km · typically {{min}}–{{max}} h",
       "document": "Original document",
-      "noDocument": "No original document filed."
+      "noDocument": "No original document filed.",
+      "placeholder": "time unknown (placeholder)",
+      "noZone": "no zone – time unknown"
     }
   }
 }

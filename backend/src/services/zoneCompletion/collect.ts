@@ -30,11 +30,28 @@ export function writerOf(domain: string): DomainWriter {
   return mod.writer;
 }
 
+/** Listed-only verdicts that need no answer and no mention: there is no clock to fix. */
+const SILENT = new Set(["no_place", "sea_day", "no_instant", "date_only"]);
+
+/**
+ * What the card is for (owner, 2026-12-13): an entry that is past, carries a real clock time and
+ * lacks what it needs. No place, no time, a day only, a sea day (the ship's clock) and everything
+ * still ahead need no decision; a place added later is picked up by the nightly check.
+ */
+export function needsAttention(c: Candidate, today: string): boolean {
+  if (c.action === "report" && c.exception && SILENT.has(c.exception)) return false;
+  return !(c.days.length > 0 && c.days.every((d) => d > today));
+}
+
+/** The day "now" is for the card; a test moves it past its fixtures instead of dating them back. */
+export const zoneClock = { today: (): string => new Date().toISOString().slice(0, 10) };
+
 /** Every candidate of one account, domain by domain in a fixed order. */
 export async function collectCandidates(userId: string): Promise<Candidate[]> {
   const out: Candidate[] = [];
   for (const mod of Object.values(DOMAINS)) out.push(...(await mod.candidates(userId)));
-  return out;
+  const today = zoneClock.today();
+  return out.filter((c) => needsAttention(c, today));
 }
 
 let geoTzVersion: string | null | undefined;

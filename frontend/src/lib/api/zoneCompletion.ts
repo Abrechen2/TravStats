@@ -27,16 +27,36 @@ export interface LegacyReading {
   plausible: boolean | null;
 }
 
-/** What the card shows beside the two readings of a legacy-tagged flight. */
+/** The flight a row is about: what the account recognises it by. */
+export interface FlightRoute {
+  flightNumber: string | null;
+  dep: { iata: string | null; name: string | null };
+  arr: { iata: string | null; name: string | null };
+}
+
+/** Why a legacy flight gets its default reading (strongest evidence first). */
+export type LegacyBasis = "sibling" | "flightTime" | "batch" | "gap" | "kept";
+
+/** What the card shows for a legacy-tagged flight: route, default and the two readings. */
 export interface LegacyEvidence {
-  zones: { dep: string; arr: string };
-  stored: { dep: string | null; arr: string | null };
-  km: number | null;
-  typicalHours: { min: number; max: number } | null;
-  wall: LegacyReading | null;
-  wallGap: boolean;
-  wallAmbiguous: boolean;
-  utc: LegacyReading;
+  route: FlightRoute;
+  /** The answer a confirmation writes when the account does not pick one. */
+  defaultKey?: string;
+  basis?: LegacyBasis;
+  /** No stored fact proves the time (always true for these flights). */
+  unverified: boolean;
+  /** A hand-typed round time without an arrival: listed only. */
+  placeholder?: boolean;
+  /** An end has no zone: listed only. */
+  noZone?: boolean;
+  zones?: { dep: string; arr: string };
+  stored?: { dep: string | null; arr: string | null };
+  km?: number | null;
+  typicalHours?: { min: number; max: number } | null;
+  wall?: LegacyReading | null;
+  wallGap?: boolean;
+  wallAmbiguous?: boolean;
+  utc?: LegacyReading;
   documents: Array<{ id: string; name: string | null; url: string }>;
 }
 

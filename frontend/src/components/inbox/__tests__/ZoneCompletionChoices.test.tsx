@@ -13,8 +13,9 @@ import {
 
 /**
  * Per-entry choice on the zone-completion card (owner, 2026-12-12): conflicts, DST gaps and the
- * "Altmarke-Flüge" are shown one by one with their answers, none picked by default; only picked
- * entries travel with the confirmation; a refusal is said on the card.
+ * "Altmarke-Flüge" are shown one by one with their answers. Only a legacy flight starts on its
+ * default reading (owner, 2026-12-13); every pick, "leave as is" included, travels with the
+ * confirmation; a refusal is said on the card.
  */
 
 vi.mock("../../../lib/api/zoneCompletion", () => ({
@@ -23,6 +24,14 @@ vi.mock("../../../lib/api/zoneCompletion", () => ({
 const api = vi.mocked(zoneCompletionApi);
 
 const evidence: LegacyEvidence = {
+  route: {
+    flightNumber: "XX100",
+    dep: { iata: "FRA", name: "Frankfurt" },
+    arr: { iata: "JFK", name: "New York" },
+  },
+  defaultKey: "reading:wall",
+  basis: "flightTime",
+  unverified: true,
   zones: { dep: "Europe/Berlin", arr: "America/New_York" },
   stored: { dep: "2026-04-10T10:00", arr: "2026-04-10T12:45" },
   km: 6206,
@@ -128,12 +137,12 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     api.card.mockResolvedValue(cardOf());
   });
 
-  it("shows every entry one by one with its answers and picks none by default", async () => {
+  it("shows every entry one by one with its answers; only the flight starts on its default", async () => {
     renderIt();
     const border = await screen.findByTestId("zone-choice-c1-row");
     expect(within(border).getAllByRole("radio")).toHaveLength(3);
     const all = screen.getAllByRole("radio") as HTMLInputElement[];
-    expect(all.filter((r) => r.checked)).toHaveLength(0);
+    expect(all.filter((r) => r.checked).map((r) => r.value)).toEqual(["reading:wall"]);
     expect(within(screen.getByTestId("zone-choice-s1-row")).getAllByRole("radio")).toHaveLength(3);
     // Nothing to write and nothing picked: no confirmation offered.
     expect(confirmButton()).toBeNull();
@@ -154,20 +163,28 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     );
   });
 
-  it("confirms with exactly the picked answers; 'leave as is' is not sent", async () => {
+  it("names the flight by its route and says why it gets its reading", async () => {
+    renderIt();
+    const line = await screen.findByTestId("zone-legacy-f1");
+    expect(within(line).getAllByText(/XX100 · FRA → JFK/).length).toBeGreaterThan(0);
+    expect(within(line).getByText(/basis\.flightTime|Flugzeit|flight time/)).toBeInTheDocument();
+  });
+
+  it("confirms with exactly the picked answers; 'leave as is' is sent as keep", async () => {
     api.confirm.mockResolvedValue(undefined);
     renderIt();
     const flight = await screen.findByTestId("zone-choice-f1-semantics");
-    const [wall] = within(flight).getAllByRole("radio");
-    await userEvent.click(wall);
+    const [, utc] = within(flight).getAllByRole("radio");
+    await userEvent.click(utc);
     const border = screen.getByTestId("zone-choice-c1-row");
     await userEvent.click(within(border).getAllByRole("radio")[1]);
     const gapRow = screen.getByTestId("zone-choice-s1-row");
     await userEvent.click(within(gapRow).getAllByRole("radio")[2]);
     await userEvent.click(confirmButton() as HTMLElement);
     expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {
-      "r-legacy": "reading:wall",
+      "r-legacy": "reading:utc",
       "r-border": "zone:Europe/Berlin",
+      "r-gap": "keep",
     });
   });
 

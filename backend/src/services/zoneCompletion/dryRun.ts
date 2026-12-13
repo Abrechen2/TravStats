@@ -29,7 +29,8 @@ export function countsOf(candidates: readonly Candidate[]): RunCounts {
   const exceptions: Record<string, number> = {};
   for (const c of candidates) {
     const d = (domains[c.domain] ??= { write: 0, report: 0, ask: 0 });
-    d[c.action] += 1;
+    // An entry with a default answer is written on confirmation unless the account says "keep".
+    d[c.action === "ask" && c.evidence?.defaultKey ? "write" : c.action] += 1;
     if (c.exception) exceptions[c.exception] = (exceptions[c.exception] ?? 0) + 1;
   }
   return { domains, exceptions };
@@ -43,6 +44,8 @@ function proposalOf(c: Candidate): Prisma.InputJsonValue | undefined {
   if (c.action === "ask" && c.options && c.options.length > 0) {
     return json({ options: c.options, evidence: c.evidence ?? null });
   }
+  // A listed entry keeps what the card needs to explain it (a flight's route, its documents).
+  if (c.action === "report" && c.evidence) return json({ evidence: c.evidence });
   return undefined;
 }
 

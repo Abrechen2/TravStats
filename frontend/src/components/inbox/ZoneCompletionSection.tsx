@@ -12,15 +12,16 @@ import { Button } from "../ui";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import InfoLine from "../ui/InfoLine";
-import { LEAVE } from "./zoneCompletion/ZoneChoiceRow";
+import { legacyOf, routeText } from "./zoneCompletion/rowText";
 import ZoneChoiceSections, { isChoiceRow } from "./zoneCompletion/ZoneChoiceSections";
 
 /**
  * "Zeitzonen einmal prüfen" — the one card of the zone completion (spec 2026-12-11). It shows what
  * the server's dry run found per domain, the exceptions in their own sections and a before/after
  * sample; "Übernehmen" confirms exactly the shown rows (the card's token) plus the entries the
- * account picked an answer for one by one. Nothing is written before that, and nothing is picked
- * by default. A failure is said in place, never a silently empty card.
+ * account picked an answer for one by one; a legacy flight without a pick gets its default reading
+ * (shown with the reason) and "leave as is" keeps it. Nothing is written before that. A failure is
+ * said in place, never a silently empty card.
  */
 
 const POLL_MS = 3000;
@@ -84,15 +85,19 @@ export default function ZoneCompletionSection(): JSX.Element | null {
     }),
     { write: 0, report: 0, ask: 0 }
   );
-  const rowLine = (r: ZoneCardRow): string =>
-    [
-      t(`pendingUpdates:zoneCompletion.domains.${r.domain}`),
+  const rowLine = (r: ZoneCardRow): string => {
+    const legacy = legacyOf(r);
+    return [
+      legacy ? routeText(legacy.route) : t(`pendingUpdates:zoneCompletion.domains.${r.domain}`),
       r.sample ? `${r.sample.before ?? "–"} → ${r.sample.after ?? "–"}` : null,
       r.zone ?? (r.candidates.length > 0 ? r.candidates.join(" / ") : null),
+      legacy?.placeholder ? t("pendingUpdates:zoneCompletion.legacy.placeholder") : null,
+      legacy?.noZone ? t("pendingUpdates:zoneCompletion.legacy.noZone") : null,
     ]
       .filter(Boolean)
       .join(" · ");
-  const chosen = Object.fromEntries(Object.entries(picks).filter(([, key]) => key !== LEAVE));
+  };
+  const chosen = picks;
   const pickCount = Object.keys(chosen).length;
   const open = Boolean(run && OPEN.has(run.status) && card?.confirmToken);
 

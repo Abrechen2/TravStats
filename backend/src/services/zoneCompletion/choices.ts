@@ -12,6 +12,16 @@ import type { ChoiceOption } from "./types";
 /** Row id (of the run's row) → the key of the picked answer. */
 export type Choices = Record<string, string>;
 
+/** The facts a listed (`report`) entry carries for the card, read back from its proposal. */
+export function reportEvidenceOf(
+  action: string,
+  proposal: unknown
+): Record<string, unknown> | null {
+  if (action !== "report" || !proposal || typeof proposal !== "object") return null;
+  const e = (proposal as { evidence?: unknown }).evidence;
+  return e && typeof e === "object" ? (e as Record<string, unknown>) : null;
+}
+
 export interface AskPayload {
   options: ChoiceOption[];
   evidence: Record<string, unknown> | null;
@@ -23,6 +33,29 @@ export function askOf(action: string, proposal: unknown): AskPayload | null {
   const p = proposal as Partial<AskPayload>;
   if (!Array.isArray(p.options) || p.options.length === 0) return null;
   return { options: p.options, evidence: p.evidence ?? null };
+}
+
+/** The account's explicit "leave this entry as it is". */
+export const KEEP = "keep";
+
+/**
+ * The picks a confirmation applies: the account's own, plus the default answer of every offered
+ * entry it did not answer (owner, 2026-12-13: nobody reads 155 rows). `keep` leaves an entry
+ * untouched. The defaults are part of the stored proposal the token covers, so the card that was
+ * confirmed is the card that showed them.
+ */
+export function withDefaults(
+  rows: ReadonlyArray<{ id: string; action: string; proposal: unknown }>,
+  choices: Choices
+): Choices {
+  const out: Choices = {};
+  for (const [id, key] of Object.entries(choices)) if (key !== KEEP) out[id] = key;
+  for (const r of rows) {
+    if (r.id in choices) continue;
+    const key = askOf(r.action, r.proposal)?.evidence?.defaultKey;
+    if (typeof key === "string") out[r.id] = key;
+  }
+  return out;
 }
 
 export interface Pick {

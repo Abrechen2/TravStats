@@ -130,7 +130,7 @@ function candidateOf(r: Row, opts: JudgeOpts = {}): Candidate {
     return {
       ...base,
       classification: "no_place",
-      action: "ask",
+      action: "report",
       exception: "no_place",
       zone: null,
       zoneSource: null,

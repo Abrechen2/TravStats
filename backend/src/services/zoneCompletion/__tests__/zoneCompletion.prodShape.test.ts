@@ -95,15 +95,16 @@ describe("zone completion on a Prod-shaped account", () => {
     const run = await prisma.zoneCompletionRun.findUniqueOrThrow({ where: { id: outcome.runId } });
     const counts = run.counts as unknown as RunCounts;
     expect(counts.exceptions.legacy_fake_utc).toBe(12);
-    expect(counts.exceptions.date_only).toBe(6);
-    expect(counts.domains.flights).toEqual({ write: 6, report: 6, ask: 12 });
+    expect(counts.exceptions.date_only).toBeUndefined();
+    expect(counts.domains.flights).toEqual({ write: 18, report: 0, ask: 0 });
     expect(counts.domains.lodging_stays).toEqual({ write: 2, report: 0, ask: 0 });
     expect(counts.domains.place_visits).toEqual({ write: 2, report: 0, ask: 0 });
 
     const before = await readAll(userId);
     const card = await zoneCompletionCard(userId);
     expect(card?.sections.legacy_fake_utc.count).toBe(12);
-    expect(await confirmZoneCompletion(userId, run.id, card!.confirmToken!)).toBe("started");
+    const keep = Object.fromEntries(card!.sections.legacy_fake_utc.rows.map((r) => [r.id, "keep"]));
+    expect(await confirmZoneCompletion(userId, run.id, card!.confirmToken!, keep)).toBe("started");
     expect(await waitForRun(run.id, ["applied", "failed"])).toBe("applied");
 
     const after = await readAll(userId);

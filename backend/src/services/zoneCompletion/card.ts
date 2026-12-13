@@ -2,7 +2,14 @@ import { prisma } from "../../db";
 import logger from "../../utils/logger";
 import { runHeavyJob } from "../jobs/heavySlot";
 import { applyRun, undoRun } from "./apply";
-import { askOf, resolvePicks, writePicks, type Choices } from "./choices";
+import {
+  askOf,
+  reportEvidenceOf,
+  resolvePicks,
+  withDefaults,
+  writePicks,
+  type Choices,
+} from "./choices";
 import { confirmTokenOf, lockAccount, type RunCounts } from "./dryRun";
 
 /**
@@ -96,7 +103,7 @@ const toCardRow = (r: {
       reading: o.reading ?? null,
       sample: o.sample,
     })),
-    evidence: ask?.evidence ?? null,
+    evidence: ask?.evidence ?? reportEvidenceOf(r.action, r.proposal),
     domain: r.domain,
     part: r.part,
     classification: r.classification,
@@ -184,7 +191,7 @@ export async function confirmZoneCompletion(
     select: { id: true, rowHash: true, proposal: true, action: true },
   });
   if (confirmTokenOf(rows) !== token) return "tokenMismatch";
-  const picks = resolvePicks(rows, choices);
+  const picks = resolvePicks(rows, withDefaults(rows, choices));
   if (!picks) return "invalidChoice";
   const writes = rows.filter((r) => r.action === "write").length + picks.length;
   if (writes === 0) return "nothingToWrite";

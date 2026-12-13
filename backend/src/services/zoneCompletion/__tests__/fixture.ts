@@ -1,9 +1,13 @@
 import { prisma } from "../../../db";
+import { zoneClock } from "../collect";
 
 /**
  * Rows of every classification the zone completion meets, written the way the app (or an old
  * import) left them. Invented places and times only — no real booking or person.
  */
+
+// The fixtures are dated 2027; the card skips what is still ahead, so these suites run "after" them.
+zoneClock.today = () => "2099-12-31";
 
 export const d = (iso: string): Date => new Date(iso);
 

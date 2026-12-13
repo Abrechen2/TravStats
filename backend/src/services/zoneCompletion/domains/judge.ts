@@ -14,7 +14,11 @@ export type Base = Pick<
 
 const NONE = { zone: null, zoneSource: null, proposal: null, candidates: [] as string[] };
 
-/** No position, an unresolved port, or a point geo-tz names no zone for: asked per entry. */
+/**
+ * No position, an unresolved port, or a point geo-tz names no zone for: nothing the job (or the
+ * account, in this card) can decide. Listed as a count; a place added later is picked up by the
+ * nightly check (owner, 2026-12-13: not 155 rows to read).
+ */
 export const noPlace = (
   base: Base,
   exception: ZoneCompletionException = "no_place"
@@ -22,7 +26,7 @@ export const noPlace = (
   ...base,
   ...NONE,
   classification: "no_place",
-  action: "ask",
+  action: "report",
   exception,
   sample: null,
 });

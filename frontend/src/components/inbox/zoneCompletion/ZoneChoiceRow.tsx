@@ -6,13 +6,14 @@ import type { ZoneCardOption, ZoneCardRow } from "../../../lib/api/zoneCompletio
 import { Icon } from "../../ui/Icon";
 
 /**
- * One entry the zone completion does not decide, as a radio group: each answer the server offered
- * plus "leave as is". Nothing is selected until the account picks (owner, 2026-12-12: never a
- * default). A picked and written entry shows its answer instead of the group.
+ * One entry the zone completion offers answers for, as a radio group: each answer the server
+ * offered plus "leave as is". An entry with a default (a legacy flight) starts on it and a
+ * confirmation writes it unless the account picks otherwise (owner, 2026-12-13); one without
+ * starts on nothing. A picked and written entry shows its answer instead of the group.
  */
 
-/** The value of "leave as is": kept in the picks, never sent. */
-export const LEAVE = "";
+/** The value of "leave as is": sent with the picks, so an entry's default is not applied to it. */
+export const LEAVE = "keep";
 
 interface Props {
   row: ZoneCardRow;
@@ -50,6 +51,8 @@ export default function ZoneChoiceRow({
   const label = useOptionLabel(showZone);
   const name = `zone-choice-${row.id}`;
   const chosen = row.zoneSource === "chosen";
+  const suggested = row.evidence?.defaultKey;
+  const selected = value ?? (typeof suggested === "string" ? suggested : undefined);
   return (
     <fieldset
       className="text-sm"
@@ -78,7 +81,13 @@ export default function ZoneChoiceRow({
       ) : (
         <div className="flex flex-col gap-1">
           {[
-            ...row.options.map((o) => ({ key: o.key, text: label(o) })),
+            ...row.options.map((o) => ({
+              key: o.key,
+              text:
+                o.key === suggested
+                  ? `${label(o)} (${t("pendingUpdates:zoneCompletion.choice.suggested")})`
+                  : label(o),
+            })),
             { key: LEAVE, text: t("pendingUpdates:zoneCompletion.choice.leave") },
           ].map((o) => (
             <label key={o.key || "leave"} className="flex items-center gap-2">
@@ -87,7 +96,7 @@ export default function ZoneChoiceRow({
                 name={name}
                 value={o.key}
                 disabled={!open}
-                checked={value === o.key}
+                checked={selected === o.key}
                 onChange={() => onPick(row.id, o.key)}
               />
               {o.text}

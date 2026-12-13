@@ -6,6 +6,11 @@ import type { Columns } from "../types";
 export const SELECT = {
   id: true,
   userId: true,
+  flightNumber: true,
+  dataSource: true,
+  createdAt: true,
+  depName: true,
+  arrName: true,
   depIata: true,
   depIcao: true,
   arrIata: true,
@@ -26,6 +31,11 @@ export const SELECT = {
 export type Row = {
   id: string;
   userId: string;
+  flightNumber: string | null;
+  dataSource: string | null;
+  createdAt: Date;
+  depName: string | null;
+  arrName: string | null;
   depIata: string | null;
   depIcao: string | null;
   arrIata: string | null;

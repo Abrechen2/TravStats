@@ -153,7 +153,7 @@
     "title": "Zeitzonen einmal prüfen",
     "intro": "Bei {{count}} Einträgen fehlt die Zeitzone des Ortes. Die Ortszeit bleibt gleich.",
     "introMore": "TravStats leitet die Zone aus dem Ort ab (erst Katalog, dann Koordinaten) und ändert keine gespeicherte Uhrzeit. Länder-Tage und Statistiken können sich danach einmalig verschieben. Rückgängig geht, solange ein Eintrag nicht bearbeitet wurde.",
-    "counts": "{{write}} übernehmen · {{report}} nur gemeldet · {{ask}} selbst prüfen",
+    "counts": "{{write}} werden übernommen · {{report}} nur gemeldet · {{ask}} brauchen deine Wahl",
     "domains": {
       "flights": "Flüge",
       "lodging_stays": "Aufenthalte",
@@ -168,7 +168,7 @@
       "repeated_hour": "Doppelte Stunde – frühere Uhrzeit übernommen",
       "border_conflict": "Grenzlage – Zone bitte selbst wählen",
       "classification_conflict": "Widersprüchliche Zeiten – nicht geschrieben",
-      "legacy_fake_utc": "Alte Ortszeit-Markierung – ohne Zone nur gelistet",
+      "legacy_fake_utc": "Flüge mit unbestätigter Zeit – nur gelistet",
       "date_only": "Nur Datum – nur gelistet",
       "semantics_unknown": "Bedeutung unklar – nur gelistet",
       "day_anchor_ambiguous": "Tag nicht eindeutig – nicht geschrieben",
@@ -210,7 +210,8 @@
         "utc": "Gespeichert ist schon UTC – Abflug {{at}} Ortszeit"
       },
       "leave": "Unverändert lassen",
-      "chosen": "Gewählt: {{answer}} · {{status}}"
+      "chosen": "Gewählt: {{answer}} · {{status}}",
+      "suggested": "vorgeschlagen"
     },
     "rowStatus": {
       "proposed": "noch nicht übernommen",
@@ -226,9 +227,16 @@
         "helpMore": "TravStats entscheidet diese Einträge nicht selbst. Nur was du hier auswählst, wird mit „Übernehmen“ geschrieben; Rückgängig geht wie beim Rest."
       },
       "legacy_fake_utc": {
-        "title": "Altmarke-Flüge",
-        "help": "Ist die gespeicherte Zeit Ortszeit oder schon UTC? Bitte pro Flug wählen.",
-        "helpMore": "Diese Flüge tragen eine alte Markierung, die nicht verlässlich ist: Ein Teil wurde schon umgerechnet. Die Flugzeit je Lesart gegen die Strecke und das Originaldokument helfen bei der Wahl. „Ortszeit“ rechnet in echte UTC um und behält jede Ortszeit; „schon UTC“ korrigiert nur die Markierung."
+        "title": "Flüge mit unbestätigter Zeit",
+        "help": "Die Zeit ist nicht belegt. Vorgeschlagen ist die wahrscheinlichste Lesart; zum Ändern öffnen.",
+        "helpMore": "Diese Flüge tragen eine alte, unzuverlässige Markierung. „Übernehmen“ schreibt die vorgeschlagene Lesart, „Unverändert lassen“ rührt den Flug nicht an. Ohne Beleg bleibt die angezeigte Ortszeit.",
+        "basis": {
+          "sibling": "Gleicher Flug mit gesicherter Zeit bestätigt die Uhrzeit.",
+          "flightTime": "Nur diese Lesart passt zur Flugzeit.",
+          "batch": "Wie die übrigen Flüge desselben Imports.",
+          "gap": "Die Ortszeit gab es nicht (Zeitumstellung) – als UTC gelesen.",
+          "kept": "Nicht belegt – angezeigte Ortszeit bleibt. Zeit unbestätigt."
+        }
       },
       "border_conflict": {
         "title": "Grenzlage – Zone wählen",
@@ -255,7 +263,9 @@
       "gap": "Fällt in die Zeitumstellung – so nicht lesbar",
       "distance": "{{km}} km · üblich {{min}}–{{max}} h",
       "document": "Originaldokument",
-      "noDocument": "Kein Originaldokument abgelegt."
+      "noDocument": "Kein Originaldokument abgelegt.",
+      "placeholder": "Zeit unbekannt (Platzhalter)",
+      "noZone": "keine Zone – Zeit unbekannt"
     }
   }
 }
