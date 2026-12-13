@@ -3,6 +3,7 @@ import request from "supertest";
 
 import app from "../index";
 import { prisma } from "../db";
+import { ensureAdminSettingsRow } from "../services/adminSettingsRow";
 import { clearAvailabilityCache } from "../services/parsers/config";
 
 /**
@@ -56,6 +57,8 @@ describe("GET /parser-capabilities", () => {
   });
 
   it("reports an LLM that the admin settings name", async () => {
+    // Other suites delete the singleton row; an update with no row to hit would pass nothing on.
+    await ensureAdminSettingsRow();
     await prisma.adminSettings.updateMany({
       data: { ollamaUrl: "http://192.168.0.10:11434", ollamaModel: "gemma3:12b" },
     });
