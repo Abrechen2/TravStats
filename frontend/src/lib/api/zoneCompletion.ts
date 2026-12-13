@@ -35,7 +35,7 @@ export interface FlightRoute {
 }
 
 /** Why a legacy flight gets its default reading (strongest evidence first). */
-export type LegacyBasis = "sibling" | "flightTime" | "batch" | "gap" | "kept";
+export type LegacyBasis = "document" | "sibling" | "flightTime" | "batch" | "gap" | "kept";
 
 /** What the card shows for a legacy-tagged flight: route, default and the two readings. */
 export interface LegacyEvidence {
@@ -58,6 +58,10 @@ export interface LegacyEvidence {
   wallAmbiguous?: boolean;
   utc?: LegacyReading;
   documents: Array<{ id: string; name: string | null; url: string }>;
+  /** Clocks (`HH:MM`) the filed documents print next to the flight number. */
+  documentClocks?: string[];
+  /** The documents print clocks, and neither reading gives one of them. */
+  documentsContradict?: boolean;
 }
 
 export interface ZoneCardRow {

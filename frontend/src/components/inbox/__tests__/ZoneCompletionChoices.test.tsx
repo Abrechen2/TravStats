@@ -170,6 +170,32 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     expect(within(line).getByText(/basis\.flightTime|Flugzeit|flight time/)).toBeInTheDocument();
   });
 
+  it("flags a document whose clocks fit neither reading", async () => {
+    api.card.mockResolvedValue({
+      ...cardOf(),
+      sections: {
+        legacy_fake_utc: {
+          count: 1,
+          rows: [
+            {
+              ...legacy,
+              evidence: {
+                ...evidence,
+                documentClocks: ["11:30"],
+                documentsContradict: true,
+              } as unknown as Record<string, unknown>,
+            },
+          ],
+        },
+      },
+    });
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    expect(
+      within(flight).getByText(/documentContradicts|passt zu keiner|neither reading/)
+    ).toBeTruthy();
+  });
+
   it("confirms with exactly the picked answers; 'leave as is' is sent as keep", async () => {
     api.confirm.mockResolvedValue(undefined);
     renderIt();

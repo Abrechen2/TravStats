@@ -7,6 +7,7 @@ import { localMinute, probeZone, utcDays } from "../resolve";
 import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
 import { SELECT, ZONE_FIELD, greatCircleKm, plausibleHours, snapshotOf } from "./flightShared";
 import type { End, Row } from "./flightShared";
+import { legacyDocumentClocks } from "./legacyDocumentClocks";
 import { legacyDocuments, legacySiblings } from "./legacyDocuments";
 import {
   LEGACY,
@@ -180,6 +181,7 @@ export async function flightCandidates(userId: string): Promise<Candidate[]> {
   const documents = await legacyDocuments(userId, legacyRows);
   const siblings = await legacySiblings(userId, legacyRows);
   const batches = batchVerdicts(legacyRows, catalogue);
+  const clocks = await legacyDocumentClocks(userId, legacyRows);
   const out: Candidate[] = [];
   for (const r of rows) {
     for (const end of ["dep", "arr"] as const) {
@@ -192,7 +194,8 @@ export async function flightCandidates(userId: string): Promise<Candidate[]> {
       catalogue,
       documents.get(r.id) ?? [],
       siblings.get(r.id) ?? [],
-      batches.get(batchKeyOf(r)) ?? null
+      batches.get(batchKeyOf(r)) ?? null,
+      clocks.get(r.id) ?? []
     );
     if (legacy) out.push(legacy);
   }

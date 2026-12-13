@@ -235,7 +235,8 @@
           "flightTime": "Nur diese Lesart passt zur Flugzeit.",
           "batch": "Wie die übrigen Flüge desselben Imports.",
           "gap": "Die Ortszeit gab es nicht (Zeitumstellung) – als UTC gelesen.",
-          "kept": "Nicht belegt – angezeigte Ortszeit bleibt. Zeit unbestätigt."
+          "kept": "Nicht belegt – angezeigte Ortszeit bleibt. Zeit unbestätigt.",
+          "document": "Das Originaldokument nennt genau diese Abflugzeit."
         }
       },
       "border_conflict": {
@@ -265,7 +266,9 @@
       "document": "Originaldokument",
       "noDocument": "Kein Originaldokument abgelegt.",
       "placeholder": "Zeit unbekannt (Platzhalter)",
-      "noZone": "keine Zone – Zeit unbekannt"
+      "noZone": "keine Zone – Zeit unbekannt",
+      "documentClocks": "Das Dokument nennt {{clocks}} – passt zu einer Lesart.",
+      "documentContradicts": "Das Dokument nennt {{clocks}} – passt zu keiner Lesart. Bitte Zeit am Flug prüfen."
     }
   }
 }

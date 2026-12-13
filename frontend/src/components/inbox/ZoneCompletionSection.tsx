@@ -153,13 +153,15 @@ export default function ZoneCompletionSection(): JSX.Element | null {
               </li>
             ))}
           </ul>
-          {card.samples.length > 0 && (
+          {card.samples.some((r) => r.sample?.before) && (
             <div style={{ marginTop: "var(--ts-space-md)" }}>
               <p className="t-caption">{t("pendingUpdates:zoneCompletion.samples")}</p>
               <ul className="text-sm" data-testid="zone-completion-samples">
-                {card.samples.map((r, i) => (
-                  <li key={`${r.domain}-${i}`}>{rowLine(r)}</li>
-                ))}
+                {card.samples
+                  .filter((r) => r.sample?.before)
+                  .map((r, i) => (
+                    <li key={`${r.domain}-${i}`}>{rowLine(r)}</li>
+                  ))}
               </ul>
             </div>
           )}

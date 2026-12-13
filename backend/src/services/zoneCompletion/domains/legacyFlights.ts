@@ -112,7 +112,7 @@ function sameClock(siblingUtc: string, stored: Date | null): boolean {
 
 export type Verdict = "wall" | "utc";
 /** Why a flight gets the reading it gets without a pick; the card says it in words. */
-export type Basis = "sibling" | "flightTime" | "batch" | "gap" | "kept";
+export type Basis = "document" | "sibling" | "flightTime" | "batch" | "gap" | "kept";
 
 interface Readings {
   f: EndFacts[];
@@ -173,9 +173,25 @@ export function batchVerdicts(
   return new Map([...seen].map(([k, set]) => [k, set.size === 1 ? [...set][0] : null]));
 }
 
+/** The clock a reading gives the departure, `HH:MM`. */
+const clockOf = (r: Reading | null): string | null => r?.dep?.slice(11, 16) ?? null;
+
+/**
+ * The reading the filed documents decide: they print the departure clock of exactly one reading.
+ * Both or neither: no verdict (`conflict` when they print clocks but none is a reading's).
+ */
+function documentVerdict(x: Readings, clocks: readonly string[]): Verdict | null {
+  const [wall, utc] = [clockOf(x.asWall), clockOf(x.asUtc)];
+  const [w, u] = [wall !== null && clocks.includes(wall), utc !== null && clocks.includes(utc)];
+  if (w && !u) return "wall";
+  if (u && !w) return "utc";
+  return null;
+}
+
 /**
  * What a flight gets when the account does not pick (owner, 2026-12-13: nobody reads 155 rows),
  * strongest evidence first:
+ *  0. a filed document prints the departure clock of exactly one reading;
  *  1. a reliable flight of the same number and route departs at this stored clock in UTC;
  *  2. exactly one reading fits the distance;
  *  3. the flight's import batch shows one reading;
@@ -184,9 +200,11 @@ export function batchVerdicts(
 function defaultOf(
   x: Readings,
   siblingAgrees: boolean,
-  batch: Verdict | null
+  batch: Verdict | null,
+  document: Verdict | null
 ): { key: "reading:wall" | "reading:utc"; basis: Basis } {
   if (!x.wallOk) return { key: "reading:utc", basis: "gap" };
+  if (document) return { key: `reading:${document}`, basis: "document" };
   if (siblingAgrees) return { key: "reading:utc", basis: "sibling" };
   const own = flightTimeVerdict(x);
   if (own) return { key: `reading:${own}`, basis: "flightTime" };
@@ -252,7 +270,8 @@ export function legacyFlightCandidate(
   catalogue: Map<string, string>,
   documents: readonly LegacyDocument[],
   siblings: readonly SiblingFlight[] = [],
-  batch: Verdict | null = null
+  batch: Verdict | null = null,
+  documentClocks: readonly string[] = []
 ): Candidate | null {
   if (!isLegacy(r)) return null;
   const before: Columns = Object.fromEntries(
@@ -287,7 +306,15 @@ export function legacyFlightCandidate(
   const { f, km, wallOk, wDep, wArr, asWall, asUtc } = x;
   const options = [...(wallOk ? [wallOption(f, wDep!.utc, wArr!.utc)] : []), utcOption(f)];
   const matching = siblings.filter((sib) => sameClock(sib.depUtc, r.departureTime));
-  const { key, basis } = defaultOf(x, matching.length > 0, batch);
+  const { key, basis } = defaultOf(
+    x,
+    matching.length > 0,
+    batch,
+    documentVerdict(x, documentClocks)
+  );
+  const shownClocks = [clockOf(asWall), clockOf(asUtc)];
+  const documentsContradict =
+    documentClocks.length > 0 && !shownClocks.some((c) => c !== null && documentClocks.includes(c));
   return {
     ...base,
     action: "ask",
@@ -313,6 +340,8 @@ export function legacyFlightCandidate(
       wallAmbiguous: Boolean(wDep?.ambiguous || wArr?.ambiguous),
       utc: asUtc,
       documents,
+      documentClocks,
+      documentsContradict,
     },
   };
 }

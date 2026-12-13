@@ -108,6 +108,17 @@ export default function LegacyFlightEvidence({
           })}
         </p>
       )}
+      {evidence.documentClocks && evidence.documentClocks.length > 0 && (
+        <p
+          className="flex items-center gap-1"
+          style={{ color: evidence.documentsContradict ? "var(--ts-warn)" : undefined }}
+        >
+          <Icon name={evidence.documentsContradict ? "triangle-alert" : "check"} />
+          {t(`${key}.${evidence.documentsContradict ? "documentContradicts" : "documentClocks"}`, {
+            clocks: evidence.documentClocks.join(", "),
+          })}
+        </p>
+      )}
       {evidence.documents.length > 0 ? (
         <ul>
           {evidence.documents.map((doc) => (

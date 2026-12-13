@@ -235,7 +235,8 @@
           "flightTime": "Only this reading fits the flight time.",
           "batch": "Like the other flights of the same import.",
           "gap": "That local time did not exist (clock change) – read as UTC.",
-          "kept": "Not proven – the displayed local time stays. Time unconfirmed."
+          "kept": "Not proven – the displayed local time stays. Time unconfirmed.",
+          "document": "The original document prints exactly this departure time."
         }
       },
       "border_conflict": {
@@ -265,7 +266,9 @@
       "document": "Original document",
       "noDocument": "No original document filed.",
       "placeholder": "time unknown (placeholder)",
-      "noZone": "no zone – time unknown"
+      "noZone": "no zone – time unknown",
+      "documentClocks": "The document prints {{clocks}} – fits one reading.",
+      "documentContradicts": "The document prints {{clocks}} – fits neither reading. Please check the time on the flight."
     }
   }
 }

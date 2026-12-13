@@ -1,4 +1,5 @@
 import { withDefaults } from "../choices";
+import { clocksNear } from "../domains/legacyDocumentClocks";
 import { needsAttention } from "../collect";
 import { legacyFlightCandidate, batchVerdicts, batchKeyOf } from "../domains/legacyFlights";
 import type { Row } from "../domains/flightShared";
@@ -131,5 +132,28 @@ describe("zone card defaults", () => {
       a: "reading:utc",
       b: "reading:utc",
     });
+  });
+
+  it("a filed document that prints one reading's departure clock decides it", () => {
+    // Frankfurt–Rome: both readings fit, the stored 10:00 is a wall clock (as UTC it reads 12:00).
+    const rome = flight({
+      arrTimezone: "Europe/Rome",
+      arrLat: 41.8,
+      arrLon: 12.25,
+      arrivalTime: d("2026-04-10T12:00:00Z"),
+    });
+    const utcClock = legacyFlightCandidate(rome, new Map(), [], [], null, ["12:00", "14:00"]);
+    expect(evidenceOf(utcClock)).toMatchObject({ defaultKey: "reading:utc", basis: "document" });
+    const wallClock = legacyFlightCandidate(rome, new Map(), [], [], null, ["10:00"]);
+    expect(evidenceOf(wallClock)).toMatchObject({ defaultKey: "reading:wall", basis: "document" });
+    // A document naming a clock neither reading gives (LH2192) decides nothing and is flagged.
+    const other = legacyFlightCandidate(rome, new Map(), [], [], null, ["11:30"]);
+    expect(evidenceOf(other)).toMatchObject({ basis: "kept", documentsContradict: true });
+  });
+
+  it("reads the clocks printed next to the flight number, in both mail and invoice styles", () => {
+    const text = `Ihr Flug LH 2192 am 24.08.2023\nAbflug 12:10 Uhr München, Ankunft 13.25 Uhr Bremen\n${"x".repeat(900)}\nSupport 08:00`;
+    expect(clocksNear(text, "LH2192")).toEqual(["12:10", "13:25"]);
+    expect(clocksNear(text, "LH999")).toEqual([]);
   });
 });
