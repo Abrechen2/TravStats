@@ -51,6 +51,7 @@ export interface FlightUpdateData extends ExtendedFlightInput {
   // individually, so a rate can never end up belonging to a different amount.
   priceBase?: number | null;
   fxRate?: number | null;
+  timeUnconfirmed?: boolean;
   fxRateDate?: Date | null;
   fxBaseCurrency?: string | null;
   fxSource?: string | null;
