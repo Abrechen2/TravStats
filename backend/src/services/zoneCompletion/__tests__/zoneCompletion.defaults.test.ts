@@ -155,5 +155,9 @@ describe("zone card defaults", () => {
     const text = `Ihr Flug LH 2192 am 24.08.2023\nAbflug 12:10 Uhr München, Ankunft 13.25 Uhr Bremen\n${"x".repeat(900)}\nSupport 08:00`;
     expect(clocksNear(text, "LH2192")).toEqual(["12:10", "13:25"]);
     expect(clocksNear(text, "LH999")).toEqual([]);
+    // The clock of a mail's own Date line is when it was sent.
+    expect(
+      clocksNear("Datum: Mon, 13 Nov 2023 18:49:12 +0100\nBetreff: LH99 annulliert", "LH99")
+    ).toEqual([]);
   });
 });

@@ -18,8 +18,12 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const WINDOW = 250;
 const CLOCK = /\b(?:([01]?\d|2[0-3]):([0-5]\d)|([01]?\d|2[0-3])\.([0-5]\d)\s*Uhr)/g;
 
+/** A mail header line: its clock is when the mail was sent, not when the flight leaves. */
+const HEADER_LINE = /^(?:Von|An|Datum|Date|From|To|Gesendet|Sent)\s*:.*$/gim;
+
 /** `HH:MM` clocks printed within a short distance of the flight number; empty when it is absent. */
-export function clocksNear(text: string, flightNumber: string): string[] {
+export function clocksNear(raw: string, flightNumber: string): string[] {
+  const text = raw.replace(HEADER_LINE, "");
   const m = /^([A-Za-z0-9]{2})\s*0*(\d{1,4}[A-Za-z]?)$/.exec(flightNumber.trim());
   if (!m) return [];
   const at = new RegExp(`\\b${m[1]}\\s?0*${m[2]}\\b`, "gi");
