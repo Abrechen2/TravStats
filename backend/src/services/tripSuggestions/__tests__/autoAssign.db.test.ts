@@ -108,3 +108,103 @@ describe("auto-assign: stock job", () => {
     expect(await tripOf(looseVisitId)).toBeNull();
   });
 });
+
+/**
+ * A proposal the account dismissed ("this place does not belong to that trip") is an answer: the
+ * stock job must not link the entry to that trip anyway.
+ */
+describe("auto-assign: respects a dismissed assignment", () => {
+  const stamp = Date.now();
+  let userId: string;
+  let tripId: string;
+  let visitId: string;
+
+  beforeAll(async () => {
+    userId = (
+      await prisma.user.create({
+        data: { username: `auto-assign-dismissed-${stamp}`, passwordHash: "x" },
+      })
+    ).id;
+    await prisma.userSettings.create({
+      data: {
+        userId,
+        enabledDomains: ["flight", "lodging", "poi"],
+        data: { homeAirportHistory: [{ iata: "MUC", fromDate: "2000-01-01", toDate: null }] },
+      },
+    });
+    tripId = (
+      await prisma.trip.create({
+        data: {
+          userId,
+          name: "Texas 2022",
+          startDate: new Date("2022-11-18T00:00:00Z"),
+          endDate: new Date("2022-11-28T00:00:00Z"),
+          startDay: new Date("2022-11-18T00:00:00Z"),
+          endDay: new Date("2022-11-28T00:00:00Z"),
+          status: "completed",
+        },
+      })
+    ).id;
+    const anchor = await prisma.place.create({
+      data: {
+        userId,
+        name: "Alamo",
+        visited: true,
+        country: "United States",
+        city: "San Antonio",
+        lat: 29.42,
+        lon: -98.49,
+      } as never,
+    });
+    await prisma.placeVisit.create({
+      data: { userId, placeId: anchor.id, tripId, visitedAt: new Date("2022-11-19T12:00:00Z") },
+    });
+    const place = await prisma.place.create({
+      data: {
+        userId,
+        name: "Galveston",
+        visited: true,
+        country: "United States",
+        city: "Galveston",
+        lat: 29.3,
+        lon: -94.8,
+      } as never,
+    });
+    visitId = (
+      await prisma.placeVisit.create({
+        data: {
+          userId,
+          placeId: place.id,
+          tripId: null,
+          visitedAt: new Date("2022-11-24T12:00:00Z"),
+        },
+      })
+    ).id;
+  });
+
+  afterAll(async () => {
+    await prisma.tripSuggestionDecision.deleteMany({ where: { userId } });
+    await prisma.placeVisit.deleteMany({ where: { userId } });
+    await prisma.place.deleteMany({ where: { userId } });
+    await prisma.trip.deleteMany({ where: { userId } });
+    await prisma.user.deleteMany({ where: { id: userId } });
+  });
+
+  it("does not link an entry whose assignment to that trip was dismissed", async () => {
+    expect((await dryRunAutoAssign(userId)).total).toBe(1);
+    await prisma.tripSuggestionDecision.create({
+      data: {
+        userId,
+        kind: "assign",
+        fingerprint: `assign:${tripId}:test`,
+        status: "dismissed",
+        targetId: tripId,
+        memberKeys: [`place:${visitId}`],
+      },
+    });
+    expect((await dryRunAutoAssign(userId)).total).toBe(0);
+    expect((await applyAutoAssignStock(userId, { confirmed: true })).linked).toBe(0);
+    const row = await prisma.placeVisit.findUniqueOrThrow({ where: { id: visitId } });
+    expect(row.tripId).toBeNull();
+  });
+});

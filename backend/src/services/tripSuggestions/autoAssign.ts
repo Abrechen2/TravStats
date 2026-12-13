@@ -12,7 +12,7 @@ import { recomputeTripStatus } from "../tripStatusService";
 import { linkMembers } from "./accept";
 import { planAutoAssign, reportOf, type AutoAssignment, type AutoTrip } from "./autoAssignPlan";
 import { readUserScope } from "./context";
-import { computeTripSuggestions, invalidateTripSuggestions } from "./engine";
+import { computeTripSuggestions, invalidateTripSuggestions, loadAnswered } from "./engine";
 import { addDays, storedDay, todayIn } from "./time";
 import type { LinkableDomain } from "./types";
 
@@ -83,13 +83,20 @@ async function planFor(
   userId: string,
   sinceDay?: string
 ): Promise<{ plan: AutoAssignment[]; truncated: boolean }> {
-  const [{ entries, truncated }, trips, excluded] = await Promise.all([
+  const [{ entries, truncated }, trips, excluded, answered] = await Promise.all([
     computeTripSuggestions(userId),
     loadAutoTrips(userId),
     readExcluded(userId),
+    loadAnswered(userId),
   ]);
+  // An assignment the account dismissed is an answer: that entry stays off that trip.
+  const dismissed = new Set(
+    answered
+      .filter((d) => d.status === "dismissed" && (d.kind === "assign" || d.kind === "extend"))
+      .flatMap((d) => d.memberKeys.map((key) => `${d.targetId}|${key}`))
+  );
   const plan = planAutoAssign(entries, trips, { sinceDay }).filter(
-    (a) => !excluded.has(a.entry.key)
+    (a) => !excluded.has(a.entry.key) && !dismissed.has(`${a.tripId}|${a.entry.key}`)
   );
   return { plan, truncated };
 }
