@@ -856,6 +856,8 @@ model Flight {
   // from Prisma default to 'UTC'.
   depTimeSemantics     String    @default("UTC") @map("dep_time_semantics")
   arrTimeSemantics     String    @default("UTC") @map("arr_time_semantics")
+  /// The stored times were never proven (zone completion wrote its best reading, owner 2026-12-13). Cleared when the account edits a time or confirms it.
+  timeUnconfirmed      Boolean   @default(false) @map("time_unconfirmed")
   /// ADR 0002: the IANA zone each end was WRITTEN with, frozen. Reads used to
   /// join the airport catalogue, so a catalogue correction moved the displayed
   /// time of every past flight there. Re-derived only when the airport itself

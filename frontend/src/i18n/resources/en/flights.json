@@ -262,7 +262,13 @@
       "sortedBy": "Sorted by {{label}} ({{direction}})"
     },
     "sortBy": "Sort by {{col}}",
-    "loadError": "The flights could not be loaded."
+    "loadError": "The flights could not be loaded.",
+    "timeUnconfirmed": "Time unconfirmed",
+    "timeUnconfirmedHelp": "This flight's clock time is not proven. Edit it, or confirm it if it is right.",
+    "timeUnconfirmedLegacy": "This flight still carries the old mark. The time-zone check in the inbox decides how it reads.",
+    "confirmTime": "Confirm time",
+    "timeConfirmed": "Time confirmed.",
+    "confirmTimeFailed": "Could not confirm."
   },
   "review": {
     "duplicate": {
@@ -559,7 +565,10 @@
     "allAirlines": "All airlines",
     "allTrips": "All trips",
     "withTrip": "With trip",
-    "withoutTrip": "Without trip"
+    "withoutTrip": "Without trip",
+    "timeUnconfirmed": "Time",
+    "timeAll": "All",
+    "timeUnconfirmedOnly": "Unconfirmed only"
   },
   "detail": {
     "loadError": "The flight could not be loaded.",

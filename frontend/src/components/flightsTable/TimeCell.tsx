@@ -10,6 +10,7 @@ import {
 import { clockOf, readsAsUtc, type TimeValue } from "../../shared/time";
 import { useDisplayFormat } from "../../lib/format";
 import Toggletip from "../ui/Toggletip";
+import { UnconfirmedTimeBadge } from "./UnconfirmedTime";
 
 type DelayState = "late" | "early" | "onTime";
 
@@ -118,6 +119,7 @@ export default function TimeCell({ flight }: { flight: Flight }): JSX.Element {
     <div className="flex flex-col gap-0.5">
       {row(t("flights:table.timeDep"), departure, flightActualDeparture(flight))}
       {row(t("flights:table.timeArr"), arrival, flightActualArrival(flight), shift)}
+      <UnconfirmedTimeBadge flight={flight} />
     </div>
   );
 }

@@ -554,6 +554,8 @@ export const createFlightSchema = z.preprocess(
 export const updateFlightSchema = z.preprocess(
   dayOnlyToWallClock,
   partialForUpdate(baseFlightSchema)
+    // Update only: "these times are right" lifts the unconfirmed mark of a flight.
+    .extend({ timeConfirmed: z.literal(true).optional() })
     .superRefine(requirePairedTimezone)
     .superRefine(requireExistingWallClock)
     .superRefine(requireChronologicalOrder)
@@ -629,6 +631,8 @@ export const flightQuerySchema = z.object({
   specialType: z
     .enum([...SPECIAL_FLIGHT_TYPES, SPECIAL_TYPE_FILTER_NONE, SPECIAL_TYPE_FILTER_ANY])
     .optional(),
+  /** `true`: only flights whose times were never proven (zone completion, legacy mark). */
+  timeUnconfirmed: z.enum(["true"]).optional(),
   /**
    * Calendar year and month of the departure, ON THE DEPARTURE AIRPORT'S
    * CLOCK.

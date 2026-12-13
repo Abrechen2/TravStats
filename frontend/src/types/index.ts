@@ -72,6 +72,8 @@ export interface Flight extends FlightProviderData, PurposeFields {
   // 'LEGACY_FAKE_UTC' — pre-V1 row stored a local-as-UTC fake; do not trust.
   depTimeSemantics?: "UTC" | "DATE_ONLY" | "UNKNOWN" | "LEGACY_FAKE_UTC";
   arrTimeSemantics?: "UTC" | "DATE_ONLY" | "UNKNOWN" | "LEGACY_FAKE_UTC";
+  /** The stored times were never proven (zone completion default or the legacy mark). */
+  timeUnconfirmed?: boolean;
   status: "scheduled" | "flown" | "cancelled" | "historical" | "duplicated";
   notes?: string;
   createdAt: string;
@@ -366,6 +368,8 @@ export interface FlightInput {
   // intentional (it's a backend-only marker that should never be re-sent).
   depTimeSemantics?: "UTC" | "DATE_ONLY" | "UNKNOWN" | "LEGACY_FAKE_UTC";
   arrTimeSemantics?: "UTC" | "DATE_ONLY" | "UNKNOWN" | "LEGACY_FAKE_UTC";
+  /** Update only: "these times are right" lifts the unconfirmed mark. */
+  timeConfirmed?: true;
   /** A historical date known only to the year or month (forgejo#256). */
   datePrecision?: "year" | "month";
   status?: "scheduled" | "flown" | "cancelled" | "historical" | "duplicated";
@@ -482,6 +486,8 @@ export interface FlightLookupResult {
 }
 
 export interface FlightFilters {
+  /** `true`: only flights whose times were never proven. */
+  timeUnconfirmed?: "true";
   airline?: string | string[];
   flightNumber?: string;
   departureAirport?: string;

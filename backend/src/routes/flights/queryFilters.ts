@@ -47,6 +47,16 @@ export const buildFlightWhere = (query: FlightQueryInput & { tags?: string[] }, 
   const andConditions: Prisma.FlightWhereInput[] = [{ userId }];
   let noResults = false;
 
+  if (query.timeUnconfirmed === "true") {
+    andConditions.push({
+      OR: [
+        { timeUnconfirmed: true },
+        { depTimeSemantics: "LEGACY_FAKE_UTC" },
+        { arrTimeSemantics: "LEGACY_FAKE_UTC" },
+      ],
+    });
+  }
+
   // Airlines (allow multiple selections)
   const airlines = splitMultiValue(query.airline);
   if (airlines.length === 1) {

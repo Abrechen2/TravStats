@@ -26,6 +26,7 @@ import { useDocumentCount } from "../hooks/useDocumentCount";
 import { useFlightRecordingPoints } from "../hooks/useFlightRecordingPoints";
 import { useTranslation } from "../hooks/useTranslation";
 import { flightsApi, tripsApi } from "../lib/api";
+import { UnconfirmedTimeNote } from "../components/flightsTable/UnconfirmedTime";
 import { classifyLoadFailure, type LoadFailure } from "../lib/api/loadFailure";
 import { DELETE_BUTTON_CLASS } from "../lib/deleteConfirm";
 import { flightDeleteMessage } from "../lib/flights/flightDeleteMessage";
@@ -267,6 +268,7 @@ export default function FlightDetailPage(): JSX.Element {
             <FlightStatusCell flight={flight} />
             <RememberedMarker entry={flight} />
             <PurposeChip entry={flight} />
+            <UnconfirmedTimeNote flight={flight} onConfirmed={() => setReloadKey((k) => k + 1)} />
           </>
         }
         meta={[

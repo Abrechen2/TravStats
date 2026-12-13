@@ -240,6 +240,14 @@ export async function updateFlightHandler(
     const incomingActualDepUtc = toUtcDate(data.actualDepartureLocal, data.actualDepartureTz);
     const incomingActualArrUtc = toUtcDate(data.actualArrivalLocal, data.actualArrivalTz);
 
+    // An edited time is the account's own word, and so is an explicit confirmation.
+    if (
+      data.timeConfirmed === true ||
+      data.departureLocal !== undefined ||
+      data.arrivalLocal !== undefined
+    ) {
+      updateData.timeUnconfirmed = false;
+    }
     if (data.departureLocal !== undefined) {
       updateData.departureTime = incomingDepUtc ?? undefined;
       // Don't overwrite an explicit semantics override the client sent.

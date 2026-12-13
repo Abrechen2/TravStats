@@ -65,14 +65,21 @@ export async function enrichFlightsWithAirportFacts<T extends EnrichableFlight>(
  * the zone and precision the flight was STORED with, which a narrow select
  * (the statistics) would leave out and so misreport as catalogue-sourced.
  */
-export type ClientFlight = EnrichableFlight & FlightTimeColumns;
+export type ClientFlight = EnrichableFlight & FlightTimeColumns & { timeUnconfirmed?: boolean };
+
+/** Unproven times: marked by the zone completion, or still carrying the unreliable legacy tag. */
+export const isTimeUnconfirmed = (f: ClientFlight): boolean =>
+  f.timeUnconfirmed === true ||
+  f.depTimeSemantics === "LEGACY_FAKE_UTC" ||
+  f.arrTimeSemantics === "LEGACY_FAKE_UTC";
 
 export async function enrichFlightsForClients<T extends ClientFlight>(
   flights: T[]
-): Promise<Array<T & AirportFacts & { times: FlightTimes }>> {
+): Promise<Array<T & AirportFacts & { times: FlightTimes; timeUnconfirmed: boolean }>> {
   return (await withCatalogue(flights)).map(({ enriched, catalogue }) => ({
     ...enriched,
     times: flightTimes(flights[catalogue.index], catalogue),
+    timeUnconfirmed: isTimeUnconfirmed(flights[catalogue.index]),
   }));
 }
 

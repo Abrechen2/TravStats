@@ -191,7 +191,12 @@ export async function confirmZoneCompletion(
     select: { id: true, rowHash: true, proposal: true, action: true },
   });
   if (confirmTokenOf(rows) !== token) return "tokenMismatch";
-  const picks = resolvePicks(rows, withDefaults(rows, choices));
+  const filled = withDefaults(rows, choices);
+  const picks = resolvePicks(
+    rows,
+    filled,
+    new Set(Object.keys(filled).filter((id) => !(id in choices)))
+  );
   if (!picks) return "invalidChoice";
   const writes = rows.filter((r) => r.action === "write").length + picks.length;
   if (writes === 0) return "nothingToWrite";

@@ -9,6 +9,7 @@ export const SELECT = {
   flightNumber: true,
   dataSource: true,
   createdAt: true,
+  timeUnconfirmed: true,
   depName: true,
   arrName: true,
   depIata: true,
@@ -34,6 +35,7 @@ export type Row = {
   flightNumber: string | null;
   dataSource: string | null;
   createdAt: Date;
+  timeUnconfirmed: boolean;
   depName: string | null;
   arrName: string | null;
   depIata: string | null;

@@ -262,7 +262,13 @@
       "sortedBy": "Sortiert nach {{label}} ({{direction}})"
     },
     "sortBy": "Nach {{col}} sortieren",
-    "loadError": "Die Flüge konnten nicht geladen werden."
+    "loadError": "Die Flüge konnten nicht geladen werden.",
+    "timeUnconfirmed": "Zeit unbestätigt",
+    "timeUnconfirmedHelp": "Die Uhrzeit dieses Flugs ist nicht belegt. Bearbeite sie oder bestätige sie, wenn sie stimmt.",
+    "timeUnconfirmedLegacy": "Dieser Flug trägt noch die alte Markierung. Die Zeitzonen-Prüfung im Postfach entscheidet über ihre Lesart.",
+    "confirmTime": "Zeit bestätigen",
+    "timeConfirmed": "Zeit bestätigt.",
+    "confirmTimeFailed": "Bestätigen fehlgeschlagen."
   },
   "review": {
     "duplicate": {
@@ -559,7 +565,10 @@
     "allAirlines": "Alle Airlines",
     "allTrips": "Alle Reisen",
     "withTrip": "Mit Reise",
-    "withoutTrip": "Ohne Reise"
+    "withoutTrip": "Ohne Reise",
+    "timeUnconfirmed": "Zeit",
+    "timeAll": "Alle",
+    "timeUnconfirmedOnly": "Nur unbestätigte"
   },
   "detail": {
     "loadError": "Der Flug konnte nicht geladen werden.",

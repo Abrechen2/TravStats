@@ -33,6 +33,8 @@ export interface FlightsFilterBarProps {
   trips: readonly Trip[];
   specialFilter: SpecialTypeFilter;
   onSpecialChange: (value: SpecialTypeFilter) => void;
+  /** The "unconfirmed times" filter: its value and setter. */
+  unconfirmed: { value: boolean; set: (value: boolean) => void };
   extraActiveCount: number;
   hasActiveFilter: boolean;
   onReset: () => void;
@@ -61,6 +63,7 @@ export function FlightsFilterBar({
   trips,
   specialFilter,
   onSpecialChange,
+  unconfirmed,
   extraActiveCount,
   hasActiveFilter,
   onReset,
@@ -162,6 +165,16 @@ export function FlightsFilterBar({
                   {t(`specialFlights:specialType.${type}`)}
                 </option>
               ))}
+            </select>
+          </FilterField>
+          <FilterField label={t("flights:filter.timeUnconfirmed")}>
+            <select
+              value={unconfirmed.value ? "true" : "all"}
+              onChange={(e): void => unconfirmed.set(e.target.value === "true")}
+              className={PANEL_SELECT_CLASS}
+            >
+              <option value="all">{t("flights:filter.timeAll")}</option>
+              <option value="true">{t("flights:filter.timeUnconfirmedOnly")}</option>
             </select>
           </FilterField>
         </>

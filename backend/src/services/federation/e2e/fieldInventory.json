@@ -5,7 +5,7 @@
     "personal": "operatingAirline operatingAirlineIata operatingAirlineIcao notes seatNumber seatClass tags companions aerodataboxQualityTags coPassengers boardingGroup",
     "photos": "",
     "documents": "bookingReference ticketNumber frequentFlyerNumber",
-    "excluded": "userId receiptUrl dataSource parserTemplate parserConfidence shareKey provenance rememberedOn rememberedNote purpose purposeKey"
+    "excluded": "userId receiptUrl dataSource parserTemplate parserConfidence shareKey provenance rememberedOn rememberedNote purpose purposeKey timeUnconfirmed"
   },
   "FlightTrack": {
     "details": "id flightId source startedAt endedAt geometry segmentStarts cumulativeKm elevations pointCount jitterDropped distanceKm createdAt updatedAt",

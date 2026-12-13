@@ -53,6 +53,7 @@ import {
   type FlightStatusFilter,
 } from "../components/flightsTable/flightColumns";
 import { oneOfParam, stringParam, useQuerySearch, useQueryState } from "../hooks/useQueryState";
+import { useUnconfirmedFilter } from "../components/flightsTable/useUnconfirmedFilter";
 import { useScrollRestoreReady } from "../lib/navigation/scrollMemory";
 import {
   buildFlightFilterQuery,
@@ -76,8 +77,6 @@ const SPECIAL_FILTER_PARAM = oneOfParam<SpecialTypeFilter>([
   "special",
   ...SPECIAL_TYPES,
 ]);
-
-// Trips moved to their own /trips page; the trip badge is a Link to /trips/:id.
 
 export default function FlightsTablePage(): JSX.Element {
   const { t, i18n } = useTranslation([
@@ -105,6 +104,7 @@ export default function FlightsTablePage(): JSX.Element {
     "all",
     SPECIAL_FILTER_PARAM
   );
+  const [unconfirmed, setUnconfirmed] = useUnconfirmedFilter();
   // Every filter, the sort and the page are decided by the SERVER now, and
   // the option lists and the summary figures come from /flights/facets.
   // They were all decided here, over a list this page fetched in full — a
@@ -361,6 +361,7 @@ export default function FlightsTablePage(): JSX.Element {
       airline: airlineFilter,
       trip: tripFilter,
       special: specialFilter,
+      unconfirmed,
       membershipId: loyaltyFilter.membershipId,
     }),
     [
@@ -372,6 +373,7 @@ export default function FlightsTablePage(): JSX.Element {
       airlineFilter,
       tripFilter,
       specialFilter,
+      unconfirmed,
     ]
   );
   const filterSignature = useMemo(() => flightFilterSignature(filterState), [filterState]);
@@ -468,6 +470,7 @@ export default function FlightsTablePage(): JSX.Element {
     setAirlineFilter("all");
     setTripFilter("all");
     setSpecialFilter("all");
+    setUnconfirmed(false);
     loyaltyFilter.clear();
   };
 
@@ -477,6 +480,7 @@ export default function FlightsTablePage(): JSX.Element {
     (airlineFilter === "all" ? 0 : 1) +
     (tripFilter === "all" ? 0 : 1) +
     (specialFilter === "all" ? 0 : 1) +
+    (unconfirmed ? 1 : 0) +
     (loyaltyFilter.membershipId === null ? 0 : 1);
   const hasActiveFilter =
     search.length > 0 || statusFilter !== "all" || yearFilter !== "all" || extraActiveCount > 0;
@@ -591,6 +595,7 @@ export default function FlightsTablePage(): JSX.Element {
           trips={trips}
           specialFilter={specialFilter}
           onSpecialChange={setSpecialFilter}
+          unconfirmed={{ value: unconfirmed, set: setUnconfirmed }}
           extraActiveCount={extraActiveCount}
           hasActiveFilter={hasActiveFilter}
           onReset={resetFilters}

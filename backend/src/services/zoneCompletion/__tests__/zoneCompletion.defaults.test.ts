@@ -18,6 +18,7 @@ const flight = (over: Record<string, unknown> = {}): Row =>
     flightNumber: "XX100",
     dataSource: "email_import",
     createdAt: d("2026-04-12T08:00:00Z"),
+    timeUnconfirmed: false,
     depIata: "FRA",
     arrIata: "JFK",
     depName: "Frankfurt",

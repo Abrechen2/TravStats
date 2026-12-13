@@ -66,7 +66,8 @@ export interface Pick {
 /** Each pick must name an `ask` row of this run and one of its offered answers; else null. */
 export function resolvePicks(
   rows: ReadonlyArray<{ id: string; action: string; proposal: unknown }>,
-  choices: Choices
+  choices: Choices,
+  byDefault: ReadonlySet<string> = new Set()
 ): Pick[] | null {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const picks: Pick[] = [];
@@ -75,7 +76,14 @@ export function resolvePicks(
     const ask = row ? askOf(row.action, row.proposal) : null;
     const option = ask?.options.find((o) => o.key === key);
     if (!option) return null;
-    picks.push({ id, option });
+    // A default the account never saw confirmed marks the entry unconfirmed.
+    const unproven = byDefault.has(id) && ask?.evidence?.unconfirmedByDefault === true;
+    picks.push({
+      id,
+      option: unproven
+        ? { ...option, values: { ...option.values, timeUnconfirmed: true } }
+        : option,
+    });
   }
   return picks;
 }

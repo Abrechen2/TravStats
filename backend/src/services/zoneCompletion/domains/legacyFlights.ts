@@ -32,6 +32,7 @@ export const LEGACY_TOUCHED = [
   ...Object.values(TIME),
   ...Object.values(TAG),
   ...Object.values(ZONE),
+  "timeUnconfirmed",
 ];
 
 /** A flight of the same number and route whose stored times are reliable: the schedule's witness. */
@@ -220,7 +221,8 @@ const isPlaceholder = (r: Row): boolean =>
   r.departureTime.getUTCMinutes() === 0;
 
 function wallOption(f: EndFacts[], dep: Date | null, arr: Date | null): ChoiceOption {
-  const values: Columns = {};
+  // A reading the account picked itself is its word: the flight is no longer unconfirmed.
+  const values: Columns = { timeUnconfirmed: false };
   for (const [e, at] of [
     [f[0], dep],
     [f[1], arr],
@@ -241,7 +243,7 @@ function wallOption(f: EndFacts[], dep: Date | null, arr: Date | null): ChoiceOp
 }
 
 function utcOption(f: EndFacts[]): ChoiceOption {
-  const values: Columns = {};
+  const values: Columns = { timeUnconfirmed: false };
   for (const e of f) if (e.tagged) values[TAG[e.end]] = "UTC";
   return {
     key: "reading:utc",
@@ -275,7 +277,7 @@ export function legacyFlightCandidate(
 ): Candidate | null {
   if (!isLegacy(r)) return null;
   const before: Columns = Object.fromEntries(
-    LEGACY_TOUCHED.map((k) => [k, col(r[k as keyof Row] as Date | string | null)])
+    LEGACY_TOUCHED.map((k) => [k, col(r[k as keyof Row] as Date | string | boolean | null)])
   );
   const base = {
     domain: "flights" as const,
@@ -325,6 +327,8 @@ export function legacyFlightCandidate(
       route: routeOf(r),
       defaultKey: key,
       basis,
+      /** A default without a document or a schedule witness is marked on the flight. */
+      unconfirmedByDefault: basis !== "document" && basis !== "sibling",
       unverified: true,
       siblings: matching.slice(0, 3),
       zones: { dep: f[0].zone, arr: f[1].zone },
