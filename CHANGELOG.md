@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
-**Upgrading to 2.9.0-rc.10.** Six new migrations, all additive (a trip-suggestion cut-off day, re-cut progress counters, the tables of the zone completion, the note zone column becomes nullable, and a mark for unconfirmed flight times). Nothing is rewritten on upgrade: the zone completion and the trip auto-assign first make a dry run and write only after you confirm in the inbox.
+**Upgrading to 2.9.0-rc.11.** Six new migrations, all additive (a trip-suggestion cut-off day, re-cut progress counters, the tables of the zone completion, the note zone column becomes nullable, and a mark for unconfirmed flight times). Nothing is rewritten on upgrade: the zone completion and the trip auto-assign first make a dry run and write only after you confirm in the inbox.
 
 **Upgrading to 2.9.0-rc.9.** No migration.
 
