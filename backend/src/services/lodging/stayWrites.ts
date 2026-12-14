@@ -349,7 +349,8 @@ export async function updateStayRecord(
       checkOutTime: effectiveTime("checkOutTime"),
     },
     lodgingZone,
-    origin
+    origin,
+    stay
   );
   // Only the deadlines sent: absent leaves them, null clears (forgejo#285).
   const deadlineColumns = await resolveDeadlineColumns(

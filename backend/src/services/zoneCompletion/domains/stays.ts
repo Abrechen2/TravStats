@@ -2,6 +2,7 @@ import { prisma, type DbTransaction } from "../../../db";
 import { wallToInstant, type GapChoice } from "../gap";
 import { forcedProbe, withOptions } from "../options";
 import { col, localMinute, probeZone, utcDays } from "../resolve";
+import { gapInvertsSpan } from "./judge";
 import type {
   Candidate,
   Columns,
@@ -152,9 +153,28 @@ function candidateOf(r: Row, opts: JudgeOpts = {}): Candidate {
     };
   }
   const zone = probe.zone;
-  const ends = [
-    readEnd(inDay, r.checkInTime, r.checkInAt, r.checkIn, r.checkInDate, zone, opts.gap),
-    readEnd(outDay, r.checkOutTime, r.checkOutAt, r.checkOut, r.checkOutDate, zone, opts.gap),
+  const inRead = readEnd(
+    inDay,
+    r.checkInTime,
+    r.checkInAt,
+    r.checkIn,
+    r.checkInDate,
+    zone,
+    opts.gap
+  );
+  const outRead = readEnd(
+    outDay,
+    r.checkOutTime,
+    r.checkOutAt,
+    r.checkOut,
+    r.checkOutDate,
+    zone,
+    opts.gap
+  );
+  const inverted = inRead.ok && outRead.ok && gapInvertsSpan(opts.gap, inRead.utc, outRead.utc);
+  const ends: EndReading[] = [
+    inRead,
+    inverted ? { ok: false, exception: "dst_gap", wall: outRead.wall } : outRead,
   ];
   const failed = ends.find((e) => !e.ok);
   if (failed && !failed.ok) {

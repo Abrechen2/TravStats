@@ -103,3 +103,17 @@ export function firstFailure(readings: readonly WallReading[]): ZoneCompletionEx
 /** `YYYY-MM-DDTHH:mm` of a fake-UTC wall clock. */
 export const wallOf = (fake: Date | null): string | null =>
   fake ? fake.toISOString().slice(0, 16) : null;
+
+/**
+ * A gap answer that puts the end of a span before its start (forgejo#447): Berlin's 02:30 read
+ * as 01:30Z ("later") with an end at 03:00 (01:00Z) is a stay of minus 30 minutes. Such an answer
+ * is refused like an unplaced gap, so the card offers only the reading the span survives — and
+ * none when neither does (abstention: no negative duration is ever written).
+ */
+export function gapInvertsSpan(
+  gap: GapChoice | undefined,
+  start: Date | null,
+  end: Date | null
+): boolean {
+  return Boolean(gap && start && end && end.getTime() < start.getTime());
+}
