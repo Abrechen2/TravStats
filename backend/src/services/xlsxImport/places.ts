@@ -40,6 +40,7 @@ import {
 } from "./types";
 import { changedOnly, droppedOrNone, enumCell, keepStoredClock } from "./values";
 import { visitColumnsFromFakeUtc } from "../timeModel/visitColumns";
+import type { Fold } from "../../shared/time/instant";
 import { tripForVisitDay } from "../places/visitTrip";
 import { scheduleVisitAutoLink } from "../places/visitPhotoAutoLink";
 
@@ -70,12 +71,15 @@ async function matchPlace(
 }
 
 /** A spreadsheet visit's time columns, read through its place's zone. */
-async function importedVisitColumns(placeId: string, visitedAt: Date | null) {
+async function importedVisitColumns(placeId: string, visitedAt: Date | null, fold: Fold) {
   const place = await prisma.place.findUniqueOrThrow({
     where: { id: placeId },
     select: { lat: true, lon: true },
   });
-  return { ...visitColumnsFromFakeUtc(visitedAt, place), writtenVia: "import" as const };
+  return {
+    ...visitColumnsFromFakeUtc(visitedAt, place, "minute", fold),
+    writtenVia: "import" as const,
+  };
 }
 
 export async function importPlaces(sheet: IncomingSheet, ctx: Ctx): Promise<SheetOutcome> {
@@ -226,6 +230,16 @@ export async function importPlaceVisits(sheet: IncomingSheet, ctx: Ctx): Promise
       out.push(errorRow(rowNo, label, "invalid_date"));
       continue;
     }
+    // An optional `visitedFold`: which occurrence of a repeated autumn hour the clock is. An
+    // importer that knew the instant (Polarsteps) writes `later` for the second one; without
+    // it the wall clock was re-read on the first and lost an hour (forgejo#447 finding 6).
+    const foldText = cell.text(raw.visitedFold);
+    if (foldText !== undefined && foldText !== "earlier" && foldText !== "later") {
+      keepDespiteError(seen, fileId);
+      out.push(errorRow(rowNo, label, "invalid_date"));
+      continue;
+    }
+    const fold: Fold = foldText ?? "earlier";
     const rating = cell.int(raw.rating);
     if (rating !== undefined && (Number.isNaN(rating) || rating < 1 || rating > 5)) {
       keepDespiteError(seen, fileId);
@@ -291,7 +305,7 @@ export async function importPlaceVisits(sheet: IncomingSheet, ctx: Ctx): Promise
       if ("visitedAt" in data && !ctx.dryRun) {
         Object.assign(
           data,
-          await importedVisitColumns(stored.placeId, data.visitedAt as Date | null)
+          await importedVisitColumns(stored.placeId, data.visitedAt as Date | null, fold)
         );
       }
       if (!ctx.dryRun) {
@@ -306,7 +320,11 @@ export async function importPlaceVisits(sheet: IncomingSheet, ctx: Ctx): Promise
 
     let newId: string | null = null;
     if (!ctx.dryRun && placeId) {
-      const columns = await importedVisitColumns(placeId, visitedAt ? new Date(visitedAt) : null);
+      const columns = await importedVisitColumns(
+        placeId,
+        visitedAt ? new Date(visitedAt) : null,
+        fold
+      );
       // share-exempt: xlsx run; a visit on a shared trip is keyed by the next resync
       const created = await prisma.placeVisit.create({
         data: {

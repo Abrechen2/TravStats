@@ -1,6 +1,6 @@
 import { prisma } from "../../db";
 import { TimeShapeRequiredError, TzUnresolvedError, LocalTimeNonexistentError } from "./errors";
-import { toInstant, toLocal } from "./instant";
+import { toInstant, toLocal, type Fold } from "./instant";
 import type { TimeFieldInput } from "./timeInput";
 import type { PlaceRefKind, TimePrecision } from "./wire";
 import { resolveZone, zoneOf } from "./zoneOf";
@@ -175,9 +175,10 @@ export function fakeUtcOrNull(resolved: ResolvedTime | null): Date | null {
  * The real instant a legacy fake-UTC value names at a zone — for writers that
  * still produce the legacy shape (importers, seeds, parsers). A machine
  * reading: an import must not fail on the hour a year that does not exist.
+ * `fold` names the occurrence of a repeated hour when the writer knows it.
  */
-export function instantOfFakeUtc(fakeUtc: Date, zone: string): Date {
-  return toInstant(fakeUtc.toISOString().slice(0, 19), zone, { origin: "machine" }).utc;
+export function instantOfFakeUtc(fakeUtc: Date, zone: string, fold: Fold = "earlier"): Date {
+  return toInstant(fakeUtc.toISOString().slice(0, 19), zone, { origin: "machine", fold }).utc;
 }
 
 /** The zone of a coordinate pair, or null without one (a lookup that cannot run still throws). */

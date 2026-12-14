@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import { TooManyRecordsError } from "../checkinImport/types";
+import { foldOf } from "../../shared/time/instant";
 import { zoneOf } from "../../shared/time/zoneOf";
 import { isValidZone } from "../../shared/time/zonedParts";
 import { instantToWallClock } from "../rides/rideEnds";
@@ -196,7 +197,18 @@ export function parsePolarsteps(raw: string): AppParse {
         return;
       }
       const wall = instantToWallClock(instant, zone);
-      out.placeVisits.push({ row, label, cells: { placeId: name, visitedAt: `${wall}:00.000Z` } });
+      // The wall clock alone names the FIRST 01:30 of an autumn night; the step's instant
+      // says which one it was (forgejo#447 finding 6).
+      const fold = foldOf(instant, zone);
+      out.placeVisits.push({
+        row,
+        label,
+        cells: {
+          placeId: name,
+          visitedAt: `${wall}:00.000Z`,
+          ...(fold === "later" ? { visitedFold: fold } : {}),
+        },
+      });
     }
   });
   return out;
