@@ -36,6 +36,8 @@ export interface CardOption {
   zone: string;
   gap: "earlier" | "later" | null;
   reading: "wall" | "utc" | null;
+  /** A wall reading in the repeated autumn hour: which occurrence it writes; else null. */
+  fold: "earlier" | "later" | null;
   sample: { before: string | null; after: string | null } | null;
 }
 
@@ -108,6 +110,7 @@ const toCardRow = (r: {
       zone: o.zone,
       gap: o.gap,
       reading: o.reading ?? null,
+      fold: o.fold ?? null,
       sample: o.sample,
     })),
     evidence: ask?.evidence ?? reportEvidenceOf(r.action, r.proposal),

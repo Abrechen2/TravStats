@@ -23,6 +23,13 @@ const cardRow = z.object({
         zone: z.string(),
         gap: z.enum(["earlier", "later"]).nullable(),
         reading: z.enum(["wall", "utc"]).nullable(),
+        fold: z
+          .enum(["earlier", "later"])
+          .nullable()
+          .optional()
+          .describe(
+            "A wall reading in the repeated autumn hour: which occurrence of the clock it writes (first = earlier offset). Null otherwise"
+          ),
         sample: z
           .object({ before: z.string().nullable(), after: z.string().nullable() })
           .nullable(),
