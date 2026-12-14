@@ -13,8 +13,8 @@ import { readDay } from "../timeModel/readDay";
  * that trip. The rule that closes it, and nothing more:
  *
  *   - the visit's LOCAL calendar day, on its own clock (`visitedAtUtc` in
- *     `visitedZone`), known to the day at least — a visit dated only to the
- *     month, or with no zone, has no day to compare and is left alone;
+ *     `visitedZone`) — a visit dated only to the month or year, or with no
+ *     zone, has no day to compare and is left alone;
  *   - the user's own trips whose span (first to last day, both inclusive)
  *     contains that day — a cancelled trip is not one;
  *   - EXACTLY one such trip → that trip. None, or several, → no trip: two
@@ -41,13 +41,19 @@ export interface TripSpanColumns {
   endZone: string | null;
 }
 
-/** Precisions that name a calendar day. */
-const DAY_PRECISE = new Set(["minute", "day"]);
+/**
+ * Precisions coarser than a day: the instant is a stand-in, its date is not the visit's.
+ * Everything else names a calendar day — `unknown` included, which keeps the date and drops
+ * only the time of day (ADR 0002 Q4, `shared/time/wire.ts`), and a missing precision on a row
+ * whose instant and zone are stored (the zone completion writes the zone and nothing else).
+ * Excluding those left a zone-completed visit with a zone and no day (forgejo#447 finding 5).
+ */
+const COARSER_THAN_DAY: ReadonlySet<string> = new Set(["month", "year"]);
 
 /** The visit's calendar day at the place, or null when it cannot be known. */
 export function visitLocalDay(v: VisitDayColumns): string | null {
   if (!v.visitedAtUtc || !v.visitedZone || !isValidZone(v.visitedZone)) return null;
-  if (!v.visitedPrecision || !DAY_PRECISE.has(v.visitedPrecision)) return null;
+  if (v.visitedPrecision && COARSER_THAN_DAY.has(v.visitedPrecision)) return null;
   return localDay(v.visitedAtUtc, v.visitedZone);
 }
 
@@ -55,19 +61,22 @@ export function visitLocalDay(v: VisitDayColumns): string | null {
  * A visit's calendar day for matching: its own clock where the time model
  * recorded one (`visitLocalDay`), else the legacy `visitedAt` column, whose
  * UTC date is the place's wall-clock day. A visit dated coarser than a day
- * (month, year) has no day either way.
+ * (month, year) has no day either way, and neither has an `unknown` one whose
+ * zone is still missing: its legacy column may hold a real instant
+ * (`visitColumnsFromImportText`), whose UTC date is not the place's day.
  */
 export function visitDay(
   v: Partial<VisitDayColumns> & { visitedAt: Date | string | null }
 ): string | null {
   const precision = v.visitedPrecision ?? null;
-  if (precision !== null && !DAY_PRECISE.has(precision)) return null;
+  if (precision !== null && COARSER_THAN_DAY.has(precision)) return null;
   const local = visitLocalDay({
     visitedAtUtc: v.visitedAtUtc ?? null,
     visitedZone: v.visitedZone ?? null,
     visitedPrecision: precision,
   });
   if (local) return local;
+  if (precision === "unknown") return null;
   return v.visitedAt ? new Date(v.visitedAt).toISOString().slice(0, 10) : null;
 }
 
