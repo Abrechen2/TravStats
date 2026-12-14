@@ -80,7 +80,8 @@
             "travelDay",
             "dayWindows",
             "tripDay",
-            "ruleAt"
+            "ruleAt",
+            "foldOf"
           ]
         },
         "appliesTo": {
@@ -353,6 +354,28 @@
                     }
                   }
                 ]
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "op": { "const": "foldOf" } } },
+          "then": {
+            "properties": {
+              "input": {
+                "type": "object",
+                "required": ["utc", "zone"],
+                "additionalProperties": false,
+                "properties": {
+                  "utc": { "$ref": "#/$defs/utc" },
+                  "zone": { "$ref": "#/$defs/zone" }
+                }
+              },
+              "expect": {
+                "type": "object",
+                "required": ["fold"],
+                "additionalProperties": false,
+                "properties": { "fold": { "enum": ["earlier", "later"] } }
               }
             }
           }

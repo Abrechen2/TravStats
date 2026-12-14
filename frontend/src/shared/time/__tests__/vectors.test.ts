@@ -24,6 +24,7 @@ import {
   evaluateTravelVector,
   localDay,
   setClockForTests,
+  storedFold,
   toLocal,
   todayIn,
   type TimeValue,
@@ -56,6 +57,7 @@ const WEB_OPS = new Set([
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "foldOf",
 ]);
 const SERVER_ONLY_OPS = new Set(["toInstant", "span", "floatingDate"]);
 
@@ -77,6 +79,11 @@ function evaluate(c: VectorCase): Record<string, unknown> {
     case "display": {
       const parts = displayParts(input.value);
       return parts ? { ...parts } : { error: "VALIDATION_FAILED" };
+    }
+    case "foldOf": {
+      // The web's question is the same, asked of the stored wall clock (`storedFold`).
+      const local = toLocal(input.utc, input.zone).local;
+      return { fold: storedFold(local, input.zone, input.utc) ?? "earlier" };
     }
     case "zoneAt":
     case "travelDay":
@@ -114,7 +121,7 @@ function run(c: VectorCase): Record<string, unknown> {
 
 describe("the vector file", () => {
   it("is one this runner understands, on tzdata at least as new as it needs", () => {
-    expect(vectors.version).toBe(3);
+    expect(vectors.version).toBe(4);
     const tz = process.versions.tz;
     expect(tz, "Node reports no tzdata version").toBeTruthy();
     expect((tz as string) >= vectors.minTzdata).toBe(true);
