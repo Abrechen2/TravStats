@@ -84,6 +84,8 @@ export interface ZoneCardRow {
 }
 
 export interface ZoneCompletionCard {
+  /** Offered entries with a default that the card does not list; a confirmation skips them unless it names them. */
+  unseenChoices: number;
   run: {
     id: string;
     status: string;
@@ -115,8 +117,17 @@ export const zoneCompletionApi = {
     return res.data.data;
   },
   /** `choices`: run row id → picked answer key; entries without a pick stay as they are. */
-  async confirm(runId: string, token: string, choices: Record<string, string> = {}): Promise<void> {
-    const body = Object.keys(choices).length > 0 ? { token, choices } : { token };
+  async confirm(
+    runId: string,
+    token: string,
+    choices: Record<string, string> = {},
+    opts: { includeUnseen?: boolean } = {}
+  ): Promise<void> {
+    const body = {
+      token,
+      ...(Object.keys(choices).length > 0 ? { choices } : {}),
+      ...(opts.includeUnseen ? { includeUnseen: true } : {}),
+    };
     await api.post(`/zone-completion/runs/${encodeURIComponent(runId)}/confirm`, body);
   },
   async undo(runId: string): Promise<void> {

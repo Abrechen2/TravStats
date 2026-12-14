@@ -314,6 +314,7 @@ export function legacyFlightCandidate(
     batch,
     documentVerdict(x, documentClocks)
   );
+  const wallAmbiguous = Boolean(wDep?.ambiguous || wArr?.ambiguous);
   const shownClocks = [clockOf(asWall), clockOf(asUtc)];
   const documentsContradict =
     documentClocks.length > 0 && !shownClocks.some((c) => c !== null && documentClocks.includes(c));
@@ -327,8 +328,11 @@ export function legacyFlightCandidate(
       route: routeOf(r),
       defaultKey: key,
       basis,
-      /** A default without a document or a schedule witness is marked on the flight. */
-      unconfirmedByDefault: basis !== "document" && basis !== "sibling",
+      /**
+       * A default without a document or a schedule witness is marked on the flight — and so is
+       * one in a repeated hour, which no witness can place on either of its two instants.
+       */
+      unconfirmedByDefault: wallAmbiguous || (basis !== "document" && basis !== "sibling"),
       unverified: true,
       siblings: matching.slice(0, 3),
       zones: { dep: f[0].zone, arr: f[1].zone },
@@ -341,7 +345,7 @@ export function legacyFlightCandidate(
           : { min: Math.round((km / 1000) * 10) / 10, max: Math.round((km / 250 + 1.5) * 10) / 10 },
       wall: asWall,
       wallGap: !wallOk,
-      wallAmbiguous: Boolean(wDep?.ambiguous || wArr?.ambiguous),
+      wallAmbiguous,
       utc: asUtc,
       documents,
       documentClocks,

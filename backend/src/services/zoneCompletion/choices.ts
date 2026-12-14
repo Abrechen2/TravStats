@@ -37,6 +37,12 @@ export function askOf(action: string, proposal: unknown): AskPayload | null {
 
 /** The account's explicit "leave this entry as it is". */
 export const KEEP = "keep";
+/**
+ * The row status of an entry the account left as it is — by `keep`, or by confirming the card
+ * without answering it. It is stored so a retry of the same run, and the recurring check, never
+ * decide it later (forgejo#446 findings 1 and 2).
+ */
+export const KEPT = "kept";
 
 /**
  * The picks a confirmation applies: the account's own, plus the default answer of every offered
@@ -45,13 +51,18 @@ export const KEEP = "keep";
  * confirmed is the card that showed them.
  */
 export function withDefaults(
-  rows: ReadonlyArray<{ id: string; action: string; proposal: unknown }>,
-  choices: Choices
+  rows: ReadonlyArray<{ id: string; action: string; proposal: unknown; status?: string }>,
+  choices: Choices,
+  /** Only these rows take their default (the ones the card showed); null = every row. */
+  shown: ReadonlySet<string> | null = null
 ): Choices {
   const out: Choices = {};
   for (const [id, key] of Object.entries(choices)) if (key !== KEEP) out[id] = key;
   for (const r of rows) {
     if (r.id in choices) continue;
+    // An entry the account already left as it is (an earlier confirmation of this run) stays.
+    if (r.status === KEPT) continue;
+    if (shown && !shown.has(r.id)) continue;
     const key = askOf(r.action, r.proposal)?.evidence?.defaultKey;
     if (typeof key === "string") out[r.id] = key;
   }
@@ -97,7 +108,7 @@ const json = (v: unknown) => v as unknown as Prisma.InputJsonValue;
 export async function writePicks(tx: DbTransaction, runId: string, picks: Pick[]): Promise<void> {
   for (const { id, option } of picks) {
     const r = await tx.zoneCompletionRow.updateMany({
-      where: { id, runId, action: "ask", status: "proposed" },
+      where: { id, runId, action: "ask", status: { in: ["proposed", KEPT] } },
       data: {
         action: "write",
         zone: option.zone,
@@ -108,4 +119,22 @@ export async function writePicks(tx: DbTransaction, runId: string, picks: Pick[]
     });
     if (r.count !== 1) throw new Error("zone completion: a picked entry is no longer open");
   }
+}
+
+/** Marks the entries a confirmation leaves as they are, so no later turn decides them. */
+export async function markKept(
+  tx: DbTransaction,
+  runId: string,
+  /** The rows the account saw; null = every offered row (an explicit bulk confirmation). */
+  shown: ReadonlySet<string> | null
+): Promise<void> {
+  await tx.zoneCompletionRow.updateMany({
+    where: {
+      runId,
+      action: "ask",
+      status: "proposed",
+      ...(shown ? { id: { in: [...shown] } } : {}),
+    },
+    data: { status: KEPT },
+  });
 }

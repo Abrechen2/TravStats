@@ -19,6 +19,7 @@ const api = vi.mocked(zoneCompletionApi);
 const base = { status: "proposed", zoneSource: null, options: [], evidence: null };
 
 const card: ZoneCompletionCard = {
+  unseenChoices: 0,
   run: {
     id: "run-1",
     status: "dry_run",
@@ -104,7 +105,7 @@ describe("ZoneCompletionSection", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: /Übernehmen|Apply|actions\.confirm/ })
     );
-    expect(api.confirm).toHaveBeenCalledWith("run-1", "a".repeat(64), {});
+    expect(api.confirm).toHaveBeenCalledWith("run-1", "a".repeat(64), {}, { includeUnseen: false });
   });
 
   it("says on the card when the server refuses a confirmation for a changed list", async () => {

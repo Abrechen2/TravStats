@@ -182,7 +182,8 @@
       "confirm": "Apply",
       "recheck": "Check again",
       "undo": "Undo",
-      "confirmWithPicks": "Apply ({{count}} picked)"
+      "confirmWithPicks": "Apply ({{count}} picked)",
+      "includeUnseen": "Also apply the {{count}} entries not listed here with their default reading"
     },
     "status": {
       "confirmed": "Waiting for a free background slot …",
@@ -268,7 +269,8 @@
       "placeholder": "time unknown (placeholder)",
       "noZone": "no zone – time unknown",
       "documentClocks": "The document prints {{clocks}} – fits one reading.",
-      "documentContradicts": "The document prints {{clocks}} – fits neither reading. Please check the time on the flight."
+      "documentContradicts": "The document prints {{clocks}} – fits neither reading. Please check the time on the flight.",
+      "ambiguous": "This local time happens twice (clock change). The time stays marked unconfirmed."
     }
   }
 }

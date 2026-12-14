@@ -101,6 +101,7 @@ const gap = row({
 });
 
 const cardOf = (status = "dry_run"): ZoneCompletionCard => ({
+  unseenChoices: 0,
   run: {
     id: "run-1",
     status,
@@ -207,11 +208,16 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     const gapRow = screen.getByTestId("zone-choice-s1-row");
     await userEvent.click(within(gapRow).getAllByRole("radio")[2]);
     await userEvent.click(confirmButton() as HTMLElement);
-    expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {
-      "r-legacy": "reading:utc",
-      "r-border": "zone:Europe/Berlin",
-      "r-gap": "keep",
-    });
+    expect(api.confirm).toHaveBeenCalledWith(
+      "run-1",
+      "b".repeat(64),
+      {
+        "r-legacy": "reading:utc",
+        "r-border": "zone:Europe/Berlin",
+        "r-gap": "keep",
+      },
+      { includeUnseen: false }
+    );
   });
 
   it("says on the card when the server refuses the picks", async () => {
@@ -247,6 +253,90 @@ describe("ZoneCompletionSection — a failed run with picked entries", () => {
     await userEvent.click(
       (await screen.findByRole("button", { name: /Übernehmen|Apply|confirm/ })) as HTMLElement
     );
-    expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {});
+    expect(api.confirm).toHaveBeenCalledWith("run-1", "b".repeat(64), {}, { includeUnseen: false });
+  });
+});
+
+describe("ZoneCompletionSection — forgejo#446", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    api.confirm.mockResolvedValue(undefined);
+  });
+
+  it("names the entries the card does not list and takes them only when the box is ticked", async () => {
+    api.card.mockResolvedValue({ ...cardOf(), unseenChoices: 7 });
+    renderIt();
+    const box = await screen.findByRole("checkbox", {
+      name: /includeUnseen|nicht aufgelisteten|not listed/,
+    });
+    expect(box).not.toBeChecked();
+    await userEvent.click(
+      within(screen.getByTestId("zone-choice-c1-row")).getAllByRole("radio")[0]
+    );
+    await userEvent.click(confirmButton() as HTMLElement);
+    expect(api.confirm).toHaveBeenLastCalledWith("run-1", "b".repeat(64), expect.any(Object), {
+      includeUnseen: false,
+    });
+    await userEvent.click(box);
+    await userEvent.click(
+      within(screen.getByTestId("zone-choice-c1-row")).getAllByRole("radio")[0]
+    );
+    await userEvent.click(confirmButton() as HTMLElement);
+    expect(api.confirm).toHaveBeenLastCalledWith("run-1", "b".repeat(64), expect.any(Object), {
+      includeUnseen: true,
+    });
+  });
+
+  it("offers no bulk box when the card lists everything", async () => {
+    api.card.mockResolvedValue({ ...cardOf(), unseenChoices: 0 });
+    renderIt();
+    await screen.findByTestId("zone-choice-c1-row");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("starts an entry the account left as it is on 'leave as is' after a reload", async () => {
+    const kept = { ...legacy, status: "kept" };
+    api.card.mockResolvedValue({
+      ...cardOf(),
+      sections: { legacy_fake_utc: { count: 1, rows: [kept] } },
+    });
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    const checked = (within(flight).getAllByRole("radio") as HTMLInputElement[]).filter(
+      (r) => r.checked
+    );
+    expect(checked.map((r) => r.value)).toEqual(["keep"]);
+  });
+
+  it("offers the undo after a run failed half-way, not before anything was written", async () => {
+    const failed = cardOf();
+    api.card.mockResolvedValue({
+      ...failed,
+      run: { ...failed.run, status: "failed", applied: 3, error: "boom" },
+    });
+    renderIt();
+    expect(
+      await screen.findByRole("button", { name: /actions\.undo|Rückgängig|Undo/ })
+    ).toBeInTheDocument();
+  });
+
+  it("says a repeated hour on the flight", async () => {
+    api.card.mockResolvedValue({
+      ...cardOf(),
+      sections: {
+        legacy_fake_utc: {
+          count: 1,
+          rows: [
+            {
+              ...legacy,
+              evidence: { ...evidence, wallAmbiguous: true } as unknown as Record<string, unknown>,
+            },
+          ],
+        },
+      },
+    });
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    expect(within(flight).getByText(/legacy\.ambiguous|zweimal|happens twice/)).toBeTruthy();
   });
 });

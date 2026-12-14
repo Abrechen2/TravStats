@@ -4,6 +4,7 @@ import { runHeavyJob } from "../jobs/heavySlot";
 import { applyRun, undoRun } from "./apply";
 import {
   askOf,
+  markKept,
   reportEvidenceOf,
   resolvePicks,
   withDefaults,
@@ -26,7 +27,7 @@ const SECTION_ROWS = 25;
  * Entries offered for a pick are shown one by one; the card holds this many per section (the
  * route accepts as many picks). Beyond it the card says "N of M" instead of hiding the rest.
  */
-const CHOICE_ROWS = 500;
+export const CHOICE_ROWS = 500;
 const VISIBLE = ["dry_run", "confirmed", "applying", "undoing", "failed", "undo_failed", "applied"];
 
 export interface CardOption {
@@ -57,6 +58,11 @@ export interface CardRow {
 }
 
 export interface ZoneCompletionCard {
+  /**
+   * Entries offered a default answer that this card does not list (a section holds
+   * `CHOICE_ROWS` at most). A confirmation leaves them alone unless it names them (`includeUnseen`).
+   */
+  unseenChoices: number;
   run: {
     id: string;
     status: string;
@@ -114,6 +120,50 @@ const toCardRow = (r: {
   };
 };
 
+interface SectionedRow {
+  id: string;
+  exception: string | null;
+  action: string;
+  zoneSource: string | null;
+  classification: string;
+  proposal: unknown;
+}
+
+/** The card section a row is listed in; null when it only counts as a plain write. */
+const sectionKeyOf = (r: SectionedRow): string | null =>
+  r.exception ?? (r.action === "write" && r.zoneSource !== "chosen" ? null : r.classification);
+
+/** The rows (in card order) each section lists: `CHOICE_ROWS` offered entries, else `SECTION_ROWS`. */
+function listedRows<T extends SectionedRow>(rows: readonly T[]): Map<string, T[]> {
+  const sections = new Map<string, T[]>();
+  for (const r of rows) {
+    const key = sectionKeyOf(r);
+    if (!key) continue;
+    const list = sections.get(key) ?? [];
+    sections.set(key, list);
+    if (list.length < (askOf(r.action, r.proposal) ? CHOICE_ROWS : SECTION_ROWS)) list.push(r);
+  }
+  return sections;
+}
+
+/** Ids of the offered entries the card lists; the rest were never in front of the account. */
+function shownChoiceIds(rows: readonly SectionedRow[]): Set<string> {
+  const shown = new Set<string>();
+  for (const list of listedRows(rows).values())
+    for (const r of list) if (askOf(r.action, r.proposal)) shown.add(r.id);
+  return shown;
+}
+
+const unseenOf = (rows: readonly (SectionedRow & { status: string })[]): number => {
+  const shown = shownChoiceIds(rows);
+  return rows.filter(
+    (r) =>
+      r.status === "proposed" &&
+      !shown.has(r.id) &&
+      typeof askOf(r.action, r.proposal)?.evidence?.defaultKey === "string"
+  ).length;
+};
+
 export async function zoneCompletionCard(userId: string): Promise<ZoneCompletionCard | null> {
   const run = await prisma.zoneCompletionRun.findFirst({
     where: { userId, status: { in: VISIBLE } },
@@ -130,15 +180,12 @@ export async function zoneCompletionCard(userId: string): Promise<ZoneCompletion
   });
   const sections: ZoneCompletionCard["sections"] = {};
   for (const r of rows) {
-    const key =
-      r.exception ?? (r.action === "write" && r.zoneSource !== "chosen" ? null : r.classification);
-    if (!key) continue;
-    const s = (sections[key] ??= { count: 0, rows: [] });
-    s.count += 1;
-    const limit = askOf(r.action, r.proposal) ? CHOICE_ROWS : SECTION_ROWS;
-    if (s.rows.length < limit) s.rows.push(toCardRow(r));
+    const key = sectionKeyOf(r);
+    if (key) (sections[key] ??= { count: 0, rows: [] }).count += 1;
   }
+  for (const [key, list] of listedRows(rows)) sections[key].rows = list.map(toCardRow);
   return {
+    unseenChoices: unseenOf(rows),
     run: {
       id: run.id,
       status: run.status,
@@ -181,17 +228,30 @@ export async function confirmZoneCompletion(
   userId: string,
   runId: string,
   token: string,
-  choices: Choices = {}
+  choices: Choices = {},
+  opts: { includeUnseen?: boolean } = {}
 ): Promise<ConfirmOutcome> {
   const run = await prisma.zoneCompletionRun.findFirst({ where: { id: runId, userId } });
   if (!run) return "notFound";
   if (run.status !== "dry_run" && run.status !== "failed") return "notOpen";
   const rows = await prisma.zoneCompletionRow.findMany({
     where: { runId },
-    select: { id: true, rowHash: true, proposal: true, action: true },
+    select: {
+      id: true,
+      rowHash: true,
+      proposal: true,
+      action: true,
+      status: true,
+      exception: true,
+      zoneSource: true,
+      classification: true,
+    },
+    orderBy: [{ domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
   });
   if (confirmTokenOf(rows) !== token) return "tokenMismatch";
-  const filled = withDefaults(rows, choices);
+  // Defaults reach only the entries the card listed, unless the account named the rest too.
+  const shown = opts.includeUnseen ? null : shownChoiceIds(rows);
+  const filled = withDefaults(rows, choices, shown);
   const picks = resolvePicks(
     rows,
     filled,
@@ -206,7 +266,12 @@ export async function confirmZoneCompletion(
       where: { id: runId, status: run.status },
       data: { status: "confirmed", confirmedAt: new Date(), total: writes },
     });
-    if (c.count === 1) await writePicks(tx, runId, picks);
+    if (c.count === 1) {
+      await writePicks(tx, runId, picks);
+      // What the account saw and did not answer, or answered "keep", stays as it is — also for
+      // the retry of a run that failed half-way (forgejo#446, finding 2).
+      await markKept(tx, runId, shown);
+    }
     return c;
   });
   if (claimed.count !== 1) return "notOpen";

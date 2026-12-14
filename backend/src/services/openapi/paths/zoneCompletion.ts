@@ -65,6 +65,11 @@ const card = z
       error: z.string().nullable(),
     }),
     counts,
+    unseenChoices: z
+      .number()
+      .describe(
+        "Offered entries with a default answer that the card does not list (a section lists 500 at most); a confirmation leaves them alone unless it sends `includeUnseen`"
+      ),
     confirmToken: z.string().nullable().describe("Echo it to confirm exactly these rows"),
     samples: z.array(cardRow),
     sections: z.record(z.string(), z.object({ count: z.number(), rows: z.array(cardRow) })),
@@ -150,6 +155,10 @@ registry.registerPath({
               .describe(
                 "Run row id → the key of the picked answer; unpicked entries stay as they are"
               ),
+            includeUnseen: z
+              .boolean()
+              .optional()
+              .describe("Also take the default answer of the entries the card did not list"),
           }),
         },
       },

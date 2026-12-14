@@ -108,6 +108,12 @@ export default function LegacyFlightEvidence({
           })}
         </p>
       )}
+      {evidence.wallAmbiguous && (
+        <p className="flex items-center gap-1" style={{ color: "var(--ts-warn)" }}>
+          <Icon name="triangle-alert" />
+          {t(`${key}.ambiguous`)}
+        </p>
+      )}
       {evidence.documentClocks && evidence.documentClocks.length > 0 && (
         <p
           className="flex items-center gap-1"

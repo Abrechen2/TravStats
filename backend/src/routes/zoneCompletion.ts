@@ -5,6 +5,7 @@ import { authenticate, requireWriteScope, type AuthRequest } from "../middleware
 import { rejectDemo } from "../middleware/demoGuard";
 import { statsLimiter } from "../middleware/rateLimit";
 import {
+  CHOICE_ROWS,
   confirmZoneCompletion,
   undoZoneCompletion,
   zoneCompletionCard,
@@ -23,7 +24,7 @@ router.use(authenticate);
 router.use(requireWriteScope);
 
 const runParams = z.object({ id: z.string().uuid() });
-const MAX_CHOICES = 500;
+const MAX_CHOICES = CHOICE_ROWS * 6;
 const confirmBody = z.object({
   token: z.string().regex(/^[0-9a-f]{64}$/),
   /** The account's picks for entries offered one by one: run row id → answer key. */
@@ -31,6 +32,8 @@ const confirmBody = z.object({
     .record(z.string().uuid(), z.string().min(1).max(200))
     .refine((c) => Object.keys(c).length <= MAX_CHOICES)
     .optional(),
+  /** Also take the default answer of the offered entries the card did not list (more than `CHOICE_ROWS` in a section). */
+  includeUnseen: z.boolean().optional(),
 });
 
 const CONFIRM_ERRORS = {
@@ -94,8 +97,10 @@ router.post(
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id } = runParams.parse(req.params);
-      const { token, choices } = confirmBody.parse(req.body ?? {});
-      const outcome = await confirmZoneCompletion(req.userId!, id, token, choices);
+      const { token, choices, includeUnseen } = confirmBody.parse(req.body ?? {});
+      const outcome = await confirmZoneCompletion(req.userId!, id, token, choices, {
+        includeUnseen,
+      });
       if (outcome !== "started") {
         const [status, code] = CONFIRM_ERRORS[outcome];
         res.status(status).json({ success: false, error: code, code });

@@ -9273,7 +9273,7 @@ model ZoneCompletionRow {
   days           String[]  @default([])
   /// Where the account fixes the entry itself (an entry without a clear place).
   link           String?
-  /// proposed | applied | skipped_changed | undone | undo_skipped_edited
+  /// proposed | kept | applied | skipped_changed | undone | undo_skipped_edited
   status         String    @default("proposed")
   /// Hash of the witness columns right after the apply; the undo restores only while it holds.
   afterHash      String?   @map("after_hash")

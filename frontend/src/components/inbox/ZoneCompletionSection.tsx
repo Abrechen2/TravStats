@@ -38,6 +38,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
   const [picks, setPicks] = useState<Record<string, string>>({});
+  const [includeUnseen, setIncludeUnseen] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -65,6 +66,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       await work();
       setError(null);
       setPicks({});
+      setIncludeUnseen(false);
     } catch (err) {
       logger.warn(`Zone completion ${key} failed:`, err);
       setError(key === "confirm" && httpStatus(err) === 409 ? "tokenMismatch" : key);
@@ -200,6 +202,21 @@ export default function ZoneCompletionSection(): JSX.Element | null {
                 </ul>
               </details>
             ))}
+          {open && card.unseenChoices > 0 && (
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={includeUnseen}
+                onChange={(e) => setIncludeUnseen(e.target.checked)}
+              />
+              <span>
+                {t("pendingUpdates:zoneCompletion.actions.includeUnseen", {
+                  count: card.unseenChoices,
+                })}
+              </span>
+            </label>
+          )}
           <ZoneCompletionStatus card={card} />
           <p className="t-caption" style={{ marginTop: "var(--ts-space-xs)" }}>
             {t("pendingUpdates:zoneCompletion.meta", {
@@ -213,7 +230,9 @@ export default function ZoneCompletionSection(): JSX.Element | null {
                 disabled={busy}
                 onClick={() =>
                   void act("confirm", () =>
-                    zoneCompletionApi.confirm(run.id, card.confirmToken as string, chosen)
+                    zoneCompletionApi.confirm(run.id, card.confirmToken as string, chosen, {
+                      includeUnseen,
+                    })
                   )
                 }
               >
@@ -224,7 +243,9 @@ export default function ZoneCompletionSection(): JSX.Element | null {
                   : t("pendingUpdates:zoneCompletion.actions.confirm")}
               </Button>
             )}
-            {(run.status === "applied" || run.status === "undo_failed") && (
+            {(run.status === "applied" ||
+              run.status === "undo_failed" ||
+              (run.status === "failed" && run.applied > 0)) && (
               <Button
                 disabled={busy}
                 onClick={() => void act("undo", () => zoneCompletionApi.undo(run.id))}

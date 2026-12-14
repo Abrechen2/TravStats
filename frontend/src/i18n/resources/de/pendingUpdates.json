@@ -182,7 +182,8 @@
       "confirm": "Übernehmen",
       "recheck": "Neu prüfen",
       "undo": "Rückgängig",
-      "confirmWithPicks": "Übernehmen ({{count}} gewählt)"
+      "confirmWithPicks": "Übernehmen ({{count}} gewählt)",
+      "includeUnseen": "Auch die {{count}} nicht aufgelisteten Einträge mit ihrer Standardlesart übernehmen"
     },
     "status": {
       "confirmed": "Wartet auf einen freien Hintergrund-Platz …",
@@ -268,7 +269,8 @@
       "placeholder": "Zeit unbekannt (Platzhalter)",
       "noZone": "keine Zone – Zeit unbekannt",
       "documentClocks": "Das Dokument nennt {{clocks}} – passt zu einer Lesart.",
-      "documentContradicts": "Das Dokument nennt {{clocks}} – passt zu keiner Lesart. Bitte Zeit am Flug prüfen."
+      "documentContradicts": "Das Dokument nennt {{clocks}} – passt zu keiner Lesart. Bitte Zeit am Flug prüfen.",
+      "ambiguous": "Diese Ortszeit gibt es zweimal (Zeitumstellung). Die Zeit bleibt als unbestätigt markiert."
     }
   }
 }

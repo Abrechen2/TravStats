@@ -319,10 +319,15 @@ export default function FlightEditModal({
       try {
         // The airports' zones once both resolved; null = send no time at all.
         const last = lastZones.current;
-        const zones = editSubmitZones({ hydrated, depTz, arrTz }, formData, [
-          buildEditFormData(flight),
-          ...(last ? [airportLocalInputs(flight, last.dep, last.arr)] : []),
-        ]);
+        const zones = editSubmitZones(
+          { hydrated, depTz, arrTz },
+          formData,
+          [
+            buildEditFormData(flight),
+            ...(last ? [airportLocalInputs(flight, last.dep, last.arr)] : []),
+          ],
+          flight.timeUnconfirmed === true
+        );
         await onSave(flight.id, {
           ...buildEditUpdates({ formData, flight, zones, folds, departureAirport, arrivalAirport }),
           ...onlineCheckInWire(checkIn, openedCheckIn),

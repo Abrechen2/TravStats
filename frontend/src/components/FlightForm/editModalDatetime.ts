@@ -108,15 +108,24 @@ export const TIME_INPUT_KEYS: readonly (keyof EditTimeInputs)[] = [
  *   nothing);
  * - not hydrated and a time changed → `MissingZoneError`, shown as the
  *   TZ_UNRESOLVED sentence, instead of a guessed zone.
+ *
+ * `keepUnproven` (a flight whose time nothing proves): untouched inputs send no time even
+ * when hydrated — the server reads a sent time as the account's own word and would drop the
+ * "unconfirmed" mark on a seat change (forgejo#446, finding 4).
  */
 export function editSubmitZones(
   zones: { hydrated: boolean; depTz: string; arrTz: string },
   current: EditTimeInputs,
-  unchanged: readonly EditTimeInputs[]
+  unchanged: readonly EditTimeInputs[],
+  keepUnproven = false
 ): { dep: string; arr: string } | null {
-  if (zones.hydrated) return { dep: zones.depTz, arr: zones.arrTz };
   const same = (base: EditTimeInputs) => TIME_INPUT_KEYS.every((key) => current[key] === base[key]);
-  if (unchanged.some(same)) return null;
+  const untouched = unchanged.some(same);
+  if (zones.hydrated) {
+    if (keepUnproven && untouched) return null;
+    return { dep: zones.depTz, arr: zones.arrTz };
+  }
+  if (untouched) return null;
   throw new MissingZoneError(
     TIME_INPUT_KEYS.find((key) => current[key] !== unchanged[0]?.[key]) ?? "departureDate"
   );

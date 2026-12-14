@@ -17,6 +17,8 @@ import type { Candidate, ZoneCompletionAction } from "./types";
 
 export const OPEN_STATUSES = ["dry_run"] as const;
 export const BUSY_STATUSES = ["confirmed", "applying", "undoing"] as const;
+/** A run that stopped half-way: its card (retry, undo) must stay in front of the account. */
+export const UNFINISHED_STATUSES = ["failed", "undo_failed"] as const;
 
 export type DomainCounts = Record<ZoneCompletionAction, number>;
 export interface RunCounts {
@@ -75,11 +77,26 @@ export async function lockAccount(tx: DbTransaction, userId: string): Promise<vo
 export type DryRunOutcome =
   | { kind: "created"; runId: string; writes: number }
   | { kind: "busy"; runId: string }
+  | { kind: "unfinished"; runId: string }
   | { kind: "nothingNew" };
 
 /**
- * `stragglersOnly` (the recurring check): a new dry run only when something could be written and
- * no card is already open — rows that are only reported or asked about do not re-open a card.
+ * Entries an earlier card left as they are, as `domain|rowId|part|rowHash` — the hash ends the
+ * silence the moment the entry itself changes.
+ */
+async function leftAsTheyAre(userId: string): Promise<Set<string>> {
+  const kept = await prisma.zoneCompletionRow.findMany({
+    where: { status: "kept", run: { userId } },
+    select: { domain: true, rowId: true, part: true, rowHash: true },
+  });
+  return new Set(kept.map((k) => `${k.domain}|${k.rowId}|${k.part}|${k.rowHash}`));
+}
+
+/**
+ * `stragglersOnly` (the recurring check): a new dry run only when the account has something to
+ * decide — a write, or an entry offered with answers — that no earlier card left as it is, and
+ * no card is already open. Reported rows alone do not open a card. The check itself only ever
+ * prepares the card; nothing is written before the account confirms it.
  */
 export async function createDryRun(
   userId: string,
@@ -90,6 +107,12 @@ export async function createDryRun(
     select: { id: true },
   });
   if (busy) return { kind: "busy", runId: busy.id };
+  const unfinished = await prisma.zoneCompletionRun.findFirst({
+    where: { userId, status: { in: [...UNFINISHED_STATUSES] } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (unfinished) return { kind: "unfinished", runId: unfinished.id };
 
   const candidates = await collectCandidates(userId);
   const counts = countsOf(candidates);
@@ -98,7 +121,14 @@ export async function createDryRun(
     const open = await prisma.zoneCompletionRun.count({
       where: { userId, status: { in: [...OPEN_STATUSES] } },
     });
-    if (writes === 0 || open > 0) return { kind: "nothingNew" };
+    if (open > 0) return { kind: "nothingNew" };
+    const left = await leftAsTheyAre(userId);
+    const decidable = candidates.filter(
+      (c) =>
+        (c.action === "write" || (c.action === "ask" && (c.options?.length ?? 0) > 0)) &&
+        !left.has(`${c.domain}|${c.rowId}|${c.part}|${hashColumns(c.snapshot)}`)
+    );
+    if (decidable.length === 0) return { kind: "nothingNew" };
   }
   const runId = await prisma.$transaction(async (tx) => {
     await lockAccount(tx, userId);

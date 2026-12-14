@@ -52,7 +52,10 @@ export default function ZoneChoiceRow({
   const name = `zone-choice-${row.id}`;
   const chosen = row.zoneSource === "chosen";
   const suggested = row.evidence?.defaultKey;
-  const selected = value ?? (typeof suggested === "string" ? suggested : undefined);
+  // An entry an earlier confirmation of this run already left as it is starts on "leave as is".
+  const fallback =
+    row.status === "kept" ? LEAVE : typeof suggested === "string" ? suggested : undefined;
+  const selected = value ?? fallback;
   return (
     <fieldset
       className="text-sm"
