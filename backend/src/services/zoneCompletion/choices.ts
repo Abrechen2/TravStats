@@ -5,8 +5,8 @@ import type { ChoiceOption } from "./types";
 /**
  * The account's picks for the entries the job does not decide (owner, 2026-12-12). A pick names
  * one answer the card offered for one entry; it turns that entry into the write the answer
- * carries, inside the same transaction that confirms the run. An entry without a pick stays
- * untouched — there is no default answer and no "pick all".
+ * carries, inside the same transaction that confirms the run. Previously kept
+ * entries require an explicit choice even when accepting defaults in bulk.
  */
 
 /** Row id (of the run's row) → the key of the picked answer. */
@@ -111,6 +111,7 @@ export async function writePicks(tx: DbTransaction, runId: string, picks: Pick[]
       where: { id, runId, action: "ask", status: { in: ["proposed", KEPT] } },
       data: {
         action: "write",
+        status: "proposed",
         zone: option.zone,
         zoneSource: "chosen",
         proposal: json(option.values),

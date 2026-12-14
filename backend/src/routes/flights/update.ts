@@ -240,11 +240,12 @@ export async function updateFlightHandler(
     const incomingActualDepUtc = toUtcDate(data.actualDepartureLocal, data.actualDepartureTz);
     const incomingActualArrUtc = toUtcDate(data.actualArrivalLocal, data.actualArrivalTz);
 
-    // An edited time is the account's own word, and so is an explicit confirmation.
+    // Full-form clients echo unchanged times. Compare instants so changing
+    // only the fold of a repeated hour still counts as a correction.
     if (
       data.timeConfirmed === true ||
-      data.departureLocal !== undefined ||
-      data.arrivalLocal !== undefined
+      (incomingDepUtc && incomingDepUtc.getTime() !== existingFlight.departureTime?.getTime()) ||
+      (incomingArrUtc && incomingArrUtc.getTime() !== existingFlight.arrivalTime?.getTime())
     ) {
       updateData.timeUnconfirmed = false;
     }

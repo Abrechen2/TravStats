@@ -4,8 +4,7 @@ import { editSubmitZones, type EditTimeInputs } from "../editModalDatetime";
 
 /**
  * forgejo#446, finding 4: a seat change on a flight whose time nothing proves must not send the
- * (unchanged) times — the server reads a sent time as the account's own word and drops the
- * "unconfirmed" mark. Invented inputs.
+ * unchanged times. Changing a fold alone is a real time correction.
  */
 
 const inputs: EditTimeInputs = {
@@ -39,4 +38,28 @@ describe("editSubmitZones for a flight with an unproven time", () => {
       arr: "Asia/Dubai",
     });
   });
+});
+
+it.each(["dep", "arr"])("sends a fold-only correction for %s in both directions", (end) => {
+  const zones = { ...hydrated, arrTz: "Europe/Paris" };
+  const repeated = {
+    ...inputs,
+    departureDate: "2026-10-25",
+    departureTime: "02:30",
+    arrivalDate: "2026-10-25",
+    arrivalTime: "02:45",
+  };
+  const later = { [end]: "later" as const };
+  for (const [stored, current] of [
+    [{}, later],
+    [later, {}],
+  ]) {
+    expect(editSubmitZones(zones, repeated, [repeated], true, { stored, current })).toEqual({
+      dep: zones.depTz,
+      arr: zones.arrTz,
+    });
+  }
+  expect(
+    editSubmitZones(zones, repeated, [repeated], true, { stored: later, current: later })
+  ).toBeNull();
 });

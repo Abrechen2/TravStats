@@ -243,7 +243,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
                   : t("pendingUpdates:zoneCompletion.actions.confirm")}
               </Button>
             )}
-            {(run.status === "applied" ||
+            {((run.status === "applied" && run.applied > 0) ||
               run.status === "undo_failed" ||
               (run.status === "failed" && run.applied > 0)) && (
               <Button

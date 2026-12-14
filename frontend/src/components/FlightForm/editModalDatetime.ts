@@ -1,3 +1,4 @@
+import type { FlightFolds } from "../../lib/flightFolds";
 import { formatWallClockIn } from "../../shared/zonedWallClock";
 import { MissingZoneError } from "../../lib/api/timeInput";
 import type { Flight } from "../../types";
@@ -109,18 +110,22 @@ export const TIME_INPUT_KEYS: readonly (keyof EditTimeInputs)[] = [
  * - not hydrated and a time changed → `MissingZoneError`, shown as the
  *   TZ_UNRESOLVED sentence, instead of a guessed zone.
  *
- * `keepUnproven` (a flight whose time nothing proves): untouched inputs send no time even
- * when hydrated — the server reads a sent time as the account's own word and would drop the
- * "unconfirmed" mark on a seat change (forgejo#446, finding 4).
+ * With `keepUnproven`, omit unchanged times even after hydration to avoid
+ * round-tripping an unverified instant through minute-precision inputs.
+ * Choosing the other occurrence of a repeated hour changes the instant.
  */
 export function editSubmitZones(
   zones: { hydrated: boolean; depTz: string; arrTz: string },
   current: EditTimeInputs,
   unchanged: readonly EditTimeInputs[],
-  keepUnproven = false
+  keepUnproven = false,
+  folds?: { current: FlightFolds; stored: FlightFolds }
 ): { dep: string; arr: string } | null {
   const same = (base: EditTimeInputs) => TIME_INPUT_KEYS.every((key) => current[key] === base[key]);
-  const untouched = unchanged.some(same);
+  const untouched =
+    unchanged.some(same) &&
+    folds?.current.dep === folds?.stored.dep &&
+    folds?.current.arr === folds?.stored.arr;
   if (zones.hydrated) {
     if (keepUnproven && untouched) return null;
     return { dep: zones.depTz, arr: zones.arrTz };

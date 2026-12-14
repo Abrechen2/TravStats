@@ -89,6 +89,67 @@ describe("forgejo#446: the zone card's gaps", () => {
     expect(await createDryRun(userId, { stragglersOnly: true })).toEqual({ kind: "nothingNew" });
   });
 
+  it("keeps earlier exclusions when another flight triggers a new card", async () => {
+    const userId = await newUser("another");
+    const kept = await prisma.flight.create({ data: flight(userId, 0) });
+    await prisma.flight.create({ data: flight(userId, 1) });
+    const first = (await createDryRun(userId)) as { runId: string };
+    const row = pick(await rowsOf(first.runId), kept.id, LEGACY_PART)!;
+    const token = (await zoneCompletionCard(userId))!.confirmToken!;
+    expect(await confirmZoneCompletion(userId, first.runId, token, { [row.id]: "keep" })).toBe(
+      "started"
+    );
+    await waitForRun(first.runId, ["applied"]);
+
+    const fresh = await prisma.flight.create({ data: flight(userId, 2) });
+    for (const stragglersOnly of [true, false]) {
+      const next = await createDryRun(userId, { stragglersOnly });
+      if (next.kind !== "created") throw new Error(next.kind);
+      const rows = await rowsOf(next.runId);
+      expect(pick(rows, fresh.id, LEGACY_PART)?.status).toBe("proposed");
+      expect(pick(rows, kept.id, LEGACY_PART)?.status).toBe("kept");
+      if (!stragglersOnly) {
+        const card = (await zoneCompletionCard(userId))!;
+        expect(await confirmZoneCompletion(userId, next.runId, card.confirmToken!, {})).toBe(
+          "started"
+        );
+        await waitForRun(next.runId, ["applied"]);
+        expect(await legacyOf(userId)).toBe(1);
+        expect(pick(await rowsOf(next.runId), kept.id, LEGACY_PART)?.status).toBe("kept");
+      }
+    }
+    await prisma.flight.update({
+      where: { id: kept.id },
+      data: { departureTime: d("2020-01-01T10:15:00Z") },
+    });
+    const changed = (await createDryRun(userId)) as { runId: string };
+    expect(pick(await rowsOf(changed.runId), kept.id, LEGACY_PART)?.status).toBe("proposed");
+  });
+
+  it("records an all-keep confirmation without touching any flight", async () => {
+    const userId = await newUser("keep-all");
+    await prisma.flight.createMany({ data: [flight(userId, 0), flight(userId, 1)] });
+    const before = await readAll(userId);
+    const { runId } = (await createDryRun(userId)) as { runId: string };
+    const token = (await zoneCompletionCard(userId))!.confirmToken!;
+    const choices = Object.fromEntries((await rowsOf(runId)).map((r) => [r.id, "keep"]));
+    expect(await confirmZoneCompletion(userId, runId, token, choices)).toBe("started");
+    await waitForRun(runId, ["applied"]);
+    expect((await rowsOf(runId)).map((r) => r.status)).toEqual(["kept", "kept"]);
+    expect(await readAll(userId)).toEqual(before);
+    expect(await createDryRun(userId, { stragglersOnly: true })).toEqual({ kind: "nothingNew" });
+    const next = (await createDryRun(userId)) as { runId: string };
+    const [reconsidered] = await rowsOf(next.runId);
+    const card = (await zoneCompletionCard(userId))!;
+    expect(
+      await confirmZoneCompletion(userId, next.runId, card.confirmToken!, {
+        [reconsidered.id]: "reading:utc",
+      })
+    ).toBe("started");
+    await waitForRun(next.runId, ["applied"]);
+    expect(await legacyOf(userId)).toBe(1);
+  });
+
   it("3: entries beyond the card's 500 rows are changed only on an explicit bulk confirmation", async () => {
     const userId = await newUser("many");
     await prisma.flight.createMany({

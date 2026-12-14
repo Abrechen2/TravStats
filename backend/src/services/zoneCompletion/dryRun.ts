@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 
 import { prisma, type DbTransaction } from "../../db";
 import type { Prisma } from "../../prisma";
+import { KEPT } from "./choices";
 import { collectCandidates, resolverVersion, tzdataVersion } from "./collect";
 import { hashColumns } from "./resolve";
 import type { Candidate, ZoneCompletionAction } from "./types";
@@ -26,13 +27,16 @@ export interface RunCounts {
   exceptions: Record<string, number>;
 }
 
-export function countsOf(candidates: readonly Candidate[]): RunCounts {
+export function countsOf(
+  candidates: readonly Candidate[],
+  kept: ReadonlySet<Candidate> = new Set()
+): RunCounts {
   const domains: Record<string, DomainCounts> = {};
   const exceptions: Record<string, number> = {};
   for (const c of candidates) {
     const d = (domains[c.domain] ??= { write: 0, report: 0, ask: 0 });
     // An entry with a default answer is written on confirmation unless the account says "keep".
-    d[c.action === "ask" && c.evidence?.defaultKey ? "write" : c.action] += 1;
+    d[c.action === "ask" && c.evidence?.defaultKey && !kept.has(c) ? "write" : c.action] += 1;
     if (c.exception) exceptions[c.exception] = (exceptions[c.exception] ?? 0) + 1;
   }
   return { domains, exceptions };
@@ -114,19 +118,26 @@ export async function createDryRun(
   });
   if (unfinished) return { kind: "unfinished", runId: unfinished.id };
 
+  // Keep old decisions editable, without applying defaults to unchanged rows.
   const candidates = await collectCandidates(userId);
-  const counts = countsOf(candidates);
+  const left = await leftAsTheyAre(userId);
+  const kept = new Set(
+    candidates.filter(
+      (c) =>
+        c.action === "ask" &&
+        left.has(`${c.domain}|${c.rowId}|${c.part}|${hashColumns(c.snapshot)}`)
+    )
+  );
+  const counts = countsOf(candidates, kept);
   const writes = candidates.filter((c) => c.action === "write").length;
   if (opts.stragglersOnly) {
     const open = await prisma.zoneCompletionRun.count({
       where: { userId, status: { in: [...OPEN_STATUSES] } },
     });
     if (open > 0) return { kind: "nothingNew" };
-    const left = await leftAsTheyAre(userId);
     const decidable = candidates.filter(
       (c) =>
-        (c.action === "write" || (c.action === "ask" && (c.options?.length ?? 0) > 0)) &&
-        !left.has(`${c.domain}|${c.rowId}|${c.part}|${hashColumns(c.snapshot)}`)
+        c.action === "write" || (c.action === "ask" && !kept.has(c) && (c.options?.length ?? 0) > 0)
     );
     if (decidable.length === 0) return { kind: "nothingNew" };
   }
@@ -160,6 +171,7 @@ export async function createDryRun(
           part: c.part,
           classification: c.classification,
           action: c.action,
+          status: kept.has(c) ? KEPT : "proposed",
           exception: c.exception,
           zone: c.zone,
           zoneSource: c.zoneSource,

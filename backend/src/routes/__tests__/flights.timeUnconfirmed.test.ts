@@ -68,6 +68,21 @@ describe("unconfirmed flight times", () => {
     expect(only).toEqual([ids.marked, ids.legacy].sort());
   });
 
+  it("preserves the mark when a full update echoes the same instants", async () => {
+    const res = await request(app).put(`/api/v1/flights/${ids.marked}`).set("Cookie", cookie).send({
+      seatNumber: "12A",
+      departureLocal: "2026-06-01T10:00",
+      depTimezone: "Europe/Berlin",
+      arrivalLocal: "2026-06-01T13:00",
+      arrTimezone: "America/New_York",
+    });
+    expect(res.status).toBe(200);
+    expect(await prisma.flight.findUniqueOrThrow({ where: { id: ids.marked } })).toMatchObject({
+      timeUnconfirmed: true,
+      seatNumber: "12A",
+    });
+  });
+
   it("lifts the mark when the account confirms or edits the time", async () => {
     const res = await request(app)
       .put(`/api/v1/flights/${ids.marked}`)
@@ -86,5 +101,29 @@ describe("unconfirmed flight times", () => {
     expect(
       (await prisma.flight.findUniqueOrThrow({ where: { id: ids.marked } })).timeUnconfirmed
     ).toBe(false);
+  });
+
+  it("accepts a correction from the first to the second 02:30 in Berlin", async () => {
+    await prisma.flight.update({
+      where: { id: ids.marked },
+      data: {
+        departureTime: new Date("2026-10-25T00:30:00Z"),
+        arrivalTime: new Date("2026-10-25T11:00:00Z"),
+        timeUnconfirmed: true,
+      },
+    });
+    const result = await request(app)
+      .put(`/api/v1/flights/${ids.marked}`)
+      .set("Cookie", cookie)
+      .send({
+        departureLocal: "2026-10-25T02:30",
+        depTimezone: "Europe/Berlin",
+        departureFold: "later",
+      });
+    expect(result.status).toBe(200);
+    expect(await prisma.flight.findUniqueOrThrow({ where: { id: ids.marked } })).toMatchObject({
+      departureTime: new Date("2026-10-25T01:30:00Z"),
+      timeUnconfirmed: false,
+    });
   });
 });

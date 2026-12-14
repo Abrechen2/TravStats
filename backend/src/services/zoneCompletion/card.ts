@@ -4,6 +4,7 @@ import { runHeavyJob } from "../jobs/heavySlot";
 import { applyRun, undoRun } from "./apply";
 import {
   askOf,
+  KEEP,
   markKept,
   reportEvidenceOf,
   resolvePicks,
@@ -176,7 +177,7 @@ export async function zoneCompletionCard(userId: string): Promise<ZoneCompletion
   }
   const rows = await prisma.zoneCompletionRow.findMany({
     where: { runId: run.id },
-    orderBy: [{ domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
+    orderBy: [{ status: "desc" }, { domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
   });
   const sections: ZoneCompletionCard["sections"] = {};
   for (const r of rows) {
@@ -246,7 +247,7 @@ export async function confirmZoneCompletion(
       zoneSource: true,
       classification: true,
     },
-    orderBy: [{ domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
+    orderBy: [{ status: "desc" }, { domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
   });
   if (confirmTokenOf(rows) !== token) return "tokenMismatch";
   // Defaults reach only the entries the card listed, unless the account named the rest too.
@@ -259,7 +260,12 @@ export async function confirmZoneCompletion(
   );
   if (!picks) return "invalidChoice";
   const writes = rows.filter((r) => r.action === "write").length + picks.length;
-  if (writes === 0) return "nothingToWrite";
+  // A review can consist entirely of explicit exclusions. Persist them and
+  // let the normal worker finish the empty write queue.
+  const kept = rows.some(
+    (r) => choices[r.id] === KEEP && (!shown || shown.has(r.id)) && askOf(r.action, r.proposal)
+  );
+  if (writes === 0 && !kept) return "nothingToWrite";
   const claimed = await prisma.$transaction(async (tx) => {
     await lockAccount(tx, userId);
     const c = await tx.zoneCompletionRun.updateMany({

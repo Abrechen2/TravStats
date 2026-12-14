@@ -86,10 +86,10 @@ export default function FlightEditModal({
   const features = useSettingsStore((s) => s.features);
 
   const [formData, setFormData] = useState(() => buildEditFormData(flight));
-  // Q5: the occurrence of a repeated hour the flight was stored with, re-sent unless changed.
-  const [folds, setFolds] = useState<FlightFolds>(() =>
+  const [storedFolds] = useState(() =>
     storedFlightFolds(flightDeparture(flight), flightArrival(flight))
   );
+  const [folds, setFolds] = useState<FlightFolds>(storedFolds);
   const [loading, setLoading] = useState(false);
   const [openedCheckIn] = useState(() => onlineCheckInDraftFrom(flight.times?.onlineCheckInOpens));
   const [checkIn, setCheckIn] = useState(openedCheckIn);
@@ -317,7 +317,6 @@ export default function FlightEditModal({
     requestedTrip.current = formData.tripId;
     try {
       try {
-        // The airports' zones once both resolved; null = send no time at all.
         const last = lastZones.current;
         const zones = editSubmitZones(
           { hydrated, depTz, arrTz },
@@ -326,7 +325,8 @@ export default function FlightEditModal({
             buildEditFormData(flight),
             ...(last ? [airportLocalInputs(flight, last.dep, last.arr)] : []),
           ],
-          flight.timeUnconfirmed === true
+          flight.timeUnconfirmed === true,
+          { current: folds, stored: storedFolds }
         );
         await onSave(flight.id, {
           ...buildEditUpdates({ formData, flight, zones, folds, departureAirport, arrivalAirport }),
