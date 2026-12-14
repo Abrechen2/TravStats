@@ -29,8 +29,9 @@ const body = z
 const occurredAt = timeFieldSchema({ allowDate: true, impliedPlace: true }).describe(
   "When the note is filed: `{local, zone}` as the clock showed it, an offset-bearing " +
     "instant, or `YYYY-MM-DD` for a note dated to the day. Where `occurredAt` itself names " +
-    "no zone, the top-level `zone` is used, else the zone at `lat`/`lon`; with neither the " +
-    "write is refused with 422 TZ_UNRESOLVED — the server never guesses."
+    "no zone, the top-level `zone` is used, else the zone at `lat`/`lon`; with neither, an " +
+    "offset-bearing instant is stored with no zone and precision `unknown` (the server never " +
+    "guesses a zone); a bare wall clock without a zone is refused with 422 TZ_UNRESOLVED."
 );
 
 const zone = z
