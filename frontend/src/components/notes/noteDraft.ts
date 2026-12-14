@@ -58,16 +58,36 @@ export interface DraftProblems {
   zone?: string;
 }
 
-export function draftProblems(draft: NoteDraft): DraftProblems {
+/**
+ * A note stored without a zone (written by a client that had no position) and left with
+ * its date, time and zone untouched has no moment to send: the server keeps the stored
+ * instant. Demanding a zone here blocked every edit of such a note's text.
+ */
+export function momentUntouched(draft: NoteDraft, initial: NoteDraft | null): boolean {
+  return (
+    initial !== null &&
+    initial.zone === "" &&
+    draft.zone === "" &&
+    draft.date === initial.date &&
+    draft.time === initial.time
+  );
+}
+
+export function draftProblems(draft: NoteDraft, initial: NoteDraft | null = null): DraftProblems {
+  const keepMoment = momentUntouched(draft, initial);
   return {
     ...(draft.body.trim() === "" && { body: "notes:editor.bodyRequired" }),
     ...(!DATE.test(draft.date) && { date: "notes:editor.dateRequired" }),
-    ...(!isValidZone(draft.zone) && { zone: "notes:errors.zoneMissing" }),
+    ...(!keepMoment && !isValidZone(draft.zone) && { zone: "notes:errors.zoneMissing" }),
   };
 }
 
 /** The moment to send: the wall clock with its zone, or the day alone without a time. */
-export function draftMoment(draft: NoteDraft): NoteMoment {
+export function draftMoment(
+  draft: NoteDraft,
+  initial: NoteDraft | null = null
+): NoteMoment | undefined {
+  if (momentUntouched(draft, initial)) return undefined;
   return TIME.test(draft.time)
     ? { local: `${draft.date}T${draft.time}`, zone: draft.zone }
     : { day: draft.date, zone: draft.zone };

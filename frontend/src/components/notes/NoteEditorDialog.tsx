@@ -104,7 +104,7 @@ export default function NoteEditorDialog({
   };
 
   const save = async (): Promise<void> => {
-    const found = draftProblems(draft);
+    const found = draftProblems(draft, note ? initial : null);
     setProblems(found);
     if (Object.keys(found).length > 0) return;
     setSaving(true);
@@ -113,7 +113,7 @@ export default function NoteEditorDialog({
     try {
       const input = {
         body: draft.body.trim(),
-        moment: draftMoment(draft),
+        moment: draftMoment(draft, current ? initial : null),
         placeName: draft.placeName.trim() === "" ? null : draft.placeName.trim(),
         visibility: draft.shareable ? ("shareable" as const) : ("private" as const),
       };
