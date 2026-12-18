@@ -4,7 +4,7 @@ import { prisma } from "../../../db";
 import { hashPassword } from "../../../utils/password";
 import { encrypt } from "../../../utils/encryption";
 import { updatePolicy } from "../../externalServices/policy";
-import { sweepDocuments } from "../../documents/documentService";
+import { linkDocuments, sweepDocuments } from "../../documents/documentService";
 import { documentPath } from "../../documents/documentStore";
 import fs from "fs";
 import dns from "dns";
@@ -822,6 +822,20 @@ describe("mail intake run (forgejo#313)", () => {
       });
       expect(doc.linkedAt).not.toBeNull();
       // filed: the card is gone and the sweep will never delete it
+      expect((await buildInbox(userId)).items).toHaveLength(0);
+      await prisma.flight.delete({ where: { id: flight.id } });
+    });
+
+    it("accepts a mail whose entry already carries the document (filed by id at creation)", async () => {
+      const row = await proposal();
+      const flight = await prisma.flight.create({ data: flightData() });
+      // The dialog filed the .eml in the create request itself; openedAt is the browser's clock
+      // and must not decide whether the card is done.
+      await linkDocuments(userId, [row.documentId!], { type: "flight", id: flight.id });
+
+      const filed = await fileOriginalWithEntry(userId, row.id, new Date(Date.now() + 3_600_000));
+
+      expect(filed).toEqual({ type: "flight", id: flight.id });
       expect((await buildInbox(userId)).items).toHaveLength(0);
       await prisma.flight.delete({ where: { id: flight.id } });
     });

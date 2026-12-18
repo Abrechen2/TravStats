@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useToursVisible } from "../../hooks/useToursVisible";
 import { useLocation, useNavigate } from "react-router-dom";
+import { fileHandedMail } from "../inbox/fileHandedMail";
 import { mailIntakeHandoffOf, type MailIntakeHandoff } from "../inbox/mailIntakeHandoff";
 import {
   documentFilingHandoffOf,
   type DocumentFilingHandoff,
 } from "../inbox/documentFilingHandoff";
 import { canFileBy, clearFilingDocument, setFilingDocument } from "../../lib/api/filingDocument";
-import { mailIntakeApi } from "../../lib/api/mailIntake";
 import AppShell from "../ui/AppShell";
 import type { JSX, ReactNode } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -90,9 +90,12 @@ export function DashboardLayout({
   // A kept document the inbox handed over: the request that creates the entry carries its id
   // (`lib/api/filingDocument`). Dropped when the dialog closes, so it never rides on a later import.
   const pendingDocument = useRef<DocumentFilingHandoff | null>(null);
+  // The inbox mail whose original is filed once the entry made from it is saved.
+  const pendingMail = useRef<MailIntakeHandoff | null>(null);
   const setAddingDomain = (domain: AddableDomain | null): void => {
-    if (domain === null && pendingDocument.current) {
+    if (domain === null && (pendingDocument.current || pendingMail.current)) {
       pendingDocument.current = null;
+      pendingMail.current = null;
       clearFilingDocument();
     }
     setHandedOver(null);
@@ -103,7 +106,6 @@ export function DashboardLayout({
   // A booking mail the inbox hands over (forgejo#313): open its domain's dialog with the
   // mail already dropped in, then clear the router state so a reload does not reopen it.
   const location = useLocation();
-  const pendingMail = useRef<MailIntakeHandoff | null>(null);
   /**
    * After the user saved what the handed-over mail produced: file the original with the
    * new entry (owner rule: always attach the original). A failure is said, not swallowed —
@@ -119,12 +121,7 @@ export function DashboardLayout({
     const pending = pendingMail.current;
     if (!pending) return;
     pendingMail.current = null;
-    try {
-      await mailIntakeApi.fileOriginal(pending.messageId, pending.openedAt);
-    } catch (error) {
-      logger.error("Failed to file the original mail with the new entry", error);
-      reportPageError(t("dashboard:mailOriginalNotFiled"));
-    }
+    await fileHandedMail(pending, () => reportPageError(t("dashboard:mailOriginalNotFiled")));
   };
   useEffect(() => {
     const documentHandoff = documentFilingHandoffOf(location.state);
@@ -149,6 +146,9 @@ export function DashboardLayout({
     const handoff = mailIntakeHandoffOf(location.state);
     if (!handoff) return;
     pendingMail.current = handoff;
+    if (canFileBy(handoff.domain)) {
+      setFilingDocument(handoff.documentId, handoff.domain);
+    }
     setAddingDomainState(handoff.domain as AddableDomain);
     setHandedOver(handoff.document);
     navigate(location.pathname + location.search, { replace: true, state: null });

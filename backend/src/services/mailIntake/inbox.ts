@@ -9,6 +9,7 @@ import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import { readKept } from "./keptOriginal";
 import { linkDocuments, unfiledDeletesAt } from "../documents/documentService";
+import { listDocumentLinks } from "../documents/documentEntryLinks";
 import { SOURCE_ERROR_KINDS, type MessageReason, type SourceErrorKind } from "./errors";
 import { addSender } from "./sourceSettings";
 import { classifyKept } from "./pipeline";
@@ -204,7 +205,8 @@ const ENTRY_TYPE = {
  * belongs to one entry: with several entries from one mail it goes to the first.
  *
  * Returns the entry it was filed with, or null when none was created (the card
- * stays — nothing was lost, the user may not have saved).
+ * stays — nothing was lost, the user may not have saved). A document the dialog already filed
+ * by id counts as filed whatever the clocks say.
  */
 export async function fileOriginalWithEntry(
   userId: string,
@@ -220,11 +222,22 @@ export async function fileOriginalWithEntry(
       "MAIL_DOCUMENT_GONE"
     );
   }
-  const since = new Date(Math.max(openedAt.getTime(), row.createdAt.getTime()));
-  const entry = await ENTRY_LOOKUP[domain](userId, since);
-  if (!entry) return null;
-  const ref = { type: ENTRY_TYPE[domain], id: entry.id };
-  await linkDocuments(userId, [row.documentId], ref);
+  // The dialog files the .eml by its exact id in the create request itself. That link is the
+  // answer; the time window below is only the fallback for a save path that cannot carry an id,
+  // and it must not overrule a link that exists (openedAt is the browser's clock).
+  const filed = (await listDocumentLinks(userId, row.documentId)).find(
+    (l) => l.entry.type === ENTRY_TYPE[domain]
+  );
+  let ref: { type: string; id: string };
+  if (filed) {
+    ref = { type: filed.entry.type, id: filed.entry.id };
+  } else {
+    const since = new Date(Math.max(openedAt.getTime(), row.createdAt.getTime()));
+    const entry = await ENTRY_LOOKUP[domain](userId, since);
+    if (!entry) return null;
+    ref = { type: ENTRY_TYPE[domain], id: entry.id };
+    await linkDocuments(userId, [row.documentId], ref);
+  }
   await prisma.mailIntakeMessage.update({ where: { id }, data: { dismissedAt: new Date() } });
   return ref;
 }

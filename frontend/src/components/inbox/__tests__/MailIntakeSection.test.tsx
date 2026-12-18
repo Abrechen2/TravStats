@@ -71,7 +71,7 @@ describe("MailIntakeSection (forgejo#313)", () => {
     );
     await waitFor(() => expect(mailIntakeHandoffOf(seenState)?.domain).toBe("flight"));
     // The handoff names the proposal and when it was opened, so the original can be filed later.
-    expect(mailIntakeHandoffOf(seenState)).toMatchObject({ messageId: "m1" });
+    expect(mailIntakeHandoffOf(seenState)).toMatchObject({ messageId: "m1", documentId: "d1" });
     expect(Number.isNaN(Date.parse(mailIntakeHandoffOf(seenState)!.openedAt))).toBe(false);
   });
 
@@ -156,6 +156,7 @@ describe("mailIntakeHandoffOf", () => {
       mailIntakeHandoffOf({
         mailIntakeHandoff: {
           messageId: "m1",
+          documentId: "d1",
           openedAt: "2026-11-02T10:00:00Z",
           domain: "rail",
           document: { kind: "file", file },
@@ -166,6 +167,7 @@ describe("mailIntakeHandoffOf", () => {
       mailIntakeHandoffOf({
         mailIntakeHandoff: {
           messageId: "m1",
+          documentId: "d1",
           openedAt: "2026-11-02T10:00:00Z",
           domain: "bus",
           document: { kind: "file", file },
@@ -176,6 +178,7 @@ describe("mailIntakeHandoffOf", () => {
       mailIntakeHandoffOf({
         mailIntakeHandoff: {
           messageId: "m1",
+          documentId: "d1",
           openedAt: "2026-11-02T10:00:00Z",
           domain: "flight",
           document: { kind: "text", text: "x" },

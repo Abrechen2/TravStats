@@ -80,6 +80,7 @@ export default function MailIntakeSection(): JSX.Element | null {
       const file = new File([data], "mail.eml", { type: "message/rfc822" });
       const handoff: MailIntakeHandoff = {
         messageId: item.id,
+        documentId: item.documentId,
         openedAt: new Date().toISOString(),
         domain,
         document: { kind: "file", file },

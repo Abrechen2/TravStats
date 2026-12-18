@@ -1,4 +1,4 @@
-import type { ParseDomain } from "../../lib/api/parse";
+import type { NewEntryDomain } from "../../lib/api/documents";
 import type { ImportDocument } from "../import/documentHandoff";
 
 /**
@@ -9,24 +9,27 @@ import type { ImportDocument } from "../import/documentHandoff";
 export interface MailIntakeHandoff {
   /** The proposal, so the original mail can be filed with what the user creates from it. */
   messageId: string;
+  /** The kept .eml Document: filed by this exact id in the request that creates the entry. */
+  documentId: string;
   /** When the user opened it; entries created from then on came from this mail. */
   openedAt: string;
-  domain: ParseDomain;
+  domain: NewEntryDomain;
   document: ImportDocument;
 }
 
-const OPENABLE: readonly ParseDomain[] = ["flight", "cruise", "lodging", "rail", "rental"];
+const OPENABLE: readonly NewEntryDomain[] = ["flight", "cruise", "lodging", "rail", "rental"];
 
 /** The dialog that can take a mail of this domain, or null (package, place, bus, ferry). */
-export function openableDomain(domain: string | null): ParseDomain | null {
+export function openableDomain(domain: string | null): NewEntryDomain | null {
   return OPENABLE.find((d) => d === domain) ?? null;
 }
 
 export function mailIntakeHandoffOf(state: unknown): MailIntakeHandoff | null {
   const handoff = (state as { mailIntakeHandoff?: unknown } | null)?.mailIntakeHandoff;
   if (typeof handoff !== "object" || handoff === null) return null;
-  const { domain, document, messageId, openedAt } = handoff as {
+  const { domain, document, documentId, messageId, openedAt } = handoff as {
     domain?: unknown;
+    documentId?: unknown;
     document?: unknown;
     messageId?: unknown;
     openedAt?: unknown;
@@ -35,9 +38,10 @@ export function mailIntakeHandoffOf(state: unknown): MailIntakeHandoff | null {
   const file = (document as { kind?: unknown; file?: unknown } | null)?.file;
   return target &&
     typeof messageId === "string" &&
+    typeof documentId === "string" &&
     typeof openedAt === "string" &&
     (document as { kind?: unknown }).kind === "file" &&
     file instanceof File
-    ? { messageId, openedAt, domain: target, document: document as ImportDocument }
+    ? { messageId, documentId, openedAt, domain: target, document: document as ImportDocument }
     : null;
 }
