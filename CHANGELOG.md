@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.12.** No migration.
+
 **Upgrading to 2.9.0-rc.11.** Six new migrations, all additive (a trip-suggestion cut-off day, re-cut progress counters, the tables of the zone completion, the note zone column becomes nullable, and a mark for unconfirmed flight times). Nothing is rewritten on upgrade: the zone completion and the trip auto-assign first make a dry run and write only after you confirm in the inbox.
 
 **Upgrading to 2.9.0-rc.9.** No migration.
@@ -41,6 +43,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **A mail imported from the inbox is now attached to its entry.** The original was found by guessing the newest entry created since a browser timestamp, and a miss was silent, so a stay imported from a booking mail could end up without its mail. The mail is now filed by its exact id in the request that creates the entry, and a mail that could not be filed says so.
 - **A note written without a place no longer fails or pretends to be UTC.** It is filed with precision "unknown" and no zone, and appears on no trip day.
 - **Flights no longer lose their airport zone.** A live update no longer flips a flight to UTC without its zones, and an airport change moves the zone. Place imports, app imports and package cruises no longer read a clock as UTC, and a stay at a hotel without a position names the missing check-in instant instead of dropping it silently.
 - **A suggested stop is now a small tile that asks what it was.** Each stop filled a screen with facts, two maps and a whole form. It is now a map strip, the name, the time and four answers (charging, customer, place, no visit); one tap saves it after five seconds, with an undo. Three fit side by side, and everything else is behind ⓘ.
