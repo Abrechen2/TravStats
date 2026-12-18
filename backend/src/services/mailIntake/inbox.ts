@@ -8,7 +8,7 @@
 import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import { readKept } from "./keptOriginal";
-import { linkDocuments, unfiledDeletesAt } from "../documents/documentService";
+import { linkDocuments, unfiledDeletesAt, type EntryRef } from "../documents/documentService";
 import { listDocumentLinks } from "../documents/documentEntryLinks";
 import { SOURCE_ERROR_KINDS, type MessageReason, type SourceErrorKind } from "./errors";
 import { addSender } from "./sourceSettings";
@@ -228,7 +228,7 @@ export async function fileOriginalWithEntry(
   const filed = (await listDocumentLinks(userId, row.documentId)).find(
     (l) => l.entry.type === ENTRY_TYPE[domain]
   );
-  let ref: { type: string; id: string };
+  let ref: EntryRef;
   if (filed) {
     ref = { type: filed.entry.type, id: filed.entry.id };
   } else {
