@@ -29,9 +29,8 @@ describe("RailBookmarkletTile (forgejo#204)", () => {
     expect(href?.startsWith("javascript:")).toBe(true);
     expect(codeOf(href)).toContain(JSON.stringify(`${window.location.origin}/rail/from-bahn`));
     expect(codeOf(href)).toContain("/web/api/angebote/verbindung/");
-    // Never the recon POST bahn.de blocks after a few requests.
-    expect(codeOf(href)).not.toContain('recon"');
-    expect(codeOf(href)).not.toContain("POST");
+    // The recon POST is only the fallback for answers without legs (forgejo#448).
+    expect(codeOf(href)).toContain("/web/api/angebote/recon");
   });
 
   it("explains a click on TravStats instead of running it here", () => {
