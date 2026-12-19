@@ -40,6 +40,14 @@ async function runOn(
 const json = (body: unknown, status = 200): Promise<Response> =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
 
+/** First request answers the connection, the second the recon POST. */
+async function runOnSequence(answer: unknown, recon: unknown, reconStatus = 200): Promise<Run> {
+  let call = 0;
+  return runOn(`https://www.bahn.de/buchung/start?vbid=${VBID}`, () =>
+    ++call === 1 ? json(answer) : json(recon ?? {}, reconStatus)
+  );
+}
+
 const fragmentOf = (target: string | null): string => {
   expect(target?.startsWith(`${ORIGIN}/rail/from-bahn#`)).toBe(true);
   return target!.slice(target!.indexOf("#"));
@@ -62,12 +70,59 @@ describe("the „In TravStats übernehmen“ bookmarklet (forgejo#204)", () => {
     expect(JSON.stringify(decoded)).toContain('"mittelText":"RE 9"');
   });
 
+  it("reads the sections from the page's recon POST when the connection answer has none (forgejo#448)", async () => {
+    const answer = {
+      startOrt: "Marktoberdorf Nord",
+      hinfahrtDatum: "2026-12-24T22:10:00+01:00",
+      hinfahrtRecon: "¶HKI¶T$...62797$$1¶",
+    };
+    const recon = {
+      verbindungen: [
+        {
+          verbindungsAbschnitte: [
+            {
+              abfahrtsOrt: "Marktoberdorf Nord",
+              ankunftsOrt: "Kaufbeuren",
+              verkehrsmittel: { name: "62797", kurzText: "BRB", mittelText: "RB77" },
+            },
+          ],
+        },
+      ],
+    };
+    const run = await runOn(`https://www.bahn.de/buchung/start?vbid=${VBID}`, () => json(answer));
+    // The stand-in answers every request alike, so a second call proves the POST is made...
+    expect(run.fetch).toHaveBeenCalledTimes(2);
+    expect(run.fetch.mock.calls[1][0]).toBe("/web/api/angebote/recon");
+    const sent = JSON.parse(run.fetch.mock.calls[1][1].body as string) as {
+      ctxRecon: string;
+      anfrageZeitpunkt: string;
+    };
+    expect(sent).toMatchObject({
+      ctxRecon: answer.hinfahrtRecon,
+      anfrageZeitpunkt: "2026-12-24T22:10:00",
+    });
+    // ...and what it answers is what is handed over.
+    const withSections = await runOnSequence(answer, recon);
+    expect(JSON.stringify(decodeBahnHandoff(fragmentOf(withSections.target)))).toContain(
+      '"mittelText":"RB77"'
+    );
+  });
+
+  it("goes on without sections when the recon POST is refused — the click never fails because of it", async () => {
+    const answer = { hinfahrtDatum: "2026-12-24T22:10:00+01:00", hinfahrtRecon: "¶HKI¶T$x¶" };
+    const run = await runOnSequence(answer, null, 403);
+    expect(fragmentOf(run.target)).toMatch(/^#d=/);
+    expect(JSON.stringify(decodeBahnHandoff(fragmentOf(run.target)))).toContain("hinfahrtRecon");
+  });
+
   it("fetches the connection same-origin on bahn.de and hands it over in the fragment", async () => {
     const run = await runOn(
       `https://www.bahn.de/buchung/start?vbid=${VBID.replace(/-/g, "%2D")}`,
       () => json({ hinfahrtRecon: RECON, klasse: "KLASSE_2", reisende: [{ alter: 30 }] })
     );
-    expect(run.fetch).toHaveBeenCalledTimes(1);
+    expect(run.fetch).toHaveBeenCalledTimes(
+      2
+    ); /* the connection, then the recon POST: this answer has no sections */
     expect(run.fetch.mock.calls[0][0]).toBe(`/web/api/angebote/verbindung/${VBID}`);
     expect(decodeBahnHandoff(fragmentOf(run.target))).toEqual({
       kind: "answer",
@@ -125,7 +180,7 @@ describe("the „In TravStats übernehmen“ bookmarklet (forgejo#204)", () => {
       () => json({ hinfahrtRecon: RECON }),
       `https://www.bahn.de/buchung/start?vbid=${VBID}`
     );
-    expect(asked.fetch).toHaveBeenCalledTimes(1);
+    expect(asked.fetch).toHaveBeenCalledTimes(2); /* the connection, then the recon POST */
     expect(fragmentOf(asked.target)).toMatch(/^#d=/);
 
     const cancelled = await runOn("https://www.bahn.de/", () => json({}), null);
