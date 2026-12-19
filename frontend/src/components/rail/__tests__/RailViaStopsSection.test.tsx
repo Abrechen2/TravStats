@@ -119,6 +119,13 @@ describe("RailViaStopsSection (forgejo#449)", () => {
     expect(screen.getByRole("combobox")).toBeInTheDocument();
   });
 
+  it("treats a detail without viaStops (older server) as unknown, not as an empty list", async () => {
+    getRide.mockResolvedValueOnce(makeRailJourney());
+    render(<Harness journey={makeRailJourney()} />);
+    expect(await screen.findByText("rail:via.loadError")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
   it("a ride that already carries its list does not fetch it again", () => {
     render(<Harness journey={makeRailJourney({ viaStops: [stop("Kassel", 51)] })} />);
     expect(getRide).not.toHaveBeenCalled();

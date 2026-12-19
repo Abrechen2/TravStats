@@ -48,6 +48,8 @@ export function RailViaStopsSection({ value, onChange, journey }: Props): JSX.El
     railApi
       .get(journeyId)
       .then((detail) => {
+        // An omitted field is "not known" (an older server), never "none".
+        if (detail.viaStops === undefined) throw new Error("detail carries no viaStops");
         if (!cancelled) setStored({ kind: "ready", list: detail.viaStops ?? [] });
       })
       .catch((err: unknown) => {
@@ -139,6 +141,10 @@ export function RailViaStopsSection({ value, onChange, journey }: Props): JSX.El
                   idPrefix="rail-via"
                   value={pending}
                   onChange={setPending}
+                  onValidityChange={(valid): void => {
+                    // A refused coordinate must not leave the last good one addable.
+                    if (!valid) setPending((p) => ({ ...p, lat: null, lon: null }));
+                  }}
                   inputClassName={INPUT_CLASS}
                 />
                 <Button variant="secondary" disabled={candidate === null} onClick={add}>
