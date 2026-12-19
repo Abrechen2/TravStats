@@ -680,3 +680,19 @@ describe("applyLookup and the occurrence of a repeated hour", () => {
     expect(next).toMatchObject({ departureFold: "later", arrivalFold: null });
   });
 });
+
+describe("via-stops in the write body (forgejo#449)", () => {
+  it("leaves viaStops out until the user touched the list, so the stored one is kept", () => {
+    const draft = draftFrom(makeRailJourney());
+    expect("viaStops" in toRailInput(draft)).toBe(false);
+  });
+
+  it("sends an emptied list as [], which clears the stored one", () => {
+    expect(toRailInput({ ...draftFrom(makeRailJourney()), viaStops: [] }).viaStops).toEqual([]);
+  });
+
+  it("sends the list in the order the user set it", () => {
+    const via = [{ lat: 1, lon: 2, name: "A" }];
+    expect(toRailInput({ ...draftFrom(makeRailJourney()), viaStops: via }).viaStops).toEqual(via);
+  });
+});

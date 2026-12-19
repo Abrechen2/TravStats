@@ -74,6 +74,7 @@ vi.mock("../../../lib/api/rail", () => ({
   railApi: {
     entrySuggestions: () =>
       Promise.resolve({ trains: [], operators: [], travelClass: null, coaches: [], seats: [] }),
+    get: (id: string) => Promise.resolve({ ...makeRailJourney({ id }), viaStops: [] }),
     create: (...a: unknown[]) => create(...a),
     update: (...a: unknown[]) => update(...a),
     searchStations: () => Promise.resolve([]),
@@ -388,5 +389,45 @@ describe("RailFormModal — shared form blocks", () => {
     expect(await screen.findByTestId("rail-connection-banner")).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("RailFormModal — via-stops (forgejo#449)", () => {
+  beforeEach(() => {
+    create.mockReset();
+    update.mockReset();
+    getAllTrips.mockReset().mockResolvedValue([]);
+  });
+
+  const ride = (): ReturnType<typeof makeRailJourney> =>
+    makeRailJourney({ viaStops: [{ lat: 50.5, lon: 9.7, name: "Fulda" }] });
+
+  it("does not send viaStops when the section was not touched", async () => {
+    update.mockResolvedValue({ journey: ride(), geometry: null });
+    render(<RailFormModal journey={ride()} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(getAllTrips).toHaveBeenCalled());
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect("viaStops" in (update.mock.calls[0][1] as object)).toBe(false);
+  });
+
+  it("sends the emptied list once the last via-stop was removed", async () => {
+    update.mockResolvedValue({ journey: ride(), geometry: null });
+    render(<RailFormModal journey={ride()} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(getAllTrips).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "rail:via.remove" }));
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect((update.mock.calls[0][1] as { viaStops: unknown }).viaStops).toEqual([]);
+  });
+
+  it("shows the refusal in the banner and keeps the via-stop list after a failed save", async () => {
+    update.mockRejectedValueOnce(DB_DOWN);
+    render(<RailFormModal journey={ride()} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await waitFor(() => expect(getAllTrips).toHaveBeenCalled());
+    fireEvent.click(saveButton());
+    const banner = await screen.findByRole("alert");
+    expect(banner).toHaveTextContent("common:saveErrors.dbUnavailable");
+    expect(screen.getByText("Fulda")).toBeInTheDocument();
   });
 });

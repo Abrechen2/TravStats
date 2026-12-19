@@ -39,8 +39,20 @@ export interface FlightRailAndFly {
   }[];
 }
 
+/** A point the line is routed through between the two stations (forgejo#449); max 10 per ride. */
+export interface RailViaStop {
+  lat: number;
+  lon: number;
+  name?: string;
+  stationCode?: string;
+}
+
+export const MAX_RAIL_VIA_STOPS = 10;
+
 export interface RailJourney {
   id: string;
+  /** Detail and write answers only; the logbook list omits it (absent = not loaded, not "none"). */
+  viaStops?: RailViaStop[] | null;
   /** "Aus der Erinnerung" (docs/superpowers/specs/2026-11-22-remembered-facts.md); absent on older servers. */
   provenance?: "recorded" | "remembered" | null;
   rememberedOn?: string | null;
@@ -274,6 +286,8 @@ export interface RailJourneyInput {
   connectsFrom?: string;
   /** Create only: `false` keeps the server from tying the ride to a flight as Rail&Fly. */
   railAndFly?: false;
+  /** Absent keeps the stored list; `null` or `[]` clears it (forgejo#449). */
+  viaStops?: RailViaStop[] | null;
   /** The timetable trip a lookup matched; null drops it (and its traced line). */
   lookup?: { provider: RailLookupProvider; ref: string } | null;
 }
@@ -340,7 +354,8 @@ export type RailGeometryFallback =
   | "railRoutingUnavailable"
   | "railRoutingNoRoute"
   | "railRoutingNotConfigured"
-  | "railRoutingModeUnsupported";
+  | "railRoutingModeUnsupported"
+  | "railRoutingViaIgnored";
 
 /**
  * `meta.geometry` of a save: what it did to the frozen line. `kept` = a

@@ -9,6 +9,7 @@ import type {
   RailLookupStop,
   RailTransitMode,
   RailTravelClass,
+  RailViaStop,
 } from "../../types/rail";
 import { classifyWallClock, storedFold, type TimeValue } from "../../shared/time";
 import { toStationWallClock } from "../../lib/railTime";
@@ -64,6 +65,11 @@ export interface RailFormDraft {
   notes: string;
   /** The timetable trip a lookup matched; saved so the server can fetch its line. */
   lookup: RailJourneyInput["lookup"];
+  /**
+   * The via-stops the user set; null = untouched, so the save leaves the stored
+   * list alone (the logbook list does not carry it, an absent field keeps it).
+   */
+  viaStops: RailViaStop[] | null;
 }
 
 export { dayPart, withClock } from "../legs/legTimes";
@@ -114,6 +120,7 @@ export function draftFrom(journey: RailJourney | null): RailFormDraft {
       tripId: "",
       notes: "",
       lookup: null,
+      viaStops: null,
     };
   }
   const departureDayOnly = railDeparture(journey)?.precision === "day";
@@ -168,6 +175,7 @@ export function draftFrom(journey: RailJourney | null): RailFormDraft {
       journey.lookupProvider && journey.lookupRef
         ? { provider: journey.lookupProvider, ref: journey.lookupRef }
         : null,
+    viaStops: null,
   };
 }
 
@@ -297,6 +305,7 @@ export function toRailInput(draft: RailFormDraft): RailJourneyInput {
     tripId: draft.tripId === "" ? null : draft.tripId,
     notes: orNull(draft.notes),
     lookup: draft.lookup ?? null,
+    ...(draft.viaStops === null ? {} : { viaStops: draft.viaStops }),
   };
 }
 

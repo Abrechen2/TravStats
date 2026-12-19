@@ -67,6 +67,8 @@
       "railRoutingModeUnsupported_other": "{{count}} Bahnfahrten: der Streckenrouter kennt kein Netz für diese Zugart, die Linie bleibt",
       "railRoutingNotConfigured_one": "{{count}} Bahnfahrt: kein Streckenrouter eingerichtet, die Linie bleibt",
       "railRoutingNotConfigured_other": "{{count}} Bahnfahrten: kein Streckenrouter eingerichtet, die Linie bleibt",
+      "railRoutingViaIgnored_one": "{{count}} Bahnfahrt: Zwischenhalte nicht berücksichtigt, die Linie ist ohne sie berechnet",
+      "railRoutingViaIgnored_other": "{{count}} Bahnfahrten: Zwischenhalte nicht berücksichtigt, die Linien sind ohne sie berechnet",
       "unchanged_one": "{{count}} Bahnfahrt: nichts Besseres gefunden, die Linie bleibt",
       "unchanged_other": "{{count}} Bahnfahrten: nichts Besseres gefunden, die Linie bleibt"
     }
