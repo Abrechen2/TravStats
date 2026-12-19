@@ -1,7 +1,13 @@
 import { prisma } from "../../../db";
 import { hashPassword } from "../../../utils/password";
 import { toDbDate } from "../../../shared/time/localDate";
-import { soleTripForDay, tripSpan, visitLocalDay, type TripSpanColumns } from "../visitTrip";
+import {
+  soleTripForDay,
+  tripSpan,
+  visitDay,
+  visitLocalDay,
+  type TripSpanColumns,
+} from "../visitTrip";
 import { assignVisitTrips } from "../visitTripBackfill";
 
 const span = (id: string, first: string | null, last: string | null): TripSpanColumns => ({
@@ -34,11 +40,33 @@ describe("the trip a visit's day belongs to (forgejo#199)", () => {
       visitLocalDay({ visitedAtUtc: at, visitedZone: "Asia/Seoul", visitedPrecision: "month" })
     ).toBe(null);
     expect(
-      visitLocalDay({ visitedAtUtc: at, visitedZone: "Asia/Seoul", visitedPrecision: "unknown" })
+      visitLocalDay({ visitedAtUtc: at, visitedZone: "Asia/Seoul", visitedPrecision: "year" })
     ).toBe(null);
     expect(
       visitLocalDay({ visitedAtUtc: null, visitedZone: "Asia/Seoul", visitedPrecision: "day" })
     ).toBe(null);
+  });
+
+  it("gives a zoned visit of precision unknown or none its local day (forgejo#447 finding 5)", () => {
+    const at = new Date("2026-10-02T16:30:00Z");
+    expect(
+      visitLocalDay({ visitedAtUtc: at, visitedZone: "Asia/Seoul", visitedPrecision: "unknown" })
+    ).toBe("2026-10-03");
+    expect(
+      visitLocalDay({ visitedAtUtc: at, visitedZone: "Asia/Seoul", visitedPrecision: null })
+    ).toBe("2026-10-03");
+    // Without the zone an `unknown` legacy column may be a real instant: no day, not its UTC date.
+    expect(
+      visitDay({ visitedAtUtc: at, visitedZone: null, visitedPrecision: "unknown", visitedAt: at })
+    ).toBe(null);
+    expect(
+      visitDay({
+        visitedAtUtc: at,
+        visitedZone: "Asia/Seoul",
+        visitedPrecision: "unknown",
+        visitedAt: at,
+      })
+    ).toBe("2026-10-03");
   });
 
   it("treats a trip with one known end as that one day, and one with none as no span", () => {

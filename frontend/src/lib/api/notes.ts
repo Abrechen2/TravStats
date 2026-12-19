@@ -44,7 +44,8 @@ export type NoteMoment = { local: string; zone: string } | { day: string; zone: 
 
 export interface NoteWrite {
   body: string;
-  moment: NoteMoment;
+  /** Absent: keep the stored moment (an edit of a note that has no zone and kept its time). */
+  moment?: NoteMoment;
   placeName: string | null;
   visibility: NoteVisibility;
 }
@@ -92,7 +93,7 @@ function writeBody(input: NoteWrite): Record<string, unknown> {
     body: input.body,
     placeName: input.placeName,
     visibility: input.visibility,
-    ...momentBody(input.moment),
+    ...(input.moment ? momentBody(input.moment) : {}),
   };
 }
 

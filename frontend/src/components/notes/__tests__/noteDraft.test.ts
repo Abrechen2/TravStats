@@ -145,3 +145,23 @@ describe("paging keeps the loaded notes a prefix of the server's order", () => {
     expect(mergeSaved([a, b, c], moved, false).map((n) => n.id)).toEqual(["b", "a", "c"]);
   });
 });
+
+describe("a note stored without a zone (forgejo#447)", () => {
+  const unzoned = draftOfNote(noteFixture({ occurredZone: null }));
+
+  it("lets the text be edited when date, time and zone stay untouched", () => {
+    const edited = { ...unzoned, body: "new text" };
+    expect(draftProblems(edited, unzoned)).toEqual({});
+    expect(draftMoment(edited, unzoned)).toBeUndefined();
+  });
+
+  it("asks for a zone as soon as the date or time moves", () => {
+    const moved = { ...unzoned, body: "x", time: "09:15" };
+    expect(draftProblems(moved, unzoned)).toEqual({ zone: "notes:errors.zoneMissing" });
+    expect(draftMoment(moved, unzoned)).toBeDefined();
+  });
+
+  it("still requires a zone for a new note", () => {
+    expect(draftProblems({ ...unzoned, body: "x" })).toEqual({ zone: "notes:errors.zoneMissing" });
+  });
+});
