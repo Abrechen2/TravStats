@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.15.** No migration.
+
 **Upgrading to 2.9.0-rc.14.** No migration.
 
 **Upgrading to 2.9.0-rc.13.** One new migration, additive: one nullable column on a rail ride for optional via-stops. Nothing is rewritten.
@@ -48,6 +50,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **A flight across the autumn clock change no longer ends before it starts.** Departing at 02:45 before the change and landing at 02:40 after it is a 55-minute flight; the card only offered "both on the first pass" and "both on the second", each minus five minutes. Each end now takes its own pass, answers that end before they start are dropped, and the preselected answer is always one the card shows.
+- **A snoozed hint expires by the same clock it was snoozed with.** The readiness view judged the snooze by the wall clock while the choices used the server clock.
 - **A hotel, port or trip stop no longer ends up shorter than zero.** Answering a time that falls in the spring clock change could leave the end before the start; such a span is now reported as a conflict instead of being offered, and an old saved preview that would write one is skipped rather than applied. A zero-length span stays valid.
 - **The second pass of the repeated autumn hour is kept.** A Polarsteps step, a re-sent rail station and a flight in that hour no longer move to the first pass; a flight in the repeated hour now offers both readings.
 - **A time placed in a clock-change gap survives an edit,** and editing the text of a note stored without a zone no longer demands one.
