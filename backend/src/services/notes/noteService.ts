@@ -74,8 +74,9 @@ interface TimeColumns {
 /**
  * The stored moment of a note. The zone comes from `occurredAt` itself, else
  * the zone the client says it was written in, else the zone at the position.
- * With none of them the write is refused: a note's day depends on its zone,
- * and the server's, the profile's or UTC would be a guess (ADR 0002 D2).
+ * With none of them an offset-bearing instant is kept with zone NULL and precision
+ * "unknown" (below); a wall clock or a bare day cannot be placed and is refused,
+ * because the server's, the profile's or UTC would be a guess (ADR 0002 D2).
  */
 async function timeColumns(
   input: TimeFieldInput,
