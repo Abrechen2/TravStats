@@ -6,6 +6,7 @@
  * id.
  */
 import type { CheckId, NoteAction } from "../../shared/readinessCatalogue";
+import { now as clockNow } from "../../shared/time/clock";
 import { appVersion, buildVersion } from "../../utils/version";
 import { compareVersions, isValidVersion } from "../parsers/templates/v2/version";
 import { loadReadinessContext, type ReadinessContext } from "./context";
@@ -307,7 +308,7 @@ function buildItems(
 export async function buildReadinessAttention(
   userId: string,
   isAdmin: boolean,
-  now: Date = new Date()
+  now: Date = clockNow()
 ): Promise<ReadinessAttention> {
   const [ctx, state] = await Promise.all([
     loadReadinessContext(userId, isAdmin, now),
@@ -320,7 +321,7 @@ export async function buildReadinessAttention(
 export async function buildReadinessView(
   userId: string,
   isAdmin: boolean,
-  now: Date = new Date()
+  now: Date = clockNow()
 ): Promise<ReadinessView> {
   await recordRunningVersion();
   const [ctx, state, invitationState] = await Promise.all([
