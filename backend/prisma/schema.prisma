@@ -5165,6 +5165,10 @@ model RailJourney {
   /// offline once. Kept because a line routed over the TRACKS may not be the
   /// line the train took, and the map has to be able to say which it shows.
   geometrySource    String    @default("straight") @map("geometry_source")
+  /// Hidden, optional waypoints that only steer the routed line (forgejo#449):
+  /// `[{lat, lon, name?, stationCode?}, ...]` in ride order, at most 10. No
+  /// times, shown nowhere in lists or the timeline. Null = none.
+  viaStops          Json?     @map("via_stops")
   /// Why the last bulk re-route left this straight line as it was (no route,
   /// router error), and when. Cleared when a line is drawn. The readiness card
   /// "Bahnstrecken neu routen" counts only rides without one, so it can clear.
