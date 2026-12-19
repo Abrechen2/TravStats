@@ -38,14 +38,45 @@ export async function zoneOfLodging(lodgingId: string): Promise<string | null> {
   return lodging ? zoneOf({ lat: lodging.lat, lon: lodging.lon }) : null;
 }
 
+/**
+ * What a stay row already holds: the wall clocks it was stored with and the instants they were
+ * resolved to. An edit that leaves a wall clock as it was keeps its instant (forgejo#447).
+ */
+export interface StoredStayTimes extends StayLegacyTimes {
+  checkInAt: Date | null;
+  checkOutAt: Date | null;
+  stayZone: string | null;
+}
+
+interface StoredEnd {
+  day: Date | null;
+  time: string | null;
+  at: Date | null;
+  zone: string | null;
+}
+
+const dayKey = (day: Date | null): string | null => day?.toISOString().slice(0, 10) ?? null;
+
 function instantAt(
   day: Date | null,
   time: string | null,
   zone: string | null,
   origin: LocalTimeOrigin,
-  field: string
+  field: string,
+  stored?: StoredEnd
 ): Date | null {
   if (!day || !time || !zone) return null;
+  // The wall clock, its day and the zone are what they were: the stored instant stands. A time
+  // the zone completion placed in a DST gap (the account's pick) is not re-read as typed and
+  // refused, and the later occurrence of a repeated hour is not reset to the earlier one.
+  if (
+    stored?.at &&
+    stored.zone === zone &&
+    stored.time === time &&
+    dayKey(stored.day) === dayKey(day)
+  ) {
+    return stored.at;
+  }
   const local = `${day.toISOString().slice(0, 10)}T${time}`;
   try {
     return toInstant(local, zone, { origin }).utc;
@@ -65,13 +96,33 @@ function instantAt(
 export function stayTimeColumns(
   legacy: StayLegacyTimes,
   zone: string | null,
-  origin: LocalTimeOrigin = "typed"
+  origin: LocalTimeOrigin = "typed",
+  stored?: StoredStayTimes
 ): StayTimeColumns {
+  const storedIn = stored && {
+    day: stored.checkIn,
+    time: stored.checkInTime,
+    at: stored.checkInAt,
+    zone: stored.stayZone,
+  };
+  const storedOut = stored && {
+    day: stored.checkOut,
+    time: stored.checkOutTime,
+    at: stored.checkOutAt,
+    zone: stored.stayZone,
+  };
   return {
     checkInDate: dbDayOrNull(legacy.checkIn),
     checkOutDate: dbDayOrNull(legacy.checkOut),
-    checkInAt: instantAt(legacy.checkIn, legacy.checkInTime, zone, origin, "checkInTime"),
-    checkOutAt: instantAt(legacy.checkOut, legacy.checkOutTime, zone, origin, "checkOutTime"),
+    checkInAt: instantAt(legacy.checkIn, legacy.checkInTime, zone, origin, "checkInTime", storedIn),
+    checkOutAt: instantAt(
+      legacy.checkOut,
+      legacy.checkOutTime,
+      zone,
+      origin,
+      "checkOutTime",
+      storedOut
+    ),
     stayZone: zone,
   };
 }
