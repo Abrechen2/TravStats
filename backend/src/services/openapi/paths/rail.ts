@@ -17,6 +17,7 @@ import { documentIdsBodySchema } from "../../../schemas/document";
 import {
   createRailJourneySchema,
   updateRailJourneySchema,
+  railViaStopsSchema,
   RAIL_DISTANCE_SOURCES,
   RAIL_GEOMETRY_FALLBACK_REASONS,
   RAIL_GEOMETRY_SOURCES,
@@ -105,6 +106,14 @@ const railJourney = registry.register(
       geometrySource: z
         .enum(RAIL_GEOMETRY_SOURCES)
         .describe("Where the line comes from; a track-routed line may not be the train's path"),
+      viaStops: railViaStopsSchema
+        .nullable()
+        .optional()
+        .describe(
+          "Hidden waypoints that only steer the routed line (forgejo#449); no times, " +
+            "never listed. Read on the detail and the write answers only — the logbook " +
+            "list omits it. Null = none"
+        ),
       geometryReason: z
         .enum(["noRouter"])
         .nullable()

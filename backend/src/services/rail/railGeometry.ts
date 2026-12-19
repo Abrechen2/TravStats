@@ -1,4 +1,4 @@
-import { RAIL_GEOMETRY_FALLBACK_REASONS } from "../../schemas/rail";
+import { RAIL_GEOMETRY_FALLBACK_REASONS, railViaStopsSchema } from "../../schemas/rail";
 import { railProviderSwitches } from "./lookup";
 import { fetchTransitousLine } from "./lookup/transitous";
 import {
@@ -111,16 +111,41 @@ export async function resolveJourneyGeometry(input: {
   const baseUrl = await railRoutingBaseUrl();
   if (!baseUrl) return traced;
   const points: LonLat[] = [input.dep, ...(input.via ?? []), input.arr].map((p) => [p.lon, p.lat]);
-  const routed = await routeRailLine(baseUrl, points, {
-    refresh: input.refresh,
-    mode: routingModeOf(input.transitMode),
-  });
+  const routeOptions = { refresh: input.refresh, mode: routingModeOf(input.transitMode) };
+  let routed = await routeRailLine(baseUrl, points, routeOptions);
+  let fallback = traced.fallback;
+  // Via-stops only steer the line (forgejo#449). A router that finds no way
+  // through them draws the plain route and says so, instead of dropping the
+  // ride to a chord or pretending the stops were honoured. A router that is
+  // not answering is not retried: it would not answer the plain request either.
+  if (!routed.ok && routed.reason === "noRoute" && (input.via?.length ?? 0) > 0) {
+    const plain = await routeRailLine(
+      baseUrl,
+      [points[0], points[points.length - 1]],
+      routeOptions
+    );
+    if (plain.ok) {
+      routed = plain;
+      fallback = "railRoutingViaIgnored";
+    }
+  }
   if (!routed.ok) return straight(ROUTING_FALLBACK[routed.reason]);
   // The routed line ends at the rail network's nearest node; the stations'
   // own positions are its ends, as a Transitous slice has them.
   const line: LonLat[] = [points[0], ...routed.line.slice(1, -1), points[points.length - 1]];
-  return { geometry: line, geometrySource: "openrailrouting", fallback: traced.fallback };
+  return { geometry: line, geometrySource: "openrailrouting", fallback };
 }
+
+/** A stored `viaStops` value read back as waypoints; anything that is not a valid list is none. */
+export function readStoredViaStops(value: unknown): Array<{ lat: number; lon: number }> {
+  const parsed = railViaStopsSchema.safeParse(value);
+  return parsed.success ? parsed.data.map(({ lat, lon }) => ({ lat, lon })) : [];
+}
+
+const sameVia = (
+  a: ReadonlyArray<{ lat: number; lon: number }>,
+  b: ReadonlyArray<{ lat: number; lon: number }>
+): boolean => a.length === b.length && a.every((p, i) => p.lat === b[i].lat && p.lon === b[i].lon);
 
 /** One decimal, like the great-circle figure beside it. */
 export function tracedLengthKm(geometry: LonLat[]): number {
@@ -145,6 +170,8 @@ export interface StoredJourneyLine {
   geometry: unknown;
   geometrySource: string;
   transitMode: string;
+  /** The stored hidden waypoints (JSON column); absent reads as none. */
+  viaStops?: unknown;
 }
 
 /**
@@ -200,6 +227,8 @@ export async function resolveEditedGeometry(
     dep: { lat: number; lon: number };
     arr: { lat: number; lon: number };
     transitMode: string;
+    /** The via-stops the row will carry after this save. */
+    via?: ReadonlyArray<{ lat: number; lon: number }>;
   }
 ): Promise<GeometryEdit> {
   const lookupChanged = !sameLookup(next.lookup, {
@@ -212,13 +241,16 @@ export async function resolveEditedGeometry(
     next.arr.lat !== existing.arrLat ||
     next.arr.lon !== existing.arrLon;
   const modeChanged = routingModeOf(next.transitMode) !== routingModeOf(existing.transitMode);
-  if (!lookupChanged && !stationsMoved && !modeChanged) return { kind: "unchanged" };
+  const via = next.via ?? readStoredViaStops(existing.viaStops);
+  const viaChanged = !sameVia(via, readStoredViaStops(existing.viaStops));
+  if (!lookupChanged && !stationsMoved && !modeChanged && !viaChanged) return { kind: "unchanged" };
 
   const geo = await resolveJourneyGeometry({
     lookupProvider: next.lookup.provider,
     lookupRef: next.lookup.ref,
     dep: next.dep,
     arr: next.arr,
+    via,
     transitMode: next.transitMode,
   });
   if (geo.geometrySource === "transitous") return { kind: "refetched", geo };
@@ -233,7 +265,7 @@ export async function resolveEditedGeometry(
   // A line routed over the tracks is the next best thing to a trace, not its
   // equal: a stored trace whose re-fetch failed is not swapped for it.
   const storedAtLeastAsGood = lineRank(existing.geometrySource) >= lineRank(geo.geometrySource);
-  if (stored && storedAtLeastAsGood && (failed || !lookupChanged)) {
+  if (stored && storedAtLeastAsGood && (failed || (!lookupChanged && !viaChanged))) {
     const slice = sliceBetween(stored, [next.dep.lon, next.dep.lat], [next.arr.lon, next.arr.lat]);
     if (slice && isTracedShape(slice)) {
       return {
@@ -277,6 +309,7 @@ export async function refetchJourneyGeometry(
     refresh: true,
     dep: { lat: existing.depLat, lon: existing.depLon },
     arr: { lat: existing.arrLat, lon: existing.arrLon },
+    via: readStoredViaStops(existing.viaStops),
     transitMode: existing.transitMode,
   });
   if (geo.geometrySource === "straight" && geo.fallback === null)

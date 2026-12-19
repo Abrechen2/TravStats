@@ -55,7 +55,10 @@ export const RAIL_GEOMETRY_FALLBACK_REASONS = [
   "railRoutingNoRoute",
   "railRoutingNotConfigured",
   "railRoutingModeUnsupported",
+  /** The router could not route through the via-stops; the plain route is drawn (forgejo#449). */
+  "railRoutingViaIgnored",
 ] as const;
+export const RAIL_VIA_STOPS_MAX = 10;
 export const RAIL_SORT_FIELDS = ["departure", "distance", "created"] as const;
 
 /**
@@ -131,6 +134,21 @@ export const railStationSchema = z.object({
     .optional(),
 });
 
+/**
+ * A hidden waypoint that only steers the routed line (forgejo#449): a position
+ * and an optional label, never a time, never listed.
+ */
+export const railViaStopSchema = z
+  .object({
+    lat: z.number().min(-90).max(90),
+    lon: z.number().min(-180).max(180),
+    name: optionalText(200),
+    stationCode: optionalText(20),
+  })
+  .strict();
+export const railViaStopsSchema = z.array(railViaStopSchema).max(RAIL_VIA_STOPS_MAX);
+export type RailViaStop = z.infer<typeof railViaStopSchema>;
+
 const foldField = z.enum(["earlier", "later"]).nullable().optional();
 
 /** The fold keys a rail write understands — see `strayFoldKey`. */
@@ -190,6 +208,11 @@ const baseRailSchema = z.object({
    * stored and listed, never counted in a rail figure (`shared/railCounting.ts`).
    */
   transitMode: z.enum(RAIL_TRANSIT_MODES).optional(),
+  /**
+   * Hidden via-stops that only steer the computed route (forgejo#449). Absent
+   * leaves the stored list; null or [] clears it; at most 10.
+   */
+  viaStops: railViaStopsSchema.nullable().optional(),
   notes: z.string().max(5000).nullable().optional(),
   tags: z.array(z.string().trim().max(40)).max(30).optional(),
   companions: z.array(z.string().max(100)).max(50).optional(),

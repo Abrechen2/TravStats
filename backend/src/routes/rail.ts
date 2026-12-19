@@ -280,6 +280,8 @@ router.get("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
             prisma.railJourney.findMany({
               where,
               include: RAIL_INCLUDE,
+              // Hidden via-stops are read on the detail only (forgejo#449).
+              omit: { viaStops: true },
               orderBy: [primaryOrder(query), { id: query.order }],
               take: limit,
               skip: offset,
@@ -345,6 +347,7 @@ function plainColumns(
   | "status"
   | "companions"
   | "lookup"
+  | "viaStops"
 > {
   const {
     departureStation: _dep,
@@ -357,9 +360,23 @@ function plainColumns(
     status: _status,
     companions: _companions,
     lookup: _lookup,
+    viaStops: _viaStops,
     ...rest
   } = input;
   return rest;
+}
+
+/** The via-stops column of a write: absent leaves it, null or [] clears it (SQL NULL). */
+function viaStopsColumn(
+  viaStops: UpdateRailJourneyInput["viaStops"]
+): Pick<Prisma.RailJourneyUncheckedUpdateInput, "viaStops"> {
+  if (viaStops === undefined) return {};
+  return {
+    viaStops:
+      viaStops === null || viaStops.length === 0
+        ? Prisma.DbNull
+        : (viaStops as unknown as Prisma.InputJsonValue),
+  };
 }
 
 /** Catalogue picks resolved to the catalogue's position, code and country. */
@@ -468,6 +485,7 @@ export async function prepareRailRide(
     lookupRef: lookup.ref,
     dep: { lat: merged.depLat, lon: merged.depLon },
     arr: { lat: merged.arrLat, lon: merged.arrLon },
+    via: input.viaStops ?? [],
     transitMode: input.transitMode,
   });
   const state = withTracedDistance(merged, geo.geometry && tracedLengthKm(geo.geometry));
@@ -511,6 +529,7 @@ export async function prepareRailRide(
         ...state,
         ...fxColumns,
         ...(geometryColumns(lookup, geo) as Prisma.RailJourneyUncheckedCreateInput),
+        ...(viaStopsColumn(input.viaStops) as Prisma.RailJourneyUncheckedCreateInput),
         railAndFlyFlightId,
         railAndFlyOptOut: Boolean(options.skipRailAndFly) || railAndFly === false,
         ...(link && {
@@ -630,6 +649,8 @@ export async function updateRailHandler(req: AuthRequest, res: Response, next: N
       dep: { lat: merged.depLat, lon: merged.depLon },
       arr: { lat: merged.arrLat, lon: merged.arrLon },
       transitMode: input.transitMode ?? existing.transitMode,
+      // Absent keeps the stored list; null and [] clear it.
+      ...(input.viaStops !== undefined && { via: input.viaStops ?? [] }),
     });
     const written =
       edit.kind === "unchanged"
@@ -686,6 +707,7 @@ export async function updateRailHandler(req: AuthRequest, res: Response, next: N
           ...state,
           ...fxColumns,
           ...(written && geometryColumns(lookup, written)),
+          ...viaStopsColumn(input.viaStops),
           // New ends, new chance: a re-route miss recorded for the old ends no longer holds.
           ...(written && { rerouteMissReason: null, rerouteMissAt: null }),
           ...(resolved !== undefined && { companions: resolved.map((c) => c.displayName) }),
