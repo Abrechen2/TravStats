@@ -77,7 +77,8 @@ const local = (at: Date | null, zone: string | null): string | null =>
   at && zone ? toLocal(at, zone).local.slice(0, 16) : null;
 
 /** The real instant of one end under the wall reading; undefined when the zone skipped it. */
-function wallInstant(f: EndFacts): { utc: Date | null; ambiguous: boolean } | undefined {
+type WallEnd = { utc: Date | null; ambiguous: boolean } | undefined;
+function wallInstant(f: EndFacts): WallEnd {
   if (!f.tagged || !f.stored || !f.zone) return { utc: f.stored, ambiguous: false };
   const r = wallToInstant(f.stored.toISOString().slice(0, 19), f.zone);
   return r ? { utc: r.utc, ambiguous: r.ambiguous } : undefined;
@@ -125,10 +126,52 @@ interface Readings {
   f: EndFacts[];
   km: number | null;
   wallOk: boolean;
-  wDep: { utc: Date | null; ambiguous: boolean } | undefined;
-  wArr: { utc: Date | null; ambiguous: boolean } | undefined;
+  /** The wall answers, best first; empty while an end's clock does not exist in its zone. */
+  walls: WallPick[];
+  /** An end's clock falls in the repeated autumn hour. */
+  repeated: boolean;
   asWall: Reading | null;
   asUtc: Reading;
+}
+
+/** One wall answer: the pass of each end's repeated hour it takes, and the instants that gives. */
+interface WallPick {
+  depFold: Fold;
+  arrFold: Fold;
+  /** Which ends are in the repeated hour at all. */
+  depRepeated: boolean;
+  arrRepeated: boolean;
+  dep: Date | null;
+  arr: Date | null;
+}
+
+/**
+ * Every wall answer of one flight. An end whose clock falls in the repeated autumn hour can be on
+ * either pass, and the two ends are independent: 02:45 before the change and 02:40 after it is a
+ * 55-minute flight, which neither "both first" nor "both second" gives (forgejo#447). Once an end
+ * is ambiguous, an answer that lands before it departs is not offered; if none is left, the
+ * first-pass answer stays so the flight is still listed.
+ */
+function wallPicks(f: EndFacts[], wDep: WallEnd, wArr: WallEnd): WallPick[] {
+  const folds = (w: NonNullable<WallEnd>): Fold[] =>
+    w.ambiguous ? ["earlier", "later"] : ["earlier"];
+  const at = (e: EndFacts, w: NonNullable<WallEnd>, fold: Fold) =>
+    fold === "later" ? laterInstant(e, w) : w.utc;
+  const all: WallPick[] = [];
+  for (const depFold of folds(wDep!))
+    for (const arrFold of folds(wArr!)) {
+      all.push({
+        depFold,
+        arrFold,
+        depRepeated: wDep!.ambiguous,
+        arrRepeated: wArr!.ambiguous,
+        dep: at(f[0], wDep!, depFold),
+        arr: at(f[1], wArr!, arrFold),
+      });
+    }
+  if (all.length === 1) return all;
+  const valid = all.filter((p) => !p.dep || !p.arr || p.arr.getTime() >= p.dep.getTime());
+  return valid.length > 0 ? valid : [all[0]];
 }
 
 /** Both readings of one flight, or null while an end has no zone (nothing can be read then). */
@@ -137,14 +180,14 @@ function readingsOf(r: Row, catalogue: Map<string, string>): Readings | null {
   if (!f[0].zone || !f[1].zone) return null;
   const km = greatCircleKm(r);
   const [wDep, wArr] = [wallInstant(f[0]), wallInstant(f[1])];
-  const wallOk = wDep !== undefined && wArr !== undefined;
+  const walls = wDep !== undefined && wArr !== undefined ? wallPicks(f, wDep, wArr) : [];
   return {
     f,
     km,
-    wallOk,
-    wDep,
-    wArr,
-    asWall: wallOk ? readingOf(wDep.utc, wArr.utc, f, km) : null,
+    wallOk: walls.length > 0,
+    walls,
+    repeated: Boolean(wDep?.ambiguous || wArr?.ambiguous),
+    asWall: walls.length > 0 ? readingOf(walls[0].dep, walls[0].arr, f, km) : null,
     asUtc: readingOf(r.departureTime, r.arrivalTime, f, km),
   };
 }
@@ -226,13 +269,25 @@ const isPlaceholder = (r: Row): boolean =>
   r.arrivalTime === null &&
   r.departureTime.getUTCMinutes() === 0;
 
+/** The key of a wall answer: the bare key for the first pass, a suffix for any other pass. */
+function wallKey(p: WallPick, repeated: boolean): string {
+  const later = (fold: Fold, repeatedEnd: boolean) => repeatedEnd && fold === "later";
+  const depLater = later(p.depFold, p.depRepeated);
+  const arrLater = later(p.arrFold, p.arrRepeated);
+  if (!repeated || (!depLater && !arrLater)) return "reading:wall";
+  // "later" names the second pass of every end that has one; a mix names the end.
+  if ((depLater || !p.depRepeated) && (arrLater || !p.arrRepeated))
+    return "reading:wall|fold:later";
+  return depLater ? "reading:wall|fold:dep-later" : "reading:wall|fold:arr-later";
+}
+
 function wallOption(
   f: EndFacts[],
-  dep: Date | null,
-  arr: Date | null,
-  /** Set only for a clock in the repeated hour: which occurrence this answer writes. */
-  fold?: Fold
+  pick: WallPick,
+  /** Whether an end is in the repeated hour: only then the answer names its pass. */
+  repeated: boolean
 ): ChoiceOption {
+  const { dep, arr, depFold, arrFold } = pick;
   // A reading the account picked itself is its word: the flight is no longer unconfirmed.
   const values: Columns = { timeUnconfirmed: false };
   for (const [e, at] of [
@@ -245,11 +300,11 @@ function wallOption(
     if (!e.storedZone) values[ZONE[e.end]] = e.zone;
   }
   return {
-    key: fold === "later" ? "reading:wall|fold:later" : "reading:wall",
+    key: wallKey(pick, repeated),
     zone: f[0].zone as string,
     gap: null,
     reading: "wall",
-    ...(fold ? { fold } : {}),
+    ...(repeated ? { fold: depFold === "later" || arrFold === "later" ? "later" : "earlier" } : {}),
     values,
     sample: { before: local(f[0].stored, "UTC"), after: local(dep, f[0].zone) },
   };
@@ -318,26 +373,23 @@ export function legacyFlightCandidate(
   if (isPlaceholder(r)) return listed({ placeholder: true });
   const x = readingsOf(r, catalogue);
   if (!x) return listed({ noZone: true });
-  const { f, km, wallOk, wDep, wArr, asWall, asUtc } = x;
-  const wallAmbiguous = Boolean(wDep?.ambiguous || wArr?.ambiguous);
-  // A clock in the repeated hour names two instants: both are offered, the earlier keeps the
+  const { f, km, wallOk, walls: picks, repeated: wallAmbiguous, asWall, asUtc } = x;
+  // A clock in the repeated hour names two instants: every pass is offered, the first keeps the
   // key a default names (forgejo#446 finding 5).
-  const walls = !wallOk
-    ? []
-    : wallAmbiguous
-      ? [
-          wallOption(f, wDep!.utc, wArr!.utc, "earlier"),
-          wallOption(f, laterInstant(f[0], wDep!), laterInstant(f[1], wArr!), "later"),
-        ]
-      : [wallOption(f, wDep!.utc, wArr!.utc)];
+  const walls = picks.map((p) => wallOption(f, p, wallAmbiguous));
   const options = [...walls, utcOption(f)];
   const matching = siblings.filter((sib) => sameClock(sib.depUtc, r.departureTime));
-  const { key, basis } = defaultOf(
+  const { key: defaultKey, basis } = defaultOf(
     x,
     matching.length > 0,
     batch,
     documentVerdict(x, documentClocks)
   );
+  // When the first-pass answer would end before it starts, the best wall answer is the default.
+  const key: string =
+    defaultKey === "reading:wall" && walls.length > 0 && !walls.some((o) => o.key === defaultKey)
+      ? walls[0].key
+      : defaultKey;
   const shownClocks = [clockOf(asWall), clockOf(asUtc)];
   const documentsContradict =
     documentClocks.length > 0 && !shownClocks.some((c) => c !== null && documentClocks.includes(c));

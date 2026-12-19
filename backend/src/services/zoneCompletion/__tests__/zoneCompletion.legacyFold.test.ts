@@ -61,4 +61,34 @@ describe("zone completion: a legacy flight in the repeated hour offers both occu
     const keys = legacyFlightCandidate(plain, new Map())?.options?.map((o) => o.key);
     expect(keys).toEqual(["reading:wall", "reading:utc"]);
   });
+
+  it("takes each end's pass on its own: 02:45 before the change and 02:40 after is 55 minutes", () => {
+    // Frankfurt to Berlin on 2026-10-25: both clocks are in the repeated hour.
+    const short = {
+      ...row,
+      arrIata: "BER",
+      arrName: "Berlin",
+      arrTimezone: "Europe/Berlin",
+      arrLat: 52.36,
+      arrLon: 13.5,
+      departureTime: d("2026-10-25T02:45:00Z"),
+      arrivalTime: d("2026-10-25T02:40:00Z"),
+    } as unknown as Row;
+    const c = legacyFlightCandidate(short, new Map());
+    const walls = (c?.options ?? []).filter((o) => o.reading === "wall");
+    const minutes = walls.map(
+      (o) =>
+        (new Date(String(o.values.arrivalTime)).getTime() -
+          new Date(String(o.values.departureTime)).getTime()) /
+        60_000
+    );
+    // No answer ends before it starts, and the real 55 minutes is among them.
+    expect(minutes.every((m) => m >= 0)).toBe(true);
+    expect(minutes).toContain(55);
+    expect(walls.map((o) => o.key)).toContain("reading:wall|fold:arr-later");
+    // The default is an answer that exists on the card.
+    expect(c?.options?.map((o) => o.key)).toContain(
+      c?.proposal?.key ?? "reading:wall|fold:arr-later"
+    );
+  });
 });
