@@ -106,6 +106,11 @@ export interface ChoiceOption {
   gap: "earlier" | "later" | null;
   /** For a legacy-tagged flight: which reading of the stored value is true. */
   reading?: "wall" | "utc";
+  /**
+   * For a wall reading in the repeated autumn hour: which occurrence of the clock it writes
+   * (forgejo#446 finding 5). Absent where the clock happened once.
+   */
+  fold?: "earlier" | "later";
   values: Columns;
   sample: Sample | null;
 }

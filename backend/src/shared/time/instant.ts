@@ -146,6 +146,25 @@ export function toLocal(utc: Date | string, zone: string): LocalResult {
   };
 }
 
+/**
+ * Which occurrence of its own wall clock an instant is in a zone: `later` when
+ * that clock happened twice (autumn) and the instant is the second, else
+ * `earlier`. A writer that turns a stored or sourced instant into a wall clock
+ * and back passes this as `fold`, so the repeated hour stays on the occurrence
+ * it was — re-reading with the default put 01:30Z (Lisbon, second 01:30) on
+ * 00:30Z (forgejo#447). MIRRORED in meaning by `storedFold` in
+ * `frontend/src/shared/time/wallClock.ts`; both run the `foldOf` vectors.
+ */
+export function foldOf(utc: Date | string, zone: string): Fold {
+  const ms = instantMs(utc);
+  const { local } = toLocal(utc, zone);
+  const later = toInstant(local, zone, { origin: "machine", fold: "later" });
+  // The wall clock carries whole seconds; the instant may carry milliseconds.
+  return later.ambiguous && later.utc.getTime() === ms - (((ms % 1000) + 1000) % 1000)
+    ? "later"
+    : "earlier";
+}
+
 /** The calendar day (`YYYY-MM-DD`) an instant falls on in a zone. */
 export function localDay(utc: Date | string, zone: string): string {
   return toLocal(utc, zone).local.slice(0, 10);

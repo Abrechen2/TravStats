@@ -46,6 +46,7 @@ describe("shared/time/vectors.json — the format", () => {
         "dayWindows",
         "tripDay",
         "ruleAt",
+        "foldOf",
       ].sort()
     );
   });

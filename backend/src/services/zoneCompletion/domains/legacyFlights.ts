@@ -1,4 +1,4 @@
-import { toLocal } from "../../../shared/time/instant";
+import { toInstant, toLocal, type Fold } from "../../../shared/time/instant";
 import { flightEndPlace } from "../../timeMigration/flights";
 import { wallToInstant } from "../gap";
 import { col, probeZone, utcDays } from "../resolve";
@@ -81,6 +81,12 @@ function wallInstant(f: EndFacts): { utc: Date | null; ambiguous: boolean } | un
   if (!f.tagged || !f.stored || !f.zone) return { utc: f.stored, ambiguous: false };
   const r = wallToInstant(f.stored.toISOString().slice(0, 19), f.zone);
   return r ? { utc: r.utc, ambiguous: r.ambiguous } : undefined;
+}
+
+/** The SECOND occurrence of an end's repeated wall clock; the end itself when it is not repeated. */
+function laterInstant(f: EndFacts, wall: { utc: Date | null; ambiguous: boolean }): Date | null {
+  if (!wall.ambiguous || !f.stored || !f.zone) return wall.utc;
+  return toInstant(f.stored.toISOString().slice(0, 19), f.zone, { fold: "later" }).utc;
 }
 
 export interface Reading {
@@ -220,7 +226,13 @@ const isPlaceholder = (r: Row): boolean =>
   r.arrivalTime === null &&
   r.departureTime.getUTCMinutes() === 0;
 
-function wallOption(f: EndFacts[], dep: Date | null, arr: Date | null): ChoiceOption {
+function wallOption(
+  f: EndFacts[],
+  dep: Date | null,
+  arr: Date | null,
+  /** Set only for a clock in the repeated hour: which occurrence this answer writes. */
+  fold?: Fold
+): ChoiceOption {
   // A reading the account picked itself is its word: the flight is no longer unconfirmed.
   const values: Columns = { timeUnconfirmed: false };
   for (const [e, at] of [
@@ -233,10 +245,11 @@ function wallOption(f: EndFacts[], dep: Date | null, arr: Date | null): ChoiceOp
     if (!e.storedZone) values[ZONE[e.end]] = e.zone;
   }
   return {
-    key: "reading:wall",
+    key: fold === "later" ? "reading:wall|fold:later" : "reading:wall",
     zone: f[0].zone as string,
     gap: null,
     reading: "wall",
+    ...(fold ? { fold } : {}),
     values,
     sample: { before: local(f[0].stored, "UTC"), after: local(dep, f[0].zone) },
   };
@@ -306,7 +319,18 @@ export function legacyFlightCandidate(
   const x = readingsOf(r, catalogue);
   if (!x) return listed({ noZone: true });
   const { f, km, wallOk, wDep, wArr, asWall, asUtc } = x;
-  const options = [...(wallOk ? [wallOption(f, wDep!.utc, wArr!.utc)] : []), utcOption(f)];
+  const wallAmbiguous = Boolean(wDep?.ambiguous || wArr?.ambiguous);
+  // A clock in the repeated hour names two instants: both are offered, the earlier keeps the
+  // key a default names (forgejo#446 finding 5).
+  const walls = !wallOk
+    ? []
+    : wallAmbiguous
+      ? [
+          wallOption(f, wDep!.utc, wArr!.utc, "earlier"),
+          wallOption(f, laterInstant(f[0], wDep!), laterInstant(f[1], wArr!), "later"),
+        ]
+      : [wallOption(f, wDep!.utc, wArr!.utc)];
+  const options = [...walls, utcOption(f)];
   const matching = siblings.filter((sib) => sameClock(sib.depUtc, r.departureTime));
   const { key, basis } = defaultOf(
     x,
@@ -314,7 +338,6 @@ export function legacyFlightCandidate(
     batch,
     documentVerdict(x, documentClocks)
   );
-  const wallAmbiguous = Boolean(wDep?.ambiguous || wArr?.ambiguous);
   const shownClocks = [clockOf(asWall), clockOf(asUtc)];
   const documentsContradict =
     documentClocks.length > 0 && !shownClocks.some((c) => c !== null && documentClocks.includes(c));

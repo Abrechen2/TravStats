@@ -1,6 +1,6 @@
 import { instantOfFakeUtc, fakeUtcOf, type ResolvedTime } from "../../shared/time/resolveInput";
 import { toDbDate } from "../../shared/time/localDate";
-import { toInstant, toLocal } from "../../shared/time/instant";
+import { toInstant, toLocal, type Fold } from "../../shared/time/instant";
 import type { TimePrecision } from "../../shared/time/wire";
 import { zoneOf } from "../../shared/time/zoneOf";
 
@@ -44,7 +44,9 @@ export function visitColumnsFromResolved(resolved: ResolvedTime | null): VisitTi
 export function visitColumnsFromFakeUtc(
   fakeUtc: Date | null,
   place: { lat: number | null; lon: number | null },
-  precision: TimePrecision = "minute"
+  precision: TimePrecision = "minute",
+  /** The occurrence of a repeated hour, when the source knew the instant (forgejo#447). */
+  fold: Fold = "earlier"
 ): VisitTimeColumns {
   if (!fakeUtc) return NO_VISIT_TIME;
   const zone = zoneOf(place);
@@ -58,7 +60,7 @@ export function visitColumnsFromFakeUtc(
   }
   return {
     visitedAt: fakeUtc,
-    visitedAtUtc: instantOfFakeUtc(fakeUtc, zone),
+    visitedAtUtc: instantOfFakeUtc(fakeUtc, zone, fold),
     visitedZone: zone,
     visitedPrecision: precision,
   };

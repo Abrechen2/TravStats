@@ -61,6 +61,37 @@ describe("POST /app-import", () => {
     expect(res.body.code).toBe("IMPORT_TOO_MANY_ROWS");
   });
 
+  it("keeps a Polarsteps step in the repeated autumn hour on its own instant, not the earlier one (forgejo#447 finding 6)", async () => {
+    // Invented step: Lisbon turns its clocks back at 01:00Z on 2026-10-25, so 01:30 local
+    // happens twice; 01:30Z is the SECOND occurrence (WET, +00:00).
+    const trip = {
+      name: "Synthetic fold trip",
+      all_steps: [
+        {
+          name: "Fold Square",
+          start_time: 1792891800,
+          timezone_id: "Europe/Lisbon",
+          location: { name: "Lisbon", country_code: "pt", lat: 38.7101, lon: -9.1402 },
+        },
+      ],
+    };
+    await prisma.userSettings.upsert({
+      where: { userId },
+      create: { userId, enabledDomains: ["flight", "poi"], data: {} },
+      update: { enabledDomains: ["flight", "poi"] },
+    });
+    const res = await post({
+      source: "polarsteps",
+      content: JSON.stringify(trip),
+      dryRun: false,
+    });
+    expect(res.status).toBe(200);
+    const visit = await prisma.placeVisit.findFirstOrThrow({
+      where: { userId, place: { name: "Fold Square" } },
+    });
+    expect(visit.visitedAtUtc?.toISOString()).toBe("2026-10-25T01:30:00.000Z");
+  });
+
   it("refuses a body over the text ceiling", async () => {
     const res = await post({ source: "jetlovers", content: "x".repeat(8_000_001) });
     expect(res.status).toBe(400);

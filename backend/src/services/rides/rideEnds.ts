@@ -2,7 +2,7 @@ import { AppError } from "../../middleware/errorHandler";
 import { isLocalDayInput } from "../../schemas/wallClockInput";
 import { endHasClock } from "../../shared/railClock";
 import { LocalTimeNonexistentError, TzUnresolvedError } from "../../shared/time/errors";
-import { localDay, toInstant, type Fold } from "../../shared/time/instant";
+import { foldOf, localDay, toInstant, type Fold } from "../../shared/time/instant";
 import { startOfDayAt } from "../../shared/time/legacyValues";
 import { formatWallClockIn } from "../../shared/zonedWallClock";
 import { calculateDistance } from "../../utils/geo";
@@ -36,10 +36,14 @@ export type ArrivalBeforeDepartureCode =
  * 0002 D2), so it is refused with `TZ_UNRESOLVED`. A clock a request SENDS
  * goes through `sentWallClockToInstant`.
  */
-export function wallClockToInstant(wall: string, timezone: string | null): Date {
+export function wallClockToInstant(
+  wall: string,
+  timezone: string | null,
+  fold: Fold = "earlier"
+): Date {
   if (!timezone) throw new TzUnresolvedError("the stop has no zone");
   const normalised = wall.length === 16 ? `${wall}:00` : wall;
-  return toInstant(normalised, timezone, { origin: "machine" }).utc;
+  return toInstant(normalised, timezone, { origin: "machine", fold }).utc;
 }
 
 /**
@@ -135,8 +139,16 @@ export function resolveEnd(args: {
   // The stored clock was read in a zone nobody recorded: re-reading it at the
   // new stop would shift the local time the ticket shows.
   if (!stored.zone) throw new TzUnresolvedError("the stored clock has no zone", field);
+  // The same clock at the same zone is the same instant: a re-sent station is no move.
+  if (zone === stored.zone) return { time: stored.time, precision: "minute" };
+  // The occurrence of a repeated hour travels with the clock: a re-read on the default put the
+  // second 02:30 of an autumn night on the first (forgejo#447 finding 7).
   return {
-    time: wallClockToInstant(instantToWallClock(stored.time, stored.zone), zone),
+    time: wallClockToInstant(
+      instantToWallClock(stored.time, stored.zone),
+      zone,
+      foldOf(stored.time, stored.zone)
+    ),
     precision: "minute",
   };
 }

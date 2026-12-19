@@ -1,7 +1,7 @@
 import { AppError } from "../../../middleware/errorHandler";
 import { setClockForTests, todayIn } from "../clock";
 import { evaluateTravelVector } from "../travelDay";
-import { localDay, toInstant, toLocal } from "../instant";
+import { foldOf, localDay, toInstant, toLocal } from "../instant";
 import { daysBetween, fromDbDate, toDbDate } from "../localDate";
 import { fakeUtcToInstant, legacyDayOf } from "../legacyValues";
 import { readLegacyVisit } from "../../../services/timeMigration/visitRule";
@@ -29,6 +29,7 @@ const SERVER_OPS = new Set<VectorCase["op"]>([
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "foldOf",
 ]);
 
 export function appliesToServer(c: VectorCase): boolean {
@@ -122,6 +123,8 @@ function evaluate(c: VectorCase): Record<string, unknown> {
       if (r.status === "nonexistent") return { error: "LOCAL_TIME_NONEXISTENT" };
       return { utc: iso(r.utc), offset: r.offset, ambiguous: r.ambiguous };
     }
+    case "foldOf":
+      return { fold: foldOf(c.input.utc, c.input.zone) };
     case "zoneAt":
     case "travelDay":
     case "dayWindows":

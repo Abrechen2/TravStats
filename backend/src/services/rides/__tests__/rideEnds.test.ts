@@ -72,6 +72,23 @@ describe("resolveEnd", () => {
     expect(end?.time.toISOString()).toBe("2026-09-20T07:00:00.000Z");
   });
 
+  it("keeps the second pass of the repeated autumn hour when the station is re-sent (forgejo#447 finding 7)", () => {
+    // 01:30Z on 2026-10-25 is Berlin's SECOND 02:30 (+01:00). A save that re-sends the stations
+    // without a clock must not move it to the first one (00:30Z).
+    const time = new Date("2026-10-25T01:30:00Z");
+    for (const zone of [BERLIN, "Europe/Paris"]) {
+      const end = resolveEnd({
+        sent: undefined,
+        fold: undefined,
+        zone,
+        stopMoved: true,
+        stored: { time, zone: BERLIN, precision: "minute" },
+        field: "departureLocal",
+      });
+      expect(end?.time.toISOString()).toBe("2026-10-25T01:30:00.000Z");
+    }
+  });
+
   it.each(["minute", "day"])("refuses a moved %s end whose new stop has no zone", (precision) => {
     expect(() =>
       resolveEnd({

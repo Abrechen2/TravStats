@@ -144,6 +144,14 @@ const fakeUtcCase = z.strictObject({
   expect: z.union([errorExpect, z.strictObject({ utc, offset, ambiguous: z.boolean() })]),
 });
 
+/** Which occurrence of its repeated wall clock an instant is (forgejo#447, vectors v4). */
+const foldOfCase = z.strictObject({
+  ...base,
+  op: z.literal("foldOf"),
+  input: z.strictObject({ utc, zone }),
+  expect: z.strictObject({ fold: z.enum(["earlier", "later"]) }),
+});
+
 /** Phase-3b backfill rules: who wrote a legacy place visit (Q4). */
 const visitWriterCase = z.strictObject({
   ...base,
@@ -190,6 +198,7 @@ export const vectorCase = z.discriminatedUnion("op", [
   travelCase("dayWindows"),
   travelCase("tripDay"),
   travelCase("ruleAt"),
+  foldOfCase,
 ]);
 
 export const VECTOR_OPS = [
@@ -208,6 +217,7 @@ export const VECTOR_OPS = [
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "foldOf",
 ] as const;
 
 export const vectorFile = z.strictObject({
