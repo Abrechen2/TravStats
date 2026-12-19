@@ -10,8 +10,14 @@
  * 1. takes the `vbid` from the page's address — or, on any other bahn.de page,
  *    from a share link the user pastes into the browser's own prompt;
  * 2. GETs `/web/api/angebote/verbindung/{vbid}` same-origin — the one request
- *    the page itself makes. Never the recon POST, which bahn.de blocks after a
- *    few requests;
+ *    the page itself makes. That answer names the stops and the recon string
+ *    but, for many connections, NO sections: the sections (and with them each
+ *    train's line, "RB77", "RE7") only come from the page's own recon POST.
+ *    So when the answer has no sections, the bookmarklet makes that ONE POST
+ *    the page makes anyway, same-origin, with the page's own body. If it is
+ *    refused or fails, the import goes on without it (the server decodes the
+ *    recon string: train numbers only) — the click never fails because of it
+ *    (forgejo#448: a 2026-12-18 capture showed "Zug 62797" for an RB 77);
  * 3. opens THIS instance with the answer, trimmed to the connection — its
  *    stops' EVA numbers and each vehicle's product group included, which tell
  *    a tram from a train (2026-10-23) — in the
@@ -44,6 +50,13 @@ if(!v){var p=prompt(__PROMPT__);if(p===null)return;v=id(p.trim())}
 if(!v||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v))return go("e=noVbid");
 fetch("/web/api/angebote/verbindung/"+v,{headers:{Accept:"application/json"},credentials:"same-origin"})
 .then(function(r){if(!r.ok)throw r.status;return r.json()})
+.then(function(j){
+var c0=j.verbindung||(j.verbindungen||[])[0]||j;
+if(Array.isArray(c0.verbindungsAbschnitte)||!j.hinfahrtRecon)return j;
+return fetch("/web/api/angebote/recon",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({klasse:j.klasse||"KLASSE_2",reisende:[{typ:"ERWACHSENER",ermaessigungen:[{art:"KEINE_ERMAESSIGUNG",klasse:"KLASSENLOS"}],anzahl:1,alter:[]}],anfrageZeitpunkt:String(j.hinfahrtDatum||"").slice(0,19),ctxRecon:j.hinfahrtRecon})})
+.then(function(r){return r.ok?r.json():null})
+.then(function(k){var x=k&&(k.verbindungen||[])[0];return x&&Array.isArray(x.verbindungsAbschnitte)?{hinfahrtRecon:j.hinfahrtRecon,klasse:j.klasse,verbindung:x}:j},function(){return j})
+})
 .then(function(j){
 var c=j.verbindung||(j.verbindungen||[])[0]||j,a=c.verbindungsAbschnitte;
 if(Array.isArray(a)&&a.length>30)return go("e=tooLarge");

@@ -115,6 +115,20 @@ describe("bookingFromConnection", () => {
       expect(first({ name: "57031", mittelText: "RB37" })).toEqual(["RB", "37", "57031"]);
     });
 
+    it("reads the real answer of a private operator's line (forgejo#448: BRB RB77, RE7 on one connection)", () => {
+      // From a bahn.de capture of 2026-12-18; kurzText is the operator's code there, not the category.
+      expect(first({ name: "62797", kurzText: "BRB", mittelText: "RB77" })).toEqual([
+        "RB",
+        "77",
+        "62797",
+      ]);
+      expect(first({ name: "3295", kurzText: "RE", mittelText: "RE7" })).toEqual([
+        "RE",
+        "7",
+        "3295",
+      ]);
+    });
+
     it("leaves an ICE with its own number, with or without mittelText", () => {
       expect(first({ name: "ICE 578", typ: "HOCHGESCHWINDIGKEITSZUEGE" })).toEqual([
         "ICE",
