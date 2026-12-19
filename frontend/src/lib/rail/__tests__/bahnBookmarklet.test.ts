@@ -101,6 +101,13 @@ describe("the „In TravStats übernehmen“ bookmarklet (forgejo#204)", () => {
       ctxRecon: answer.hinfahrtRecon,
       anfrageZeitpunkt: "2026-12-24T22:10:00",
     });
+    // A provider can return an empty array instead of omitting the sections.
+    const empty = await runOnSequence({ ...answer, verbindungsAbschnitte: [] }, recon);
+    expect(empty.fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(decodeBahnHandoff(fragmentOf(empty.target)))).toContain(
+      '"mittelText":"RB77"'
+    );
+
     // ...and what it answers is what is handed over.
     const withSections = await runOnSequence(answer, recon);
     expect(JSON.stringify(decodeBahnHandoff(fragmentOf(withSections.target)))).toContain(

@@ -52,7 +52,7 @@ fetch("/web/api/angebote/verbindung/"+v,{headers:{Accept:"application/json"},cre
 .then(function(r){if(!r.ok)throw r.status;return r.json()})
 .then(function(j){
 var c0=j.verbindung||(j.verbindungen||[])[0]||j;
-if(Array.isArray(c0.verbindungsAbschnitte)||!j.hinfahrtRecon)return j;
+if(!j.hinfahrtRecon||(Array.isArray(c0.verbindungsAbschnitte)&&c0.verbindungsAbschnitte.length))return j;
 return fetch("/web/api/angebote/recon",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({klasse:j.klasse||"KLASSE_2",reisende:[{typ:"ERWACHSENER",ermaessigungen:[{art:"KEINE_ERMAESSIGUNG",klasse:"KLASSENLOS"}],anzahl:1,alter:[]}],anfrageZeitpunkt:String(j.hinfahrtDatum||"").slice(0,19),ctxRecon:j.hinfahrtRecon})})
 .then(function(r){return r.ok?r.json():null})
 .then(function(k){var x=k&&(k.verbindungen||[])[0];return x&&Array.isArray(x.verbindungsAbschnitte)?{hinfahrtRecon:j.hinfahrtRecon,klasse:j.klasse,verbindung:x}:j},function(){return j})
