@@ -8,6 +8,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.0] - 2026-12-06
 
+**Upgrading to 2.9.0-rc.13.** One new migration, additive: one nullable column on a rail ride for optional via-stops. Nothing is rewritten.
+
 **Upgrading to 2.9.0-rc.12.** No migration.
 
 **Upgrading to 2.9.0-rc.11.** Six new migrations, all additive (a trip-suggestion cut-off day, re-cut progress counters, the tables of the zone completion, the note zone column becomes nullable, and a mark for unconfirmed flight times). Nothing is rewritten on upgrade: the zone completion and the trip auto-assign first make a dry run and write only after you confirm in the inbox.
@@ -24,6 +26,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Added
 
+- **A rail ride can carry hidden via-stops that steer the drawn route.** Up to ten optional points without times, shown nowhere in lists or timelines; the route router passes through them, and a ride whose stops it cannot route through keeps the plain line and says so. Server side only for now: the form to enter them follows.
 - **Background tasks have a page and a status chip.** Settings → Hintergrundaufgaben lists what runs in the background (the travel-day re-cut with progress and remaining time, the zone completion, the time-zone re-check); a small chip next to the search field shows a running task and links there.
 - **Trip suggestions can be switched off before a chosen day.** "Keine Reisevorschläge vor …" hides every suggestion about days before it, in the list, the badge and "Alle anzeigen".
 - **Entries inside exactly one trip are linked to it automatically.** A day tour, place visit or roadtrip without a trip, lying entirely within one trip's dates and in the same country or within 300 km of it, is linked without asking. Links into a shared trip wait for the other account's confirmation, the stock run asks first, and every run can be undone.
@@ -43,6 +46,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 
+- **A regional train from a bahn.de link is named by its line again.** For many shared connections bahn.de's answer carries no sections, only a recon string, so the import read "Zug 62797" for a train that runs as RB 77. The bookmarklet now makes the one recon request the bahn.de page makes itself and reads the line from it; if that is refused, the import goes on as before. Re-create the bookmark once.
 - **A mail imported from the inbox is now attached to its entry.** The original was found by guessing the newest entry created since a browser timestamp, and a miss was silent, so a stay imported from a booking mail could end up without its mail. The mail is now filed by its exact id in the request that creates the entry, and a mail that could not be filed says so.
 - **A note written without a place no longer fails or pretends to be UTC.** It is filed with precision "unknown" and no zone, and appears on no trip day.
 - **Flights no longer lose their airport zone.** A live update no longer flips a flight to UTC without its zones, and an airport change moves the zone. Place imports, app imports and package cruises no longer read a clock as UTC, and a stay at a hotel without a position names the missing check-in instant instead of dropping it silently.
