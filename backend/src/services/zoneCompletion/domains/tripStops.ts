@@ -13,7 +13,7 @@ import type {
 import {
   borderConflict,
   firstFailure,
-  gapInvertsSpan,
+  invertsSpan,
   noPlace,
   readWall,
   reported,
@@ -161,7 +161,7 @@ async function candidateOf(r: Row, opts: JudgeOpts = {}): Promise<Candidate | nu
   const end = read(r.endDate, r.endUtc);
   const failure =
     firstFailure([start, end]) ??
-    (start.ok && end.ok && gapInvertsSpan(opts.gap, start.utc, end.utc) ? "dst_gap" : null);
+    (start.ok && end.ok && invertsSpan(start.utc, end.utc) ? "classification_conflict" : null);
   if (failure || !start.ok || !end.ok) {
     const cls = failure === "classification_conflict" ? "unknown" : classification;
     return reported(

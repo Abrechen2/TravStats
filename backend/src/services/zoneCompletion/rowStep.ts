@@ -1,6 +1,7 @@
 import type { DbTransaction } from "../../db";
 import { markTravTrackDaysDirty, zoneEvidenceDays } from "../travtrack/dirtyDays";
 import { writerOf } from "./collect";
+import { invertsSpan } from "./domains/judge";
 import { hashColumns } from "./resolve";
 import type { Columns, ZoneCompletionDomain } from "./types";
 
@@ -31,6 +32,26 @@ export interface StepRow {
   before: unknown;
   proposal: unknown;
   days: string[];
+}
+
+// A preview persisted before the duration check can still carry an unsafe answer.
+const spanKeys: Partial<Record<ZoneCompletionDomain, [string, string]>> = {
+  lodging_stays: ["checkInAt", "checkOutAt"],
+  cruise_stops: ["arrivalUtc", "departureUtc"],
+  trip_stops: ["startUtc", "endUtc"],
+};
+
+function unsafeSpan(part: StepRow): boolean {
+  const keys = spanKeys[part.domain as ZoneCompletionDomain];
+  if (!keys) return false;
+  const values = part.proposal as Columns;
+  const start = values[keys[0]];
+  const end = values[keys[1]];
+  return (
+    typeof start === "string" &&
+    typeof end === "string" &&
+    invertsSpan(new Date(start), new Date(end))
+  );
 }
 
 export type StepResult =
@@ -68,7 +89,8 @@ export async function applyStep(
   )(rowId);
   const now = await writer.snapshot(tx, rowId, parts[0].part);
   if (!now) return { ok: false, reason: "gone" };
-  if (parts.some((p) => hashColumns(now) !== p.rowHash)) return { ok: false, reason: "changed" };
+  if (parts.some((p) => hashColumns(now) !== p.rowHash || unsafeSpan(p)))
+    return { ok: false, reason: "changed" };
   for (const p of parts) {
     const count = await writer.apply(tx, rowId, p.part, p.proposal as Columns);
     // Throwing rolls the other parts back: an entry is written whole or not at all.

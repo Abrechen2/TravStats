@@ -5,7 +5,7 @@ import type { Candidate, Columns, DomainWriter, JudgeOpts } from "../types";
 import {
   borderConflict,
   firstFailure,
-  gapInvertsSpan,
+  invertsSpan,
   noPlace,
   readWall,
   reported,
@@ -114,8 +114,8 @@ function candidateOf(r: Row, opts: JudgeOpts = {}): Candidate {
   const departure = readWall(r.departureTime, r.departureUtc, zone, opts.gap);
   const failure =
     firstFailure([arrival, departure]) ??
-    (arrival.ok && departure.ok && gapInvertsSpan(opts.gap, arrival.utc, departure.utc)
-      ? "dst_gap"
+    (arrival.ok && departure.ok && invertsSpan(arrival.utc, departure.utc)
+      ? "classification_conflict"
       : null);
   if (failure || !arrival.ok || !departure.ok) {
     const cls = failure === "classification_conflict" ? "unknown" : classification;
