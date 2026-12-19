@@ -67,6 +67,8 @@
       "railRoutingModeUnsupported_other": "{{count}} rail journeys: the rail router has no network for this train type, the line stays",
       "railRoutingNotConfigured_one": "{{count}} rail journey: no rail router is set up, the line stays",
       "railRoutingNotConfigured_other": "{{count}} rail journeys: no rail router is set up, the line stays",
+      "railRoutingViaIgnored_one": "{{count}} rail journey: via-stops not used, the line is routed without them",
+      "railRoutingViaIgnored_other": "{{count}} rail journeys: via-stops not used, the lines are routed without them",
       "unchanged_one": "{{count}} rail journey: nothing better found, the line stays",
       "unchanged_other": "{{count}} rail journeys: nothing better found, the line stays"
     }

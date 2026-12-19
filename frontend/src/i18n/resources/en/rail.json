@@ -464,6 +464,21 @@
     "removed": "The roadtrip was deleted.",
     "error": "Taking it over failed."
   },
+  "via": {
+    "title": "Adjust route",
+    "hint": "Via-stops the line is routed through (at most {{max}}).",
+    "pickerLabel": "Add via-stop",
+    "add": "Add",
+    "listLabel": "Via-stops in order",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Remove {{name}}",
+    "removeShort": "Remove",
+    "limit": "At most {{max}} via-stops – remove one to add another.",
+    "loading": "Loading via-stops …",
+    "loadError": "The existing via-stops could not be loaded. Without them the list cannot be changed.",
+    "retry": "Load again"
+  },
   "geometryNotice": {
     "straight": "Ride saved, but without its route – {{reason}}. The map shows the straight line.",
     "kept": "Ride saved. The route was not loaded again – {{reason}}; the previous one is kept.",
@@ -476,7 +491,8 @@
       "railRoutingUnavailable": "this instance's rail router (OpenRailRouting) did not answer",
       "railRoutingNoRoute": "the rail router (OpenRailRouting) knows no track connection between these stations",
       "railRoutingNotConfigured": "no rail routing service is configured",
-      "railRoutingModeUnsupported": "this instance's rail router cannot route tram and U-Bahn rides over their own network"
+      "railRoutingModeUnsupported": "this instance's rail router cannot route tram and U-Bahn rides over their own network",
+      "railRoutingViaIgnored": "a via-stop cannot be joined over the track network, the line is routed without via-stops"
     }
   },
   "import": {

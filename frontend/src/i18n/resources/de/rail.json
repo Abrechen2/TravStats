@@ -464,6 +464,21 @@
     "removed": "Der Roadtrip wurde gelöscht.",
     "error": "Die Übernahme ist fehlgeschlagen."
   },
+  "via": {
+    "title": "Strecke anpassen",
+    "hint": "Zwischenhalte, über die die Linie geführt wird (höchstens {{max}}).",
+    "pickerLabel": "Zwischenhalt hinzufügen",
+    "add": "Hinzufügen",
+    "listLabel": "Zwischenhalte in Reihenfolge",
+    "up": "{{name}} nach oben",
+    "down": "{{name}} nach unten",
+    "remove": "{{name}} entfernen",
+    "removeShort": "Entfernen",
+    "limit": "Höchstens {{max}} Zwischenhalte – entferne einen, um einen neuen hinzuzufügen.",
+    "loading": "Zwischenhalte werden geladen …",
+    "loadError": "Die bisherigen Zwischenhalte konnten nicht geladen werden. Ohne sie lässt sich die Liste nicht ändern.",
+    "retry": "Erneut laden"
+  },
   "geometryNotice": {
     "straight": "Fahrt gespeichert, aber ohne Streckenverlauf – {{reason}}. Die Karte zeigt die Luftlinie.",
     "kept": "Fahrt gespeichert. Der Streckenverlauf wurde nicht neu geladen – {{reason}}; der bisherige bleibt erhalten.",
@@ -476,7 +491,8 @@
       "railRoutingUnavailable": "der Streckenrouter (OpenRailRouting) dieser Instanz hat nicht geantwortet",
       "railRoutingNoRoute": "der Streckenrouter (OpenRailRouting) kennt keine Gleisverbindung zwischen diesen Bahnhöfen",
       "railRoutingNotConfigured": "kein Bahn-Routingdienst eingerichtet ist",
-      "railRoutingModeUnsupported": "der Streckenrouter dieser Instanz kann Straßenbahn- und U-Bahn-Fahrten nicht über ihr eigenes Netz berechnen"
+      "railRoutingModeUnsupported": "der Streckenrouter dieser Instanz kann Straßenbahn- und U-Bahn-Fahrten nicht über ihr eigenes Netz berechnen",
+      "railRoutingViaIgnored": "ein Zwischenhalt lässt sich nicht über das Gleisnetz verbinden, die Linie ist ohne Zwischenhalte berechnet"
     }
   },
   "import": {

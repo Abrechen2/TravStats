@@ -28,6 +28,7 @@ const lookupProviders = vi.fn();
 const entrySuggestions = vi.fn();
 vi.mock("../../../lib/api/rail", () => ({
   railApi: {
+    get: (id: string) => Promise.resolve({ id, viaStops: [] }),
     create: (...a: unknown[]) => create(...a),
     update: vi.fn(),
     searchStations: (...a: unknown[]) => searchStations(...a),

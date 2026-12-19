@@ -48,6 +48,7 @@ const entrySuggestions = vi.fn(() =>
 );
 vi.mock("../../../lib/api/rail", () => ({
   railApi: {
+    get: (id: string) => Promise.resolve({ id, viaStops: [] }),
     entrySuggestions: (...a: unknown[]) => entrySuggestions(...(a as [])),
     create: (...a: unknown[]) => create(...a),
     update: (...a: unknown[]) => update(...a),

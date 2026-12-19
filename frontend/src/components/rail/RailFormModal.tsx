@@ -25,6 +25,7 @@ import { useRailSubmit } from "./useRailSubmit";
 import { useRailTrainSuggestions, useRailTripList } from "./useRailFormLookups";
 import { RailLookupPanel } from "./RailLookupPanel";
 import { RailFormDetails } from "./RailFormDetails";
+import { RailViaStopsSection } from "./RailViaStopsSection";
 import { INPUT_CLASS } from "./railFormFields";
 import type { RailStationDraft } from "./RailStationField";
 import {
@@ -286,6 +287,13 @@ export function RailFormModal({
           arrError={arrError}
           fieldError={fieldError}
           anyDayOnly={anyDayOnly}
+        />
+
+        <RailViaStopsSection
+          key={`via-${formKey}`}
+          value={draft.viaStops}
+          onChange={(next): void => set("viaStops", next)}
+          journey={journey}
         />
 
         <RailFormDetails

@@ -21,6 +21,7 @@ const REASON_ORDER = [
   "railRoutingModeUnsupported",
   "railRoutingUnavailable",
   "railRoutingNotConfigured",
+  "railRoutingViaIgnored",
   "unchanged",
 ];
 
