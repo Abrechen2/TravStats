@@ -169,6 +169,12 @@ ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d po
 ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d postgres -c \"CREATE DATABASE $DB_NAME OWNER $DB_USER;\""
 ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER pg_restore -U $DB_USER -d $DB_NAME --no-owner $DUMP"
 
+# Mailbox credentials belong to the source instance. A clone must never poll
+# inherited mailboxes, even if both instances happen to use the same key.
+# Only configure dedicated test accounts on the RC after staging.
+echo "==> Disable inherited mailbox polling on the RC"
+ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -c \"DO \\$\\$ BEGIN IF to_regclass('public.mail_intake_sources') IS NOT NULL THEN UPDATE public.mail_intake_sources SET enabled=false, password_encrypted=NULL; END IF; END \\$\\$;\""
+
 # Re-apply the RC's own identity, which the prod clone just overwrote. The dump
 # carries prod's admin_settings, so all three URL fields now describe PROD — and
 # every one of them is an address the RC then hands to somebody:
