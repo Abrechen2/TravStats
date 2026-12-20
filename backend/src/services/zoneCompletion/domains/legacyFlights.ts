@@ -335,7 +335,7 @@ const routeOf = (r: Row) => ({
 export function legacyFlightCandidate(
   r: Row,
   catalogue: Map<string, string>,
-  documents: readonly LegacyDocument[],
+  documents: readonly LegacyDocument[] = [],
   siblings: readonly SiblingFlight[] = [],
   batch: Verdict | null = null,
   documentClocks: readonly string[] = []
