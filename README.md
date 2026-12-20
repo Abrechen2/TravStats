@@ -16,6 +16,7 @@ Flights, cruises, stays, rail, bus, ferries, rentals and places in one timeline 
 [![Documentation](https://img.shields.io/badge/docs-travstats.de-0A7EA4?logo=readthedocs&logoColor=white)](https://travstats.de/docs/)
 
 **[travstats.de](https://travstats.de)** ·
+**[Live demo](https://demo.travstats.de/)** — read-only, shared sample data, no sign-up ·
 **[Documentation](https://travstats.de/docs/)** — installation, the parsers,
 the API and day-to-day operation.
 
