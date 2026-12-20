@@ -12,6 +12,7 @@ interface Envelope<T> {
 }
 
 export interface ZoneCardOption {
+  flight?: { departure: string; arrival: string; minutes: number };
   key: string;
   zone: string;
   gap: "earlier" | "later" | null;

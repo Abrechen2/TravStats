@@ -1,3 +1,4 @@
+import { flightSpan } from "./flightSpan";
 import type { DbTransaction } from "../../db";
 import { markTravTrackDaysDirty, zoneEvidenceDays } from "../travtrack/dirtyDays";
 import { writerOf } from "./collect";
@@ -41,7 +42,9 @@ const spanKeys: Partial<Record<ZoneCompletionDomain, [string, string]>> = {
   trip_stops: ["startUtc", "endUtc"],
 };
 
-function unsafeSpan(part: StepRow): boolean {
+function unsafeSpan(part: StepRow, now: Columns): boolean {
+  if (part.domain === "flights" && part.part === "semantics")
+    return flightSpan(now, part.proposal as Columns).invalid;
   const keys = spanKeys[part.domain as ZoneCompletionDomain];
   if (!keys) return false;
   const values = part.proposal as Columns;
@@ -89,7 +92,7 @@ export async function applyStep(
   )(rowId);
   const now = await writer.snapshot(tx, rowId, parts[0].part);
   if (!now) return { ok: false, reason: "gone" };
-  if (parts.some((p) => hashColumns(now) !== p.rowHash || unsafeSpan(p)))
+  if (parts.some((p) => hashColumns(now) !== p.rowHash || unsafeSpan(p, now)))
     return { ok: false, reason: "changed" };
   for (const p of parts) {
     const count = await writer.apply(tx, rowId, p.part, p.proposal as Columns);

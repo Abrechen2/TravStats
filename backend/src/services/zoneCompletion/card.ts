@@ -1,3 +1,5 @@
+import { flightPreview, flightSpan } from "./flightSpan";
+import type { Columns } from "./types";
 import { prisma } from "../../db";
 import logger from "../../utils/logger";
 import { runHeavyJob } from "../jobs/heavySlot";
@@ -32,6 +34,7 @@ export const CHOICE_ROWS = 500;
 const VISIBLE = ["dry_run", "confirmed", "applying", "undoing", "failed", "undo_failed", "applied"];
 
 export interface CardOption {
+  flight?: ReturnType<typeof flightPreview>;
   key: string;
   zone: string;
   gap: "earlier" | "later" | null;
@@ -84,7 +87,25 @@ export interface ZoneCompletionCard {
   sections: Record<string, { count: number; rows: CardRow[] }>;
 }
 
+// Keep the signed, stored proposal intact. Present and confirm the same safe
+// subset even when the preview predates the duration check.
+function safeRow<
+  T extends { action: string; proposal: unknown; before: unknown; domain: string; part: string },
+>(r: T): T {
+  if (r.domain !== "flights" || r.part !== "semantics") return r;
+  const ask = askOf(r.action, r.proposal);
+  if (!ask) return r;
+  const options = ask.options.filter((o) => !flightSpan(r.before as Columns, o.values).invalid);
+  if (options.length === ask.options.length) return r;
+  const evidence = { ...ask.evidence };
+  if (!options.some((o) => o.key === evidence.defaultKey)) delete evidence.defaultKey;
+  if (!options.length)
+    return { ...r, action: "report", exception: "classification_conflict", proposal: { evidence } };
+  return { ...r, proposal: { options, evidence } };
+}
+
 const toCardRow = (r: {
+  before: unknown;
   id: string;
   rowId: string;
   status: string;
@@ -110,6 +131,9 @@ const toCardRow = (r: {
       zone: o.zone,
       gap: o.gap,
       reading: o.reading ?? null,
+      ...(o.reading && {
+        flight: flightPreview(r.before as Columns, o.values, ask?.evidence?.zones),
+      }),
       fold: o.fold ?? null,
       sample: o.sample,
     })),
@@ -178,10 +202,11 @@ export async function zoneCompletionCard(userId: string): Promise<ZoneCompletion
     const age = Date.now() - (run.finishedAt ?? run.createdAt).getTime();
     if (age > APPLIED_CARD_DAYS * 86_400_000) return null;
   }
-  const rows = await prisma.zoneCompletionRow.findMany({
+  const storedRows = await prisma.zoneCompletionRow.findMany({
     where: { runId: run.id },
     orderBy: [{ status: "desc" }, { domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
   });
+  const rows = storedRows.map(safeRow);
   const sections: ZoneCompletionCard["sections"] = {};
   for (const r of rows) {
     const key = sectionKeyOf(r);
@@ -203,7 +228,8 @@ export async function zoneCompletionCard(userId: string): Promise<ZoneCompletion
       error: run.error,
     },
     counts: run.counts as unknown as RunCounts,
-    confirmToken: run.status === "dry_run" || run.status === "failed" ? confirmTokenOf(rows) : null,
+    confirmToken:
+      run.status === "dry_run" || run.status === "failed" ? confirmTokenOf(storedRows) : null,
     samples: rows
       .filter((r) => r.action === "write" && r.zoneSource !== "chosen")
       .slice(0, SAMPLE_ROWS)
@@ -238,12 +264,15 @@ export async function confirmZoneCompletion(
   const run = await prisma.zoneCompletionRun.findFirst({ where: { id: runId, userId } });
   if (!run) return "notFound";
   if (run.status !== "dry_run" && run.status !== "failed") return "notOpen";
-  const rows = await prisma.zoneCompletionRow.findMany({
+  const storedRows = await prisma.zoneCompletionRow.findMany({
     where: { runId },
     select: {
       id: true,
       rowHash: true,
       proposal: true,
+      before: true,
+      domain: true,
+      part: true,
       action: true,
       status: true,
       exception: true,
@@ -252,7 +281,8 @@ export async function confirmZoneCompletion(
     },
     orderBy: [{ status: "desc" }, { domain: "asc" }, { rowId: "asc" }, { part: "asc" }],
   });
-  if (confirmTokenOf(rows) !== token) return "tokenMismatch";
+  if (confirmTokenOf(storedRows) !== token) return "tokenMismatch";
+  const rows = storedRows.map(safeRow);
   // Defaults reach only the entries the card listed, unless the account named the rest too.
   const shown = opts.includeUnseen ? null : shownChoiceIds(rows);
   const filled = withDefaults(rows, choices, shown);

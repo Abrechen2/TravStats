@@ -22,6 +22,13 @@ const cardRow = z.object({
         key: z.string(),
         zone: z.string(),
         gap: z.enum(["earlier", "later"]).nullable(),
+        flight: z
+          .object({
+            departure: z.string(),
+            arrival: z.string(),
+            minutes: z.number().int().nonnegative(),
+          })
+          .optional(),
         reading: z.enum(["wall", "utc"]).nullable(),
         fold: z
           .enum(["earlier", "later"])

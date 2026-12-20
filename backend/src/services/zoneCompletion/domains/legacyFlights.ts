@@ -148,9 +148,8 @@ interface WallPick {
 /**
  * Every wall answer of one flight. An end whose clock falls in the repeated autumn hour can be on
  * either pass, and the two ends are independent: 02:45 before the change and 02:40 after it is a
- * 55-minute flight, which neither "both first" nor "both second" gives (forgejo#447). Once an end
- * is ambiguous, an answer that lands before it departs is not offered; if none is left, the
- * first-pass answer stays so the flight is still listed.
+ * 55-minute flight, which neither "both first" nor "both second" gives (forgejo#447). Discard all
+ * reversed spans. If no reading survives, report the flight for manual correction.
  */
 function wallPicks(f: EndFacts[], wDep: WallEnd, wArr: WallEnd): WallPick[] {
   const folds = (w: NonNullable<WallEnd>): Fold[] =>
@@ -169,9 +168,7 @@ function wallPicks(f: EndFacts[], wDep: WallEnd, wArr: WallEnd): WallPick[] {
         arr: at(f[1], wArr!, arrFold),
       });
     }
-  if (all.length === 1) return all;
-  const valid = all.filter((p) => !p.dep || !p.arr || p.arr.getTime() >= p.dep.getTime());
-  return valid.length > 0 ? valid : [all[0]];
+  return all.filter((p) => !p.dep || !p.arr || p.arr >= p.dep);
 }
 
 /** Both readings of one flight, or null while an end has no zone (nothing can be read then). */
@@ -377,7 +374,10 @@ export function legacyFlightCandidate(
   // A clock in the repeated hour names two instants: every pass is offered, the first keeps the
   // key a default names (forgejo#446 finding 5).
   const walls = picks.map((p) => wallOption(f, p, wallAmbiguous));
-  const options = [...walls, utcOption(f)];
+  const utcValid = !r.departureTime || !r.arrivalTime || r.arrivalTime >= r.departureTime;
+  const options = utcValid ? [...walls, utcOption(f)] : walls;
+  if (!options.length)
+    return { ...listed({ invalidSpan: true }), exception: "classification_conflict" };
   const matching = siblings.filter((sib) => sameClock(sib.depUtc, r.departureTime));
   const { key: defaultKey, basis } = defaultOf(
     x,
@@ -385,11 +385,7 @@ export function legacyFlightCandidate(
     batch,
     documentVerdict(x, documentClocks)
   );
-  // When the first-pass answer would end before it starts, the best wall answer is the default.
-  const key: string =
-    defaultKey === "reading:wall" && walls.length > 0 && !walls.some((o) => o.key === defaultKey)
-      ? walls[0].key
-      : defaultKey;
+  const key = options.find((o) => o.key === defaultKey)?.key ?? options[0].key;
   const shownClocks = [clockOf(asWall), clockOf(asUtc)];
   const documentsContradict =
     documentClocks.length > 0 && !shownClocks.some((c) => c !== null && documentClocks.includes(c));
@@ -407,7 +403,8 @@ export function legacyFlightCandidate(
        * A default without a document or a schedule witness is marked on the flight — and so is
        * one in a repeated hour, which no witness can place on either of its two instants.
        */
-      unconfirmedByDefault: wallAmbiguous || (basis !== "document" && basis !== "sibling"),
+      unconfirmedByDefault:
+        key !== defaultKey || wallAmbiguous || (basis !== "document" && basis !== "sibling"),
       unverified: true,
       siblings: matching.slice(0, 3),
       zones: { dep: f[0].zone, arr: f[1].zone },

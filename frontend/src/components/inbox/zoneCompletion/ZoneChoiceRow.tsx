@@ -31,6 +31,10 @@ export function useOptionLabel(showZone: boolean): (o: ZoneCardOption) => string
   const { t } = useTranslation(["pendingUpdates"]);
   return (o) => {
     const at = o.sample?.after ?? "–";
+    if (o.reading && o.flight) {
+      const kind = t(`pendingUpdates:zoneCompletion.choice.flight.${o.reading}`);
+      return `${kind} · ${o.flight.departure} → ${o.flight.arrival} · ${o.flight.minutes} min`;
+    }
     if (o.reading) return t(`pendingUpdates:zoneCompletion.choice.reading.${o.reading}`, { at });
     const gap = o.gap ? t(`pendingUpdates:zoneCompletion.choice.gap.${o.gap}`, { at }) : null;
     if (!gap) return t("pendingUpdates:zoneCompletion.choice.zone", { zone: o.zone, at });

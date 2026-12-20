@@ -206,6 +206,10 @@
         "earlier": "Earlier: {{at}}",
         "later": "Later: {{at}}"
       },
+      "flight": {
+        "wall": "Local time",
+        "utc": "UTC"
+      },
       "reading": {
         "wall": "Stored value is local time – departure stays {{at}}",
         "utc": "Stored value is already UTC – departure {{at}} local"

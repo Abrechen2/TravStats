@@ -149,6 +149,33 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     expect(confirmButton()).toBeNull();
   });
 
+  it("distinguishes identical wall clocks by offsets and elapsed minutes", async () => {
+    const card = cardOf();
+    card.sections.legacy_fake_utc.rows = [
+      {
+        ...legacy,
+        options: [120, 60].map((offset, i) => ({
+          ...legacy.options[0],
+          key: i ? "reading:wall|fold:arr-later" : "reading:wall",
+          flight: {
+            departure: "2026-10-25 02:15 (UTC+02:00)",
+            arrival: "2026-10-25 02:40 (UTC+0" + offset / 60 + ":00)",
+            minutes: i ? 85 : 25,
+          },
+        })),
+      },
+    ];
+    api.card.mockResolvedValue(card);
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    for (const text of [
+      /02:15 .*UTC\+02:00.*02:40 .*UTC\+02:00.*25 min/,
+      /02:15 .*UTC\+02:00.*02:40 .*UTC\+01:00.*85 min/,
+    ]) {
+      expect(within(flight).getByRole("radio", { name: text })).toBeInTheDocument();
+    }
+  });
+
   it("shows both readings of a legacy flight with the flight-time check and the document", async () => {
     renderIt();
     const flight = await screen.findByTestId("zone-choice-f1-semantics");

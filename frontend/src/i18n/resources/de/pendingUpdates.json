@@ -206,6 +206,10 @@
         "earlier": "Früher: {{at}}",
         "later": "Später: {{at}}"
       },
+      "flight": {
+        "wall": "Ortszeit",
+        "utc": "UTC"
+      },
       "reading": {
         "wall": "Gespeichert ist die Ortszeit – Abflug bleibt {{at}}",
         "utc": "Gespeichert ist schon UTC – Abflug {{at}} Ortszeit"
