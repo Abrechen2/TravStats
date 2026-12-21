@@ -239,6 +239,7 @@
           "sibling": "Gleicher Flug mit gesicherter Zeit bestätigt die Uhrzeit.",
           "flightTime": "Nur diese Lesart passt zur Flugzeit.",
           "batch": "Wie die übrigen Flüge desselben Imports.",
+          "reversed": "Als Ortszeiten läge die Ankunft vor dem Abflug. Deshalb wird UTC vorgeschlagen.",
           "gap": "Die Ortszeit gab es nicht (Zeitumstellung) – als UTC gelesen.",
           "kept": "Nicht belegt – angezeigte Ortszeit bleibt. Zeit unbestätigt.",
           "document": "Das Originaldokument nennt genau diese Abflugzeit."
@@ -266,6 +267,7 @@
       "fits": "{{hours}} h – passt zur Strecke",
       "doesNotFit": "{{hours}} h – passt nicht zur Strecke",
       "noCheck": "nicht prüfbar",
+      "reversed": "Ankunft vor dem Abflug",
       "gap": "Fällt in die Zeitumstellung – so nicht lesbar",
       "distance": "{{km}} km · üblich {{min}}–{{max}} h",
       "document": "Originaldokument",

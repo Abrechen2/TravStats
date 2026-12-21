@@ -1,4 +1,4 @@
-import { flightPreview, flightSpan } from "./flightSpan";
+import { flightEvidence, flightPreview, flightSpan } from "./flightSpan";
 import type { Columns } from "./types";
 import { prisma } from "../../db";
 import logger from "../../utils/logger";
@@ -137,7 +137,10 @@ const toCardRow = (r: {
       fold: o.fold ?? null,
       sample: o.sample,
     })),
-    evidence: ask?.evidence ?? reportEvidenceOf(r.action, r.proposal),
+    evidence:
+      r.domain === "flights" && ask
+        ? flightEvidence(r.before as Columns, ask.evidence)
+        : (ask?.evidence ?? reportEvidenceOf(r.action, r.proposal)),
     domain: r.domain,
     part: r.part,
     classification: r.classification,

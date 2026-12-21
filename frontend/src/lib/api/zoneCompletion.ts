@@ -36,7 +36,8 @@ export interface FlightRoute {
 }
 
 /** Why a legacy flight gets its default reading (strongest evidence first). */
-export type LegacyBasis = "document" | "sibling" | "flightTime" | "batch" | "gap" | "kept";
+export type LegacyBasis =
+  "document" | "sibling" | "flightTime" | "batch" | "gap" | "reversed" | "kept";
 
 /** What the card shows for a legacy-tagged flight: route, default and the two readings. */
 export interface LegacyEvidence {

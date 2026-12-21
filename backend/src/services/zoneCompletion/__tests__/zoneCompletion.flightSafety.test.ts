@@ -42,6 +42,49 @@ describe("Legacy flight duration safety", () => {
     return { f, row, runId: result.runId };
   }
 
+  it("distinguishes reversed local readings from a DST gap on new and saved previews", async () => {
+    const flight = await prisma.flight.create({
+      data: {
+        userId,
+        depTimeSemantics: "LEGACY_FAKE_UTC",
+        arrTimeSemantics: "LEGACY_FAKE_UTC",
+        depIata: "JFK",
+        depName: "New York",
+        depTimezone: "America/New_York",
+        depLat: 40.64,
+        depLon: -73.78,
+        arrIata: "FRA",
+        arrName: "Frankfurt",
+        arrTimezone: "Europe/Berlin",
+        arrLat: 50.04,
+        arrLon: 8.57,
+        departureTime: new Date("2026-07-12T10:00:00Z"),
+        arrivalTime: new Date("2026-07-12T15:00:00Z"),
+      },
+    });
+    const result = await createDryRun(userId);
+    if (result.kind !== "created") throw new Error(result.kind);
+    const row = await prisma.zoneCompletionRow.findFirstOrThrow({
+      where: { runId: result.runId, rowId: flight.id },
+    });
+    const proposal = JSON.parse(JSON.stringify(row.proposal));
+    const expected = { basis: "reversed", wallGap: false, defaultKey: "reading:utc" };
+    expect(proposal.evidence).toMatchObject(expected);
+    expect(proposal.options).toHaveLength(1);
+    proposal.evidence.basis = "gap";
+    proposal.evidence.wallGap = true;
+    await prisma.zoneCompletionRow.update({ where: { id: row.id }, data: { proposal } });
+    const card = await zoneCompletionCard(userId);
+    expect(card!.sections.legacy_fake_utc.rows[0].evidence).toMatchObject(expected);
+    expect(await confirmZoneCompletion(userId, result.runId, card!.confirmToken!)).toBe("started");
+    expect(await waitForRun(result.runId, ["applied", "failed"])).toBe("applied");
+    expect(await prisma.flight.findUniqueOrThrow({ where: { id: flight.id } })).toMatchObject({
+      departureTime: flight.departureTime,
+      arrivalTime: flight.arrivalTime,
+      timeUnconfirmed: true,
+    });
+  });
+
   it("reports ordinary backwards times and blocks a persisted UTC tag-only write", async () => {
     const { row, runId } = await seed("15");
     expect(row).toMatchObject({ action: "report", exception: "classification_conflict" });

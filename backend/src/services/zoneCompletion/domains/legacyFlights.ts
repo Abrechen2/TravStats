@@ -120,12 +120,12 @@ function sameClock(siblingUtc: string, stored: Date | null): boolean {
 
 export type Verdict = "wall" | "utc";
 /** Why a flight gets the reading it gets without a pick; the card says it in words. */
-export type Basis = "document" | "sibling" | "flightTime" | "batch" | "gap" | "kept";
+export type Basis = "document" | "sibling" | "flightTime" | "batch" | "gap" | "reversed" | "kept";
 
 interface Readings {
   f: EndFacts[];
   km: number | null;
-  wallOk: boolean;
+  wallGap: boolean;
   /** The wall answers, best first; empty while an end's clock does not exist in its zone. */
   walls: WallPick[];
   /** An end's clock falls in the repeated autumn hour. */
@@ -181,7 +181,7 @@ function readingsOf(r: Row, catalogue: Map<string, string>): Readings | null {
   return {
     f,
     km,
-    wallOk: walls.length > 0,
+    wallGap: wDep === undefined || wArr === undefined,
     walls,
     repeated: Boolean(wDep?.ambiguous || wArr?.ambiguous),
     asWall: walls.length > 0 ? readingOf(walls[0].dep, walls[0].arr, f, km) : null,
@@ -250,7 +250,8 @@ function defaultOf(
   batch: Verdict | null,
   document: Verdict | null
 ): { key: "reading:wall" | "reading:utc"; basis: Basis } {
-  if (!x.wallOk) return { key: "reading:utc", basis: "gap" };
+  if (x.wallGap) return { key: "reading:utc", basis: "gap" };
+  if (!x.walls.length) return { key: "reading:utc", basis: "reversed" };
   if (document) return { key: `reading:${document}`, basis: "document" };
   if (siblingAgrees) return { key: "reading:utc", basis: "sibling" };
   const own = flightTimeVerdict(x);
@@ -370,7 +371,7 @@ export function legacyFlightCandidate(
   if (isPlaceholder(r)) return listed({ placeholder: true });
   const x = readingsOf(r, catalogue);
   if (!x) return listed({ noZone: true });
-  const { f, km, wallOk, walls: picks, repeated: wallAmbiguous, asWall, asUtc } = x;
+  const { f, km, wallGap, walls: picks, repeated: wallAmbiguous, asWall, asUtc } = x;
   // A clock in the repeated hour names two instants: every pass is offered, the first keeps the
   // key a default names (forgejo#446 finding 5).
   const walls = picks.map((p) => wallOption(f, p, wallAmbiguous));
@@ -416,7 +417,7 @@ export function legacyFlightCandidate(
           ? null
           : { min: Math.round((km / 1000) * 10) / 10, max: Math.round((km / 250 + 1.5) * 10) / 10 },
       wall: asWall,
-      wallGap: !wallOk,
+      wallGap,
       wallAmbiguous,
       utc: asUtc,
       documents,

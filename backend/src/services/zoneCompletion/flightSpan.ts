@@ -1,3 +1,4 @@
+import { wallToInstant } from "./gap";
 import { toLocal } from "../../shared/time/instant";
 import type { Columns } from "./types";
 
@@ -27,4 +28,22 @@ export function flightPreview(before: Columns, patch: Columns, zones: unknown) {
     arrival: local(arr, z.arr),
     minutes: Math.round((arr - dep) / 60000),
   };
+}
+
+// In 2.9.0, an empty list of local readings was always described as a DST gap.
+// Recheck the tagged clocks on saved previews without changing signed choices.
+export function flightEvidence(before: Columns, evidence: Record<string, unknown> | null) {
+  if (evidence?.basis !== "gap") return evidence;
+  const zones = evidence.zones as Record<string, unknown> | undefined;
+  for (const [end, time] of [
+    ["dep", "departureTime"],
+    ["arr", "arrivalTime"],
+  ] as const) {
+    if (before[end + "TimeSemantics"] !== "LEGACY_FAKE_UTC") continue;
+    const at = before[time];
+    const zone = zones?.[end];
+    if (typeof at !== "string" || typeof zone !== "string" || !wallToInstant(at.slice(0, 19), zone))
+      return evidence;
+  }
+  return { ...evidence, basis: "reversed", wallGap: false };
 }

@@ -149,6 +149,28 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     expect(confirmButton()).toBeNull();
   });
 
+  it.each(["reversed", "gap"])("explains an unavailable local reading as %s", async (basis) => {
+    const card = cardOf();
+    card.sections.legacy_fake_utc.rows = [
+      {
+        ...legacy,
+        options: [legacy.options[1]],
+        evidence: {
+          ...evidence,
+          basis,
+          wallGap: basis === "gap",
+          wall: null,
+          defaultKey: "reading:utc",
+        },
+      },
+    ];
+    api.card.mockResolvedValue(card);
+    renderIt();
+    const flight = await screen.findByTestId("zone-choice-f1-semantics");
+    expect(within(flight).getByText(new RegExp("legacy[.]" + basis + "$"))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp("basis[.]" + basis + "$"))).toBeInTheDocument();
+  });
+
   it("distinguishes identical wall clocks by offsets and elapsed minutes", async () => {
     const card = cardOf();
     card.sections.legacy_fake_utc.rows = [

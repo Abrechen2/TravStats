@@ -35,9 +35,11 @@ const ROW = { display: "table-row" } as const;
 function ReadingRow({
   label,
   reading,
+  reversed,
 }: {
   label: string;
   reading: LegacyReading | null;
+  reversed?: boolean;
 }): JSX.Element {
   const { t } = useTranslation(["pendingUpdates"]);
   return (
@@ -59,7 +61,11 @@ function ReadingRow({
         </>
       ) : (
         <div role="cell" style={{ ...CELL, display: "table-cell" }}>
-          {t("pendingUpdates:zoneCompletion.legacy.gap")}
+          {t(
+            reversed
+              ? "pendingUpdates:zoneCompletion.legacy.reversed"
+              : "pendingUpdates:zoneCompletion.legacy.gap"
+          )}
         </div>
       )}
     </div>
@@ -95,7 +101,11 @@ export default function LegacyFlightEvidence({
           </div>
         </div>
         <div role="rowgroup" style={{ display: "table-row-group" }}>
-          <ReadingRow label={t(`${key}.asWall`)} reading={evidence.wall ?? null} />
+          <ReadingRow
+            label={t(`${key}.asWall`)}
+            reading={evidence.wall ?? null}
+            reversed={evidence.basis === "reversed"}
+          />
           <ReadingRow label={t(`${key}.asUtc`)} reading={evidence.utc} />
         </div>
       </div>

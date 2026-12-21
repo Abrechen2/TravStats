@@ -239,6 +239,7 @@
           "sibling": "The same flight with a reliable time confirms the clock.",
           "flightTime": "Only this reading fits the flight time.",
           "batch": "Like the other flights of the same import.",
+          "reversed": "Interpreting the times as local would put arrival before departure. UTC is suggested.",
           "gap": "That local time did not exist (clock change) – read as UTC.",
           "kept": "Not proven – the displayed local time stays. Time unconfirmed.",
           "document": "The original document prints exactly this departure time."
@@ -266,6 +267,7 @@
       "fits": "{{hours}} h – fits the distance",
       "doesNotFit": "{{hours}} h – does not fit the distance",
       "noCheck": "cannot be checked",
+      "reversed": "Arrival before departure",
       "gap": "Falls into the clock change – cannot be read this way",
       "distance": "{{km}} km · typically {{min}}–{{max}} h",
       "document": "Original document",
