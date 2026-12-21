@@ -76,7 +76,7 @@ export async function proposeTwin(
   const key = source.shareKey as string;
   const twin = await findTwin(tx, entity, source, recipient);
   if (!twin) return { kind: "none" };
-  if (twin.shareKey && twin.shareKey < key) return { kind: "deferred" };
+  if (keepsItsKey(twin.shareKey, key)) return { kind: "deferred" };
   const open = await tx.shareNotice.findFirst({
     where: {
       userId: recipient.userId,
@@ -105,6 +105,9 @@ export async function proposeTwin(
     shareKey: key,
     after: {
       ...noticeMeta(source, recipient, twin.id),
+      // A wire row carries no label ("einen Eintrag" on 354 notices, forgejo#453): the reader's own
+      // row is the same entry and names it.
+      label: source.label || twin.label,
       possibleDuplicate: {
         entryId: twin.id,
         tripId: recipient.id,
@@ -119,6 +122,13 @@ export async function proposeTwin(
 }
 
 const unavailable = (message: string) => new AppError(message, 409, "SHARE_UNDO_UNAVAILABLE");
+
+/**
+ * Whether the reader's own row holds the smaller key and so keeps it: the OTHER side links, this
+ * one has nothing to answer but "keep both". One comparison for `resolveTwin` and the inbox flag.
+ */
+export const keepsItsKey = (ownKey: string | null, incomingKey: string): boolean =>
+  !!ownKey && ownKey < incomingKey;
 
 /** The twin notice's own fields, as `duplicateNotice.ts` parsed them. */
 interface TwinDuplicate {
@@ -171,8 +181,12 @@ export async function resolveTwin(
     select: { id: true, shareKey: true },
   });
   if (!own) throw new AppError("Your own entry no longer exists", 409, "SHARE_COPY_NOT_FOUND");
-  if (own.shareKey && own.shareKey < key)
-    throw unavailable("Your entry keeps its key; the other side links it");
+  if (keepsItsKey(own.shareKey, key))
+    throw new AppError(
+      "Your entry keeps its key; the other side links it",
+      409,
+      "SHARE_TWIN_WAITING_FOR_PEER"
+    );
   // Still the entry the proposal named: an edit since the notice makes it something else.
   const source = await twinSource(tx, notice);
   const [ownRow] = await ADAPTERS[entity].load(tx, [own.id]);

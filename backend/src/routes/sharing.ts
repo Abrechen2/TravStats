@@ -63,6 +63,7 @@ import {
 } from "../schemas/sharingLink";
 import { deleteOwnCopy, undoNotice } from "../services/sharing/undo";
 import { resolveDuplicate } from "../services/sharing/duplicateNotice";
+import { linkIdenticalTwins } from "../services/sharing/twinBulk";
 import { resolveConflict } from "../services/sharing/federation/conflicts";
 import {
   linkRemoteCompanion,
@@ -498,6 +499,14 @@ router.post(
     const id = idSchema.parse(req.params.id);
     const { choice } = resolveDuplicateSchema.parse(req.body ?? {});
     res.json({ success: true, data: await resolveDuplicate(req.userId!, id, choice) });
+  })
+);
+
+/** "Merge all identical" (forgejo#453): the open twin notices whose two entries are the same. */
+router.post(
+  "/notices/twins/link-identical",
+  handle(async (req, res) => {
+    res.json({ success: true, data: await linkIdenticalTwins(req.userId!) });
   })
 );
 

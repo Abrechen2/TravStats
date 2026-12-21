@@ -183,6 +183,18 @@ export const sharingApi = {
     await api.post(`/sharing/notices/${enc(id)}/duplicate`, { choice });
   },
 
+  /** "Merge all identical": every open twin notice whose two entries are the same. */
+  linkIdenticalTwins: async (): Promise<{
+    linked: number;
+    waitingForPeer: number;
+    skipped: number;
+  }> => {
+    const { data } = await api.post<
+      Envelope<{ linked: number; waitingForPeer: number; skipped: number }>
+    >("/sharing/notices/twins/link-identical");
+    return data.data;
+  },
+
   /** Changes of linked trips held for confirmation: one item per trip and sender. */
   listPending: async (): Promise<PendingItem[]> => {
     const { data } = await api.get<Envelope<{ items: PendingItem[] }>>("/sharing/pending");

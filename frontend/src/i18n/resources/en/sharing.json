@@ -60,6 +60,8 @@
       "duplicateKeep": "Keep both",
       "duplicateLinked": "Linked with your entry from “{{trip}}”.",
       "duplicateKept": "Both kept, including the one in “{{trip}}”.",
+      "waitingForPeer": "Waiting for the other side",
+      "linkIdentical": "Merge all identical ({{count}})",
       "twinProposal": "{{name}} has “{{entry}}” — you already hold the same entry in “{{trip}}”. Merge instead of copying?"
     },
     "empty": {
@@ -75,7 +77,8 @@
       "alreadySettled": "Already settled – the values match by now.",
       "ownKept": "That was your own entry – it stays and is no longer linked.",
       "duplicateLinked": "Linked – one entry remains.",
-      "duplicateKept": "Both entries stay."
+      "duplicateKept": "Both entries stay.",
+      "twinsLinked": "{{linked}} merged, {{waiting}} waiting for the other side, {{skipped}} skipped."
     },
     "errors": {
       "loadFailed": "Shared trips could not be loaded.",
@@ -86,7 +89,8 @@
       "undoFailed": "The change could not be undone.",
       "deleteCopyFailed": "Your copy could not be deleted.",
       "resolveFailed": "The conflict could not be decided.",
-      "duplicateFailed": "Your answer about the duplicate could not be saved."
+      "duplicateFailed": "Your answer about the duplicate could not be saved.",
+      "linkIdenticalFailed": "The identical entries could not be merged."
     },
     "done": {
       "title": "Done · {{count}}",
@@ -270,6 +274,7 @@
     "conflictStaleFields": "Changed since this conflict: {{fields}}. Check the entry and decide again.",
     "notHomeLocal": "This trip comes from another server. Further people are invited from there – ask the person you share it with, on the trip page.",
     "tripInOtherGroup": "That trip of the other person is already shared with someone else.",
+    "twinWaitingForPeer": "Your entry keeps its key — the other side merges.",
     "twinKeyTaken": "Not merged: another entry of this trip is already linked to it.",
     "pendingNotFound": "This change no longer exists."
   },

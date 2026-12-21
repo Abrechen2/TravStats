@@ -243,6 +243,10 @@ export interface ShareNotice {
   remoteActor: RemoteActor | null;
   /** `updated`: every changed fact, old and new; `conflict`: the reader's value, then theirs. */
   changes: ShareNoticeChange[];
+  /** An open twin notice whose reader holds the smaller key: only the other side can merge. */
+  waitingForPeer?: boolean;
+  /** An open, mergeable twin notice whose two entries are the same by name and day. */
+  identicalTwin?: boolean;
 }
 
 /** A trip shared with the reader, not looked at yet (`GET /sharing/received-trips`). */

@@ -40,6 +40,8 @@ vi.mock("../../../lib/api/sharing", () => ({
     undoNotice: vi.fn(),
     deleteOwnCopy: vi.fn(),
     resolveConflict: vi.fn(),
+    resolveDuplicate: vi.fn(),
+    linkIdenticalTwins: vi.fn(),
   },
 }));
 
@@ -233,6 +235,86 @@ describe("SharingTab — change notices (S2)", () => {
     await userEvent.click(within(row).getByRole("button", { name: "sharing:inbox.notices.undo" }));
     expect((await within(row).findByRole("alert")).textContent).toBe("sharing:errors.copyNotFound");
     expect(addToast).not.toHaveBeenCalledWith("success", expect.anything());
+  });
+
+  describe("twin notices (forgejo#453)", () => {
+    const twin = (id: string, over: Partial<ShareNotice> = {}): ShareNotice => ({
+      ...updated,
+      id,
+      kind: "created",
+      entityType: "placeVisit",
+      changes: [],
+      after: {
+        label: "Castelo",
+        tripId: "trip-1",
+        entryId: "v-1",
+        possibleDuplicate: { entryId: "v-1", tripId: "trip-1", tripName: "Lissabon", twin: true },
+      },
+      identicalTwin: true,
+      ...over,
+    });
+
+    it("merges all identical twins in one request and says the counts", async () => {
+      api.listNotices.mockResolvedValue([
+        twin("t1"),
+        twin("t2"),
+        twin("t3", { identicalTwin: false }),
+      ]);
+      api.linkIdenticalTwins.mockResolvedValue({ linked: 2, waitingForPeer: 0, skipped: 0 });
+      renderTab();
+      await userEvent.click(await screen.findByTestId("share-link-identical"));
+      expect(api.linkIdenticalTwins).toHaveBeenCalledTimes(1);
+      expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.twinsLinked");
+    });
+
+    it("offers no merge-all when no twin is identical", async () => {
+      api.listNotices.mockResolvedValue([twin("t1", { identicalTwin: false })]);
+      renderTab();
+      await screen.findAllByTestId("share-notice");
+      expect(screen.queryByTestId("share-link-identical")).toBeNull();
+    });
+
+    it("shows a failed merge-all as itself, never as success", async () => {
+      api.listNotices.mockResolvedValue([twin("t1")]);
+      api.linkIdenticalTwins.mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 500, data: {} },
+      });
+      renderTab();
+      await userEvent.click(await screen.findByTestId("share-link-identical"));
+      await waitFor(() => expect(addToast).not.toHaveBeenCalledWith("success", expect.anything()));
+    });
+
+    it("a twin that waits for the other side has no merge button, and keep-both stays", async () => {
+      api.listNotices.mockResolvedValue([
+        twin("t1", { waitingForPeer: true, identicalTwin: false }),
+      ]);
+      renderTab();
+      const [row] = await screen.findAllByTestId("share-notice");
+      expect(within(row).getByTestId("share-waiting-for-peer")).toBeTruthy();
+      expect(
+        within(row).queryByRole("button", { name: "sharing:inbox.notices.duplicateLink" })
+      ).toBeNull();
+      expect(
+        within(row).getByRole("button", { name: "sharing:inbox.notices.duplicateKeep" })
+      ).toBeTruthy();
+    });
+
+    it("the 409 for a twin waiting on the other side is worded, not raw", async () => {
+      api.listNotices.mockResolvedValue([twin("t1", { identicalTwin: false })]);
+      api.resolveDuplicate.mockRejectedValue({
+        isAxiosError: true,
+        response: { status: 409, data: { code: "SHARE_TWIN_WAITING_FOR_PEER" } },
+      });
+      renderTab();
+      const [row] = await screen.findAllByTestId("share-notice");
+      await userEvent.click(
+        within(row).getByRole("button", { name: "sharing:inbox.notices.duplicateLink" })
+      );
+      expect((await within(row).findByRole("alert")).textContent).toBe(
+        "sharing:errors.twinWaitingForPeer"
+      );
+    });
   });
 
   it("offers deleting the own copy after a delete — and no undo there", async () => {

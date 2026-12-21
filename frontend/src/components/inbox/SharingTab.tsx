@@ -192,6 +192,28 @@ export default function SharingTab({
     }
   };
 
+  /** "Merge all identical": one request, the counts as one toast, a failure on the page. */
+  const linkIdentical = async (): Promise<void> => {
+    setBusy("link-identical");
+    try {
+      const done = await sharingApi.linkIdenticalTwins();
+      addToast(
+        "success",
+        t(`${NS}.messages.twinsLinked`, {
+          linked: done.linked,
+          waiting: done.waitingForPeer,
+          skipped: done.skipped,
+        })
+      );
+      await load();
+    } catch (error) {
+      logger.error("Failed to merge the identical twins:", error);
+      reportPageError(t(sharingErrorKey(error, `${NS}.errors.linkIdenticalFailed`)));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   /** Answer "possibly a duplicate": link the two entries, or keep both. */
   const answerDuplicate = async (notice: ShareNotice, choice: "link" | "keep"): Promise<void> => {
     setBusy(notice.id);
@@ -229,6 +251,7 @@ export default function SharingTab({
   // Open notices keep their full card; done ones collapse into the "Erledigt" box (rc.52).
   const openNotices = (notices ?? []).filter(isNoticeOpen);
   const doneNotices = (notices ?? []).filter((n) => !isNoticeOpen(n));
+  const identicalCount = openNotices.filter((n) => n.identicalTwin).length;
 
   const offers = (
     <>
@@ -307,6 +330,16 @@ export default function SharingTab({
       {notices.length > 0 && (
         <section aria-label={t(`${NS}.notices.title`)} className="space-y-3">
           <h2 className="t-label-mono">{t(`${NS}.notices.title`)}</h2>
+          {identicalCount > 0 && (
+            <Button
+              variant="primary"
+              disabled={busy !== null}
+              onClick={() => void linkIdentical()}
+              data-testid="share-link-identical"
+            >
+              {t(`${NS}.notices.linkIdentical`, { count: identicalCount })}
+            </Button>
+          )}
           {openNotices.map(card)}
           <ShareNoticeDoneBox notices={doneNotices} renderCard={card} />
         </section>

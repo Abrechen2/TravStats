@@ -10,6 +10,7 @@ import {
 import { z } from "../../schemas/zod";
 import { noticeChanges, type NoticeChange } from "./noticeChanges";
 import { PERSON_SELECT, toPerson, type SharePerson } from "./people";
+import { twinStates, withLabel } from "./twinState";
 
 /**
  * The sharing half of the Posteingang (the fourth inbox source): consent
@@ -34,6 +35,13 @@ export interface ShareNoticeView {
   remoteActor: RemoteActorView | null;
   /** For `updated`: every changed fact, old and new; for `conflict`: mine, then theirs. */
   changes: NoticeChange[];
+  /**
+   * An open twin notice whose reader holds the smaller key: only the other side can link, so the
+   * merge button gives way to "waiting for the other side" (forgejo#453). False otherwise.
+   */
+  waitingForPeer: boolean;
+  /** An open twin notice whose two entries are the same by name and day: the bulk merge takes it. */
+  identicalTwin: boolean;
 }
 
 export interface RemoteActorView {
@@ -110,6 +118,7 @@ export async function listNoticePage(userId: string): Promise<NoticeList> {
       take: NOTICE_CAP,
     }),
   ]);
+  const states = await twinStates(prisma, userId, rows);
   const notices = rows.map((row) => ({
     id: row.id,
     // A value the database refuses cannot be read either; a parse failure is a
@@ -119,7 +128,8 @@ export async function listNoticePage(userId: string): Promise<NoticeList> {
     // An entry notice's key is a share key — never sent (wireGuard.ts). A
     // `trip` notice's key is the recipient's own trip id.
     entityKey: row.entityType === "trip" ? row.entityKey : null,
-    after: row.after,
+    // Twin notices written before forgejo#453 carry no label; the stored source names the entry.
+    after: withLabel(row.after),
     createdAt: row.createdAt.toISOString(),
     readAt: row.readAt?.toISOString() ?? null,
     undoneAt: row.undoneAt?.toISOString() ?? null,
@@ -127,6 +137,8 @@ export async function listNoticePage(userId: string): Promise<NoticeList> {
     remoteActor: row.actor ? null : remoteActorOf(row.after, row.remoteActor),
     changes:
       row.kind === "updated" || row.kind === "conflict" ? noticeChanges(row.before, row.after) : [],
+    waitingForPeer: states.get(row.id)?.waitingForPeer ?? false,
+    identicalTwin: !!states.get(row.id)?.identical && !states.get(row.id)?.waitingForPeer,
   }));
   return { notices, total, shown: notices.length, cap: NOTICE_CAP, unreadTotal };
 }

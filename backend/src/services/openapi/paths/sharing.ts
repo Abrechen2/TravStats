@@ -93,6 +93,14 @@ const notice = z.object({
     .describe(
       "When the caller undid this change (S2); on a `deleted` notice, when the caller's own copy was found deleted — clients stop offering delete-copy"
     ),
+  waitingForPeer: z
+    .boolean()
+    .describe(
+      "An open twin notice whose caller holds the smaller key: only the other side can link"
+    ),
+  identicalTwin: z
+    .boolean()
+    .describe("An open, linkable twin notice whose two entries are the same by name and day"),
   actor: person.nullable(),
   remoteActor: z
     .object({
@@ -410,7 +418,30 @@ registry.registerPath({
     404: err("`SHARE_NOTICE_NOT_FOUND`"),
     409: err(
       "`SHARE_UNDO_UNAVAILABLE` (no duplicate, or already answered), `SHARE_COPY_NOT_FOUND`, " +
-        "or `SHARE_TWIN_KEY_TAKEN` (a resync twin whose key another entry of the trip holds)"
+        "`SHARE_TWIN_KEY_TAKEN` (a resync twin whose key another entry of the trip holds) or " +
+        "`SHARE_TWIN_WAITING_FOR_PEER` (the caller's entry holds the smaller key; the other side links)"
+    ),
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/sharing/notices/twins/link-identical",
+  summary: "Merge every open twin notice whose two entries are identical",
+  description:
+    "Answers `link` on each open twin notice of the caller whose own entry and the incoming one " +
+    "are the same (same place name on the same day), each through the single-notice answer. " +
+    "`waitingForPeer` counts identical ones whose caller holds the smaller key (the other side " +
+    "links); `skipped` those refused since the notice (changed, key taken).",
+  tags,
+  responses: {
+    200: ok(
+      "Counts",
+      z.object({
+        linked: z.number().int(),
+        waitingForPeer: z.number().int(),
+        skipped: z.number().int(),
+      })
     ),
   },
 });

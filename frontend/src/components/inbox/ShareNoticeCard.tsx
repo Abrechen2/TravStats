@@ -279,9 +279,15 @@ export default function ShareNoticeCard({
           )}
           {openDuplicate && onDuplicate && (
             <>
-              <Button variant="primary" disabled={busy} onClick={() => onDuplicate("link")}>
-                {t(`${NS}.duplicateLink`)}
-              </Button>
+              {notice.waitingForPeer ? (
+                <span className="t-caption" data-testid="share-waiting-for-peer">
+                  {t(`${NS}.waitingForPeer`)}
+                </span>
+              ) : (
+                <Button variant="primary" disabled={busy} onClick={() => onDuplicate("link")}>
+                  {t(`${NS}.duplicateLink`)}
+                </Button>
+              )}
               <Button disabled={busy} onClick={() => onDuplicate("keep")}>
                 {t(`${NS}.duplicateKeep`)}
               </Button>

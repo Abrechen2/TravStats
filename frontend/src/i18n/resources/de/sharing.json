@@ -60,6 +60,8 @@
       "duplicateKeep": "Beide behalten",
       "duplicateLinked": "Mit deinem Eintrag aus „{{trip}}“ verknüpft.",
       "duplicateKept": "Beide behalten, auch der in „{{trip}}“.",
+      "waitingForPeer": "Wartet auf die Gegenseite",
+      "linkIdentical": "Alle identischen zusammenführen ({{count}})",
       "twinProposal": "{{name}} hat „{{entry}}“ – du hast denselben Eintrag schon in „{{trip}}“. Zusammenführen statt kopieren?"
     },
     "empty": {
@@ -75,7 +77,8 @@
       "alreadySettled": "Schon erledigt – die Werte stimmen inzwischen überein.",
       "ownKept": "Das war dein eigener Eintrag – er bleibt erhalten und ist nicht mehr verknüpft.",
       "duplicateLinked": "Verknüpft – es bleibt ein Eintrag.",
-      "duplicateKept": "Beide Einträge bleiben."
+      "duplicateKept": "Beide Einträge bleiben.",
+      "twinsLinked": "{{linked}} zusammengeführt, {{waiting}} warten auf die Gegenseite, {{skipped}} übersprungen."
     },
     "errors": {
       "loadFailed": "Geteilte Reisen konnten nicht geladen werden.",
@@ -86,7 +89,8 @@
       "undoFailed": "Die Änderung konnte nicht rückgängig gemacht werden.",
       "deleteCopyFailed": "Deine Kopie konnte nicht gelöscht werden.",
       "resolveFailed": "Der Konflikt konnte nicht entschieden werden.",
-      "duplicateFailed": "Die Antwort zum Doppelten konnte nicht gespeichert werden."
+      "duplicateFailed": "Die Antwort zum Doppelten konnte nicht gespeichert werden.",
+      "linkIdenticalFailed": "Die identischen Einträge konnten nicht zusammengeführt werden."
     },
     "done": {
       "title": "Erledigt · {{count}}",
@@ -270,6 +274,7 @@
     "conflictStaleFields": "Seit diesem Konflikt geändert: {{fields}}. Prüfe den Eintrag und entscheide neu.",
     "notHomeLocal": "Diese Reise kommt von einem anderen Server. Weitere Personen lädt man dort ein – bitte die Person, mit der du sie teilst, auf der Reiseseite darum.",
     "tripInOtherGroup": "Diese Reise der anderen Person ist schon mit jemand anderem geteilt.",
+    "twinWaitingForPeer": "Dein Eintrag behält seinen Schlüssel – die Gegenseite führt zusammen.",
     "twinKeyTaken": "Nicht zusammengeführt: ein anderer Eintrag dieser Reise ist schon damit verknüpft.",
     "pendingNotFound": "Diese Änderung gibt es nicht mehr."
   },
