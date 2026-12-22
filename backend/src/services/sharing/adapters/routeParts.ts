@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import type { DbTransaction } from "../../../db";
 import { Prisma } from "../../../prisma";
 import type { TripRoute, TripRouteLeg, TripStop } from "../../../prisma";
+import { calculateDistance } from "../../../utils/geo";
 import {
   ROADTRIP_LEG_FACT_FIELDS,
   pickFacts,
@@ -19,8 +20,9 @@ import { refsOf, resolveRef, type EntryRef } from "./stop";
  *
  * Stations are matched by their own share key, never by position: inserting a
  * stop must not slide the recipient's notes and expenses one station along (the
- * lesson of `cruiseStopMatch.ts`). A station gets its key the first time its
- * roadtrip is read while keyed. Legs are identified by their two endpoint keys,
+ * lesson of `cruiseStopMatch.ts`). Two copies that existed before they were linked
+ * share no key yet; there a station is matched once by what it is (`adoptStations`).
+ * A station gets its key the first time its roadtrip is read while keyed. Legs are identified by their two endpoint keys,
  * as in the database; a leg's ferry crossing travels as that ferry's share key,
  * resolved in each account to its own copy.
  */
@@ -72,6 +74,47 @@ export async function ensureStationKeys(c: DbTransaction, rows: RouteWithParts[]
   }
 }
 
+/** Two copies of one station: a re-geocoded address moves metres, the next station is further. */
+const SAME_STATION_KM = 0.1;
+
+const dayOf = (v: Date | string | null): string | null =>
+  v === null ? null : new Date(v).toISOString().slice(0, 10);
+
+function sameStation(own: TripStop, station: StationWire): boolean {
+  if (own.title.trim() !== station.title.trim()) return false;
+  if (dayOf(own.startDate) !== dayOf(station.startDate)) return false;
+  if (own.lat === null || own.lon === null || station.lat === null || station.lon === null)
+    return own.lat === station.lat && own.lon === station.lon;
+  return calculateDistance(own.lat, own.lon, station.lat, station.lon) <= SAME_STATION_KM;
+}
+
+/**
+ * Sender key → the member's own station that is the same one under no or another key: same name,
+ * day and place, each taken once in route order. Without it, linking two copies filled from one
+ * export added every station a second time beside the member's own (2026-11-28). A timeline stop
+ * of the trip used as a station is left out: its key is its identity as a stop.
+ */
+function adoptStations(
+  current: readonly TripStop[],
+  stations: readonly StationWire[]
+): Map<string, TripStop> {
+  const keys = new Set(stations.map((s) => s.key));
+  const held = new Set(current.map((s) => s.shareKey));
+  const free = current
+    .filter((s) => s.tripId === null && !(s.shareKey && keys.has(s.shareKey)))
+    .sort((a, b) => (a.routeOrderIdx ?? Infinity) - (b.routeOrderIdx ?? Infinity));
+  const adopted = new Map<string, TripStop>();
+  const taken = new Set<string>();
+  for (const station of stations) {
+    if (held.has(station.key)) continue;
+    const own = free.find((s) => !taken.has(s.id) && sameStation(s, station));
+    if (!own) continue;
+    taken.add(own.id);
+    adopted.set(station.key, own);
+  }
+  return adopted;
+}
+
 /** The recipient's stations of this roadtrip made equal to `stations`, by key. Returns key → stop id. */
 async function applyStations(
   c: DbTransaction,
@@ -81,6 +124,7 @@ async function applyStations(
 ): Promise<Map<string, string>> {
   const current = await c.tripStop.findMany({ where: { routeId } });
   const byKey = new Map(current.flatMap((s) => (s.shareKey ? [[s.shareKey, s] as const] : [])));
+  const adopted = adoptStations(current, stations);
   // Free every position first: (routeId, routeOrderIdx) is unique.
   await c.tripStop.updateMany({ where: { routeId }, data: { routeOrderIdx: null } });
   const ids = new Map<string, string>();
@@ -90,9 +134,9 @@ async function applyStations(
       ...roadtripStationFacts(facts),
       lodgingStayId: await resolveRef(c, lodgingStayRef, userId),
     };
-    const own = byKey.get(key);
+    const own = byKey.get(key) ?? adopted.get(key);
     if (own) {
-      await c.tripStop.update({ where: { id: own.id }, data });
+      await c.tripStop.update({ where: { id: own.id }, data: { ...data, shareKey: key } });
       ids.set(key, own.id);
     } else {
       const created = await c.tripStop.create({
@@ -102,12 +146,12 @@ async function applyStations(
       ids.set(key, created.id);
     }
   }
-  const sourceKeys = new Set(stations.map((s) => s.key));
+  const matched = new Set(ids.values());
   // What the sender dropped goes — unless the member wrote on it: their words are not the
   // sender's to delete. Such a station stays, after the others, off the sender's key.
   let next = stations.length;
   for (const s of current) {
-    if (s.shareKey && sourceKeys.has(s.shareKey)) continue;
+    if (matched.has(s.id)) continue;
     const [expenses, photos, anchored] = await Promise.all([
       c.tripExpense.count({ where: { stopId: s.id } }),
       c.tripPhoto.count({ where: { stopId: s.id } }),
@@ -139,15 +183,18 @@ async function applyLegs(
     if (!fromStopId || !toStopId) continue;
     wanted.add(`${fromStopId}>${toStopId}`);
     const facts = pickFacts(leg, ROADTRIP_LEG_FACT_FIELDS);
+    const { waypoints, ...figures } = facts;
     const data = {
-      ...facts,
-      waypoints:
-        facts.waypoints === null ? Prisma.DbNull : (facts.waypoints as Prisma.InputJsonValue),
+      ...figures,
+      waypoints: waypoints === null ? Prisma.DbNull : (waypoints as Prisma.InputJsonValue),
     };
+    // Only a straight leg has no line. Any other leg without one was sent without it (a preview
+    // too large for its page, `withoutLines`), which says nothing about the line held here.
+    const lineOmitted = waypoints === null && leg.source !== "straight";
     const row = await c.tripRouteLeg.upsert({
       where: { routeId_fromStopId_toStopId: { routeId, fromStopId, toStopId } },
       create: { ...data, routeId, fromStopId, toStopId },
-      update: data,
+      update: lineOmitted ? figures : data,
       select: { id: true },
     });
     if (leg.ferryKey) await linkFerry(c, userId, row.id, leg.ferryKey);

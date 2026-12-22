@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Fixed
+
+- **Linking a shared roadtrip no longer doubles its stations.** When both accounts already held the same roadtrip before they were linked, the other side's stations were added beside the existing ones, so the map drew every leg twice and the distance counted double. Stations with the same name, day and place are now recognised as the same station. A long route sent without its line keeps the line that is already there instead of falling back to straight lines. Roadtrips doubled earlier are not changed by the update.
+
 ## [2.9.0] - 2026-12-06
 
 **Upgrading to 2.9.0-rc.16.** No migration.
