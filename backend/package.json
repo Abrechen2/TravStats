@@ -91,7 +91,7 @@
     "rotating-file-stream": "^3.2.10",
     "swagger-ui-express": "^5.0.1",
     "tesseract.js": "^6.0.1",
-    "undici": "^7.30.5",
+    "undici": "^8.14.1",
     "uuid": "^14.0.3",
     "webdav": "^5.10.0",
     "ws": "^8.23.4",
