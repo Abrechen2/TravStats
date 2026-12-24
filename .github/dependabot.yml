@@ -11,6 +11,15 @@ updates:
         update-types: [minor, patch]
     open-pull-requests-limit: 5
     labels: [dependencies, backend]
+    ignore:
+      # archiver 8 is ESM-only and Jest cannot load it. Lift with the Jest 30 move.
+      - dependency-name: archiver
+        versions: [">=8.0.0"]
+      # 3.1.7+ decodes the faded second boarding pass in the plain full-frame
+      # pass, which barcodeScan.test.ts pins as needing the tiled pass. Take it
+      # as its own change with that test updated on purpose.
+      - dependency-name: zxing-wasm
+        versions: [">=3.1.7"]
 
   # Frontend (npm)
   - package-ecosystem: npm
