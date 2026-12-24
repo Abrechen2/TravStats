@@ -162,7 +162,7 @@
     "documents_other": "{{count}} Dokumente",
     "noDocuments": "Kein Dokument zugeordnet",
     "edit": "Angaben bearbeiten",
-    "editLabel": "Angaben von {{name}} bearbeiten",
+    "editLabel": "Angaben bearbeiten: {{name}}",
     "save": "Speichern",
     "saved": "Gespeichert.",
     "cancel": "Abbrechen",

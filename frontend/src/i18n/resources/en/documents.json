@@ -162,7 +162,7 @@
     "documents_other": "{{count}} documents",
     "noDocuments": "No document assigned",
     "edit": "Edit details",
-    "editLabel": "Edit details of {{name}}",
+    "editLabel": "Edit details: {{name}}",
     "save": "Save",
     "saved": "Saved.",
     "cancel": "Cancel",
