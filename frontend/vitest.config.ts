@@ -23,6 +23,10 @@ export default defineConfig({
         test: {
           name: "ui",
           environment: "jsdom",
+          // The 5 s default is shorter than the 4 s findBy window times the awaits a page
+          // test chains, so on a loaded CI shard a correct test (InboxWorkspace.bulk, which
+          // renders 201 rows; FlightDetailPage) died as "timed out" and passed alone.
+          testTimeout: 20_000,
           exclude: [...configDefaults.exclude, "src/shared/**"],
           setupFiles: ["./src/__tests__/setup.ts"],
         },
