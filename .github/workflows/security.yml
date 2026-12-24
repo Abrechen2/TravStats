@@ -78,10 +78,10 @@ jobs:
       # `npm audit` queries the registry from the lockfile and needs no
       # node_modules, so there is no install step here.
       - name: Audit backend production dependencies
-        run: cd backend && npm audit --omit=dev --audit-level=high
+        run: node scripts/audit-gate.mjs backend
 
       - name: Audit frontend production dependencies
-        run: cd frontend && npm audit --omit=dev --audit-level=high
+        run: node scripts/audit-gate.mjs frontend
 
       # Runs even when the gate above passes, so the highs stay visible
       # instead of sitting silently under the threshold until one of them
