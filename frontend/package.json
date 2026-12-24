@@ -35,7 +35,7 @@
     "emoji-picker-element-data": "^1.9.0",
     "exceljs": "^4.4.0",
     "fflate": "0.8.4",
-    "framer-motion": "^14.14.0",
+    "framer-motion": "^15.0.3",
     "html2canvas": "^1.4.1",
     "i18next": "^26.7.2",
     "jspdf": "^4.2.1",
