@@ -32,6 +32,8 @@ describe("ListSummaryStrip", () => {
     );
     expect(screen.getByText("1")).toBeInTheDocument();
     expect(screen.getByText("+2 ohne Angabe")).toBeInTheDocument();
+    // Dimming the muted caption colour again fell below 4.5:1 (axe color-contrast on /flights).
+    expect(screen.getByText("+2 ohne Angabe").style.opacity).toBe("");
 
     rerender(
       <ListSummaryStrip

@@ -99,7 +99,10 @@ export default function ListSummaryStrip({
               airline count that quietly omits the flights whose carrier was
               never recorded is a different number than it looks, and the
               reader has to see that where they read the number. */}
-            {f.note && <span style={{ opacity: 0.8 }}> {f.note}</span>}
+            {/* No opacity: the caption colour is already the muted token, and dimming it
+              further measured 4.16:1 on the dark canvas (axe color-contrast, /flights
+              once an e2e flight without a carrier existed). */}
+            {f.note && <span> {f.note}</span>}
           </span>
         ))}
         {filtered && (
