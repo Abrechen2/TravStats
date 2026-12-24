@@ -236,11 +236,14 @@ describe("FlightEditModal — the shared form blocks", () => {
     expect(await screen.findByText("flights:edit.savedTripAssignFailed")).toBeInTheDocument();
     // The edit IS stored: closing any way must let the caller show it.
     // The notice renders one tick before `loading` is cleared, and the dialog ignores Escape
-    // while busy; on a loaded runner the key landed in that gap. Press until it is accepted.
-    await waitFor(() => {
-      fireEvent.keyDown(document.body, { key: "Escape" });
-      expect(props.onClose).toHaveBeenCalledTimes(1);
-    });
+    // while busy (its × is disabled then); on a loaded runner the key landed in that gap.
+    await waitFor(() =>
+      screen
+        .getAllByRole("button", { name: /common:buttons\.close/ })
+        .forEach((b) => expect(b).toBeEnabled())
+    );
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(1));
     expect(props.onAfterSave).toHaveBeenCalledTimes(1);
   });
 
