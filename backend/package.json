@@ -55,7 +55,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@simplewebauthn/server": "^14.2.1",
-    "archiver": "^7.0.1",
+    "archiver": "^8.0.0",
     "axios": "^1.23.0",
     "bcrypt": "^6.0.0",
     "cheerio": "^1.2.0",
