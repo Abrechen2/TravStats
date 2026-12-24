@@ -97,7 +97,7 @@
     "ws": "^8.23.4",
     "yauzl": "^3.4.0",
     "zod": "^4.6.7",
-    "zxing-wasm": "3.1.6"
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
