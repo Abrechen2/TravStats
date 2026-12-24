@@ -95,9 +95,16 @@ describe("verbose logging switches itself off after 24 h", () => {
     invalidateCache();
     await applyLoggingConfig();
     expect((await stored()).logLevel).toBe("debug");
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(await stored()).toEqual({ logLevel: "info", debugUntil: null });
-  });
+    // Poll instead of sleeping a fixed 600 ms: the timer fires at 150 ms, but the revert is a
+    // database write, and on a loaded CI runner it lands later than any fixed guess.
+    const deadline = Date.now() + 15_000;
+    let row = await stored();
+    while (row.logLevel !== "info" && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      row = await stored();
+    }
+    expect(row).toEqual({ logLevel: "info", debugUntil: null });
+  }, 20_000);
 
   it("picking a quiet level by hand ends the timer; picking another verbose one keeps it", async () => {
     await toggleDebugLogging(true);
