@@ -9,6 +9,9 @@ import { test, expect, type Page } from "@playwright/test";
  * page errors or at what was painted. The uncaught error is what fails on
  * 6.23.1 here; the painted share also catches a basemap that is silently empty.
  *
+ * It only fails on the PRODUCTION bundle; on the Vite dev server the broken
+ * version passes. CI therefore runs this spec a second time against a build.
+ *
  * No tile server is involved: the style and its raster tiles are answered here,
  * in a colour the app never uses, and the test counts that colour.
  */

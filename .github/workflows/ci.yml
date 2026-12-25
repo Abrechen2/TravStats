@@ -806,6 +806,23 @@ jobs:
       - name: Accessibility ratchet (axe)
         run: npx playwright test a11y.ratchet --project=chromium --reporter=line
 
+      # Everything above runs against the Vite dev server, and 2.9.1 shipped a
+      # globe without an Earth because the fault exists only in the production
+      # bundle: the same spec passes on the dev server with the broken library.
+      # `CI=` lets Playwright reuse the preview server started here.
+      - name: Basemap on the production bundle
+        run: |
+          (cd frontend && NODE_ENV=production npm run build)
+          (cd frontend && nohup npx vite preview --port 3000 --strictPort > ../preview-e2e.log 2>&1 &)
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3000 >/dev/null && break
+            sleep 1
+          done
+          # Without this check a dead preview would make Playwright start the
+          # dev server instead, and the step would pass without testing a build.
+          curl -sf http://localhost:3000 | grep -q 'assets/js/index-'
+          CI= npx playwright test map.basemap --project=chromium --reporter=line
+
       - name: Upload report and backend log
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -815,6 +832,7 @@ jobs:
             playwright-report/
             test-results/
             backend-e2e.log
+            preview-e2e.log
           retention-days: 7
 
   # ---------------------------------------------------------------------
