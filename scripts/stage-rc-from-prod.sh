@@ -136,15 +136,15 @@ SELECT coalesce(string_agg(
          key, key, value), E'\n'), '')
 FROM admin_settings a, LATERAL jsonb_each_text(to_jsonb(a))
 WHERE value IS NOT NULL AND key <> 'push_instance_secret'
-  AND (key ~ '(api_key|client_id|client_secret|_token|_secret)$'
+  AND (key ~ '(api_key|client_id|client_secret|_token|_secret|opensky_password)$'
      -- Server identity (federation_*): the RC keeps its own key, origin and switch.
      -- Prod's key and origin would make the RC sign as prod, or sit switched off with
      -- a key it cannot decrypt. The `_private_key` suffix is not matched above.
-     OR key IN ('federation_enabled', 'federation_origin', 'federation_private_key'));
+     OR key IN ('federation_enabled', 'federation_origin', 'federation_private_key', 'trip_federation_enabled'));
 GENSQL
   ssh_node "pct exec $CT_RC -- docker cp $GEN_SQL $DB_RC_CONTAINER:$GEN_SQL"
   # Fail before touching the RC database if saving its credentials failed.
-  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -At -o $KEY_SQL -f $GEN_SQL"
+  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER sh -c 'umask 077; psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -At -o $KEY_SQL -f $GEN_SQL && chmod 600 $KEY_SQL'"
   ssh_node "pct exec $CT_RC -- docker cp $DB_RC_CONTAINER:$KEY_SQL $KEY_SQL"
   SAVED=$(ssh_node "pct exec $CT_RC -- awk '/^DO/{n++} END{print n+0}' $KEY_SQL" | tr -d '\r\n ')
   [[ "$SAVED" =~ ^[0-9]+$ ]] || { echo "Cannot verify saved credential count" >&2; exit 1; }
@@ -166,10 +166,25 @@ ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER pg_restore -U $DB_USER
 
 # Clear copied mailbox access before any worker can start. Quoted heredocs
 # keep PostgreSQL's dollar quoting intact across the SSH hop.
-echo "==> Disable inherited mailbox polling on the RC"
+echo "==> Disable inherited mail, calendar, plugin and WebDAV jobs on the RC"
 ssh_node "pct exec $CT_RC -- docker exec -i $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME" <<'MAIL_SQL'
 DO $mail$
+DECLARE
+  target record;
 BEGIN
+  -- Outbound jobs must stay off even if the source credentials can be read.
+  -- Older snapshots may lack some of the tables or their individual switches.
+  FOR target IN
+    SELECT table_name, column_name FROM information_schema.columns
+    WHERE table_schema='public' AND (
+      (table_name IN ('smtp_config','calendar_sources','suggestion_plugins','user_webdav_syncs')
+        AND column_name='enabled')
+      OR (table_name='suggestion_plugins' AND column_name='list_enabled')
+      OR (table_name='admin_settings' AND column_name IN ('push_enabled','webdav_sync_enabled'))
+    )
+  LOOP
+    EXECUTE format('UPDATE public.%I SET %I=false', target.table_name, target.column_name);
+  END LOOP;
   IF to_regclass('public.mail_intake_sources') IS NOT NULL THEN
     UPDATE public.mail_intake_sources SET enabled=false, password_encrypted=NULL;
   END IF;
@@ -186,12 +201,10 @@ DECLARE
   target record;
 BEGIN
   FOR target IN
-    SELECT table_name, string_agg(format('%I = %s', column_name,
-      CASE WHEN column_name IN ('push_enabled','webdav_sync_enabled') THEN 'false' ELSE 'NULL' END), ', ') AS assignments
+    SELECT table_name, string_agg(format('%I = NULL', column_name), ', ') AS assignments
     FROM information_schema.columns
     WHERE table_schema='public' AND table_name IN ('admin_settings','user_settings')
-      AND ((is_nullable='YES' AND column_name ~ '(api_key|client_id|client_secret|_token|_secret|webdav_password_encrypted|push_instance_id|push_consent_at)$')
-        OR column_name IN ('push_enabled','webdav_sync_enabled'))
+      AND is_nullable='YES' AND column_name ~ '(api_key|client_id|client_secret|_token|_secret|webdav_password_encrypted|push_instance_id|push_consent_at|opensky_password)$'
     GROUP BY table_name
   LOOP
     EXECUTE format('UPDATE public.%I SET %s', target.table_name, target.assignments);
@@ -246,6 +259,9 @@ if [ -z "${KEEP_INHERITED_KEYS:-}" ]; then
   ssh_node "pct exec $CT_RC -- docker exec -i $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME" <<'FED_SQL'
 DO $fed$
 BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='admin_settings' AND column_name='trip_federation_enabled') THEN
+    UPDATE public.admin_settings SET trip_federation_enabled=false;
+  END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='admin_settings' AND column_name='federation_private_key') THEN
     UPDATE public.admin_settings SET federation_enabled=false, federation_origin=NULL, federation_private_key=NULL;
   END IF;

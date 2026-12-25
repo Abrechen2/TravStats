@@ -30,6 +30,15 @@ SQL
   echo '\gset'
   block MAIL_SQL
   cat <<'SQL'
+CREATE TABLE calendar_sources (enabled boolean);
+CREATE TABLE suggestion_plugins (enabled boolean, list_enabled boolean);
+CREATE TABLE user_webdav_syncs (enabled boolean);
+CREATE TABLE smtp_config (enabled boolean);
+INSERT INTO calendar_sources VALUES (true);
+INSERT INTO suggestion_plugins VALUES (true,true);
+INSERT INTO user_webdav_syncs VALUES (true);
+INSERT INTO smtp_config VALUES (true);
+ALTER TABLE admin_settings ADD COLUMN trip_federation_enabled boolean DEFAULT true;
 CREATE TABLE mail_intake_sources (enabled boolean, password_encrypted text);
 INSERT INTO mail_intake_sources VALUES (true, 'copied');
 INSERT INTO user_settings VALUES ('keep','copied','copied');
@@ -48,8 +57,12 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM admin_settings WHERE global_test_api_key='rc-only'
    AND global_other_api_key IS NULL AND NOT push_enabled AND push_instance_secret IS NULL
    AND NOT webdav_sync_enabled AND webdav_password_encrypted IS NULL
-   AND NOT federation_enabled AND federation_private_key IS NULL AND public_url='https://rc.example')
+   AND NOT trip_federation_enabled AND NOT federation_enabled AND federation_private_key IS NULL AND public_url='https://rc.example')
    OR NOT EXISTS (SELECT 1 FROM user_settings WHERE name='keep' AND photoprism_token IS NULL AND opensky_client_id IS NULL)
+   OR EXISTS (SELECT 1 FROM calendar_sources WHERE enabled)
+   OR EXISTS (SELECT 1 FROM smtp_config WHERE enabled)
+   OR EXISTS (SELECT 1 FROM user_webdav_syncs WHERE enabled)
+   OR EXISTS (SELECT 1 FROM suggestion_plugins WHERE enabled OR list_enabled)
    OR NOT EXISTS (SELECT 1 FROM mail_intake_sources WHERE NOT enabled AND password_encrypted IS NULL)
  THEN RAISE EXCEPTION 'RC isolation failed'; END IF;
 END $test$;
