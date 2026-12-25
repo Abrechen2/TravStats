@@ -41,7 +41,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "jsqr": "^1.4.0",
-    "maplibre-gl": "^6.23.1",
+    "maplibre-gl": "6.18.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
