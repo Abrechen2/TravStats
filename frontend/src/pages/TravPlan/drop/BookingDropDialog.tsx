@@ -13,6 +13,7 @@ import { assignBooking, keepBooking, updateBooking, type Step } from "./assignBo
 import { canCreateNight, createNight } from "./createFromBooking";
 import { namedPlace } from "../route/nearbyPlaces";
 import { matchBooking, targetsFor, type DropTarget } from "./matchBooking";
+import { FerryReview } from "./FerryReview";
 import { MAX_PASTE_CHARS, readBooking } from "./readBooking";
 
 const key = (t: DropTarget) => (t.kind === "night" ? "n:" + t.stationId : "s:" + t.stageId);
@@ -99,6 +100,14 @@ export function BookingDropDialog({
     }
   }
   async function apply(step: Step, toast: string) {
+    if (step.conflict) {
+      setError(
+        t(step.ferryReason ? "ferryReview." + step.ferryReason : "drop.conflict", {
+          place: step.conflict,
+        })
+      );
+      return;
+    }
     if (!ctx.runStep) return;
     setWriting(true);
     const ok = await ctx.runStep(step, toast);
@@ -142,10 +151,6 @@ export function BookingDropDialog({
   }
   const take = (b: PlanBooking, target: DropTarget) => {
     const step = assignBooking(state, plan.schedule, b, target);
-    if (step.conflict) {
-      setError(t("drop.conflict", { place: step.conflict }));
-      return;
-    }
     void apply(step, t("drop.assigned", { title: b.title, target: label(target) }));
   };
 
@@ -163,6 +168,22 @@ export function BookingDropDialog({
   }, [current?.id, verdict?.kind, writing]);
 
   const others = current ? targetsFor(state, current) : [];
+  const chosen = others.find((o) => key(o) === other);
+  const target = chosen ?? (!other && verdict?.kind === "ask" ? verdict.best.target : undefined);
+  const stageId =
+    verdict?.kind === "duplicate"
+      ? state.stages.find((g) => g.bookingId === verdict.bookingId)?.id
+      : target?.kind === "stage"
+        ? target.stageId
+        : undefined;
+  const preview =
+    current?.kind === "ferry"
+      ? verdict?.kind === "duplicate"
+        ? updateBooking(state, plan.schedule, verdict.bookingId, current)
+        : target
+          ? assignBooking(state, plan.schedule, current, target)
+          : null
+      : null;
   const busy = reading || writing || ctx.busy;
   return (
     <Dialog open onClose={onClose} busy={busy} title={t("drop.title")} maxWidth={640}>
@@ -249,18 +270,40 @@ export function BookingDropDialog({
               </p>
             </div>
             {error && <PlanNotice tone="bad">{error}</PlanNotice>}
+            {current.kind === "ferry" && (
+              <FerryReview ctx={ctx} booking={current} stageId={stageId} />
+            )}
+            {preview?.conflict && (
+              <PlanNotice tone="bad">
+                {t(
+                  preview.ferryReason
+                    ? "ferryReview." + preview.ferryReason
+                    : "ferryReview.protected",
+                  { place: preview.conflict }
+                )}
+              </PlanNotice>
+            )}
             {verdict?.kind === "sure" && <p className="t-body">{t("drop.assigning")}</p>}
-            {verdict?.kind === "ask" && (
+            {verdict?.kind === "ask" && !other && !preview?.conflict && (
               <p className="t-body">{t("drop.ask", { target: label(verdict.best.target) })}</p>
             )}
-            {verdict?.kind === "none" && <p className="t-body">{t("drop.none")}</p>}
+            {verdict?.kind === "none" && !chosen && (
+              <p className="t-body">
+                {t(
+                  current.kind === "ferry" && !others.length ? "ferryReview.noStage" : "drop.none"
+                )}
+              </p>
+            )}
             {verdict?.kind === "duplicate" && <p className="t-body">{t("drop.duplicate")}</p>}
             {verdict?.kind !== "duplicate" && others.length > 0 && (
               <Field label={t("drop.other")} htmlFor={uid + "-other"}>
                 <Select
                   id={uid + "-other"}
                   value={other}
-                  onChange={(e) => setOther(e.target.value)}
+                  onChange={(e) => {
+                    setError("");
+                    setOther(e.target.value);
+                  }}
                 >
                   <option value="">{t("drop.pick")}</option>
                   {others.map((o) => (
@@ -275,24 +318,19 @@ export function BookingDropDialog({
               {verdict?.kind === "ask" && !other && (
                 <Button
                   variant="primary"
-                  disabled={busy}
+                  disabled={busy || !!preview?.conflict}
                   onClick={() => take(current, verdict.best.target)}
                 >
-                  {t("drop.yes")}
+                  {t(current.kind === "ferry" ? "ferryReview.confirm" : "drop.yes")}
                 </Button>
               )}
-              {other && (
+              {chosen && (
                 <Button
                   variant="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    take(
-                      current,
-                      others.find((o) => key(o) === other)!
-                    )
-                  }
+                  disabled={busy || !!preview?.conflict}
+                  onClick={() => take(current, chosen)}
                 >
-                  {t("drop.assign")}
+                  {t(current.kind === "ferry" ? "ferryReview.confirm" : "drop.assign")}
                 </Button>
               )}
               {(verdict?.kind === "none" || verdict?.kind === "ask") &&
@@ -309,7 +347,7 @@ export function BookingDropDialog({
               {verdict?.kind === "duplicate" && (
                 <Button
                   variant="primary"
-                  disabled={busy}
+                  disabled={busy || !!preview?.conflict}
                   onClick={() =>
                     void apply(
                       updateBooking(state, plan.schedule, verdict.bookingId, current),

@@ -34,6 +34,11 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     rows = buildDayPlan(state, plan.schedule, days).days,
     selectedDay = selected?.day ?? null,
     selectedId = selected?.stationId ?? rows.find((r) => r.day === selectedDay)?.night?.id ?? null,
+    ports = new Set(
+      state.stages
+        .filter((g) => g.mode === "ferry")
+        .flatMap((g) => [g.fromStationId, g.toStationId])
+    ),
     handed = new Set(state.stationLinks.map((l) => l.stationId)),
     beside = useSyncExternalStore(subscribe, sideBySide, () => false),
     [mapAction, setMapAction] = useState<MapAction | null>(null),
@@ -44,7 +49,8 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     s.id !== state.stations[0]?.id &&
     !isHome(state, s) &&
     s.night.kind !== "booked" &&
-    !handed.has(s.id);
+    !handed.has(s.id) &&
+    !ports.has(s.id);
   // Days still without a place to sleep: not the last, not a night on board.
   const open = rows.filter((r) => !r.night && r.day !== lastDay && !r.aboard);
   function pickOnMap(at: { lat: number; lon: number }) {
@@ -72,24 +78,30 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
   }
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[11fr_9fr]" style={{ gap: "var(--ts-space-lg)" }}>
-      <div className="lg:order-2 lg:sticky lg:top-20 lg:self-start">
+      <div className="min-w-0 lg:order-2 lg:sticky lg:top-20 lg:self-start">
         {days.length > 0 &&
           (probeWebGL2() ? (
             <Suspense fallback={<EmptyState kind="pending" title={t("loading")} />}>
               <RouteMap
                 stations={state.stations}
+                stages={state.stages}
                 handedOver={handed}
                 selectedId={selectedId}
                 onSelect={pickStation}
                 movable={ctx.busy ? () => false : movable}
                 onMove={(stationId, at) => setMapAction({ kind: "move", stationId, at })}
                 onPick={ctx.busy ? undefined : pickOnMap}
-                height={beside ? "calc(100vh - 7rem)" : "38vh"}
+                height={beside ? "max(18rem, calc(100vh - 13rem))" : "38vh"}
               />
             </Suspense>
           ) : (
             <p className="t-caption">{t("route.map.unavailable")}</p>
           ))}
+        {state.stages.some((g) => g.mode === "ferry") && (
+          <p className="t-caption" style={{ marginTop: "var(--ts-space-sm)" }}>
+            {t("camper.map")}
+          </p>
+        )}
         {note && <p className="t-caption">{note}</p>}
       </div>
       <div className="lg:order-1 min-w-0">

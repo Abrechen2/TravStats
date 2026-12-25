@@ -10,7 +10,7 @@ import type {
 } from "../../../lib/api/travplan";
 import { entryRecord } from "../planContext";
 import { insertStop } from "./insertStop";
-import { isHome, newStage, newStation } from "./routeModel";
+import { isHome, newStage, newStation, stageBetween } from "./routeModel";
 
 const nightOf = (kind: PlanNight["kind"]): PlanNight =>
   kind === "idea" ? { kind: "idea", candidates: [] } : ({ kind } as PlanNight);
@@ -70,6 +70,24 @@ export function addNightOps(
       },
     ];
   }
+
+  // A campsite night at a port already on this day's route should not
+  // create a drive from the port to itself. Keep both incoming and outgoing IDs.
+  const current = state.stations[index];
+  const onward =
+    state.stations[index + 1] && stageBetween(state, current, state.stations[index + 1]);
+  if (
+    index > 0 &&
+    current.nights === 0 &&
+    current.night.kind === "spontaneous" &&
+    rows.some((r) => r.stationId === current.id && r.arriveDay === day) &&
+    current.place.lat === place.lat &&
+    current.place.lon === place.lon &&
+    (!onward ||
+      (onward.mode === "drive" && !onward.bookingId && !onward.departDay && !onward.departTime)) &&
+    !state.stationLinks.some((l) => l.stationId === current.id)
+  )
+    return [upsert(shape(current, !!current.pinnedDay))];
 
   const departs = rows.find((r) => r.stationId === state.stations[index].id)?.departDay ?? null,
     pinned = departs === null || departs < day,

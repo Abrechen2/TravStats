@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import MapGL, { Layer, Marker, Source, type MapRef } from "react-map-gl/maplibre";
-import { Button, token } from "../../../components/ui";
+import { Button, Select, token } from "../../../components/ui";
 import { SharedMapOverlays } from "../../../components/map/SharedMapOverlays";
 import { useBasemapStyle } from "../../../components/map/useBasemapStyle";
 import { useTranslation } from "../../../hooks/useTranslation";
-import type { PlanStation } from "../../../lib/api/travplan";
+import type { PlanStage, PlanStation } from "../../../lib/api/travplan";
 import { reuseMapsEnabled } from "../../../lib/mapReuse";
 
 /**
@@ -67,6 +67,7 @@ export function dragTarget(
 /** The route as the plan holds it: stations in order, joined by the chords the stages describe. */
 export default function RouteMap({
   stations,
+  stages,
   handedOver,
   selectedId = null,
   onSelect,
@@ -76,6 +77,7 @@ export default function RouteMap({
   onPick,
 }: {
   stations: PlanStation[];
+  stages?: PlanStage[];
   /** Stations already in the logbook are drawn in the "good" colour. */
   handedOver: ReadonlySet<string>;
   /** The station being looked at; its marker is ringed. */
@@ -98,121 +100,167 @@ export default function RouteMap({
     dragged = useRef(false),
     // Bumped after a drag so the markers are drawn where the plan has them again.
     [dropCount, setDropCount] = useState(0);
-  const line = useMemo<GeoJSON.Feature<GeoJSON.LineString>>(
+  const [focus, setFocus] = useState("");
+  const legs = useMemo(
+    () =>
+      stations.slice(1).flatMap((to, i) => {
+        const from = stations[i];
+        const leg = stages?.find((g) => g.fromStationId === from.id && g.toStationId === to.id);
+        return stages && !leg ? [] : [{ from, to, leg, number: i + 1 }];
+      }),
+    [stations, stages]
+  );
+  const focused = legs.find((l) => l.leg?.id === focus);
+  const line = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString>>(
     () => ({
-      type: "Feature",
-      properties: {},
-      geometry: {
-        type: "LineString",
-        coordinates: stations.map((s) => [s.place.lon, s.place.lat]),
-      },
+      type: "FeatureCollection",
+      features: legs.map(({ from, to, leg }) => ({
+        type: "Feature" as const,
+        properties: { sea: leg?.mode === "ferry" },
+        geometry: {
+          type: "LineString" as const,
+          coordinates: [
+            [from.place.lon, from.place.lat],
+            [to.place.lon, to.place.lat],
+          ],
+        },
+      })),
     }),
-    [stations]
+    [legs]
   );
   const bounds = useMemo<[[number, number], [number, number]] | null>(() => {
-    if (!stations.length) return null;
-    const lons = stations.map((s) => s.place.lon),
-      lats = stations.map((s) => s.place.lat);
+    const visible = focused ? [focused.from, focused.to] : stations;
+    if (!visible.length) return null;
+    const lons = visible.map((s) => s.place.lon),
+      lats = visible.map((s) => s.place.lat);
     return [
       [Math.min(...lons), Math.min(...lats)],
       [Math.max(...lons), Math.max(...lats)],
     ];
-  }, [stations]);
+  }, [stations, focused]);
   // A route that grows or shrinks is shown whole again; the first frame uses initialViewState.
   useEffect(() => {
     const map = mapRef.current?.getMap();
-    if (map && bounds) map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: MAX_ZOOM });
-  }, [bounds]);
+    if (map && bounds)
+      map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: focused ? 14 : MAX_ZOOM });
+  }, [bounds, focused]);
   const accent = tokenColor("accent"),
     good = tokenColor("good"),
     ink = tokenColor("accent-text");
   return (
-    <div
-      role="img"
-      aria-label={t("route.map.label", { count: stations.length })}
-      style={{
-        position: "relative",
-        height,
-        overflow: "hidden",
-        borderRadius: token("radius-card"),
-        border: `thin solid ${token("border")}`,
-      }}
-    >
-      <MapGL
-        ref={mapRef}
-        reuseMaps={reuseMapsEnabled()}
-        initialViewState={
-          bounds
-            ? { bounds, fitBoundsOptions: { padding: FIT_PADDING, maxZoom: MAX_ZOOM } }
-            : { longitude: 10, latitude: 50, zoom: 3 }
-        }
-        attributionControl={{ compact: true }}
-        mapStyle={mapStyle}
-        style={{ position: "absolute", inset: "0" }}
-        onClick={onPick ? (e) => onPick({ lat: e.lngLat.lat, lon: e.lngLat.lng }) : undefined}
+    <div className="flex min-w-0 flex-col gap-2">
+      {stages && legs.length > 1 && (
+        <Select
+          aria-label={t("camper.focus")}
+          value={focused?.leg?.id ?? ""}
+          onChange={(event) => setFocus(event.target.value)}
+          style={{ width: "100%", minWidth: 0 }}
+        >
+          <option value="">{t("camper.whole")}</option>
+          {legs.map(
+            ({ leg, number, from, to }) =>
+              leg && (
+                <option value={leg.id} key={leg.id}>
+                  {number} · {t("route.mode." + leg.mode)} · {from.title} → {to.title}
+                </option>
+              )
+          )}
+        </Select>
+      )}
+      <div
+        role="img"
+        aria-label={t("route.map.label", { count: stations.length })}
+        style={{
+          position: "relative",
+          height,
+          overflow: "hidden",
+          borderRadius: token("radius-card"),
+          border: `thin solid ${token("border")}`,
+        }}
       >
-        {stations.length > 1 && (
-          <Source id="travplan-route" type="geojson" data={line}>
-            <Layer
-              id="travplan-route-line"
-              type="line"
-              paint={{ "line-color": accent, "line-width": 3, "line-opacity": 0.85 }}
-              layout={{ "line-cap": "round", "line-join": "round" }}
-            />
-          </Source>
-        )}
-        {markerGroups(stations).map(({ station: s, numbers }) => {
-          const mover = dragTarget(stations, numbers, selectedId, movable);
-          const selected =
-            selectedId !== null &&
-            stations.some((x, i) => x.id === selectedId && numbers.includes(i + 1));
-          return (
-            <Marker
-              key={s.id + ":" + dropCount}
-              longitude={s.place.lon}
-              latitude={s.place.lat}
-              anchor="center"
-              draggable={!!onMove && !!mover}
-              onDragStart={() => {
-                dragged.current = true;
-              }}
-              onDragEnd={(e) => {
-                // The click that ends a drag comes before any timer: it is swallowed, the next is not.
-                window.setTimeout(() => {
-                  dragged.current = false;
-                });
-                setDropCount((n) => n + 1);
-                if (mover) onMove?.(mover.id, { lat: e.lngLat.lat, lon: e.lngLat.lng });
-              }}
-            >
-              <Button
-                aria-label={t("route.map.marker", { n: numbers.join(", "), place: s.title })}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!dragged.current) onSelect?.(s.id);
+        <MapGL
+          ref={mapRef}
+          reuseMaps={reuseMapsEnabled()}
+          initialViewState={
+            bounds
+              ? { bounds, fitBoundsOptions: { padding: FIT_PADDING, maxZoom: MAX_ZOOM } }
+              : { longitude: 10, latitude: 50, zoom: 3 }
+          }
+          attributionControl={{ compact: true }}
+          mapStyle={mapStyle}
+          style={{ position: "absolute", inset: "0" }}
+          onClick={onPick ? (e) => onPick({ lat: e.lngLat.lat, lon: e.lngLat.lng }) : undefined}
+        >
+          {stations.length > 1 && (
+            <Source id="travplan-route" type="geojson" data={line}>
+              <Layer
+                id="travplan-route-line"
+                filter={["==", "sea", false]}
+                type="line"
+                paint={{ "line-color": accent, "line-width": 3, "line-opacity": 0.85 }}
+                layout={{ "line-cap": "round", "line-join": "round" }}
+              />
+              <Layer
+                id="travplan-route-ferry"
+                type="line"
+                filter={["==", "sea", true]}
+                paint={{ "line-color": good, "line-width": 4, "line-dasharray": [2, 2] }}
+              />
+            </Source>
+          )}
+          {markerGroups(stations).map(({ station: s, numbers }) => {
+            const mover = dragTarget(stations, numbers, selectedId, movable);
+            const selected =
+              selectedId !== null &&
+              stations.some((x, i) => x.id === selectedId && numbers.includes(i + 1));
+            return (
+              <Marker
+                key={s.id + ":" + dropCount}
+                longitude={s.place.lon}
+                latitude={s.place.lat}
+                anchor="center"
+                draggable={!!onMove && !!mover}
+                onDragStart={() => {
+                  dragged.current = true;
                 }}
-                style={{
-                  minWidth: "2.25rem",
-                  height: "2.25rem",
-                  padding: "0 0.4rem",
-                  display: "grid",
-                  placeItems: "center",
-                  borderRadius: token("radius-pill"),
-                  background: handedOver.has(s.id) ? good : accent,
-                  color: ink,
-                  fontWeight: 700,
-                  fontSize: "0.8rem",
-                  border: `thick solid ${selected ? ink : token("surface")}`,
-                  cursor: onSelect ? "pointer" : "default",
+                onDragEnd={(e) => {
+                  // The click that ends a drag comes before any timer: it is swallowed, the next is not.
+                  window.setTimeout(() => {
+                    dragged.current = false;
+                  });
+                  setDropCount((n) => n + 1);
+                  if (mover) onMove?.(mover.id, { lat: e.lngLat.lat, lon: e.lngLat.lng });
                 }}
               >
-                {numbers.join(" · ")}
-              </Button>
-            </Marker>
-          );
-        })}
-        <SharedMapOverlays />
-      </MapGL>
+                <Button
+                  aria-label={t("route.map.marker", { n: numbers.join(", "), place: s.title })}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!dragged.current) onSelect?.(s.id);
+                  }}
+                  style={{
+                    minWidth: "2.25rem",
+                    height: "2.25rem",
+                    padding: "0 0.4rem",
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: token("radius-pill"),
+                    background: handedOver.has(s.id) ? good : accent,
+                    color: ink,
+                    fontWeight: 700,
+                    fontSize: "0.8rem",
+                    border: `thick solid ${selected ? ink : token("surface")}`,
+                    cursor: onSelect ? "pointer" : "default",
+                  }}
+                >
+                  {numbers.join(" · ")}
+                </Button>
+              </Marker>
+            );
+          })}
+          <SharedMapOverlays />
+        </MapGL>
+      </div>
     </div>
   );
 }

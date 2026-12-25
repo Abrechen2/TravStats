@@ -9,7 +9,8 @@ import type {
 import { addDays } from "../../../shared/time";
 import { entryRecord } from "../planContext";
 import { stationDays } from "../route/routeModel";
-import { bookedNights, type DropTarget } from "./matchBooking";
+import { aboard, ferryConflict, type FerryConflict } from "./ferryTiming";
+import { bookedNights, targetsFor, type DropTarget } from "./matchBooking";
 
 /** What to write, how to take it back, and why nothing is written when a fixed place is in the way. */
 export interface Step {
@@ -17,6 +18,7 @@ export interface Step {
   undo: PlanOperation[];
   /** The title of the fixed place the booking would run into; `ops` is then empty. */
   conflict: string | null;
+  ferryReason?: FerryConflict["reason"];
 }
 
 const MODE_OF: Partial<Record<PlanBooking["kind"], PlanStage["mode"]>> = {
@@ -44,7 +46,13 @@ function heldPlaceholder(state: PlanState, bookingId: string | null) {
  */
 function writeBooking(state: PlanState, booking: PlanBooking, holder: string | null) {
   const placeholder = heldPlaceholder(state, holder);
-  const value = { ...booking, placeholder: false };
+  const value = {
+    ...booking,
+    placeholder: false,
+    ...(placeholder
+      ? { documentIds: [...new Set([...placeholder.documentIds, ...booking.documentIds])] }
+      : {}),
+  };
   if (placeholder)
     return {
       id: placeholder.id,
@@ -121,17 +129,45 @@ function toNight(
   };
 }
 
-function toStage(state: PlanState, booking: PlanBooking, stageId: string): Step {
+function toStage(
+  state: PlanState,
+  schedule: RouteSchedule | undefined,
+  booking: PlanBooking,
+  stageId: string
+): Step {
   const stage = state.stages.find((g) => g.id === stageId)!;
-  const written = writeBooking(state, { ...booking, stageId }, stage.bookingId);
+  const ferry = booking.kind === "ferry";
+  if (ferry) {
+    const conflict = ferryConflict(state, schedule, booking, stage);
+    if (conflict)
+      return { ops: [], undo: [], conflict: conflict.place, ferryReason: conflict.reason };
+  }
+  const overnight = ferry
+    ? aboard(booking, stage)
+    : !!(booking.day && booking.arrivalDay && booking.arrivalDay > booking.day) || stage.overnight;
+  const mode = MODE_OF[booking.kind] ?? stage.mode;
+  const written = writeBooking(
+    state,
+    { ...booking, stageId, ...(ferry ? { overnight } : {}) },
+    stage.bookingId
+  );
+  // A road distance belongs to the old mode. Keep a measured sailing distance
+  // on the same sea leg, but let the server calculate the ticket's elapsed time.
+  const changedMode = mode !== stage.mode;
+  const changedTime =
+    ferry &&
+    (overnight !== stage.overnight ||
+      !!booking.arrivalDay ||
+      (!!booking.time && booking.time !== stage.departTime));
   const linked: PlanStage = {
     ...stage,
     bookingId: written.id,
-    mode: MODE_OF[booking.kind] ?? stage.mode,
+    mode,
+    ...(changedMode ? { distanceKm: null, metricsSource: null, fallbackReason: null } : {}),
+    ...(changedTime || changedMode ? { durationMinutes: null } : {}),
     departDay: booking.day ?? stage.departDay,
     departTime: booking.time ?? stage.departTime,
-    overnight:
-      !!(booking.day && booking.arrivalDay && booking.arrivalDay > booking.day) || stage.overnight,
+    overnight,
   };
   return {
     ops: [written.op, upsert("stages", linked)],
@@ -147,9 +183,16 @@ export function assignBooking(
   booking: PlanBooking,
   target: DropTarget
 ): Step {
+  // Check again on submission. A collaborating editor may have filled the row.
+  const available = targetsFor(state, booking).some((candidate) =>
+    target.kind === "night"
+      ? candidate.kind === "night" && candidate.stationId === target.stationId
+      : candidate.kind === "stage" && candidate.stageId === target.stageId
+  );
+  if (!available) return { ops: [], undo: [], conflict: booking.title };
   return target.kind === "night"
     ? toNight(state, schedule, booking, target.stationId)
-    : toStage(state, booking, target.stageId);
+    : toStage(state, schedule, booking, target.stageId);
 }
 
 /**
@@ -162,11 +205,24 @@ export function updateBooking(
   twinId: string,
   booking: PlanBooking
 ): Step {
-  const twin = state.bookings.find((b) => b.id === twinId)!;
+  const twin = state.bookings.find((b) => b.id === twinId);
+  if (
+    !twin ||
+    twin.actualBookingId ||
+    twin.source === "existing" ||
+    state.items.some((i) => i.bookingId === twinId && i.source)
+  ) {
+    return { ops: [], undo: [], conflict: twin?.title ?? booking.title };
+  }
   const value: PlanBooking = {
     ...booking,
     id: twin.id,
     stageId: twin.stageId,
+    priceGroupId: twin.priceGroupId,
+    details: { ...twin.details, ...booking.details },
+    paid: twin.paid,
+    amount: booking.amount ?? twin.amount,
+    currency: booking.amount === null ? twin.currency : booking.currency,
     documentIds: [...new Set([...twin.documentIds, ...booking.documentIds])],
   };
   const night = state.stations.find(
@@ -174,7 +230,7 @@ export function updateBooking(
   );
   if (night) return toNight(state, schedule, value, night.id);
   const stage = state.stages.find((g) => g.bookingId === twin.id);
-  if (stage) return toStage(state, value, stage.id);
+  if (stage) return toStage(state, schedule, value, stage.id);
   return { ops: [upsert("bookings", value)], undo: [upsert("bookings", twin)], conflict: null };
 }
 

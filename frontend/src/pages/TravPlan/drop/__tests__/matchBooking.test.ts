@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchBooking, samePlace } from "../matchBooking";
+import { matchBooking, samePlace, targetsFor } from "../matchBooking";
 import { routePlan } from "../../route/__tests__/routeFixture";
 import type { PlanBooking } from "../../../../lib/api/travplan";
 
@@ -19,16 +19,34 @@ const booking = (over: Partial<PlanBooking>): PlanBooking => ({
 });
 
 describe("matchBooking", () => {
-  it("puts a ferry on the journey with its day and both ports", () => {
+  it("asks even when the ferry has the right day and both ports", () => {
     const ferry = booking({
       kind: "ferry",
       day: "2026-05-03",
       originPlace: "Kiel",
       place: "Göteborg / Gothenburg",
     });
-    expect(matchBooking(state, schedule, ferry)).toEqual({
-      kind: "sure",
-      match: { target: { kind: "stage", stageId: "g1" }, score: 7 },
+    const plan = { ...state, stages: state.stages.map((g) => ({ ...g, mode: "ferry" as const })) };
+    expect(matchBooking(plan, schedule, ferry)).toMatchObject({
+      kind: "ask",
+      best: { target: { kind: "stage", stageId: "g1" }, score: 8 },
+    });
+    expect(matchBooking(state, schedule, ferry, { kind: "stage", stageId: "g1" })).toEqual({
+      kind: "none",
+    });
+    expect(matchBooking(plan, schedule, { ...ferry, kind: "rail" })).toEqual({ kind: "none" });
+  });
+  it("offers neither drives nor occupied crossings for manual assignment", () => {
+    const plan = {
+      ...state,
+      stages: state.stages.map((g) =>
+        g.id === "g2" ? { ...g, mode: "ferry" as const, bookingId: "bk-booked" } : g
+      ),
+    };
+    expect(targetsFor(plan, { kind: "ferry" })).toEqual([]);
+    expect(targetsFor(plan, { kind: "hotel" })).not.toContainEqual({
+      kind: "night",
+      stationId: "a",
     });
   });
 
@@ -74,6 +92,7 @@ describe("matchBooking", () => {
 
   it("knows a booking it already has by its reference, day and places", () => {
     const again = booking({
+      kind: "ferry",
       reference: " stena-9 ",
       day: "2026-05-03",
       place: "Gothenburg",
@@ -96,6 +115,9 @@ describe("samePlace", () => {
   it("matches across accents and inside longer names", () => {
     expect(samePlace(["Hotel Oslo Sentrum"], station)).toBe(true);
     expect(samePlace(["ÓSLO"], station)).toBe(true);
+  });
+  it("matches the Genoa ferry port across languages", () => {
+    expect(samePlace(["Porto di Genova"], { ...station, title: "Genua" })).toBe(true);
   });
   it("ignores names too short to mean anything", () => {
     expect(samePlace(["Os", ""], station)).toBe(false);

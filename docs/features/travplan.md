@@ -17,6 +17,34 @@ TravPlan is an optional planning mode on the existing server. The logo opens the
 - Open the same plan in Companion: Today, itinerary, packing and originals. Local edits are persisted before sending. Network retries keep the original receipt; conflicts retain local and server versions until reviewed. Actual confirmation and AI application require a connection.
 - Companion offers a quiet home entry for an active trip or its final preparation week. Importing its pre-existing local packing list is voluntary. Unpairing removes plan caches and queued edits, including late responses.
 
+## Planning a motorhome trip
+
+Choose **Motorhome** and enter the dates. On the days screen, add overnight stops for the dates you intend to sleep there. Use **Stop or ferry** for a visit on the road, with an activity, start time, duration and notes. A visit during a multi-night stay becomes an excursion from that base. A zero-night stop on the road appears on the map. A return to the start stays last.
+
+The map joins adjacent stops with straight lines and draws sea crossings dashed. Select a leg above the map to inspect nearby ports. Use **Get driving time** on a road leg to ask the configured routing service for a distance and time. The existing permission prompt still applies. An unavailable route can show a straight-line distance. The sketch cannot establish that a road is suitable for a particular vehicle.
+
+**Plan a ferry** creates one crossing and a linked provisional booking. A daytime crossing needs an approximate duration. A night aboard replaces a night on land. The plan flags short connections when both times are known. Check vehicle loading deadlines with the operator.
+
+Once booked, use **Enter booking** on that crossing, or upload the ticket on the web with the ferry reader enabled. Check the direction, local times and dates before accepting. A recognized ticket still requires confirmation. The replacement keeps the booking identifier and original documents. Flexible stops follow the crossing. An incompatible fixed stay or return date needs review before accepting the change. Recording a ticket does not mark the trip as travelled.
+
+### Example for manual checks
+
+This 14-day example uses synthetic times. Check actual sailings and campsite availability separately.
+
+| Days | Plan | Nights |
+| --- | --- | --- |
+| 1 | Drive to Genoa | 1 |
+| 2 | Overnight ferry to Palermo | 1 aboard |
+| 3–4 | Palermo and a day trip to the market | 2 |
+| 5–7 | Visit Monreale for 90 minutes on the way to Cefalù | 3 |
+| 8–9 | Mount Etna | 2 |
+| 10 | Messina to Villa San Giovanni by daytime ferry, then Calabria | 1 |
+| 11–12 | Vesuvius area | 2 |
+| 13 | Bologna | 1 |
+| 14 | Return home | 0 |
+
+Replace only the first crossing with a ticket from day 2 at 21:30 to day 3 at 15:00, both in Europe/Rome. Expect 17 h 30 min, one booked ferry, one open ferry and 13 nights in total. Extending an earlier stay must preserve the booked sailing and flag any new conflict. The return sailing can share a booking reference with the outbound journey.
+
 ## Architecture decision: stage plans separately
 
 Planned bookings and activities stay in a validated, bounded `TravelPlan.state` JSON document. They are **not** inserted as completed legacy domain records. This avoids changing every existing statistics, passport and achievement query to understand another execution flag. Creation mirrors planned date metadata into the canonical Trip so upcoming-trip views can discover it; it asserts no actual travel. A Trip with existing domain records retains its metadata.

@@ -1,19 +1,17 @@
 import { lazy, Suspense, useState } from "react";
 import { Button, Card, EmptyState, Pill, StatTile } from "../../../components/ui";
 import { useTranslation } from "../../../hooks/useTranslation";
-import { UseCancelledError, withUseConsent } from "../../../lib/api/serviceUse";
-import { useServiceUseConfirm } from "../../../components/ExternalServices/useServiceUseConfirm";
+import { useStageRouting } from "./useStageRouting";
 import { probeWebGL2 } from "../../../lib/webgl2";
 import { todayIn } from "../../../shared/time";
 import { newPlanId } from "../../../lib/travplanId";
 import {
-  travplanApi,
   type PlanBooking,
   type PlanPlace,
   type PlanStage,
   type PlanStation,
 } from "../../../lib/api/travplan";
-import { entryRecord, type PlanCtx } from "../planContext";
+import { entryRecord, writeAll, type PlanCtx } from "../planContext";
 import { PlanCardHead, PlanStack } from "../planLayout";
 import { FindingCards } from "../sections/FindingCards";
 import { PlacePicker } from "./PlacePicker";
@@ -26,6 +24,7 @@ import { DriveSplits, VehicleLimits } from "./DriveLimits";
 import {
   canHandOver,
   formatMinutes,
+  isHome,
   newStage,
   newStation,
   routeTotals,
@@ -52,12 +51,12 @@ const LEGEND: RouteTone[] = ["booked", "placeholder", "spontaneous", "own"];
 
 /** The route plan's canvas (board 7): totals, legend, the timeline of stations and stages, the map. */
 export function RouteSection({ ctx }: { ctx: PlanCtx }) {
-  const confirm = useServiceUseConfirm();
+  const { routing, recalc, dialog } = useStageRouting(ctx);
   const { t } = useTranslation("travplan"),
-    { plan, state, busy, mutate, setPlan, onError } = ctx,
+    { plan, state, mutate } = ctx,
+    busy = ctx.busy || !!routing,
     [editStation, setEditStation] = useState<string | null>(null),
     [editStage, setEditStage] = useState<string | null>(null),
-    [routing, setRouting] = useState<string | null>(null),
     [inserting, setInserting] = useState<number | null>(null);
   const totals = routeTotals(state),
     today = todayIn(state.timezone ?? "UTC"),
@@ -66,42 +65,34 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
     stage = state.stages.find((g) => g.id === editStage);
 
   async function add(place: PlanPlace) {
-    const last = state.stations[state.stations.length - 1],
-      next = newStation(place);
-    if (!(await mutate({ type: "upsert", collection: "stations", value: entryRecord(next) })))
-      return;
-    if (last)
-      await mutate({
-        type: "upsert",
-        collection: "stages",
-        value: entryRecord(newStage(last.id, next.id)),
-      });
+    const last = state.stations[state.stations.length - 1];
+    if (last && isHome(state, last)) return insertAfter(state.stations.length - 2, place);
+    const next = newStation(place);
+    await writeAll(
+      ctx,
+      [
+        { type: "upsert", collection: "stations", value: entryRecord(next) },
+        ...(last
+          ? [
+              {
+                type: "upsert" as const,
+                collection: "stages" as const,
+                value: entryRecord(newStage(last.id, next.id)),
+              },
+            ]
+          : []),
+      ],
+      t("camper.stopAdded")
+    );
   }
-  /** Writes in order and stops at the first refusal, which the page already reports. */
+  /** Insertion rewires both sides of the stop in one revision. */
   async function insertAfter(index: number, place: PlanPlace) {
     setInserting(null);
-    for (const op of insertStop(state, index, place)) if (!(await mutate(op))) return;
-  }
-  async function recalc(stageId: string) {
-    setRouting(stageId);
-    try {
-      // A router that cannot answer returns the plan with its reason recorded and the stored
-      // figures untouched; only a failed request lands in the catch.
-      setPlan(
-        await withUseConsent(
-          (confirmation) => travplanApi.routeStage(plan, stageId, confirmation),
-          confirm.ask
-        )
-      );
-    } catch (cause) {
-      if (!(cause instanceof UseCancelledError)) onError(cause);
-    } finally {
-      setRouting(null);
-    }
+    await writeAll(ctx, insertStop(state, index, place), t("camper.stopAdded"));
   }
   async function placeholderFor(g: PlanStage, from: PlanStation, to: PlanStation) {
     const kind = g.mode === "ferry" || g.mode === "rail" ? g.mode : "flight";
-    const day = stationDays(plan.schedule, from.id).depart;
+    const day = g.departDay ?? stationDays(plan.schedule, from.id).depart;
     const booking: PlanBooking = {
       id: newPlanId(),
       kind,
@@ -112,6 +103,8 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
       endDay: null,
       time: g.departTime,
       timezone: from.place.zone,
+      arrivalTimezone: to.place.zone,
+      overnight: g.overnight,
       originPlace: from.title,
       amount: null,
       paid: 0,
@@ -124,12 +117,18 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
       estimate: null,
       stageId: g.id,
     };
-    if (await mutate({ type: "upsert", collection: "bookings", value: entryRecord(booking) }))
-      await mutate({
-        type: "upsert",
-        collection: "stages",
-        value: entryRecord({ ...g, bookingId: booking.id }),
-      });
+    await writeAll(
+      ctx,
+      [
+        { type: "upsert", collection: "bookings", value: entryRecord(booking) },
+        {
+          type: "upsert",
+          collection: "stages",
+          value: entryRecord({ ...g, bookingId: booking.id }),
+        },
+      ],
+      t("route.tone.placeholder")
+    );
   }
 
   const stat = (value: string | number, label: string, suffix?: string) => (
@@ -137,7 +136,7 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
   );
   return (
     <PlanStack>
-      {confirm.dialog}
+      {dialog}
       <div className="grid grid-cols-2 lg:grid-cols-4" style={{ gap: "var(--ts-space-lg)" }}>
         {stat(totals.stations, t("route.stats.stations"))}
         {stat(totals.nights, t("route.stats.nights"))}
@@ -256,6 +255,7 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
             <Suspense fallback={<EmptyState kind="pending" title={t("loading")} />}>
               <RouteMap
                 stations={state.stations}
+                stages={state.stages}
                 handedOver={handed}
                 selectedId={editStation}
                 onSelect={setEditStation}
@@ -274,6 +274,12 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
         <StationEditor
           key={station.id}
           station={station}
+          port={state.stages.some(
+            (g) =>
+              g.mode === "ferry" &&
+              g.bookingId &&
+              (g.fromStationId === station.id || g.toStationId === station.id)
+          )}
           bookings={state.bookings}
           vehicle={state.vehicle?.kind ?? null}
           allowOnboard={state.stages.some(
@@ -290,6 +296,10 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
         <StageEditor
           key={stage.id}
           stage={stage}
+          ticket={
+            stage.mode === "ferry" &&
+            state.bookings.some((b) => b.id === stage.bookingId && !b.placeholder)
+          }
           title={t("route.stage.edit")}
           busy={busy}
           onClose={() => setEditStage(null)}

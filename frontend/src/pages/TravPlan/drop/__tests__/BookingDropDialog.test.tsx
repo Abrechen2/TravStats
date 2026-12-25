@@ -21,6 +21,8 @@ vi.mock("../../../../hooks/useEnabledDomains", () => ({
 vi.mock("../../format", () => ({ planDay: (d: string | null) => d }));
 
 const plan = routePlan();
+plan.state.stages[0].mode = "ferry";
+plan.state.stages[0].overnight = true;
 const draft = (over: Partial<PlanBooking>): PlanBooking => ({
   ...plan.state.bookings[0],
   id: "new",
@@ -47,21 +49,54 @@ const setup = (hint = null) => {
 describe("BookingDropDialog", () => {
   beforeEach(() => mocks.read.mockReset());
 
-  it("assigns a clear match on its own and names it", async () => {
+  it("compares the ferry and only assigns after confirmation", async () => {
     mocks.read.mockResolvedValue({
       drafts: [
-        draft({ kind: "ferry", day: "2026-05-03", originPlace: "Kiel", place: "Gothenburg" }),
+        draft({
+          kind: "ferry",
+          day: "2026-05-03",
+          arrivalDay: "2026-05-03",
+          arrivalTime: "22:15",
+          originPlace: "Kiel",
+          place: "Gothenburg",
+        }),
       ],
       note: null,
     });
     const runStep = setup();
     await userEvent.type(screen.getByLabelText("drop.paste"), "ferry mail");
     await userEvent.click(screen.getByRole("button", { name: "drop.read" }));
+    await screen.findByText("ferryReview.planned");
+    expect(screen.getByText("ferryReview.removeNight")).toBeInTheDocument();
+    expect(screen.getByText(/22:15/)).toBeInTheDocument();
+    expect(runStep).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "ferryReview.confirm" }));
     await waitFor(() => expect(runStep).toHaveBeenCalledTimes(1));
     const [step, label] = runStep.mock.calls[0];
     expect(step.ops[1]).toMatchObject({ collection: "stages", value: { id: "g1", mode: "ferry" } });
     expect(label).toContain("drop.assigned:Ticket");
     expect(await screen.findByText("drop.done")).toBeInTheDocument();
+  });
+
+  it("shows why the port cannot be reached in time and prevents assignment", async () => {
+    mocks.read.mockResolvedValue({
+      drafts: [
+        draft({
+          kind: "ferry",
+          day: "2026-05-02",
+          arrivalDay: "2026-05-03",
+          originPlace: "Kiel",
+          place: "Gothenburg",
+        }),
+      ],
+      note: null,
+    });
+    const runStep = setup();
+    await userEvent.type(screen.getByLabelText("drop.paste"), "ferry mail");
+    await userEvent.click(screen.getByRole("button", { name: "drop.read" }));
+    expect(await screen.findByText("ferryReview.late:Kiel")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ferryReview.confirm" })).toBeDisabled();
+    expect(runStep).not.toHaveBeenCalled();
   });
 
   it("asks when only the day fits, and Yes assigns", async () => {

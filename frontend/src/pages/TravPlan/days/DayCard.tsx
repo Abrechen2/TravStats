@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { FerryBookingDialog } from "./FerryBookingDialog";
 import { Button, Card, Pill } from "../../../components/ui";
 import { Icon } from "../../../components/ui/Icon";
 import type { DropTarget } from "../drop/matchBooking";
@@ -16,8 +18,28 @@ import { IdeaPicker, unplannedIdeas } from "./IdeaPicker";
 import { ItemLine } from "./ItemLine";
 import { QuickStop } from "./QuickStop";
 
-function LegLine({ leg, ctx, onEdit }: { leg: DayLeg; ctx: PlanCtx; onEdit: () => void }) {
+type Lookup = Pick<
+  ReturnType<typeof import("../route/useStageRouting").useStageRouting>,
+  "routing" | "recalc"
+>;
+
+function LegLine({
+  lookup,
+  leg,
+  ctx,
+  day,
+  onEdit,
+}: {
+  lookup?: Lookup;
+  leg: DayLeg;
+  day: string;
+  ctx: PlanCtx;
+  onEdit: () => void;
+}) {
   const { t } = useTranslation("travplan"),
+    [review, setReview] = useState(false),
+    booking = ctx.state.bookings.find((b) => b.id === leg.stage.bookingId),
+    ferry = leg.stage.mode === "ferry",
     tone = stageTone(leg.stage, ctx.state.bookings),
     km = leg.stage.distanceKm === null ? null : `${Math.round(leg.stage.distanceKm)} km`,
     time = formatMinutes(leg.stage.durationMinutes);
@@ -31,12 +53,58 @@ function LegLine({ leg, ctx, onEdit }: { leg: DayLeg; ctx: PlanCtx; onEdit: () =
         {t("route.mode." + leg.stage.mode)}: {leg.from.title} → {leg.to.title}
       </Button>
       <span className="t-caption">
-        {[km, time].filter(Boolean).join(" · ") || t("days.notMeasured")}
+        {[km, time].filter(Boolean).join(" · ") ||
+          (lookup && leg.stage.mode === "drive" ? null : t("days.notMeasured"))}
+        {leg.stage.metricsSource === "straight" && " · " + t("route.stage.source.straight")}
       </span>
+      {lookup &&
+        leg.stage.mode === "drive" &&
+        (!km || !time || leg.stage.metricsSource === "straight") && (
+          <Button
+            disabled={ctx.busy || !!lookup.routing}
+            aria-label={t("camper.calculateLeg", { from: leg.from.title, to: leg.to.title })}
+            onClick={() => void lookup.recalc(leg.stage.id)}
+          >
+            {t(lookup.routing === leg.stage.id ? "route.stage.routing" : "camper.calculate")}
+          </Button>
+        )}
+      {leg.stage.fallbackReason && (
+        <span className="t-caption" role="status">
+          {t("route.stage.reason", {
+            reason: t("route.stage.reasons." + leg.stage.fallbackReason, {
+              defaultValue: leg.stage.fallbackReason,
+            }),
+          })}
+        </span>
+      )}
       <Pill color={TONE[tone].color} dashed={TONE[tone].dashed}>
         {t("route.tone." + tone)}
       </Pill>
-      {ctx.dropBooking && tone !== "booked" && (
+      {ferry && (
+        <span className="t-caption">
+          {[
+            booking && !booking.placeholder ? booking.provider : "",
+            booking && !booking.placeholder ? booking.time : leg.stage.departTime,
+            booking?.arrivalDay && !booking.placeholder
+              ? "→ " + [planDay(booking.arrivalDay), booking.arrivalTime].filter(Boolean).join(" ")
+              : "",
+            leg.stage.note,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      )}
+      {ferry && booking?.placeholder && (
+        <>
+          <Button disabled={ctx.busy} onClick={() => setReview(true)}>
+            {t("camper.enter")}
+          </Button>
+          {review && (
+            <FerryBookingDialog ctx={ctx} leg={leg} day={day} onClose={() => setReview(false)} />
+          )}
+        </>
+      )}
+      {ctx.dropBooking && tone !== "booked" && !(lookup && leg.stage.mode === "drive") && (
         <AttachButton
           ctx={ctx}
           label={`${leg.from.title} → ${leg.to.title}`}
@@ -79,7 +147,9 @@ export function DayCard({
   selected,
   ctx,
   onEditLeg,
+  lookup,
   onAddNight,
+  onJourney,
   onSelect,
 }: {
   row: DayRow;
@@ -88,8 +158,10 @@ export function DayCard({
   position: NightPosition | null;
   selected: boolean;
   ctx: PlanCtx;
+  lookup?: Lookup;
   onEditLeg: (stageId: string) => void;
   onAddNight: (day: string) => void;
+  onJourney?: (day: string) => void;
   onSelect: (day: string) => void;
 }) {
   const { t } = useTranslation("travplan"),
@@ -98,11 +170,12 @@ export function DayCard({
     aboard = row.aboard,
     cruise = effectiveTripType(ctx.state) === "cruise",
     port = cruise ? cruisePort(row) : null,
-    // A file dropped on the day aims at its night, else at its first journey.
+    // A drive to port is often the first leg. The crossing is where the ticket belongs.
+    journey = row.legs.find((l) => l.stage.mode === "ferry") ?? row.legs[0],
     hint: DropTarget | null = night
       ? { kind: "night", stationId: night.id }
-      : row.legs[0]
-        ? { kind: "stage", stageId: row.legs[0].stage.id }
+      : journey
+        ? { kind: "stage", stageId: journey.stage.id }
         : null;
   return (
     <div
@@ -144,7 +217,9 @@ export function DayCard({
           {row.legs.map((leg) => (
             <LegLine
               key={leg.stage.id}
+              lookup={lookup}
               leg={leg}
+              day={row.day}
               ctx={ctx}
               onEdit={() => onEditLeg(leg.stage.id)}
             />
@@ -157,6 +232,7 @@ export function DayCard({
               days={ctx.days}
               busy={ctx.busy}
               onWrite={(op) => void ctx.mutate(op)}
+              onEdit={() => ctx.edit("items", i)}
             />
           ))}
           {row.bookings.map((b) => (
@@ -245,6 +321,11 @@ export function DayCard({
           >
             {t("days.addEntry")}
           </Button>
+          {onJourney && !row.seaDay && (
+            <Button disabled={ctx.busy} onClick={() => onJourney(row.day)}>
+              {t("camper.short")}
+            </Button>
+          )}
           <QuickStop
             vehicle={ctx.state.vehicle?.kind ?? null}
             busy={ctx.busy}
