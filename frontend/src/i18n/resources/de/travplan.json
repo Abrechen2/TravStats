@@ -45,7 +45,7 @@
     "arrive": "Ankunft",
     "operator": "Reederei",
     "reference": "Buchungsnummer, falls vorhanden",
-    "replaceHint": "Die Buchung ersetzt die geplante Fähre. Ab {{day}} richten sich flexible Stopps nach der Ankunft. Die Fahrt gilt weiterhin als bevorstehend.",
+    "replaceHint": "Die Fähre bleibt als bevorstehend markiert. Flexible Stopps richten sich nach der Ankunft am {{day}}.",
     "replace": "Geplante Fähre ersetzen",
     "booked": "Fährbuchung übernommen",
     "duplicate": "Diese Buchung ist schon im Plan. Prüfe deine Buchungen.",

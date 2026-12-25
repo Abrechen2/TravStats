@@ -45,7 +45,7 @@
     "arrive": "Arrival",
     "operator": "Ferry operator",
     "reference": "Booking reference if available",
-    "replaceHint": "This booking replaces the planned ferry. Flexible stops follow the arrival on {{day}}. The journey remains unconfirmed in the logbook.",
+    "replaceHint": "The ferry stays marked as upcoming. Flexible stops adjust to your arrival on {{day}}.",
     "replace": "Replace planned ferry",
     "booked": "Ferry booking saved",
     "duplicate": "This booking is already in your plan. Check your bookings.",
