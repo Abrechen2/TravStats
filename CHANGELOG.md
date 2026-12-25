@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-25
+
+**Upgrading to 2.9.2-rc.1.** No database migration is required.
+
+### Fixed
+
+- **The globe shows the Earth again.** In 2.9.1 the globe was a black disc with only the flight lines on it, and the flat map lost its background as well. The cause was an update of the map library (MapLibre 6.23.1); it is back on the version that 2.9.0 used, and a new browser test checks that the map is really drawn.
+
 ## [2.9.1] - 2026-12-25
 
 **Upgrading to 2.9.1-rc.3.** No database migration is required.
