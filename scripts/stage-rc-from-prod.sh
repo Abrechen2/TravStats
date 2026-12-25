@@ -135,7 +135,7 @@ SELECT coalesce(string_agg(
   format('DO $do$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name=''admin_settings'' AND column_name=%L) THEN UPDATE admin_settings SET %I=%L; END IF; END $do$;',
          key, key, value), E'\n'), '')
 FROM admin_settings a, LATERAL jsonb_each_text(to_jsonb(a))
-WHERE value IS NOT NULL
+WHERE value IS NOT NULL AND key <> 'push_instance_secret'
   AND (key ~ '(api_key|client_id|client_secret|_token|_secret)$'
      -- Server identity (federation_*): the RC keeps its own key, origin and switch.
      -- Prod's key and origin would make the RC sign as prod, or sit switched off with
@@ -143,17 +143,12 @@ WHERE value IS NOT NULL
      OR key IN ('federation_enabled', 'federation_origin', 'federation_private_key'));
 GENSQL
   ssh_node "pct exec $CT_RC -- docker cp $GEN_SQL $DB_RC_CONTAINER:$GEN_SQL"
-  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d $DB_NAME -At -o $KEY_SQL -f $GEN_SQL" || true
-  ssh_node "pct exec $CT_RC -- docker cp $DB_RC_CONTAINER:$KEY_SQL $KEY_SQL" || true
-  SAVED=$(ssh_node "pct exec $CT_RC -- sh -c 'grep -c \"^DO\" $KEY_SQL 2>/dev/null || true'" | tr -d '\r\n ')
-  SAVED="${SAVED:-0}"
-  echo "    $SAVED credential column(s) held back — re-applied after the restore."
-  if [ "$SAVED" = "0" ]; then
-    echo "    NOTE: none found. After this run the RC carries prod's unreadable ciphertext, so"
-    echo "          every affected provider reads as unconfigured — and that looks exactly like"
-    echo "          a provider nobody switched on. Re-enter the keys on the RC, or the candidate"
-    echo "          is validated against providers it never actually reaches (Forgejo #32)."
-  fi
+  # Fail before touching the RC database if saving its credentials failed.
+  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -At -o $KEY_SQL -f $GEN_SQL"
+  ssh_node "pct exec $CT_RC -- docker cp $DB_RC_CONTAINER:$KEY_SQL $KEY_SQL"
+  SAVED=$(ssh_node "pct exec $CT_RC -- awk '/^DO/{n++} END{print n+0}' $KEY_SQL" | tr -d '\r\n ')
+  [[ "$SAVED" =~ ^[0-9]+$ ]] || { echo "Cannot verify saved credential count" >&2; exit 1; }
+  echo "    $SAVED RC credential column(s) saved. Unset providers stay unconfigured."
 fi
 
 echo "==> [3/6] Stop RC-Server app ($APP_RC_CONTAINER) to release DB connections"
@@ -169,11 +164,41 @@ ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d po
 ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d postgres -c \"CREATE DATABASE $DB_NAME OWNER $DB_USER;\""
 ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER pg_restore -U $DB_USER -d $DB_NAME --no-owner $DUMP"
 
-# Mailbox credentials belong to the source instance. A clone must never poll
-# inherited mailboxes, even if both instances happen to use the same key.
-# Only configure dedicated test accounts on the RC after staging.
+# Clear copied mailbox access before any worker can start. Quoted heredocs
+# keep PostgreSQL's dollar quoting intact across the SSH hop.
 echo "==> Disable inherited mailbox polling on the RC"
-ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -c \"DO \\$\\$ BEGIN IF to_regclass('public.mail_intake_sources') IS NOT NULL THEN UPDATE public.mail_intake_sources SET enabled=false, password_encrypted=NULL; END IF; END \\$\\$;\""
+ssh_node "pct exec $CT_RC -- docker exec -i $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME" <<'MAIL_SQL'
+DO $mail$
+BEGIN
+  IF to_regclass('public.mail_intake_sources') IS NOT NULL THEN
+    UPDATE public.mail_intake_sources SET enabled=false, password_encrypted=NULL;
+  END IF;
+END $mail$;
+MAIL_SQL
+
+if [ -z "${KEEP_INHERITED_KEYS:-}" ]; then
+  # The dump also carries per-user credentials. Never leave them behind when
+  # the RC had no corresponding value. The RC retains its own provider keys.
+  echo "==> Isolate copied provider credentials and delivery settings"
+  ssh_node "pct exec $CT_RC -- docker exec -i $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME" <<'SCOPE_SQL'
+DO $scope$
+DECLARE
+  target record;
+BEGIN
+  FOR target IN
+    SELECT table_name, string_agg(format('%I = %s', column_name,
+      CASE WHEN column_name IN ('push_enabled','webdav_sync_enabled') THEN 'false' ELSE 'NULL' END), ', ') AS assignments
+    FROM information_schema.columns
+    WHERE table_schema='public' AND table_name IN ('admin_settings','user_settings')
+      AND ((is_nullable='YES' AND column_name ~ '(api_key|client_id|client_secret|_token|_secret|webdav_password_encrypted|push_instance_id|push_consent_at)$')
+        OR column_name IN ('push_enabled','webdav_sync_enabled'))
+    GROUP BY table_name
+  LOOP
+    EXECUTE format('UPDATE public.%I SET %s', target.table_name, target.assignments);
+  END LOOP;
+END $scope$;
+SCOPE_SQL
+fi
 
 # Re-apply the RC's own identity, which the prod clone just overwrote. The dump
 # carries prod's admin_settings, so all three URL fields now describe PROD — and
@@ -203,8 +228,14 @@ RC_FRONTEND_URL="${RC_FRONTEND_URL:-${RC_PUBLIC_URL:-}}"
 set_rc_url() {  # $1 = column, $2 = value
   local col="$1" val="$2"
   [ -n "$val" ] || return 0
-  echo "==> Re-set RC $col = $val (if the column exists)"
-  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d $DB_NAME -c \"DO \\$\\$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='admin_settings' AND column_name='$col') THEN UPDATE admin_settings SET $col='$val'; ELSE RAISE NOTICE '$col column absent (pre-pairing schema) — skipped'; END IF; END \\$\\$;\""
+  echo "==> Re-set RC $col (if the column exists)"
+  local encoded
+  encoded=$(printf '%s' "$val" | base64 -w0)
+  ssh_node "pct exec $CT_RC -- docker exec -i $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -v col=$col -v encoded=$encoded" <<'URL_SQL'
+SELECT format('UPDATE public.admin_settings SET %I=%L', :'col', convert_from(decode(:'encoded', 'base64'), 'UTF8'))
+WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='admin_settings' AND column_name=:'col')
+\gexec
+URL_SQL
 }
 
 # Server identity (federation_*) describes the machine, like the URLs above. Clear what prod's
@@ -212,7 +243,14 @@ set_rc_url() {  # $1 = column, $2 = value
 # an identity would come up signing as prod. KEEP_INHERITED_KEYS opts out, as for the API keys.
 if [ -z "${KEEP_INHERITED_KEYS:-}" ]; then
   echo "==> Clear prod's federation identity on the RC (if the columns exist)"
-  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d $DB_NAME -c \"DO \\$\\$ BEGIN IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='admin_settings' AND column_name='federation_private_key') THEN UPDATE admin_settings SET federation_enabled=false, federation_origin=NULL, federation_private_key=NULL; END IF; END \\$\\$;\""
+  ssh_node "pct exec $CT_RC -- docker exec -i $DB_RC_CONTAINER psql -X -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME" <<'FED_SQL'
+DO $fed$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='admin_settings' AND column_name='federation_private_key') THEN
+    UPDATE public.admin_settings SET federation_enabled=false, federation_origin=NULL, federation_private_key=NULL;
+  END IF;
+END $fed$;
+FED_SQL
 fi
 
 set_rc_url public_url   "${RC_PUBLIC_URL:-}"
@@ -224,25 +262,40 @@ if [ -z "${RC_PUBLIC_URL:-}" ]; then
   echo "          Its pairing QR and its invitation mails then point at prod."
 fi
 
+restore_rc_keys() {
+  ssh_node "pct exec $CT_RC -- docker cp $KEY_SQL $DB_RC_CONTAINER:$KEY_SQL"
+  # Do not let a SQL error print a statement containing a saved credential.
+  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -X -q -1 -v ON_ERROR_STOP=1 -U $DB_USER -d $DB_NAME -f $KEY_SQL >/dev/null 2>&1" ||
+    { echo "RC credential restore failed" >&2; exit 1; }
+}
+
+if [ "${SAVED:-0}" != "0" ]; then
+  restore_rc_keys
+fi
+
 echo "==> [5/6] Restart RC-Server app (entrypoint runs prisma migrate deploy)"
 ssh_node "pct exec $CT_RC -- sh -c 'docker start $APP_RC_CONTAINER'"
 
-# Put the RC's own keys back — AFTER the restart, not before it. The restore
+# Repeat after migrations for fields missing from the older dump. The restore
 # leaves prod's schema in place and the entrypoint migrates it up; a column the
 # RC has and prod did not only exists once that has run. Applying earlier would
 # skip exactly the newest credential, which is the one a candidate is most
 # likely to be testing.
 if [ -z "${KEEP_INHERITED_KEYS:-}" ] && [ "${SAVED:-0}" != "0" ]; then
   echo "==> [5b/6] Wait for the entrypoint migration, then re-apply the RC's own keys"
-  for _ in $(seq 1 30); do
-    if ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d $DB_NAME -Atc \"SELECT 1 FROM information_schema.tables WHERE table_name='_prisma_migrations';\"" \
-        | grep -q 1; then
+  ready=false
+  for _ in $(seq 1 90); do
+    if ssh_node "pct exec $CT_RC -- docker inspect --format '{{.State.Health.Status}}' $APP_RC_CONTAINER" | grep -qx healthy; then
+      ready=true
       break
     fi
     sleep 2
   done
-  ssh_node "pct exec $CT_RC -- docker cp $KEY_SQL $DB_RC_CONTAINER:$KEY_SQL"
-  ssh_node "pct exec $CT_RC -- docker exec $DB_RC_CONTAINER psql -U $DB_USER -d $DB_NAME -f $KEY_SQL"
+  if [ "$ready" != true ]; then
+    echo "RC did not become healthy. Saved keys remain on the RC for recovery." >&2
+    exit 1
+  fi
+  restore_rc_keys
   echo "    Re-applied. Decrypt warnings after this run mean a key that was ALREADY broken"
   echo "    on the RC before the clone, not one this script lost."
 fi
