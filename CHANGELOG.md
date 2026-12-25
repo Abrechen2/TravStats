@@ -6,9 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-25
+
+**Upgrading to 2.9.1-rc.2.** No database migration is required.
+
 ### Fixed
 
+- **The flight time review explains reversed times.** When reading the stored times as local would put arrival before departure, the review now says so, and it reports a clock change only when the local time really was skipped. The correction also applies to saved previews and leaves the proposed times unchanged.
+- **Stale twin notices in the sharing inbox are gone.** The notice now names the right entry, "merge all" covers every pair, and the side that is still waiting for the other account no longer shows a notice it cannot act on.
 - **Linking a shared roadtrip no longer doubles its stations.** When both accounts already held the same roadtrip before they were linked, the other side's stations were added beside the existing ones, so the map drew every leg twice and the distance counted double. Stations with the same name, day and place are now recognised as the same station. A long route sent without its line keeps the line that is already there instead of falling back to straight lines. Roadtrips doubled earlier are not changed by the update.
+- **Accessibility:** the travellers edit button names its visible text, the list summary note keeps the full caption colour.
+
+### Security
+
+- Dependency updates for the backend, frontend and MCP package (minimatch, unzipper, hono, cross-spawn, ws, and more); the npm audit gate is green again.
+
 
 ## [2.9.0] - 2026-12-06
 
