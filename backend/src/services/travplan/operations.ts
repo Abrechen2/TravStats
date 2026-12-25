@@ -6,7 +6,8 @@ import { assertBatchable } from "./privacy";
 import { parseState } from "./upgrade";
 import { bookingDuration } from "./temporal";
 import { transferFingerprint } from "./rules";
-import { applyRouteOperation, assertNightsHold } from "./routeOperations";
+import { applyRouteOperation, assertNightsHold, syncBookedFerry } from "./routeOperations";
+import { followRouteDates } from "./routeDates";
 import type { PlanState, PlanOperation, PlanItem, PlanBooking } from "./types";
 export function applyOperation(
   input: PlanState,
@@ -15,9 +16,22 @@ export function applyOperation(
 ): PlanState {
   if (operation.type === "batch") {
     assertBatchable(operation.operations);
-    // Each step sees the result of the one before; any throw aborts the whole batch.
-    return operation.operations.reduce((acc, op) => applyOperation(acc, op, revision), input);
+    // Rewiring a leg may temporarily disconnect a stop. Compare the original
+    // and final routes only, never a partial schedule in the middle.
+    return operation.operations.reduce(
+      (acc, op, i, all) => applyStep(acc, op, revision, i === all.length - 1 ? input : null),
+      input
+    );
   }
+  return applyStep(input, operation, revision, input);
+}
+
+function applyStep(
+  input: PlanState,
+  operation: PlanOperation,
+  revision: number,
+  baseline: PlanState | null
+): PlanState {
   let state: PlanState = structuredClone(input);
   const routed = applyRouteOperation(state, operation);
   if (routed) state = routed;
@@ -179,6 +193,7 @@ export function applyOperation(
           : transfer.fingerprint;
     }
     state = { ...state, [key]: state[key].filter((x) => x.id !== value.id).concat(value as never) };
+    if (key === "bookings") state = syncBookedFerry(state, value as PlanBooking);
   } else if (operation.type === "remove") {
     const row = state[operation.collection].find((i) => i.id === operation.id);
     if (!row) throw new AppError("Plan entry not found", 404, "PLAN_ITEM_NOT_FOUND");
@@ -199,6 +214,7 @@ export function applyOperation(
       );
     }
   } else refuse("Operation must be resolved by the transaction");
+  if (baseline) followRouteDates(baseline, state);
   state = parseState(state);
   // Safety net for every op: a booking edit must not strand a "booked" night.
   assertNightsHold(state);

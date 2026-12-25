@@ -2,6 +2,8 @@ import { AppError } from "../../middleware/errorHandler";
 import { haversineKm } from "../../shared/geo/haversine";
 import { daysBetween } from "../../shared/time/localDate";
 import { bookingDuration } from "./temporal";
+import { syncBookedFerry } from "./routeOperations";
+import { routeLegs, scheduleRoute } from "./routeSchedule";
 import type { PlaceholderMatch, PlanBooking, PlanStage, PlanState, PlanStation } from "./types";
 
 /** Spec §5.2: two ports closer than this are the same endpoint. */
@@ -31,6 +33,33 @@ export function replacePlaceholder(
   if (!placeholder) throw new AppError("Plan entry not found", 404, "PLAN_ITEM_NOT_FOUND");
   if (!placeholder.placeholder) refuse("This booking is not a placeholder");
   if (value.kind !== placeholder.kind) refuse("A booking cannot change its kind");
+  if (
+    placeholder.actualBookingId ||
+    placeholder.source === "existing" ||
+    state.items.some((i) => i.bookingId === placeholderId && i.source)
+  )
+    refuse("Review existing booking data in TravStats");
+  // A return ticket may share its reference with the outbound journey.
+  // Replacing a second placeholder for the very same sailing would duplicate
+  // the itinerary and its cost, including when submitted from Companion.
+  if (
+    value.kind === "ferry" &&
+    value.day &&
+    value.reference?.trim() &&
+    state.bookings.some(
+      (b) =>
+        b.kind === "ferry" &&
+        !b.placeholder &&
+        b.day === value.day &&
+        b.reference?.trim().toUpperCase() === value.reference?.trim().toUpperCase() &&
+        normalise(b.originPlace) === normalise(value.originPlace) &&
+        normalise(b.place) === normalise(value.place) &&
+        (!b.time || !value.time || b.time === value.time)
+    )
+  )
+    refuse("This ferry ticket is already in the plan");
+  const documentIds = [...new Set([...placeholder.documentIds, ...value.documentIds])];
+  if (documentIds.length > 10) refuse("Too many originals for a single booking");
   const replaced = {
     estimate: placeholder.estimate,
     replacedAt: new Date().toISOString(),
@@ -41,29 +70,35 @@ export function replacePlaceholder(
     ...value,
     id: placeholder.id,
     stageId: placeholder.stageId,
+    documentIds,
     placeholder: false,
     estimate: null,
-    details: { ...value.details, replaced },
+    details: { ...placeholder.details, ...value.details, replaced },
   };
-  return {
-    ...state,
-    bookings: state.bookings.map((b) => (b.id === placeholderId ? merged : b)),
-    items: state.items.map((i) =>
-      i.bookingId === placeholderId
-        ? {
-            ...i,
-            title: merged.title,
-            kind: merged.kind,
-            // As on an ordinary booking update: without it the overlap checks skip the item.
-            duration: bookingDuration(merged),
-            day: merged.day,
-            time: merged.time,
-            timezone: merged.timezone,
-            place: merged.place,
-          }
-        : i
-    ),
-  };
+  if (merged.kind === "ferry" && merged.day && merged.arrivalDay)
+    merged.overnight = merged.arrivalDay > merged.day;
+  return syncBookedFerry(
+    {
+      ...state,
+      bookings: state.bookings.map((b) => (b.id === placeholderId ? merged : b)),
+      items: state.items.map((i) =>
+        i.bookingId === placeholderId
+          ? {
+              ...i,
+              title: merged.title,
+              kind: merged.kind,
+              // As on an ordinary booking update: without it the overlap checks skip the item.
+              duration: bookingDuration(merged),
+              day: merged.day,
+              time: merged.time,
+              timezone: merged.timezone,
+              place: merged.place,
+            }
+          : i
+      ),
+    },
+    merged
+  );
 }
 
 const normalise = (name: string | undefined | null): string =>
@@ -192,9 +227,21 @@ function differences(
  */
 export function matchPlaceholders(candidate: PlanBooking, state: PlanState): PlaceholderMatch[] {
   const matches: PlaceholderMatch[] = [];
-  for (const placeholder of state.bookings) {
-    if (!placeholder.placeholder || placeholder.kind !== candidate.kind) continue;
-    const alloc = allocate(state, placeholder.stageId);
+  const crossing = candidate.kind === "ferry" && state.shape === "route";
+  const legs = crossing ? routeLegs(state.stations, state.stages) : [];
+  const scheduled = crossing ? scheduleRoute(state).stages : [];
+  for (const held of state.bookings) {
+    if (!held.placeholder || held.kind !== candidate.kind) continue;
+    const alloc = allocate(
+      state,
+      held.stageId ?? legs.find((g) => g?.bookingId === held.id)?.id ?? null
+    );
+    // Older plans can still carry the date from before a change of nights.
+    // Match and describe the departure the traveller sees on the active route.
+    const active = crossing && alloc.active && alloc.stage;
+    if (active && !legs.includes(active)) continue;
+    const day = active && scheduled.find((s) => s.stageId === active.id)?.departDay;
+    const placeholder = day ? { ...held, day } : held;
     const plan = placeholderEndpoints(placeholder, alloc),
       other = candidateEndpoints(candidate);
     const lodging = LODGING_KINDS.has(candidate.kind);
