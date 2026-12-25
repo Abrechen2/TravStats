@@ -57,6 +57,10 @@ function configFrom(
 
 /** Current configuration, cached for `CACHE_TTL.LOGGING_CONFIG`. */
 export async function getLoggingConfig(): Promise<LogConfig> {
+  return readLoggingConfig();
+}
+
+async function readLoggingConfig(onFailure?: () => void): Promise<LogConfig> {
   const now = Date.now();
   const timerLapsed = configCache?.debugUntil && Date.parse(configCache.debugUntil) <= now;
   if (configCache && !timerLapsed && now - cacheTimestamp < CACHE_TTL.LOGGING_CONFIG) {
@@ -66,7 +70,7 @@ export async function getLoggingConfig(): Promise<LogConfig> {
   try {
     let settings = await prisma.adminSettings.findFirst({ orderBy: { id: "asc" } });
     // The 24 h verbose timer has run out: back to `info` before anyone reads it.
-    if (settings?.debugUntil && settings.debugUntil.getTime() <= now) {
+    if (settings?.debugUntil && settings.debugUntil.getTime() <= Date.now()) {
       // Conditioned on the deadline that was read: a renewal or a hand-picked level that
       // landed meanwhile is not overwritten (the update then matches nothing).
       const { count } = await prisma.adminSettings.updateMany({
@@ -81,6 +85,7 @@ export async function getLoggingConfig(): Promise<LogConfig> {
     cacheTimestamp = now;
     return configCache;
   } catch (error) {
+    onFailure?.();
     logger.error({ operation: "get_logging_config_failed", error });
     // Not cached: the next call tries the database again. The timer that was running stays
     // known, so a failed expiry is retried rather than forgotten.
@@ -133,13 +138,14 @@ let debugTimer: NodeJS.Timeout | null = null;
 const DEBUG_EXPIRY_RETRY_MS = 60_000;
 
 /** (Re)arms the one timer that ends a running verbose period; never keeps the process alive. */
-function scheduleDebugExpiry(debugUntil: string | null | undefined): void {
+function scheduleDebugExpiry(debugUntil: string | null | undefined, failed: boolean): void {
   if (debugTimer) clearTimeout(debugTimer);
   debugTimer = null;
   if (!debugUntil) return;
-  // Already past: the revert failed (database down), so wait before trying again.
+  // The deadline can pass between the read and arming the timer. Recheck
+  // immediately in that case. Back off only after a real database failure.
   const left = Date.parse(debugUntil) - Date.now();
-  const delay = left > 0 ? left : DEBUG_EXPIRY_RETRY_MS;
+  const delay = left > 0 ? left : failed ? DEBUG_EXPIRY_RETRY_MS : 1;
   debugTimer = setTimeout(
     () => {
       debugTimer = null;
@@ -161,7 +167,10 @@ function scheduleDebugExpiry(debugUntil: string | null | undefined): void {
  * Returns the configuration that is now in force.
  */
 export async function applyLoggingConfig(): Promise<LogConfig> {
-  const config = await getLoggingConfig();
+  let failed = false;
+  const config = await readLoggingConfig(() => {
+    failed = true;
+  });
   const verbose = isVerboseLevel(config.effectiveLogLevel);
 
   setLoggerLevel(config.effectiveLogLevel);
@@ -191,7 +200,7 @@ export async function applyLoggingConfig(): Promise<LogConfig> {
     httpRequests: wanted.http,
     databaseQueries: wanted.database,
   });
-  scheduleDebugExpiry(config.debugUntil);
+  scheduleDebugExpiry(config.debugUntil, failed);
   return config;
 }
 
