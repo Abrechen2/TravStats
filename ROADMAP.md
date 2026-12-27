@@ -9,7 +9,7 @@ keeps the shape of it and what is still ahead.
 
 ## ✅ Shipped
 
-Everything in this section is in the server and the web app today (2.8).
+Everything in this section is in the server and the web app today (2.9).
 Items marked *(beta)* sit behind the instance's beta switch.
 
 **Logbook and capture**
@@ -19,25 +19,26 @@ Items marked *(beta)* sit behind the instance's beta switch.
 - Trips that group any mix of domains; duplicate detection with a "save anyway" escape hatch; companions, tags, costs in any currency with a recorded rate
 
 **TravTrack and the Companion**
-- TravTrack, an opt-in own location history with privacy zones and an explored-places view *(beta)*; positions from the Companion, OwnTracks, Overland, files and a Dawarich copy
-- Device pairing and the Companion app (iOS/Android, in beta); the server keeps what the phone records — flight tracks and trip recordings (forgejo#316 slice 1)
+- TravTrack, an opt-in own location history with privacy zones and an explored map; positions from the Companion, OwnTracks, Overland, files and a Dawarich copy
+- Device pairing and the Companion app (iOS/Android) *(beta)*; the server keeps what the phone records — flight tracks and trip recordings
 - Recorded flight tracks (GPX/KML/TCX/FIT) drawn on the flight page and the map; calendar subscription (`.ics`) for upcoming trips
 
 **Planning and sharing**
 - TravPlan, the planning mode for trips that have not happened yet *(beta)*
-- Immich albums on trips (link or import); public share links; trip sharing between servers with consent on both sides *(beta)*; friend leaderboard *(beta)*
+- Immich albums on trips (link or import); public share links; linked trips between accounts, and between servers *(beta)*, with consent on both sides; comparison of totals with friends
 
 **Visualisation and statistics**
 - Map modes per domain, a 3D globe, sea routes from the shipping-lane network, colour modes for flights and cruises
 - Cross-domain statistics, year-over-year views, CO₂ for every mode, punctuality, global search from the top bar
-- 270+ achievements, curated checklists, the vintage-passport flight certificate
+- Days counted in the local time of the place you were in, across the whole history (2.9)
+- 350+ achievements, curated checklists, the vintage-passport flight certificate
 
 **Data and automation**
 - Flight-data lookup (AirLabs, Aviationstack, OpenSky and others), live tracking, historical enrichment, weather and elevations from open data
 - Reminders by e-mail, automated backups with retention and WebDAV sync, an anonymised diagnostic bundle, export to CSV, GeoJSON, KML and GPX
 
 **Admin and operations**
-- Invite-only users, two-factor authentication and passkeys, a rebuilt settings area (2.8), external-service credentials managed in the admin UI
+- Invite-only users, two-factor authentication and passkeys, external-service credentials managed in the admin UI, a page for background tasks (2.9)
 - Public REST API with OpenAPI 3.0 and Swagger UI, Personal Access Tokens with `read` / `write` / `admin` scopes
 
 ---
@@ -46,13 +47,10 @@ Items marked *(beta)* sit behind the instance's beta switch.
 
 What is still open. Nothing here is promised for a particular release.
 
-**Release the betas** — TravTrack, TravPlan, trip sharing between servers and
-the leaderboard leave the beta switch one by one, each on the owner's word after
-a field test (the registry in `frontend/src/config/betaFeatures.ts` names the
-condition for each).
-
-**Server is the record** — forgejo#316 slice 2: the stay and place suggestions
-read recorded trip points as evidence.
+**Release the betas** — TravPlan, trip sharing between servers, device pairing
+and the encrypted share leave the beta switch one by one, each after a field test
+(the registry in `frontend/src/config/betaFeatures.ts` names the condition for
+each).
 
 **Companion** — a public store build (today: TestFlight) and the rest of the
 app-side features that need server data.

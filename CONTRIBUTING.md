@@ -15,10 +15,9 @@ Use the **Bug Report** template on the
 For functional bugs, the fastest way to a fix is to include the anonymised
 diagnostic bundle:
 
-1. In the app, click the **Bug** button in the top navigation
-2. Click **Report Bug** — this copies a sanitised JSON bundle and opens a
-   pre-filled issue form
-3. Paste the bundle into the *Diagnostic Bundle* section
+1. In the app, open the account menu and choose **Report a bug**. This downloads
+   the bundle as a `.json` file and opens the bug form on GitHub.
+2. Attach the file to the report.
 
 The bundle contains: recent log tails, settings (no credentials), per-status
 flight counts, and system info. IPs, emails, tokens and UUIDs are redacted
@@ -45,7 +44,7 @@ trivial feature, open an issue first so we can align on approach.
 
 ### Workflow
 
-1. Fork the repo, create a branch from `Main`
+1. Fork the repo, create a branch from `main`
    - `feature/<short-name>` for features
    - `fix/<short-name>` for bug fixes
    - `chore/<short-name>` for build/deps/refactor
@@ -62,7 +61,7 @@ trivial feature, open an issue first so we can align on approach.
    chore(deps): bump prisma to 5.20
    ```
    Accepted types: `feat`, `fix`, `chore`, `docs`, `refactor`, `perf`, `test`, `ci`.
-5. Open a PR against `Main` with a short summary and screenshots for UI changes
+5. Open a PR against `main` with a short summary and screenshots for UI changes
 6. CI must be green — one review round, then merge
 
 ### What makes a PR easy to merge

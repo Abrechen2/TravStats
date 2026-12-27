@@ -1,6 +1,6 @@
 # Security — TravStats
 
-**Last audit:** 2026-04-13
+**Last full audit:** 2026-04-13
 **Scope:** Full-stack (Express/TypeScript backend + React/Vite frontend), Docker deployment behind reverse proxy
 **Approach:** Black-box pentest + full-source code review — all discovered findings mitigated prior to release.
 
@@ -11,7 +11,7 @@
 | Measure | Status |
 |---------|--------|
 | Authentication (JWT HttpOnly cookie) | OK |
-| Rate limiting (15 distinct limiters) | OK |
+| Rate limiting (global, plus separate limits for sign-in and costly endpoints) | OK |
 | Input validation (Zod on all endpoints) | OK |
 | CORS (same-origin only) | OK |
 | SQL injection protection (Prisma ORM) | OK |
@@ -19,7 +19,7 @@
 | CSRF protection (SameSite=Strict cookie) | OK |
 | Security headers (Helmet + nginx) | OK |
 | Secrets management (.env, encrypted at rest) | OK |
-| Dependency vulnerabilities (npm audit) | OK (0 vulnerabilities) |
+| Dependency vulnerabilities | CI fails on a high or critical advisory in a production dependency (`scripts/audit-gate.mjs`); lower ones are reported, and dated exceptions are named in that script |
 | Shell injection protection (spawn, no exec) | OK |
 | nginx server_tokens off | OK |
 | Dotfile access blocked (nginx) | OK |
@@ -30,10 +30,10 @@
 
 ### Authentication
 
-- JWT stored in **HttpOnly cookie** (not localStorage, not Bearer header)
+- Session JWT stored in **HttpOnly cookie** (not localStorage, not Bearer header)
 - `SameSite=Strict`, `Secure` auto-detected via `X-Forwarded-Proto`
 - Cookie max age: 7 days
-- Bearer header fallback **removed** to prevent XSS extraction
+- Bearer header fallback for the session JWT **removed** to prevent XSS extraction; the `Authorization` header accepts only personal access tokens (`ts_pat_…`), stored as a hash
 - Force-change-password token delivered via separate HttpOnly cookie
 
 ### Authorization
@@ -170,7 +170,7 @@ built image, and `/health` answered 200.
 | NoSQL injection (JSON objects in string fields) | Blocked — Zod type validation (400) |
 | XSS in username/password/flight fields | Blocked — Zod + React auto-escaping |
 | JWT alg:none / signature forgery | Blocked — returns 401 |
-| JWT via Bearer header | Blocked — only HttpOnly cookie accepted |
+| Session JWT via Bearer header | Blocked — only the HttpOnly cookie carries it |
 | Cookie injection (userId, isAdmin) | Blocked — only `auth_token` cookie used |
 | Mass assignment (isAdmin:true in login) | Blocked — Zod ignores unknown fields |
 | CORS cross-origin (evil.com) | Blocked — no Access-Control headers |
@@ -242,9 +242,9 @@ curl -s $TARGET/api/v1/setup/status # setupComplete: true
 # nginx version hidden
 curl -sI $TARGET/ | grep -i server  # "Server: nginx" (no version)
 
-# npm audit clean
-cd backend && npm audit
-cd frontend && npm audit
+# Dependency gate (fails on high or critical in production dependencies)
+node scripts/audit-gate.mjs backend
+node scripts/audit-gate.mjs frontend
 
 # Port scan against your own deployment
 nmap -sV -p- --open <your-host>

@@ -77,7 +77,7 @@ export const CATEGORIES: readonly CategoryDef[] = [
       {
         name: "import-help",
         kind: "text",
-        topic: "Flight/cruise booking parsing, email/PDF import, API keys.",
+        topic: "Importing bookings, e-mails, PDFs and spreadsheets; API keys.",
       },
       { name: "translation", kind: "text", topic: "i18n DE/EN wording and fixes." },
     ],
@@ -87,7 +87,11 @@ export const CATEGORIES: readonly CategoryDef[] = [
     visibility: "public",
     channels: [
       { name: "feature-request", kind: "forum", topic: "Propose features. One idea per post." },
-      { name: "mobile-app", kind: "text", topic: "TravStatsApp (Expo/RN) feedback and builds." },
+      {
+        name: "mobile-app",
+        kind: "text",
+        topic: "TravStats Companion (beta): feedback and builds.",
+      },
       { name: "contributing", kind: "text", topic: "Contributing to the codebase." },
     ],
   },
