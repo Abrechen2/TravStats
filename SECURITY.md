@@ -45,22 +45,11 @@
 
 ### Rate Limiting
 
-| Endpoint | Limit | Key |
-|----------|-------|-----|
-| Auth (login, register) | 10 / 15 min | IP |
-| Password reset | 5 / 15 min | IP |
-| Flight creation | 20 / hour | IP |
-| Flight lookup (external API) | 30 / 15 min | IP |
-| Batch creation | 50 / hour | userId or IP |
-| Email/PDF/boarding pass parse | 10-20 / 15 min | userId or IP |
-| Stats calculation | 30 / min | userId or IP |
-| Admin export | 5 / hour | userId or IP |
-| Backup restore | 3 / hour | userId or IP |
-| Settings | 60 / 15 min | userId or IP |
-| File uploads | 30 / hour | IP |
-| Analytics events | 100 / 15 min | IP |
-| Global API | 10,000 / 15 min | IP |
-| Setup initialize | 10 / 15 min | IP |
+A global limit covers the whole API. Stricter limits apply on top to sign-in,
+password reset and first setup (per IP address), and per account to the costly or
+sensitive endpoints: parsing of mails, PDFs and boarding passes, external lookups,
+uploads, statistics, exports and backup restore. The values are defined in
+`backend/src/middleware/`.
 
 ### Input Validation
 
@@ -87,7 +76,7 @@
 - Backup download: path-containment check against `BACKUP_BASE_DIR`
 - Backup restore: `targetDatabaseUrl` removed from API (server-side env only)
 - Database dump: `spawn()` with argument arrays (no shell injection)
-- Backup restore rate limited (3/hour)
+- Backup restore is rate limited
 
 ### nginx
 

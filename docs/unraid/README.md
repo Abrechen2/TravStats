@@ -11,8 +11,7 @@ for user-added templates and is part of the filename:
 - [`my-travstats.xml`](https://raw.githubusercontent.com/Abrechen2/docker-templates/main/my-travstats.xml)
 - [`my-travstats-db.xml`](https://raw.githubusercontent.com/Abrechen2/docker-templates/main/my-travstats-db.xml)
 
-This page covers install order, dependency containers, and how the templates
-reach the CA feed.
+This page covers the install order and the containers TravStats depends on.
 
 ## Install on an existing Unraid box
 
@@ -117,80 +116,3 @@ The log names both versions. To upgrade without a snapshot, add
 (**Edit** → **Add another Path, Port, Variable…** → *Variable*), start it,
 then remove the variable again. Only the literal `true` counts. Take your own
 backup from **Admin → Settings → Backups** first.
-
-## Template maintenance (for the maintainer)
-
-The canonical template URLs — the ones the CA feed reads — are:
-
-```
-https://raw.githubusercontent.com/Abrechen2/docker-templates/main/my-travstats.xml
-https://raw.githubusercontent.com/Abrechen2/docker-templates/main/my-travstats-db.xml
-```
-
-There are no copies of these XMLs in this repo, deliberately: two sources of
-truth drift, and the drifted one is the one a stranger installs from.
-
-### Community Apps feed
-
-`Abrechen2/docker-templates` is **already registered** in the CA feed as
-*"Abrechen2's Repository"* — no per-template PR is needed. CA re-scrapes the
-repo periodically, so a pushed change to an XML reaches the store on its own
-within hours; users then see it after their next Apps refresh.
-
-To verify what CA actually serves — as opposed to what the repo says —
-read the live feed rather than trusting the template:
-
-```sh
-curl -s https://raw.githubusercontent.com/Squidly271/AppFeed/master/applicationFeed.json \
-  | python3 -c "import json,sys; \
-      [print(a['Name'], a.get('Icon')) for a in json.load(sys.stdin)['applist'] \
-       if 'travstats' in a.get('Name','').lower()]"
-```
-
-Reviewer feedback on submission, if it ever comes up again, has historically
-asked to pin a specific image tag instead of `latest`, and to confirm
-`Privileged=false` is enough.
-
-### Icon
-
-The brand mark is **vendored into the template repo**, source design in
-[`icon.svg`](https://raw.githubusercontent.com/Abrechen2/docker-templates/main/icon.svg)
-(byte-identical to `docs/images/logo.svg` here). Template and icon live in
-the same repo on purpose — the `<Icon>` URL then cannot be broken by a
-restructure of the application repo.
-
-**`my-travstats.xml`'s `<Icon>` points at
-[`icon.png`](https://raw.githubusercontent.com/Abrechen2/docker-templates/main/icon.png),
-not the SVG** (since 2026-09-27). Found by a tester: `icon.svg` sets its "TS"
-/ "V1.0" labels in `font-family="Inter, ..."` / `"ui-monospace, ..."` —
-Unraid's own SVG→PNG icon-cache renderer has no access to those fonts and
-produced illegible text on his box, even though the URL itself resolved
-correctly (200, `image/svg+xml` — the historical branch-case trap below was
-ruled out first). `icon.png` is the same design rendered once with the text
-already baked to pixels, so no renderer's font availability matters again.
-`icon.svg` stays in the repo as the editable source.
-
-`my-travstats-db.xml` and the Community Apps author profile (`ca_profile.xml`)
-point at PNGs as well (since 2026-10-10):
-[`icon-travstats-db.png`](https://raw.githubusercontent.com/Abrechen2/docker-templates/main/icon-travstats-db.png)
-and `icon.png`. The profile had still pointed at `icon.svg` — the one with the
-font-dependent labels, so the same failure as above. The database icon draws no
-text and was not broken; it was rendered to PNG the same way (120 × 140 on its
-own background) so that every icon URL serves one format and nobody has to
-re-check which SVGs are safe. The SVGs stay as the editable sources.
-
-Around 120 of the ~4100 apps in the CA feed ship an SVG icon at all, so SVG
-generally works there — this was one SVG with a font dependency, not a
-reason to distrust SVG icons in general. A PNG on a non-transparent
-background is only worth producing for looks otherwise — the current mark
-is 120 × 140, so Unraid's square tile letterboxes it.
-
-**The trap that already cost us a logo:** the `<Icon>` URL pointed at branch
-`Main` on `Abrechen2/TravStats` while the default branch is `main`.
-`raw.githubusercontent.com` is case-sensitive, so it returned 404 and CA
-listed TravStats with no logo — silently, because nothing validates an icon
-URL. After changing any URL in a template, curl it:
-
-```sh
-curl -sI -o /dev/null -w '%{http_code} %{content_type}\n' "<url>"
-```

@@ -24,8 +24,7 @@
 
 TravStats turns boarding passes, booking mails and your own entries into one
 travel history with maps and statistics. It is built for a household or a small
-group (1–10 users). It is a logbook, not a flight tracker: it follows neither
-aircraft nor people.
+group. It is a logbook, not a flight tracker: it follows neither aircraft nor people.
 
 ## Features
 

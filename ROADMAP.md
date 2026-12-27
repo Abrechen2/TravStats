@@ -9,7 +9,7 @@ keeps the shape of it and what is still ahead.
 
 ## ✅ Shipped
 
-Everything in this section is in the server and the web app today (2.9).
+Everything in this section is in the server and the web app today.
 Items marked *(beta)* sit behind the instance's beta switch.
 
 **Logbook and capture**
@@ -30,15 +30,15 @@ Items marked *(beta)* sit behind the instance's beta switch.
 **Visualisation and statistics**
 - Map modes per domain, a 3D globe, sea routes from the shipping-lane network, colour modes for flights and cruises
 - Cross-domain statistics, year-over-year views, CO₂ for every mode, punctuality, global search from the top bar
-- Days counted in the local time of the place you were in, across the whole history (2.9)
-- 350+ achievements, curated checklists, the vintage-passport flight certificate
+- Days counted in the local time of the place you were in, across the whole history
+- More than 350 achievements, curated checklists, the vintage-passport flight certificate
 
 **Data and automation**
 - Flight-data lookup (AirLabs, Aviationstack, OpenSky and others), live tracking, historical enrichment, weather and elevations from open data
 - Reminders by e-mail, automated backups with retention and WebDAV sync, an anonymised diagnostic bundle, export to CSV, GeoJSON, KML and GPX
 
 **Admin and operations**
-- Invite-only users, two-factor authentication and passkeys, external-service credentials managed in the admin UI, a page for background tasks (2.9)
+- Invite-only users, two-factor authentication and passkeys, external-service credentials managed in the admin UI, a page for background tasks
 - Public REST API with OpenAPI 3.0 and Swagger UI, Personal Access Tokens with `read` / `write` / `admin` scopes
 
 ---
