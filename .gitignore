@@ -35,6 +35,9 @@ CLAUDE.local.md
 !docs/design/*.md
 !docs/FEDERATION_*.md
 !docs/INCIDENT_RUNBOOK.md
+!docs/operations.md
+!docs/third-party.md
+!docs/api-quickstart.md
 !design/**/*.md
 !backend/OLLAMA_OPTIMIZATION.md
 # Provenance of the seeded catalogs. The POI spec REQUIRES the source and
