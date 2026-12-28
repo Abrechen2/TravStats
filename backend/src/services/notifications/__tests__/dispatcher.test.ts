@@ -3,6 +3,7 @@ import { dbLogger } from "../../../utils/logger";
 import { hashPassword } from "../../../utils/password";
 import { generateApiToken } from "../../../utils/apiTokens";
 import { ensureAdminSettingsRow } from "../../adminSettingsRow";
+import * as devices from "../../push/devices";
 import type { RelayOutcome, RelayPush } from "../../push/relayClient";
 import { openOnPhone, phoneKeys } from "../../push/__tests__/phone";
 import {
@@ -50,12 +51,13 @@ async function phone(
     revoked?: boolean;
     expiresAt?: Date | null;
     mutedTripIds?: string[];
-  } = {}
+  } = {},
+  owner = userId
 ) {
   const gen = await generateApiToken();
   const token = await prisma.apiToken.create({
     data: {
-      userId,
+      userId: owner,
       label: "phone",
       scope: "write",
       lookupHash: gen.lookupHash,
@@ -68,7 +70,7 @@ async function phone(
   await prisma.devicePush.create({
     data: {
       apiTokenId: token.id,
-      userId,
+      userId: owner,
       platform: "ios",
       token: `apns-${token.id.replace(/-/g, "")}`,
       apnsEnvironment: "production",
@@ -114,6 +116,91 @@ afterAll(async () => {
   await prisma.apiToken.deleteMany({ where: { userId } });
   await prisma.user.deleteMany({ where: { id: userId } });
   await prisma.$disconnect();
+});
+
+describe("registration changes during a dispatch", () => {
+  it.each([
+    ["change", "account"],
+    ["reminder", "account"],
+    ["change", "key"],
+    ["reminder", "key"],
+  ])(
+    "skips a stale %s recipient after an in-flight %s switch and continues",
+    async (kind, change) => {
+      await phone();
+      await phone();
+      await phone();
+      const batch = await devices.exclusivePushDevices({ where: { userId } });
+      const [first, second, third] = batch;
+      // Freeze only the initial order. Claims, re-registration and rechecks use Postgres.
+      const list = jest.spyOn(devices, "exclusivePushDevices").mockResolvedValueOnce(batch);
+      const other = await prisma.user.create({
+        data: { username: "switch-" + userId, passwordHash: await hashPassword("password123") },
+      });
+      try {
+        const replacement = await phone({}, other.id);
+        const nextKeys = phoneKeys();
+        const send = jest.fn(async (_push: RelayPush): Promise<RelayOutcome> => "sent");
+        send.mockImplementationOnce(async () => {
+          // The second phone changes registration while the relay handles the first.
+          const where = { apiTokenId: second.apiTokenId };
+          if (change === "account") {
+            await prisma.$transaction([
+              prisma.devicePush.delete({ where }),
+              prisma.devicePush.update({
+                where: { apiTokenId: replacement.tokenId },
+                data: { token: second.token },
+              }),
+            ]);
+          } else {
+            await prisma.devicePush.update({ where, data: { publicKey: nextKeys.pub } });
+          }
+          return "sent";
+        });
+        const f = { ...flight, departureTime: new Date() };
+        const dispatch = () =>
+          kind === "change"
+            ? notifyFlightChanged(userId, f, gate, { pending: false }, { send })
+            : notifyReminder(userId, f, 24, { send });
+        await dispatch();
+        expect(send.mock.calls.map(([push]) => push.token)).toEqual([first.token, third.token]);
+        // No successful claim for the stale key. A retry reaches only the new key.
+        await dispatch();
+        if (change === "key") {
+          expect(send).toHaveBeenCalledTimes(3);
+          const retry = send.mock.calls[2][0];
+          expect(retry.token).toBe(second.token);
+          expect(
+            JSON.parse(openOnPhone(nextKeys.priv, nextKeys.pub, retry.ciphertext))
+          ).toMatchObject({
+            flightId: flight.id,
+          });
+        } else {
+          expect(send).toHaveBeenCalledTimes(2);
+        }
+      } finally {
+        list.mockRestore();
+        await prisma.user.delete({ where: { id: other.id } });
+      }
+    }
+  );
+
+  it("does not keep a delivery claimed if the last registration check fails", async () => {
+    await phone();
+    const r = recorder();
+    const lookup = jest
+      .spyOn(prisma.devicePush, "findUnique")
+      .mockRejectedValueOnce(new Error("offline"));
+    try {
+      await notifyFlightChanged(userId, flight, gate, { pending: false }, { send: r.send });
+      expect(r.send).not.toHaveBeenCalled();
+      expect(lookup).toHaveBeenCalled();
+    } finally {
+      lookup.mockRestore();
+    }
+    await notifyFlightChanged(userId, flight, gate, { pending: false }, { send: r.send });
+    expect(r.send).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("notifyFlightChanged", () => {

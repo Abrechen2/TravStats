@@ -65,8 +65,52 @@ function changeKey(
   return `flight:${flightId}|${parts.join("|")}`;
 }
 
-function isUniqueViolation(err: unknown): boolean {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+type DeviceSwitch = "flightChanges" | "reminders" | null;
+
+/** Match only live pairings, including any per-phone switch and trip mute. */
+function eligibleDevices(
+  userId: string,
+  switchField: DeviceSwitch,
+  mutedBy: string | null,
+  at: Date
+): Prisma.DevicePushWhereInput {
+  return {
+    userId,
+    ...(switchField !== null && { [switchField]: true }),
+    ...(mutedBy !== null && { NOT: { mutedTripIds: { has: mutedBy } } }),
+    tokenRejectedAt: null,
+    user: { isActive: true },
+    apiToken: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: at } }] },
+  };
+}
+
+/**
+ * A relay call for a previous phone may have taken seconds. After claiming,
+ * check the exact pairing, address and key again before handing over a push.
+ * Moving an address to a different account deletes its previous pairing.
+ */
+async function stillRegistered(
+  device: DevicePush,
+  switchField: DeviceSwitch,
+  mutedBy: string | null,
+  at: Date
+): Promise<boolean> {
+  const { apiTokenId, platform, token, apnsEnvironment, publicKey, userId } = device;
+  const row = await prisma.devicePush
+    .findUnique({
+      where: {
+        ...eligibleDevices(userId, switchField, mutedBy, at),
+        apiTokenId,
+        platform,
+        token,
+        apnsEnvironment,
+        publicKey,
+      },
+      select: { apiTokenId: true },
+    })
+    // A failed lookup must also release the claim for a later attempt.
+    .catch(() => null);
+  return row !== null;
 }
 
 async function deliver(
@@ -76,7 +120,7 @@ async function deliver(
   subjectId: string,
   eventKey: string,
   /** null: no per-kind switch on the phone — every phone with push gets it. */
-  switchField: "flightChanges" | "reminders" | null,
+  switchField: DeviceSwitch,
   render: (locale: Locale) => Message | null,
   deps: Deps,
   /** A reminder's trip: a phone that muted it is skipped (forgejo#286). */
@@ -87,18 +131,8 @@ async function deliver(
   if (!(await serverPushEnabled())) return;
   const send = deps.send ?? sendToRelay;
   const now = deps.now ?? (() => new Date());
-  const at = now();
-  // Only a pairing that could still sign in: not revoked, not expired, and
-  // its owner not deactivated (the auth middleware refuses all three).
   const devices = await exclusivePushDevices({
-    where: {
-      userId,
-      ...(switchField !== null && { [switchField]: true }),
-      ...(mutedBy !== null && { NOT: { mutedTripIds: { has: mutedBy } } }),
-      tokenRejectedAt: null,
-      user: { isActive: true },
-      apiToken: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: at } }] },
-    },
+    where: eligibleDevices(userId, switchField, mutedBy, now()),
   });
 
   for (const device of devices) {
@@ -114,8 +148,17 @@ async function deliver(
         )
       ).id;
     } catch (err) {
-      if (isUniqueViolation(err)) continue; // already told this phone
+      if (err instanceof Prisma.PrismaClientKnownRequestError) {
+        if (err.code === "P2002") continue; // already told this phone
+        // PushDelivery's only foreign key is DevicePush. Another account
+        // may have claimed this address since we listed the phones.
+        if (err.code === "P2003") continue;
+      }
       throw err;
+    }
+    if (!(await stillRegistered(device, switchField, mutedBy, now()))) {
+      await prisma.pushDelivery.deleteMany({ where: { id: deliveryId } });
+      continue;
     }
 
     const plaintext = JSON.stringify({
@@ -299,14 +342,7 @@ export async function notifyEntryReminder(
     const now = deps.now ?? (() => new Date());
     const at = now();
     const devices = await exclusivePushDevices({
-      where: {
-        userId,
-        reminders: true,
-        tokenRejectedAt: null,
-        ...(entry.tripId !== null && { NOT: { mutedTripIds: { has: entry.tripId } } }),
-        user: { isActive: true },
-        apiToken: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: at } }] },
-      },
+      where: eligibleDevices(userId, "reminders", entry.tripId, at),
     });
     if (devices.length === 0) return;
     const eligible = await stillEligible({
@@ -356,6 +392,10 @@ export async function notifyEntryReminder(
         at
       );
       if (!claim) continue; // already told this phone (or another worker has it)
+      if (!(await stillRegistered(device, "reminders", entry.tripId, now()))) {
+        await releaseClaim(claim);
+        continue;
+      }
 
       const plaintext = JSON.stringify({
         v: 1,
