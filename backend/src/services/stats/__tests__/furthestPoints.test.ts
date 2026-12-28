@@ -41,6 +41,17 @@ describe("selectFurthestPoints", () => {
     expect(selectFurthestPoints([pt({ lat: 0, iata: "QIT" })]).northernmost?.iata).toBe("QIT");
   });
 
+  it("keeps the same evidence for repeated visits to the same port", () => {
+    const a = pt({ kind: "port", source: { kind: "ferry", id: "a" } });
+    const b = pt({ kind: "port", source: { kind: "ferry", id: "b" } });
+    for (const rows of [
+      [a, b],
+      [b, a],
+    ]) {
+      expect(selectFurthestPoints(rows)).toEqual({ northernmost: a, southernmost: a });
+    }
+  });
+
   it("breaks a tie the same way whatever the input order", () => {
     const a = pt({ kind: "place", lat: 70, name: "B", refId: "p2" });
     const b = pt({ kind: "airport", lat: 70, iata: "TOS" });

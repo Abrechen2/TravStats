@@ -17,7 +17,7 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
   const get = (qs = "") => request(app).get(`/api/v1/stats/records${qs}`).set("Cookie", cookie);
 
   async function flight(iata: string, lat: number, lon: number, status = "flown") {
-    await prisma.flight.create({
+    return prisma.flight.create({
       data: {
         userId,
         status,
@@ -45,7 +45,7 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
   ) {
     const port = await prisma.port.create({ data: { name, lat, lon: 15, isUserAdded: true } });
     portIds.push(port.id);
-    await prisma.cruise.create({
+    return prisma.cruise.create({
       data: {
         userId: uid,
         status: over.status ?? "completed",
@@ -83,14 +83,19 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
   });
 
   it("answers the cruise port at 78 N over the airport at 60 N, records unchanged", async () => {
-    await flight("OSL", 60, 11);
-    await cruiseAt(userId, 78, "Longyearbyen");
+    const leg = await flight("OSL", 60, 11);
+    const voyage = await cruiseAt(userId, 78, "Longyearbyen");
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.body.data.furthestPoints.northernmost).toMatchObject({
       kind: "port",
       lat: 78,
       name: "Longyearbyen",
+      source: { kind: "cruise", id: voyage.id },
+    });
+    expect(res.body.data.furthestPoints.southernmost.source).toEqual({
+      kind: "flight",
+      id: leg.id,
     });
     const rec = res.body.data.records.find((r: { id: string }) => r.id === "northernmost");
     expect(rec).toMatchObject({ value: 60, airportIata: "OSL" });
@@ -168,6 +173,31 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
     });
     const n = (await get()).body.data.furthestPoints.northernmost;
     expect(n).toMatchObject({ kind: "airport", iata: "OSL" });
+  });
+
+  it("links both ports to the counted crossing even if an excluded trip goes farther", async () => {
+    await prisma.userSettings.update({ where: { userId }, data: { enabledDomains: ["ferry"] } });
+    const crossing = (uid: string, lat: number, status: string) =>
+      prisma.ferryJourney.create({
+        data: {
+          userId: uid,
+          depStationName: "North port",
+          depLat: lat,
+          depLon: 12,
+          arrStationName: "South port",
+          arrLat: -lat,
+          arrLon: 11,
+          departureTime: new Date("2025-03-01T10:00:00Z"),
+          status,
+        },
+      });
+    const kept = await crossing(userId, 20, "completed");
+    await crossing(otherId, 30, "completed");
+    await crossing(userId, 40, "scheduled");
+    const { northernmost, southernmost } = (await get()).body.data.furthestPoints;
+    const source = { kind: "ferry", id: kept.id };
+    expect(northernmost).toMatchObject({ kind: "port", lat: 20, source });
+    expect(southernmost).toMatchObject({ kind: "port", lat: -20, source });
   });
 
   it("keeps a domain the account has switched off out", async () => {

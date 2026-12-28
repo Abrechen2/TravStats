@@ -28,7 +28,8 @@ import type { FurthestPoint, FurthestPoints, TravelRecord } from "../../types/tr
  * apply the reader's distance unit, the reader's language and the reader's
  * date format.
  *
- * Each record opens the FLIGHTS it was taken from — the leg, the day's legs,
+ * Cross-domain points open the exact entry when the server supplies it.
+ * Each flight record opens its witness flights — the leg, the day's legs,
  * the streak's flights (`evidenceMeasuresFlightWitnesses`, forgejo#256). The
  * record itself is an `extremum`, which release 1 does not serve; the panel
  * counts flights, so only the busiest day — a number of flights — passes its
@@ -70,6 +71,20 @@ const KNOWN_IDS = new Set<TravelRecord["id"]>([
   "northernmost",
   "longest-streak",
 ]);
+
+/** Use the winning row, including when two airports share a latitude. */
+function pointEvidence(point: FurthestPoint): { to: string } | undefined {
+  const { kind, refId, source } = point;
+  const id = kind === "place" || kind === "lodging" ? refId : source?.id;
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(id)) return undefined;
+  const segment = id;
+  if (kind === "place") return { to: `/places/${segment}` };
+  if (kind === "lodging") return { to: `/lodging/${segment}` };
+  if (kind === "airport" && source?.kind === "flight") return { to: `/flights/${segment}` };
+  if (kind === "port" && source?.kind === "ferry") return { to: `/ferry/${segment}` };
+  if (kind === "port" && source?.kind === "cruise") return { to: `/cruises/${segment}` };
+  return undefined;
+}
 
 export default function RecordsSection({
   flights,
@@ -288,9 +303,10 @@ export default function RecordsSection({
             const point = record.id === "northernmost" ? north : null;
             // Flight evidence uses the legacy winner. The point can be a port, a place,
             // a stay or a different airport at the same latitude.
-            const hasEvidence =
+            const hasFlightEvidence =
               !point ||
               (point.kind === "airport" &&
+                !!point.iata &&
                 point.lat === legacyNorth?.value &&
                 point.iata === legacyNorth.airportIata);
             return (
@@ -304,8 +320,8 @@ export default function RecordsSection({
                 }
                 footnote={point ? null : footnoteOf(record)}
                 evidence={
-                  !hasEvidence
-                    ? undefined
+                  !hasFlightEvidence && point
+                    ? pointEvidence(point)
                     : {
                         kind: "metric",
                         key: EVIDENCE_KEYS[record.id],
@@ -327,6 +343,7 @@ export default function RecordsSection({
                 ctx
               )}
               description={pointDetail(south) ?? t("stats:records.noDetail")}
+              evidence={pointEvidence(south)}
             />
           )}
         </div>

@@ -23,6 +23,8 @@ export interface FurthestPoint {
   refId?: string;
   /** A lodging's latest counted stay: the app opens a stay, not a house. */
   stayId?: string;
+  /** Counted entry behind an airport or port, when served by this version. */
+  source?: { kind: "flight" | "cruise" | "ferry"; id: string };
 }
 
 export interface FurthestPoints {
@@ -42,7 +44,9 @@ function tieBreak(a: FurthestPoint, b: FurthestPoint): number {
     a.lon - b.lon ||
     cmpText(a.name, b.name) ||
     cmpText(a.iata, b.iata) ||
-    cmpText(a.refId, b.refId)
+    cmpText(a.refId, b.refId) ||
+    cmpText(a.source?.kind, b.source?.kind) ||
+    cmpText(a.source?.id, b.source?.id)
   );
 }
 

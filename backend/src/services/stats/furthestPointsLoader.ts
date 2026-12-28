@@ -28,6 +28,7 @@ function airportPoints(flights: readonly RecordFlightInput[]): FurthestPoint[] {
     if (typeof f.depLat === "number" && typeof f.depLon === "number") {
       out.push({
         kind: "airport",
+        source: { kind: "flight", id: f.id },
         lat: f.depLat,
         lon: f.depLon,
         name: null,
@@ -37,6 +38,7 @@ function airportPoints(flights: readonly RecordFlightInput[]): FurthestPoint[] {
     if (typeof f.arrLat === "number" && typeof f.arrLon === "number") {
       out.push({
         kind: "airport",
+        source: { kind: "flight", id: f.id },
         lat: f.arrLat,
         lon: f.arrLon,
         name: null,
@@ -57,10 +59,20 @@ async function cruisePortPoints(
       portId: { not: null },
       cruise: { userId, ...countableCruiseWhere(), ...startedIn("startDate", year) },
     },
-    select: { port: { select: { name: true, lat: true, lon: true } } },
+    select: { cruiseId: true, port: { select: { name: true, lat: true, lon: true } } },
   });
   return stops.flatMap((s) =>
-    s.port ? [{ kind: "port" as const, lat: s.port.lat, lon: s.port.lon, name: s.port.name }] : []
+    s.port
+      ? [
+          {
+            kind: "port" as const,
+            lat: s.port.lat,
+            lon: s.port.lon,
+            name: s.port.name,
+            source: { kind: "cruise" as const, id: s.cruiseId },
+          },
+        ]
+      : []
   );
 }
 
@@ -68,6 +80,7 @@ async function ferryPortPoints(userId: string, year: number | undefined): Promis
   const rides = await prisma.ferryJourney.findMany({
     where: { userId, ...countableFerryWhere() },
     select: {
+      id: true,
       departureTime: true,
       arrivalTime: true,
       depTimezone: true,
@@ -83,8 +96,20 @@ async function ferryPortPoints(userId: string, year: number | undefined): Promis
   return rides
     .filter((r) => year === undefined || ferryYear(r) === year)
     .flatMap((r) => [
-      { kind: "port" as const, lat: r.depLat, lon: r.depLon, name: r.depStationName },
-      { kind: "port" as const, lat: r.arrLat, lon: r.arrLon, name: r.arrStationName },
+      {
+        kind: "port" as const,
+        source: { kind: "ferry" as const, id: r.id },
+        lat: r.depLat,
+        lon: r.depLon,
+        name: r.depStationName,
+      },
+      {
+        kind: "port" as const,
+        source: { kind: "ferry" as const, id: r.id },
+        lat: r.arrLat,
+        lon: r.arrLon,
+        name: r.arrStationName,
+      },
     ]);
 }
 

@@ -71,6 +71,8 @@ export interface FurthestPoint {
   iata?: string;
   refId?: string;
   stayId?: string;
+  /** Counted entry behind an airport or port, when served by this version. */
+  source?: { kind: "flight" | "cruise" | "ferry"; id: string };
 }
 
 export interface FurthestPoints {

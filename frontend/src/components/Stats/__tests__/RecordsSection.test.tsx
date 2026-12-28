@@ -274,6 +274,45 @@ describe("RecordsSection", () => {
       ).toBeTruthy();
       expect(screen.getByText("Cape Hotel")).toBeTruthy();
       expect(screen.getByText("33.9° stats:records.units.south")).toBeTruthy();
+      expect(screen.getByRole("link", { name: /southernmost/ }).getAttribute("href")).toBe(
+        "/lodging/l1"
+      );
+    });
+
+    it.each([
+      ["airport", "flight", "/flights/f1"],
+      ["port", "ferry", "/ferry/f1"],
+      ["port", "cruise", "/cruises/f1"],
+    ])("opens the winning %s entry from the %s on both cards", async (kind, sourceKind, href) => {
+      const point = {
+        kind,
+        lat: 10,
+        lon: 12,
+        name: "Port",
+        iata: "XYZ",
+        source: { kind: sourceKind, id: "f1" },
+      };
+      getRecordsMock.mockResolvedValue({
+        records: [],
+        furthestPoints: { northernmost: point, southernmost: point },
+      });
+      renderSection([]);
+      const links = await screen.findAllByRole("link", { name: /stats:records.names./ });
+      expect(links.map((a) => a.getAttribute("href"))).toEqual([href, href]);
+    });
+
+    it("keeps malformed or mismatched entry references off the page", async () => {
+      const point = { kind: "port", lat: 10, lon: 12, name: "Quay" };
+      getRecordsMock.mockResolvedValue({
+        records: [],
+        furthestPoints: {
+          northernmost: { ...point, source: { kind: "flight", id: "a" } },
+          southernmost: { ...point, source: { kind: "ferry", id: "../settings" } },
+        },
+      });
+      renderSection([]);
+      expect(await screen.findAllByText("Quay")).toHaveLength(2);
+      expect(screen.queryAllByRole("link")).toHaveLength(0);
     });
 
     it("does not open a different airport's flights when two airports tie", async () => {
@@ -321,6 +360,10 @@ describe("RecordsSection", () => {
       renderSection([]);
 
       expect((await screen.findAllByText("Nordkapp")).length).toBe(2);
+      expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+        "/places/p1",
+        "/places/p1",
+      ]);
       expect(screen.queryByText("stats:records.empty")).toBeNull();
     });
   });
