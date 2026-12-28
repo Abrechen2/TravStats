@@ -177,6 +177,37 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
     expect((await get()).body.data.furthestPoints.northernmost).toMatchObject({ kind: "airport" });
   });
 
+  it("excludes hidden airports from both points while keeping legacy flight records", async () => {
+    await prisma.userSettings.update({ where: { userId }, data: { enabledDomains: ["cruise"] } });
+    await flight("OSL", 60, 11);
+    await cruiseAt(userId, 42, "Port");
+    const { records, furthestPoints } = (await get()).body.data;
+    expect(furthestPoints.northernmost).toMatchObject({ kind: "port", lat: 42 });
+    expect(furthestPoints.southernmost).toMatchObject({ kind: "port", lat: 42 });
+    expect(records).toContainEqual(
+      expect.objectContaining({ id: "northernmost", airportIata: "OSL" })
+    );
+  });
+
+  it("keeps a wishlist place with a past visit out of both lifetime and yearly records", async () => {
+    await prisma.place.create({
+      data: {
+        userId,
+        name: "Wishlist",
+        lat: 81,
+        lon: 12,
+        visited: false,
+        visits: { create: [{ userId, visitedAt: new Date("2023-05-01T12:00:00Z") }] },
+      },
+    });
+    for (const qs of ["", "?year=2023"]) {
+      expect((await get(qs)).body.data.furthestPoints).toEqual({
+        northernmost: null,
+        southernmost: null,
+      });
+    }
+  });
+
   it("scopes to the requested year", async () => {
     await flight("OSL", 60, 11);
     await cruiseAt(userId, 78, "Longyearbyen", { start: "2024-07-01T00:00:00Z" });
@@ -184,6 +215,7 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
       data: {
         userId,
         name: "Nordkapp",
+        visited: true,
         lat: 71.17,
         lon: 25.78,
         visits: { create: [{ userId, visitedAt: new Date("2023-05-01T12:00:00Z") }] },

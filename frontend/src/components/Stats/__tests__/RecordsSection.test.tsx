@@ -269,9 +269,30 @@ describe("RecordsSection", () => {
       expect(screen.queryByText("TOS")).toBeNull();
       expect(evidenceButton()).toBeNull();
       // The southernmost tile, its latitude south of the equator.
-      expect(screen.getByText("stats:records.names.southernmost")).toBeTruthy();
+      expect(
+        screen.getByRole("heading", { name: "stats:records.names.southernmost" })
+      ).toBeTruthy();
       expect(screen.getByText("Cape Hotel")).toBeTruthy();
       expect(screen.getByText("33.9° stats:records.units.south")).toBeTruthy();
+    });
+
+    it("does not open a different airport's flights when two airports tie", async () => {
+      getRecordsMock.mockResolvedValue({
+        records: [NORTH_RECORD],
+        furthestPoints: {
+          northernmost: {
+            kind: "airport",
+            lat: NORTH_RECORD.value,
+            lon: 8,
+            name: null,
+            iata: "AAA",
+          },
+          southernmost: null,
+        },
+      });
+      renderSection();
+      expect(await screen.findByText("AAA")).toBeTruthy();
+      expect(evidenceButton()).toBeNull();
     });
 
     it("keeps the airport code and the flight evidence when the point is an airport", async () => {

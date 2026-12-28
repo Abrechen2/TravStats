@@ -47,7 +47,10 @@ function tieBreak(a: FurthestPoint, b: FurthestPoint): number {
 }
 
 const located = (p: FurthestPoint): boolean =>
-  Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90;
+  Number.isFinite(p.lat) &&
+  Number.isFinite(p.lon) &&
+  Math.abs(p.lat) <= 90 &&
+  Math.abs(p.lon) <= 180;
 
 export function selectFurthestPoints(candidates: readonly FurthestPoint[]): FurthestPoints {
   let north: FurthestPoint | null = null;

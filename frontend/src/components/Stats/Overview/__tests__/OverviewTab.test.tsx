@@ -21,6 +21,7 @@ vi.mock("@/lib/api/stats", async (importOriginal) => {
       getTravelAccount: vi.fn().mockResolvedValue(null),
       getCo2: vi.fn().mockResolvedValue(null),
       getDomainRecords: vi.fn().mockResolvedValue([]),
+      getRecordsPayload: vi.fn().mockResolvedValue({ records: [], furthestPoints: null }),
       getCrossDomainStats: vi.fn().mockResolvedValue({ unavailable: [] }),
       getYearStats: vi.fn().mockResolvedValue({
         totals: { loggedKm: null, recordedKm: null, recordedPoints: null },
@@ -124,6 +125,42 @@ describe("OverviewTab — the POI domain follows the user's domain choice", () =
     useSettingsStore.setState({ enabledDomains: ["flight", "poi"], betaFeaturesEnabled: flag });
     renderOverview();
     expect(screen.queryAllByText("common:domain.poi").length).toBeGreaterThan(0);
+  });
+});
+
+describe("OverviewTab — cross-domain points without a flight tab", () => {
+  beforeEach(() => {
+    vi.mocked(statsApi.getRecordsPayload).mockClear();
+    useSettingsStore.setState({ enabledDomains: ["cruise"], betaFeaturesEnabled: true });
+  });
+
+  it("offers both points without surfacing legacy flight records or their help", async () => {
+    vi.mocked(statsApi.getRecordsPayload).mockResolvedValueOnce({
+      records: [
+        { id: "longest-flight", value: 500, unit: "km" },
+        { id: "northernmost", value: 60, unit: "degrees-north", airportIata: "OSL" },
+      ],
+      furthestPoints: {
+        northernmost: { kind: "port", lat: 42, lon: 12, name: "North Port" },
+        southernmost: { kind: "port", lat: 36, lon: 15, name: "South Port" },
+      },
+    });
+    renderOverview();
+    expect(await screen.findByText("North Port")).toBeInTheDocument();
+    expect(screen.getByText("South Port")).toBeInTheDocument();
+    expect(screen.queryByText("OSL")).not.toBeInTheDocument();
+    expect(screen.queryByText("stats:records.names.longest-flight")).not.toBeInTheDocument();
+  });
+
+  it("does not fetch points when the overview block is hidden", () => {
+    renderOverview(hiding("domainRecords"));
+    expect(statsApi.getRecordsPayload).not.toHaveBeenCalled();
+  });
+
+  it("leaves points on the flight tab when available", () => {
+    useSettingsStore.setState({ enabledDomains: ["flight", "cruise"] });
+    renderOverview();
+    expect(statsApi.getRecordsPayload).not.toHaveBeenCalled();
   });
 });
 

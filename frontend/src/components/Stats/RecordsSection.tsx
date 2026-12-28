@@ -45,6 +45,8 @@ import type { FurthestPoint, FurthestPoints, TravelRecord } from "../../types/tr
 interface RecordsSectionProps {
   /** The page's countable flights — read for names and dates only. */
   flights: readonly Flight[];
+  /** A reader without a flight tab sees only the cross-domain points on the overview. */
+  pointsOnly?: boolean;
 }
 
 /** The witness measure behind each record (`evidenceMeasuresFlightWitnesses`). */
@@ -69,7 +71,10 @@ const KNOWN_IDS = new Set<TravelRecord["id"]>([
   "longest-streak",
 ]);
 
-export default function RecordsSection({ flights }: RecordsSectionProps): JSX.Element {
+export default function RecordsSection({
+  flights,
+  pointsOnly = false,
+}: RecordsSectionProps): JSX.Element | null {
   const { t, i18n } = useTranslation(["stats", "common"]);
   const distanceUnit = useSettingsStore((s) => s.units.distanceUnit);
   const display = useDisplayFormat();
@@ -83,7 +88,7 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
     statsApi
       .getRecordsPayload()
       .then((payload) => {
-        setRecords(payload.records.filter((row) => KNOWN_IDS.has(row.id)));
+        setRecords(pointsOnly ? [] : payload.records.filter((row) => KNOWN_IDS.has(row.id)));
         setPoints(payload.furthestPoints);
       })
       .catch((err) => {
@@ -94,7 +99,7 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
         setFailed(true);
         logger.error("Failed to load travel records:", err);
       });
-  }, []);
+  }, [pointsOnly]);
 
   useEffect(() => {
     load();
@@ -190,47 +195,63 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
     );
   };
 
+  const north = points?.northernmost ?? null;
+  const south = points?.southernmost ?? null;
+  // No point on an older server or an account with no located visits.
+  if (pointsOnly && !failed && !north && !south) return null;
+
   /** "So wird gezählt" for every record (forgejo#256). */
-  const help = [
-    {
-      term: t("stats:records.names.longest-flight"),
-      helpKey: "flightStatsHelp:records.longestFlight",
-    },
-    {
-      term: t("stats:records.names.shortest-flight"),
-      helpKey: "flightStatsHelp:records.shortestFlight",
-    },
-    { term: t("stats:records.names.busiest-day"), helpKey: "flightStatsHelp:records.busiestDay" },
-    {
-      term: t("stats:records.names.longest-aloft"),
-      helpKey: "flightStatsHelp:records.longestAloft",
-    },
-    {
-      term: t("stats:records.names.biggest-delay"),
-      helpKey: "flightStatsHelp:records.biggestDelay",
-    },
+  const pointHelp = [
     {
       term: t("stats:records.names.northernmost"),
       helpKey: "flightStatsHelp:records.northernmost",
     },
-    {
-      term: t("stats:records.names.longest-streak"),
-      helpKey: "flightStatsHelp:records.longestStreak",
-    },
+    ...(south
+      ? [
+          {
+            term: t("stats:records.names.southernmost"),
+            helpKey: "flightStatsHelp:records.southernmost",
+          },
+        ]
+      : []),
   ];
+  const help = pointsOnly
+    ? pointHelp
+    : [
+        {
+          term: t("stats:records.names.longest-flight"),
+          helpKey: "flightStatsHelp:records.longestFlight",
+        },
+        {
+          term: t("stats:records.names.shortest-flight"),
+          helpKey: "flightStatsHelp:records.shortestFlight",
+        },
+        {
+          term: t("stats:records.names.busiest-day"),
+          helpKey: "flightStatsHelp:records.busiestDay",
+        },
+        {
+          term: t("stats:records.names.longest-aloft"),
+          helpKey: "flightStatsHelp:records.longestAloft",
+        },
+        {
+          term: t("stats:records.names.biggest-delay"),
+          helpKey: "flightStatsHelp:records.biggestDelay",
+        },
+        ...pointHelp,
+        {
+          term: t("stats:records.names.longest-streak"),
+          helpKey: "flightStatsHelp:records.longestStreak",
+        },
+      ];
 
   const ctx = { distanceUnit, language: i18n.language, t };
-  const north = points?.northernmost ?? null;
-  const south = points?.southernmost ?? null;
-  // The cross-domain point answers the northernmost tile when the server serves
-  // one; without a flight record it still earns a tile (a cruise-only account).
-  const shown: TravelRecord[] = (records ?? [])
-    .map((r) => (r.id === "northernmost" && north ? { ...r, value: north.lat } : r))
-    .concat(
-      north && !(records ?? []).some((r) => r.id === "northernmost")
-        ? [{ id: "northernmost", value: north.lat, unit: "degrees-north" } as TravelRecord]
-        : []
-    );
+  const legacyNorth = records?.find((r) => r.id === "northernmost");
+  const shown = records ?? [];
+  const cards: TravelRecord[] =
+    north && !legacyNorth
+      ? [...shown, { id: "northernmost", value: north.lat, unit: "degrees-north" }]
+      : shown;
 
   return (
     <section className="mt-8" aria-labelledby="stats-records-heading">
@@ -255,30 +276,35 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
 
       {/* An empty array is a real answer: the account has no flight a record
           can be derived from. It is not a failure, and it is not zeroes. */}
-      {!failed && records !== null && records.length === 0 && !points?.northernmost && (
+      {!failed && records !== null && cards.length === 0 && !south && (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           {t("stats:records.empty")}
         </p>
       )}
 
-      {!failed && records !== null && (records.length > 0 || points?.northernmost) && (
+      {!failed && records !== null && (cards.length > 0 || south) && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {shown.map((record) => {
+          {cards.map((record) => {
             const point = record.id === "northernmost" ? north : null;
+            // Flight evidence uses the legacy winner. The point can be a port, a place,
+            // a stay or a different airport at the same latitude.
+            const hasEvidence =
+              !point ||
+              (point.kind === "airport" &&
+                point.lat === legacyNorth?.value &&
+                point.iata === legacyNorth.airportIata);
             return (
               <StatCard
                 key={record.id}
                 valueSize="md"
                 title={t(`stats:records.names.${record.id}`)}
-                value={formatRecordValue(record, ctx)}
+                value={formatRecordValue(point ? { ...record, value: point.lat } : record, ctx)}
                 description={
                   (point ? pointDetail(point) : detailOf(record)) ?? t("stats:records.noDetail")
                 }
                 footnote={point ? null : footnoteOf(record)}
-                // The panel lists the flights at the northernmost AIRPORT: it is offered
-                // only while the point is one, never beside a port, place or stay.
                 evidence={
-                  point && point.kind !== "airport"
+                  !hasEvidence
                     ? undefined
                     : {
                         kind: "metric",

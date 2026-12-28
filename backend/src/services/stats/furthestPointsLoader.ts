@@ -102,10 +102,10 @@ async function placePoints(userId: string, year: number | undefined): Promise<Fu
   });
   const now = clockNow();
   return places
-    .filter((p) =>
-      year === undefined
-        ? classifyPlace(p) === "visited"
-        : p.visits.some((v) => visitCountsForYear(v, year, now))
+    .filter(
+      (p) =>
+        classifyPlace(p) === "visited" &&
+        (year === undefined || p.visits.some((v) => visitCountsForYear(v, year, now)))
     )
     .map((p) => ({ kind: "place" as const, lat: p.lat, lon: p.lon, name: p.name, refId: p.id }));
 }
@@ -182,7 +182,8 @@ export async function loadFurthestPoints(
   visible: VisibleDomains
 ): Promise<FurthestPoints> {
   const groups = await Promise.all([
-    Promise.resolve(airportPoints(flights)),
+    // Only the legacy flight records are independent of domain visibility.
+    visible.has("flight") ? airportPoints(flights) : [],
     visible.has("cruise") ? cruisePortPoints(userId, year) : [],
     visible.has("ferry") ? ferryPortPoints(userId, year) : [],
     visible.has("poi") ? placePoints(userId, year) : [],

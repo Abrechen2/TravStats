@@ -17,6 +17,16 @@ describe("selectFurthestPoints", () => {
     });
   });
 
+  it("ignores impossible longitudes and permits both sides of the date line", () => {
+    const north = pt({ lat: 60, lon: 180 });
+    const south = pt({ lat: -60, lon: -180 });
+    const bad = [pt({ lat: 89, lon: 181 }), pt({ lat: -89, lon: -181 })];
+    expect(selectFurthestPoints([...bad, north, south])).toEqual({
+      northernmost: north,
+      southernmost: south,
+    });
+  });
+
   it("takes the highest and the lowest latitude across kinds", () => {
     const res = selectFurthestPoints([
       pt({ lat: 60, iata: "OSL" }),
