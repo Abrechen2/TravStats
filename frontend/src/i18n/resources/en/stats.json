@@ -1027,6 +1027,7 @@
       "longest-aloft": "Longest flight time",
       "biggest-delay": "Biggest delay",
       "northernmost": "Northernmost point",
+      "southernmost": "Southernmost point",
       "longest-streak": "Longest streak"
     },
     "units": {

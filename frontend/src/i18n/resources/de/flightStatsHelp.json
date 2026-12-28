@@ -214,11 +214,18 @@
       "exclusions": "Nicht enthalten: geplante, stornierte und als Entwurf duplizierte Flüge; Flüge ohne Verspätungsangabe sowie pünktliche und verfrühte Abflüge (0 Minuten oder weniger)."
     },
     "northernmost": {
-      "unit": "Ein Flughafen: der höchste Breitengrad unter allen Start- und Zielflughäfen, in Grad Nord (südlich des Äquators in Grad Süd).",
+      "unit": "Der höchste Breitengrad unter allen gezählten Orten, in Grad Nord (südlich des Äquators in Grad Süd). Liegt der Punkt an einem Flughafen, steht sein Code dabei.",
       "time": "Gesamtes Logbuch – der Jahresfilter der Seite gilt hier nicht.",
-      "source": "Geflogene und nachgetragene Flüge, gelesen werden die am Flug gespeicherten Koordinaten beider Enden; angezeigt wird der Flughafen-Code (IATA).",
-      "coverage": "Jedes Flugende mit Koordinaten zählt. Der Rekord nennt einen Ort, keinen einzelnen Flug.",
-      "exclusions": "Nicht enthalten: geplante, stornierte und als Entwurf duplizierte Flüge."
+      "source": "Flughäfen geflogener und nachgetragener Flüge, Häfen gefahrener Kreuzfahrten und Fähren, besuchte Orte und Unterkünfte mit abgeschlossenem Aufenthalt – nur aus den Bereichen, die du eingeschaltet hast.",
+      "coverage": "Nur Orte mit Koordinaten. Kreuzfahrten zählen nur mit erkanntem Hafen, nie Seetage. Bei gleicher Breite gewinnt der Flughafen, dann Hafen, Ort, Unterkunft.",
+      "exclusions": "Nicht enthalten: geplante und stornierte Reisen, Aufenthalte, die noch nicht vorbei sind, und Wunschorte."
+    },
+    "southernmost": {
+      "unit": "Der niedrigste Breitengrad unter denselben Orten, in Grad Süd (nördlich des Äquators in Grad Nord).",
+      "time": "Gesamtes Logbuch – der Jahresfilter der Seite gilt hier nicht.",
+      "source": "Dieselben Quellen und Regeln wie beim nördlichsten Punkt.",
+      "coverage": "Nur Orte mit Koordinaten; bei gleicher Breite entscheidet dieselbe Reihenfolge.",
+      "exclusions": "Nicht enthalten: geplante und stornierte Reisen, laufende Aufenthalte und Wunschorte."
     },
     "longestStreak": {
       "unit": "Aufeinanderfolgende Kalendertage, an denen jeweils mindestens ein Flug abgeflogen ist; der Wert ist die Zahl der Tage, dazu Anfang und Ende.",

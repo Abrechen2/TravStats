@@ -30,6 +30,8 @@ import { loadDaysAway } from "../services/stats/daysAwayLoader";
 import { answerWrapped } from "../services/stats/wrappedRequest";
 import { fetchFlightDatedRows, fetchCruiseDatedRows } from "../services/stats/timeseriesRows";
 import { buildTravelRecords, loadRecordFlights } from "../services/stats/records";
+import { loadVisibleDomainSet } from "../services/domainVisibility";
+import { loadFurthestPoints } from "../services/stats/furthestPointsLoader";
 import { countableFlightWhere } from "../shared/flightCounting";
 import {
   resolveWindow,
@@ -375,9 +377,18 @@ router.get(
         await buildWhere(userId, undefined, undefined, year)
       );
 
+      // Additive (companion#148): the cross-domain extremes sit BESIDE `records`,
+      // whose flight-only `northernmost` an installed app renders as an airport.
+      const furthestPoints = await loadFurthestPoints(
+        userId,
+        year,
+        flights,
+        await loadVisibleDomainSet(userId)
+      );
+
       res.json({
         success: true,
-        data: { records: buildTravelRecords(flights), scope: statsScope(year) },
+        data: { records: buildTravelRecords(flights), furthestPoints, scope: statsScope(year) },
       });
     } catch (error) {
       next(error);

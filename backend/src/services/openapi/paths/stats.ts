@@ -425,7 +425,9 @@ registry.registerPath({
     '"12.345 km" would fix the decimal separator and the unit for every client. A ' +
     "record that cannot be derived is OMITTED rather than zeroed — a shortest " +
     'flight of 0 km would win forever, and a missing delay means "not recorded", ' +
-    'which is a different fact from "on time".',
+    'which is a different fact from "on time". `data.furthestPoints` is additive: the ' +
+    "northernmost and southernmost counted point over every domain (airport, port, " +
+    "place, stay), each null when nothing located counts; `records` is unchanged.",
   tags: statsTag,
   request: { query: yearQuery },
   responses: {

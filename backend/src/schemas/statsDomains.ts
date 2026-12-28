@@ -49,10 +49,41 @@ export const travelRecordSchema = z
       "cannot support is absent rather than present with a zero.",
   });
 
+export const furthestPointSchema = z
+  .object({
+    kind: z.enum(["airport", "port", "place", "lodging"]),
+    lat: z.number(),
+    lon: z.number(),
+    name: z.string().nullable(),
+    iata: z.string().optional().openapi({ description: "Only for an airport." }),
+    refId: z.string().optional().openapi({
+      description: "The caller's own place or lodging id; absent for an airport or a port.",
+    }),
+  })
+  .openapi({
+    description:
+      "A located point that counts under its domain's own rule: an airport of a counted " +
+      "flight, a matched port of a counted cruise or ferry, a visited place or a visited stay's house.",
+  });
+
+export const furthestPointsSchema = z
+  .object({
+    northernmost: furthestPointSchema.nullable(),
+    southernmost: furthestPointSchema.nullable(),
+  })
+  .openapi({
+    description:
+      "The extreme points over every domain, beside the flight-only `northernmost` record. " +
+      "Null when nothing located counts; never a zero. Ties resolve by kind, longitude, name.",
+  });
+
 export const travelRecordsResponseSchema = z
   .object({
     success: z.boolean(),
-    data: z.object({ records: z.array(travelRecordSchema) }),
+    data: z.object({
+      records: z.array(travelRecordSchema),
+      furthestPoints: furthestPointsSchema,
+    }),
   })
   .openapi({
     description:

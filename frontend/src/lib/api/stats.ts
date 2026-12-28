@@ -1,7 +1,11 @@
 import type { Co2Stats } from "../../types/co2";
 import type { TravelAccountResponse } from "../../types/travelAccount";
 import type { CountryDetail, Passport } from "../../types/passport";
-import type { TravelRecord, TravelRecordsResponse } from "../../types/travelRecords";
+import type {
+  TravelRecord,
+  TravelRecordsPayload,
+  TravelRecordsResponse,
+} from "../../types/travelRecords";
 import type { Wrapped } from "../../types/wrapped";
 import { waitForJob } from "./jobs";
 import type { FlightInsights } from "../../types/flightInsights";
@@ -84,9 +88,12 @@ export const statsApi = {
    * and a screen that had to know which of the two shapes its endpoint speaks
    * is a screen that will eventually guess wrong.
    */
-  getRecords: async (): Promise<TravelRecord[]> => {
+  getRecords: async (): Promise<TravelRecord[]> => (await statsApi.getRecordsPayload()).records,
+
+  /** The records plus the cross-domain furthest points (`null` from an older server). */
+  getRecordsPayload: async (): Promise<TravelRecordsPayload> => {
     const { data } = await api.get<TravelRecordsResponse>("/stats/records");
-    return data.data.records;
+    return { records: data.data.records, furthestPoints: data.data.furthestPoints ?? null };
   },
 
   /**
