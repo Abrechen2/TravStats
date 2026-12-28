@@ -59,6 +59,37 @@ async function codeOf(promise: Promise<unknown>): Promise<string | null> {
   }
 }
 
+/**
+ * Hold just the run's deadline while Postgres and gzip prepare the export.
+ * Once the chosen operation hangs, fire the production callback on the next
+ * turn. Its AbortController, request signals and timeout handling stay real.
+ * Restore the spy before any asynchronous work so unrelated timers run normally.
+ */
+function controlledDeadline(userId: string) {
+  let expire: () => void;
+  return {
+    run() {
+      const timers = jest.spyOn(global, "setTimeout");
+      try {
+        const result = runWebdavSync(userId, { deadlineMs: 300 });
+        const [callback, delay] = timers.mock.calls[0];
+        const scheduled = timers.mock.results[0];
+        if (scheduled.type !== "return") throw new Error("Missing WebDAV deadline timer");
+        clearTimeout(scheduled.value);
+        expect(delay).toBe(300);
+        expire = () => callback();
+        return result;
+      } finally {
+        timers.mockRestore();
+      }
+    },
+    hang(): Promise<never> {
+      setImmediate(expire);
+      return new Promise(() => undefined);
+    },
+  };
+}
+
 /** A PROPFIND Depth 1 answer naming these files (and the folder itself). */
 function multistatus(names: string[], folder = "/TravStats/"): string {
   const entry = (href: string, collection: boolean): string =>
@@ -345,15 +376,18 @@ describe("runWebdavSync", () => {
 
   it("ends a run whose folder check hangs as a `timeout` failure and releases the account", async () => {
     const userId = await makeUser();
+    const deadline = controlledDeadline(userId);
     const signals: AbortSignal[] = [];
     // A share that never answers and ignores cancellation — the worst case.
     share.createDirectory.mockImplementation((...args: unknown[]) => {
       const options = args[1] as { signal?: AbortSignal } | undefined;
-      if (options?.signal) signals.push(options.signal);
-      return new Promise(() => undefined);
+      if (options?.signal) {
+        expect(options.signal.aborted).toBe(false);
+        signals.push(options.signal);
+      }
+      return deadline.hang();
     });
-    const run = runWebdavSync as (id: string, o?: { deadlineMs?: number }) => Promise<unknown>;
-    expect(await codeOf(run(userId, { deadlineMs: 300 }))).toBe("timeout");
+    expect(await codeOf(deadline.run())).toBe("timeout");
     expect(isWebdavSyncRunning(userId)).toBe(false);
     expect(share.putFileContents).not.toHaveBeenCalled();
     // The folder check was cancelled, not merely abandoned.
@@ -370,12 +404,12 @@ describe("runWebdavSync", () => {
   it("keeps an upload that is in as a success when the deadline hits during the clean-up", async () => {
     const userId = await makeUser();
     // The upload is in; the listing never answers and ignores cancellation.
-    share.customRequest.mockImplementation(() => new Promise(() => undefined));
-    const run = runWebdavSync as (
-      id: string,
-      o?: { deadlineMs?: number }
-    ) => Promise<{ status: string; errorCode: string | null; fileName: string | null }>;
-    const result = await run(userId, { deadlineMs: 300 });
+    const deadline = controlledDeadline(userId);
+    share.customRequest.mockImplementation(deadline.hang);
+    const result = await deadline.run();
+    expect(share.customRequest).toHaveBeenCalledTimes(1);
+    const listing = share.customRequest.mock.calls[0][1] as { signal: AbortSignal };
+    expect(listing.signal.aborted).toBe(true);
     expect(result).toMatchObject({ status: "partial", errorCode: "timeout" });
     expect(result.fileName).toMatch(/^travstats-export-/);
     expect(isWebdavSyncRunning(userId)).toBe(false);
@@ -389,13 +423,14 @@ describe("runWebdavSync", () => {
 
   it("frees the account at the deadline even when reading its settings hangs", async () => {
     const userId = await makeUser();
+    const deadline = controlledDeadline(userId);
     const spy = jest
       .spyOn(prisma.userWebdavSync, "findUnique")
-      .mockImplementation(() => new Promise(() => undefined) as never);
+      .mockImplementation(() => deadline.hang() as never);
     try {
-      const run = runWebdavSync as (id: string, o?: { deadlineMs?: number }) => Promise<unknown>;
       const started = Date.now();
-      expect(await codeOf(run(userId, { deadlineMs: 300 }))).toBe("timeout");
+      expect(await codeOf(deadline.run())).toBe("timeout");
+      expect(spy).toHaveBeenCalledTimes(1);
       expect(Date.now() - started).toBeLessThan(5000);
       expect(isWebdavSyncRunning(userId)).toBe(false);
     } finally {
@@ -408,7 +443,10 @@ describe("runWebdavSync", () => {
   it("lets no late write of a timed-out run overwrite the next run's result", async () => {
     const userId = await makeUser();
     statefulShare();
-    // While `slow` is on, every write to the sync row lands 800 ms late.
+    // This case starts with a blocked claim and exercises the real timer.
+    // Hold its writes until the second run finishes, however long that takes.
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => (release = resolve));
     let slow = true;
     const delayed: Array<Promise<unknown>> = [];
     const wrap = <K extends "update" | "updateMany">(method: K) => {
@@ -417,15 +455,14 @@ describe("runWebdavSync", () => {
       ) => Promise<unknown>;
       return jest.spyOn(prisma.userWebdavSync, method).mockImplementation(((args: unknown) => {
         if (!slow) return original(args);
-        const late = new Promise((resolve) => setTimeout(resolve, 800)).then(() => original(args));
+        const late = blocked.then(() => original(args));
         delayed.push(late.catch(() => undefined));
         return late;
       }) as never);
     };
     const spies = [wrap("update"), wrap("updateMany")];
     try {
-      const run = runWebdavSync as (id: string, o?: { deadlineMs?: number }) => Promise<unknown>;
-      const first = codeOf(run(userId, { deadlineMs: 300 }));
+      const first = codeOf(runWebdavSync(userId, { deadlineMs: 300 }));
       const started = Date.now();
       while (isWebdavSyncRunning(userId) && Date.now() - started < 5000) {
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -436,11 +473,13 @@ describe("runWebdavSync", () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       const second = await runWebdavSync(userId);
       expect(second.status).toBe("ok");
+      release();
       expect(await first).toBe("timeout");
       await Promise.all(delayed);
       const row = await prisma.userWebdavSync.findUniqueOrThrow({ where: { userId } });
       expect(row).toMatchObject({ lastStatus: "ok", lastFileName: second.fileName });
     } finally {
+      release();
       for (const spy of spies) spy.mockRestore();
     }
   });
