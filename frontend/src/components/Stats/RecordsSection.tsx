@@ -12,7 +12,7 @@ import { statsApi } from "../../lib/api";
 import { logger } from "../../lib/logger";
 import { useSettingsStore } from "../../store/settingsStore";
 import type { Flight } from "../../types";
-import type { TravelRecord } from "../../types/travelRecords";
+import type { FurthestPoint, FurthestPoints, TravelRecord } from "../../types/travelRecords";
 
 /**
  * Rekorde — the seven records `GET /stats/records` derives (forgejo#41, #53).
@@ -75,17 +75,22 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
   const display = useDisplayFormat();
 
   const [records, setRecords] = useState<TravelRecord[] | null>(null);
+  const [points, setPoints] = useState<FurthestPoints | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback((): void => {
     setFailed(false);
     statsApi
-      .getRecords()
-      .then((rows) => setRecords(rows.filter((row) => KNOWN_IDS.has(row.id))))
+      .getRecordsPayload()
+      .then((payload) => {
+        setRecords(payload.records.filter((row) => KNOWN_IDS.has(row.id)));
+        setPoints(payload.furthestPoints);
+      })
       .catch((err) => {
         // A failed load must never fall through to an empty grid, which reads
         // as "you have no records" — the one thing it does not mean.
         setRecords(null);
+        setPoints(null);
         setFailed(true);
         logger.error("Failed to load travel records:", err);
       });
@@ -152,6 +157,16 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
     }
   };
 
+  /**
+   * The point's name, and the airport code when it is an airport. A point with
+   * no name (an airport the catalogue lacks) keeps its code; none at all says
+   * so rather than staying blank.
+   */
+  const pointDetail = (point: FurthestPoint): string | null => {
+    if (point.kind === "airport") return airportLabel(point.iata, airportNames);
+    return point.name;
+  };
+
   const footnoteOf = (record: TravelRecord): JSX.Element | string | null => {
     const flight = record.flightId ? flightsById.get(record.flightId) : undefined;
     const stamp =
@@ -204,6 +219,19 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
     },
   ];
 
+  const ctx = { distanceUnit, language: i18n.language, t };
+  const north = points?.northernmost ?? null;
+  const south = points?.southernmost ?? null;
+  // The cross-domain point answers the northernmost tile when the server serves
+  // one; without a flight record it still earns a tile (a cruise-only account).
+  const shown: TravelRecord[] = (records ?? [])
+    .map((r) => (r.id === "northernmost" && north ? { ...r, value: north.lat } : r))
+    .concat(
+      north && !(records ?? []).some((r) => r.id === "northernmost")
+        ? [{ id: "northernmost", value: north.lat, unit: "degrees-north" } as TravelRecord]
+        : []
+    );
+
   return (
     <section className="mt-8" aria-labelledby="stats-records-heading">
       <h2
@@ -227,32 +255,54 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
 
       {/* An empty array is a real answer: the account has no flight a record
           can be derived from. It is not a failure, and it is not zeroes. */}
-      {!failed && records !== null && records.length === 0 && (
+      {!failed && records !== null && records.length === 0 && !points?.northernmost && (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           {t("stats:records.empty")}
         </p>
       )}
 
-      {!failed && records !== null && records.length > 0 && (
+      {!failed && records !== null && (records.length > 0 || points?.northernmost) && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {records.map((record) => (
+          {shown.map((record) => {
+            const point = record.id === "northernmost" ? north : null;
+            return (
+              <StatCard
+                key={record.id}
+                valueSize="md"
+                title={t(`stats:records.names.${record.id}`)}
+                value={formatRecordValue(record, ctx)}
+                description={
+                  (point ? pointDetail(point) : detailOf(record)) ?? t("stats:records.noDetail")
+                }
+                footnote={point ? null : footnoteOf(record)}
+                // The panel lists the flights at the northernmost AIRPORT: it is offered
+                // only while the point is one, never beside a port, place or stay.
+                evidence={
+                  point && point.kind !== "airport"
+                    ? undefined
+                    : {
+                        kind: "metric",
+                        key: EVIDENCE_KEYS[record.id],
+                        scope: { period: "allTime" },
+                        renderedValue: record.id === "busiest-day" ? record.value : null,
+                      }
+                }
+                // The footnote carries its own link to the flight page.
+                descriptionHasOwnTrigger
+              />
+            );
+          })}
+          {south && (
             <StatCard
-              key={record.id}
               valueSize="md"
-              title={t(`stats:records.names.${record.id}`)}
-              value={formatRecordValue(record, { distanceUnit, language: i18n.language, t })}
-              description={detailOf(record) ?? t("stats:records.noDetail")}
-              footnote={footnoteOf(record)}
-              evidence={{
-                kind: "metric",
-                key: EVIDENCE_KEYS[record.id],
-                scope: { period: "allTime" },
-                renderedValue: record.id === "busiest-day" ? record.value : null,
-              }}
-              // The footnote carries its own link to the flight page.
-              descriptionHasOwnTrigger
+              title={t("stats:records.names.southernmost")}
+              value={formatRecordValue(
+                { id: "northernmost", value: south.lat, unit: "degrees-north" },
+                ctx
+              )}
+              description={pointDetail(south) ?? t("stats:records.noDetail")}
             />
-          ))}
+          )}
         </div>
       )}
       <CountingHelp entries={help} testId="records-counting-help" />

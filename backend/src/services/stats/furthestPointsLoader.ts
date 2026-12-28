@@ -1,16 +1,16 @@
 import { prisma } from "../../db";
 import { countableCruiseWhere } from "../../shared/cruiseCounting";
 import { countableFerryWhere, ferryYear } from "../../shared/ferryCounting";
-import { classifyLodging, classifyStay, type LodgingCountState } from "../../shared/lodgingCounting";
+import {
+  classifyLodging,
+  classifyStay,
+  type LodgingCountState,
+} from "../../shared/lodgingCounting";
 import { classifyPlace, visitCountsForYear } from "../../shared/placeCounting";
 import { now as clockNow } from "../../shared/time/clock";
 import { startedIn } from "../../utils/stats/domainYear";
 import type { VisibleDomains } from "../domainVisibility";
-import {
-  selectFurthestPoints,
-  type FurthestPoint,
-  type FurthestPoints,
-} from "./furthestPoints";
+import { selectFurthestPoints, type FurthestPoint, type FurthestPoints } from "./furthestPoints";
 import type { RecordFlightInput } from "./records";
 
 /**
@@ -47,7 +47,10 @@ function airportPoints(flights: readonly RecordFlightInput[]): FurthestPoint[] {
   return out;
 }
 
-async function cruisePortPoints(userId: string, year: number | undefined): Promise<FurthestPoint[]> {
+async function cruisePortPoints(
+  userId: string,
+  year: number | undefined
+): Promise<FurthestPoint[]> {
   const stops = await prisma.cruiseStop.findMany({
     where: {
       isAtSea: false,

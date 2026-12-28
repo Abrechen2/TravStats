@@ -214,11 +214,18 @@
       "exclusions": "Not included: planned, cancelled and duplicated (draft) flights; flights without a delay value, and on-time or early departures (0 minutes or less)."
     },
     "northernmost": {
-      "unit": "One airport: the highest latitude among all origin and destination airports, in degrees north (south of the equator in degrees south).",
+      "unit": "The highest latitude among all counted places, in degrees north (south of the equator in degrees south). At an airport, its code is shown too.",
       "time": "Your whole logbook – the page's year filter does not apply.",
-      "source": "Flown and historical flights, reading the coordinates stored on the flight for both ends; the airport code (IATA) is shown.",
-      "coverage": "Every flight end with coordinates counts. The record names a place, not a single flight.",
-      "exclusions": "Not included: planned, cancelled and duplicated (draft) flights."
+      "source": "Airports of flown and historical flights, ports of sailed cruises and ferries, visited places and houses with a finished stay – only from the areas you have switched on.",
+      "coverage": "Only places with coordinates. Cruises count with a recognised port only, never sea days. On equal latitude the airport wins, then port, place, lodging.",
+      "exclusions": "Not included: planned and cancelled trips, stays that are not over yet, and wishlist places."
+    },
+    "southernmost": {
+      "unit": "The lowest latitude among the same places, in degrees south (north of the equator in degrees north).",
+      "time": "Your whole logbook – the page's year filter does not apply.",
+      "source": "The same sources and rules as the northernmost point.",
+      "coverage": "Only places with coordinates; the same order decides a tie.",
+      "exclusions": "Not included: planned and cancelled trips, ongoing stays and wishlist places."
     },
     "longestStreak": {
       "unit": "Consecutive calendar days on each of which at least one flight departed; the value is the number of days, with start and end.",
