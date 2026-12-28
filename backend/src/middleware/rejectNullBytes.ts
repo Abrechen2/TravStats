@@ -21,6 +21,11 @@ function containsNullByte(value: unknown): boolean {
 }
 
 export const rejectNullBytes: RequestHandler = (req, _res, next) => {
+  // Preserve the admin log reader's public filename error. The middleware
+  // is mounted at /api, so req.path starts at the version segment.
+  if (/^\/v1\/admin\/logging\/files\/[^/]*(?:%00|\0)/i.test(req.path)) {
+    return next(new AppError("Invalid log file name", 400, "LOG_FILE_INVALID_NAME"));
+  }
   // originalUrl covers both the encoded path and query before router decoding.
   if (
     req.originalUrl.includes("%00") ||
