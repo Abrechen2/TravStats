@@ -120,7 +120,7 @@ async function lodgingPoints(userId: string, year: number | undefined): Promise<
       lon: true,
       visited: true,
       stays: {
-        select: { status: true, checkIn: true, checkOut: true, stayZone: true },
+        select: { id: true, status: true, checkIn: true, checkOut: true, stayZone: true },
       },
     },
   });
@@ -130,20 +130,33 @@ async function lodgingPoints(userId: string, year: number | undefined): Promise<
   return lodgings.flatMap((l) => {
     if (l.lat === null || l.lon === null) return [];
     const states: LodgingCountState[] = l.stays.map((s) => classifyStay(s, now));
+    const inScope = l.stays
+      .filter(
+        (s, i) =>
+          states[i] === "visited" &&
+          (year === undefined ||
+            (s.checkIn !== null && s.checkIn.getTime() >= lo! && s.checkIn.getTime() < hi!))
+      )
+      .sort(
+        (a, b) =>
+          (b.checkIn?.getTime() ?? 0) - (a.checkIn?.getTime() ?? 0) || (a.id < b.id ? -1 : 1)
+      );
     const counts =
       year === undefined
         ? classifyLodging(l, states) === "visited"
-        : l.visited &&
-          l.stays.some(
-            (s, i) =>
-              states[i] === "visited" &&
-              s.checkIn !== null &&
-              s.checkIn.getTime() >= lo! &&
-              s.checkIn.getTime() < hi!
-          );
-    return counts
-      ? [{ kind: "lodging" as const, lat: l.lat, lon: l.lon, name: l.name, refId: l.id }]
-      : [];
+        : l.visited && inScope.length > 0;
+    if (!counts) return [];
+    const stayId = inScope[0]?.id;
+    return [
+      {
+        kind: "lodging" as const,
+        lat: l.lat,
+        lon: l.lon,
+        name: l.name,
+        refId: l.id,
+        ...(stayId ? { stayId } : {}),
+      },
+    ];
   });
 }
 

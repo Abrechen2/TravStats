@@ -70,6 +70,7 @@ export interface FurthestPoint {
   name: string | null;
   iata?: string;
   refId?: string;
+  stayId?: string;
 }
 
 export interface FurthestPoints {

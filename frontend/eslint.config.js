@@ -44,7 +44,7 @@ const STATUS_FILES = [
 
 export default [
   {
-    ignores: ["dist/**", "node_modules/**"],
+    ignores: ["dist/**", "node_modules/**", "coverage/**"],
   },
   {
     ...js.configs.recommended,

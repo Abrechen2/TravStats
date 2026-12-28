@@ -21,6 +21,8 @@ export interface FurthestPoint {
   iata?: string;
   /** The caller's own place / lodging row. Absent for an airport or a port. */
   refId?: string;
+  /** A lodging's latest counted stay: the app opens a stay, not a house. */
+  stayId?: string;
 }
 
 export interface FurthestPoints {

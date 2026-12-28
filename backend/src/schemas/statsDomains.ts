@@ -59,6 +59,9 @@ export const furthestPointSchema = z
     refId: z.string().optional().openapi({
       description: "The caller's own place or lodging id; absent for an airport or a port.",
     }),
+    stayId: z.string().optional().openapi({
+      description: "Only for a lodging: its latest visited stay within the asked period.",
+    }),
   })
   .openapi({
     description:

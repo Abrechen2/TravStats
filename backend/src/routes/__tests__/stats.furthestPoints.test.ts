@@ -138,6 +138,21 @@ describe("GET /stats/records — furthestPoints over every domain", () => {
     const ok = await mkHouse("Tromsø Hotel", 69.6, "completed", "2024-02-01T00:00:00Z");
     const n = (await get()).body.data.furthestPoints.northernmost;
     expect(n).toMatchObject({ kind: "lodging", name: "Tromsø Hotel", refId: ok });
+    // The app opens a stay, not a house: the latest counted one, never the planned one.
+    const stay = (checkIn: string, status: string) =>
+      prisma.lodgingStay.create({
+        data: {
+          userId,
+          lodgingId: ok,
+          status,
+          checkIn: new Date(checkIn),
+          checkOut: new Date(checkIn.replace("-01T", "-03T")),
+          datePrecision: "DAY",
+        },
+      });
+    const latest = await stay("2025-03-01T00:00:00Z", "completed");
+    await stay("2099-03-01T00:00:00Z", "scheduled");
+    expect((await get()).body.data.furthestPoints.northernmost.stayId).toBe(latest.id);
   });
 
   it("ignores planned places, planned cruises, sea days and other users' rows", async () => {
