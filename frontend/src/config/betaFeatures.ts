@@ -57,7 +57,7 @@ export interface BetaFeatureMeta {
 /**
  * The entries below are the list — nothing else restates it, because a list in
  * prose beside a list in code is a list that goes wrong (this comment once
- * said "the one entry left is devicePairing" while six more had been added).
+ * said "one entry left" while six more had been added).
  * Each entry carries `why` it is hidden and `returnsWhen` it may come back;
  * the 2.7 goal is that the map is empty, and an entry leaves only on the
  * owner's word, never because its `returnsWhen` reads as met.
@@ -69,24 +69,6 @@ export const BETA_FEATURES = Object.freeze({
     returnsWhen:
       "The owner decides to keep it AND an independent review of protocol v2 is done; if the owner cuts it, the entry goes with the code.",
   }),
-  /**
-   * The "Devices" section in user settings (QR claim-code pairing flow).
-   *
-   * READ THIS BEFORE REMOVING THE GATE OR FORGETTING ABOUT IT: the Devices
-   * page is the ONLY way to pair a phone. It starts the claim-code flow that
-   * `backend/src/routes/pairing.ts` completes. With the gate OFF, nobody but
-   * the instance owner can pair a device — and the owner only can because the
-   * page is still reachable by URL (`/settings?section=devices`), which is a
-   * hard requirement of this gate, not an accident. Do not "clean up" the
-   * URL-reachability by dropping `devices` from the section model.
-   */
-  devicePairing: Object.freeze({
-    why: "Pairing a phone works end to end; what is unfinished is the phone. Measured 2026-09-17: the Companion is version 0.1.0, build 23, handed out through TestFlight to one tester, and still gaining features daily. A Devices section offered to everybody would mint claim codes for an app they cannot install. The three came off the switch on 2026-09-01 on the strength of their own release conditions; on 2026-09-05, reading the 2.6.0 announcement, the owner ruled all three beta and put them back.",
-    returnsWhen:
-      "The Companion is installable outside TestFlight — a public build a reader of the release notes can actually get — and the owner accepts the pairing flow for release.",
-    reason: "advanced",
-  }),
-
   /**
    * TravPlan, the planning mode for a trip that has not happened yet (`/plan*`).
    *

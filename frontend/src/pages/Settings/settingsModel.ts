@@ -69,9 +69,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionDef[] = [
   section("home"),
   section("security"),
   section("visibility"),
-  // Behind its beta key; `?section=devices` still shows it, because a pairing
-  // code has no other place to be minted while the key is closed.
-  section("devices", "standard", { gate: "devicePairing", gateYieldsToLink: true }),
+  // The only place a pairing code is minted. Out of beta since 2026-12-28 (owner).
+  section("devices"),
   section("notifications"),
   section("apitokens", "expert", { settings: 1 }),
   section("deletion"),

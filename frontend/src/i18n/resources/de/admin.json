@@ -136,10 +136,6 @@
           "advanced": "für Fortgeschrittene"
         },
         "features": {
-          "devicePairing": {
-            "name": "Geräte koppeln",
-            "what": "Der Einstellungs-Eintrag „Geräte“ mit dem QR-Code, über den die Handy-App an dieses Konto gebunden wird."
-          },
           "travPlan": {
             "name": "TravPlan (Alpha)",
             "what": "Reisen planen: Tagesplan, Ideen, Budget, Packliste. Alpha — kann sich noch stark ändern."

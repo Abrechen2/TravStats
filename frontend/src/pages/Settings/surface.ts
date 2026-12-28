@@ -22,13 +22,6 @@ export interface SectionDef<S extends string = string> {
   level: SettingsLevel;
   /** A beta key hiding the section. */
   gate?: BetaFeatureKey;
-  /**
-   * The gate gives way to a URL naming the section. Device pairing only: while
-   * its key is closed, `?section=devices` is the one place a pairing code can
-   * be minted, and removing that would strand every claim code. Every other
-   * gate stays the owner's call (CLAUDE.md, beta gating).
-   */
-  gateYieldsToLink?: boolean;
   /** Only an admin sees it; unlike a gate, no URL lifts this. */
   adminOnly?: boolean;
   /**
@@ -105,11 +98,9 @@ export interface PageSections<S extends string> {
 /**
  * Which sections of a page are drawn.
  *
- * Three independent reasons keep a section out, and only the first two give
- * way to a link: a closed beta gate where the section says so (pairing a phone
- * has no other entry point while `devicePairing` is closed), the standard level (a link to an expert
- * section must land on it, not on a page without it), and admin-only, which is
- * a permission and never yields.
+ * Three independent reasons keep a section out, and only the standard level
+ * gives way to a link (a link to an expert section must land on it, not on a
+ * page without it). A closed beta gate and admin-only never yield.
  */
 export function sectionsOf<S extends string>(
   page: PageDef<string, S>,
@@ -123,9 +114,7 @@ export function sectionsOf<S extends string>(
     const named = input.deepLinked === section.id;
     if (section.adminOnly && !input.isAdmin) continue;
     if (section.when && !input.conditions?.[section.when]) continue;
-    if (section.gate && !input.isGateOpen(section.gate) && !(named && section.gateYieldsToLink)) {
-      continue;
-    }
+    if (section.gate && !input.isGateOpen(section.gate)) continue;
     if (section.level === "expert" && input.level === "standard") {
       if (!named) {
         hiddenExpert += 1;

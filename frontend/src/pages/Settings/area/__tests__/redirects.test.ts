@@ -30,7 +30,7 @@ const resolve = (
 const TABLE_6_1: ReadonlyArray<readonly [string, string]> = [
   ["/settings/account#profile", "/settings/profil#profile"],
   ["/settings/account#security", "/settings/profil#security"],
-  ["/settings/account#devices", "/settings/telefone#devices"],
+  ["/settings/account#devices", "/settings/telefone"],
   ["/settings/account#notifications", "/settings/erinnerungen"],
   ["/settings/account#apitokens", "/settings/profil#apitokens"],
   ["/settings/display#display", "/settings/anzeige#language"],

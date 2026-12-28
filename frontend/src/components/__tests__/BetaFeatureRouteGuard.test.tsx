@@ -21,7 +21,7 @@ function renderGuard() {
         <Route
           path="/parser"
           element={
-            <BetaFeatureRouteGuard feature="devicePairing" redirectTo="/">
+            <BetaFeatureRouteGuard feature="travPlan" redirectTo="/">
               <div>parser-page</div>
             </BetaFeatureRouteGuard>
           }

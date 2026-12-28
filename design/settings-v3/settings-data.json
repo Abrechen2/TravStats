@@ -1662,14 +1662,12 @@
               ],
               "m": "devices",
               "x": 0,
-              "beta": "devicePairing",
               "d": 1
             },
             {
               "id": "pair",
               "t": "action",
               "btn": ["Code anzeigen", "Show code"],
-              "beta": "devicePairing",
               "d": 1,
               "inv": "S3 Pair a phone",
               "de": ["Telefon koppeln", "Zeigt einen QR-Code für die Companion-App", ""],
@@ -3608,12 +3606,12 @@
               "de": [
                 "Beta-Funktionen zeigen",
                 "Für alle Konten",
-                "Öffnet: Telefone koppeln, Touren, Planen, Schiffswege, Flugwege hochladen, Rangliste, verschlüsselt übergeben, Kalender-Abo, Teilen mit anderen Servern, TravTrack."
+                "Öffnet: Planen, verschlüsselt übergeben, Teilen mit anderen Servern."
               ],
               "en": [
                 "Show beta features",
                 "For every account",
-                "Opens: pairing phones, tours, planning, ship tracks, flight path upload, leaderboard, encrypted handover, calendar feed, sharing with other servers, TravTrack."
+                "Opens: planning, encrypted handover, sharing with other servers."
               ],
               "m": "features",
               "x": 1
