@@ -94,9 +94,9 @@ module.exports = {
   // @noble/hashes 2 sits nested under @otplib/plugin-crypto-noble and is
   // reached through an ESM-only subpath, so it is on the list too; @otplib
   // itself ships .cjs and passes through the `.js` transform untouched.
-  // parse5 and its entities decoder are ESM-only too.
+  // The HTML parser family behind services/html is ESM-only as well.
   transformIgnorePatterns: [
-    "node_modules/(?!(@scure/base|@noble/hashes|@otplib|parse5|entities)/)",
+    "node_modules/(?!(@scure/base|@noble/hashes|@otplib|parse5|parse5-htmlparser2-tree-adapter|css-select|css-what|domutils|domhandler|domelementtype|dom-serializer|entities|nth-check|boolbase)/)",
   ],
   // Mock modules to avoid ESM issues
   moduleNameMapper: {
