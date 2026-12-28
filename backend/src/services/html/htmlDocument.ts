@@ -1,7 +1,7 @@
 import * as cssSelect from "css-select";
 import * as domutils from "domutils";
 import type { ChildNode, Document, Element, ParentNode } from "domhandler";
-import { parse } from "parse5";
+import { parse, parseFragment } from "parse5";
 import { adapter } from "parse5-htmlparser2-tree-adapter";
 
 /**
@@ -16,7 +16,13 @@ export type HtmlDocument = Document;
 export type HtmlElement = Element;
 
 export function parseHtmlDocument(html: string): HtmlDocument {
-  return parse(html, { treeAdapter: adapter }) as unknown as Document;
+  // HTML document mode drops bare table cells and rows outside a table.
+  // Mail templates may receive just that slice of the original message.
+  const options = { treeAdapter: adapter };
+  if (/^\s*<(?:tr|td|th|thead|tbody|tfoot|caption|colgroup|col)\b/i.test(html)) {
+    return parseFragment(html, options) as unknown as Document;
+  }
+  return parse(html, options) as unknown as Document;
 }
 
 /** The first element `selector` matches, in document order; one walk, however deep the mail nests. */

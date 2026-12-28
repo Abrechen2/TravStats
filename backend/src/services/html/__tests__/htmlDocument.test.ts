@@ -11,6 +11,14 @@ describe("htmlDocument", () => {
     expect(textOf(selectFirst("table > tbody > tr > td.total", doc)!)).toBe("12 €");
   });
 
+  it.each(["<tr><td class=flight>LH123</td></tr>", "<td class=flight>LH123</td>"])(
+    "keeps cells in a standalone mail fragment: %s",
+    (fragment) => {
+      const row = parseHtmlDocument(fragment);
+      expect(textOf(selectFirst(".flight", row)!)).toBe("LH123");
+    }
+  );
+
   it("answers the first match in document order for a selector list", () => {
     const doc = parseHtmlDocument('<i data-arr-iata="x">one</i><b class="arr-iata">two</b>');
     expect(textOf(selectFirst(".arr-iata, [data-arr-iata]", doc)!)).toBe("one");
