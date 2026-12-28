@@ -222,6 +222,26 @@ describe("Device push registration", () => {
     }
   });
 
+  it("requires a fresh registration for a surviving legacy duplicate and keeps its mutes", async () => {
+    const pat = await pairedToken(userId, "dev-blocked");
+    const auth = { Authorization: `Bearer ${pat.plaintext}` };
+    const endpoint = "/api/v1/devices/me/push";
+    const payload = { ...body, token: "k".repeat(64) };
+    await request(app)
+      .put(endpoint)
+      .set(auth)
+      .send({ ...payload, mutedTripIds: ["keep"] })
+      .expect(200);
+    await prisma.devicePush.update({
+      where: { apiTokenId: pat.id },
+      data: { needsRegistration: true },
+    });
+    await request(app).get(endpoint).set(auth).expect(404);
+    await request(app).put(endpoint).set(auth).send(payload).expect(200);
+    const fresh = await request(app).get(endpoint).set(auth).expect(200);
+    expect(fresh.body.mutedTripIds).toEqual(["keep"]);
+  });
+
   it("clears rejection only on a real endpoint change", async () => {
     const pat = await pairedToken(userId, "dev-rejection");
     const register = (apnsEnvironment: string) =>

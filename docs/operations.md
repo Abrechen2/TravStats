@@ -164,3 +164,13 @@ Server → Benutzer*). Changing the address or login of a connection asks for it
 key again. See
 [Recovery key](https://travstats.de/docs/operations/recovery-key/) and
 [Backups & Restore](https://travstats.de/docs/operations/backups/).
+
+## Upgrading existing push registrations
+
+The push ownership migration marks all phones that shared one delivery
+address with another pairing. No notification is sent to those addresses
+until the phone registers again, even if a different pairing is revoked
+in the meantime. Personal reminder preferences remain in place. Opening
+the updated Companion online with notifications enabled triggers registration.
+If the phone still shows a registration problem, check notification permission
+and the server's relay status. Unpairing would discard unsent captures.

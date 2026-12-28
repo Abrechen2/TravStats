@@ -390,6 +390,8 @@ model DevicePush {
   /// row stays so the phone can be told ("token_rejected"); a registration with
   /// a different token clears it.
   tokenRejectedAt DateTime? @map("token_rejected_at")
+  /// Quarantined legacy endpoints cannot deliver until the phone registers again.
+  needsRegistration Boolean @default(false) @map("needs_registration")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
 

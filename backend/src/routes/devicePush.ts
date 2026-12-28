@@ -89,6 +89,7 @@ router.put("/me/push", async (req: AuthRequest, res: Response, next: NextFunctio
         create: { apiTokenId, userId: req.userId!, ...data, mutedTripIds: muted ?? [] },
         update: {
           ...data,
+          needsRegistration: false,
           ...(changed && { tokenRejectedAt: null }),
           ...(muted !== undefined && { mutedTripIds: muted }),
         },

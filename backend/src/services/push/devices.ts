@@ -15,7 +15,9 @@ export function endpointKey(device: Endpoint): string {
  * muted or inactive. Check the addresses in one batch, never once per phone.
  */
 export async function exclusivePushDevices({ where }: { where: Prisma.DevicePushWhereInput }) {
-  const candidates = await prisma.devicePush.findMany({ where });
+  const candidates = await prisma.devicePush.findMany({
+    where: { ...where, needsRegistration: false },
+  });
   if (!candidates.length) return [];
   const registrations = await prisma.devicePush.findMany({
     where: { token: { in: candidates.map((device) => device.token) } },
