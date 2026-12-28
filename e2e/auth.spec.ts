@@ -17,6 +17,7 @@
  * The config runs with locale de-DE, so user-facing copy asserts the German
  * strings (with the EN alternative for anyone running against an EN session).
  */
+import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
 // These are the LOGGED-OUT paths, so they must not inherit the signed-in
@@ -38,9 +39,20 @@ test.describe("Authentication Flow", () => {
 
   test("rejects wrong credentials with a visible message", async ({ page }) => {
     await page.goto("/login");
-    await page.fill("input#username", "nobody");
+    // The test database keeps login failures across browser runs, even for
+    // unknown names. Give this negative fixture its own identity so the case
+    // exercises the invalid-credentials message rather than the lockout UI.
+    await page.fill("input#username", `e2e-missing-${randomUUID()}`);
     await page.fill("input#password", "wrongpassword");
-    await page.click('button[type="submit"]');
+    const [rejection] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === "/api/v1/auth/login" &&
+          response.request().method() === "POST"
+      ),
+      page.click('button[type="submit"]'),
+    ]);
+    expect(rejection.status()).toBe(401);
 
     // Since forgejo#88 #3 the form maps the backend's INVALID_CREDENTIALS code
     // to "Benutzername oder Passwort ist falsch." — "falsch" joins the list;
