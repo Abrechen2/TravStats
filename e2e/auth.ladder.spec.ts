@@ -268,7 +268,13 @@ test.describe("passkey", () => {
     await expect(page.getByText("E2E virtual authenticator")).toBeVisible({ timeout: 15_000 });
 
     // Leave, with nothing but the authenticator.
-    await page.request.post("/api/v1/auth/logout");
+    // Two tabs may end the same session together. Clearing cookies locally
+    // must not conceal a failed server-side revocation.
+    const signOuts = await Promise.all([
+      page.request.post("/api/v1/auth/logout"),
+      page.request.post("/api/v1/auth/logout"),
+    ]);
+    expect(signOuts.map((answer) => answer.status())).toEqual([200, 200]);
     await page.context().clearCookies();
 
     await page.goto("/login");

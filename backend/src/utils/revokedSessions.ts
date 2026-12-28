@@ -26,10 +26,12 @@ export async function revokeSessionToken(token: string | undefined): Promise<boo
   }
   if (!decoded.jti || !decoded.exp) return false;
   const expiresAt = new Date(decoded.exp * 1000);
-  await prisma.revokedSession.upsert({
-    where: { jti: decoded.jti },
-    create: { jti: decoded.jti, expiresAt },
-    update: {},
+  // Prisma can split an upsert with an empty update into a read and an insert.
+  // Concurrent logouts must agree even if both reads would find no row.
+  // PostgreSQL handles the sole unique key (jti) in the insert itself.
+  await prisma.revokedSession.createMany({
+    data: [{ jti: decoded.jti, expiresAt }],
+    skipDuplicates: true,
   });
   await prisma.revokedSession.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   return true;

@@ -4,6 +4,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
 import { generateToken } from "../../utils/jwt";
+import { revokeSessionToken } from "../../utils/revokedSessions";
 
 /**
  * forgejo#412 N4 — logout only cleared the cookie, so a copy of the session
@@ -52,6 +53,27 @@ describe("logout revokes the session token (forgejo#412 N4)", () => {
       .set("Cookie", `auth_token=${legacy}`);
     expect(out.status).toBe(200);
     expect((await me(legacy)).status).toBe(200);
+  });
+
+  it("accepts concurrent revocation writes before any response has been sent", async () => {
+    const session = generateToken(userId);
+    const results = await Promise.allSettled(
+      Array.from({ length: 5 }, () => revokeSessionToken(session))
+    );
+    expect(results.map((result) => result.status)).toEqual(Array(5).fill("fulfilled"));
+    expect((await me(session)).status).toBe(401);
+  });
+
+  it("revokes the same cookie concurrently without returning a server error", async () => {
+    const session = generateToken(userId);
+    const other = generateToken(userId);
+    const logout = () =>
+      request(app).post("/api/v1/auth/logout").set("Cookie", `auth_token=${session}`);
+    const responses = await Promise.all(Array.from({ length: 8 }, logout));
+    expect(responses.map((response) => response.status)).toEqual(Array(8).fill(200));
+    expect((await logout()).status).toBe(200);
+    expect((await me(session)).status).toBe(401);
+    expect((await me(other)).status).toBe(200);
   });
 
   it("logout without a cookie still answers 200", async () => {
