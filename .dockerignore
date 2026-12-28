@@ -38,6 +38,7 @@ backend/dist
 **/.env.*
 !**/.env.example
 **/.travstats-data
+backend/.template-cache
 data/logs
 **/*.log
 

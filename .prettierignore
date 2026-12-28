@@ -37,6 +37,10 @@ frontend/src/theme/tokens.ts
 # format-check failure.
 **/eslint-suppressions.json
 
+# Runtime cache and ephemeral authentication state are generated outside Git.
+backend/.template-cache/
+e2e/.auth/
+
 # Written back at runtime by the template registry, with JSON.stringify.
 backend/src/services/parsers/templates/**/*.json
 
