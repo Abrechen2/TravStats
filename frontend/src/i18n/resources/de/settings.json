@@ -847,7 +847,7 @@
         "flags": "Hinweise"
       },
       "warningBadge": {
-        "duration_mismatch": "Duration-Diskrepanz — verwende berechnete Ankunftszeit aus Abflug + Dauer"
+        "duration_mismatch": "Die angegebene Dauer passt nicht zu den Ortszeiten. Wir verwenden die Ankunftszeit aus der Datei."
       },
       "errorBadge": {
         "unresolvable_airport": "Flughafen nicht gefunden",

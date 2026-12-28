@@ -847,7 +847,7 @@
         "flags": "Flags"
       },
       "warningBadge": {
-        "duration_mismatch": "Duration mismatch — using calculated arrival from departure + duration"
+        "duration_mismatch": "The duration does not match the local times. We use the arrival time from the file."
       },
       "errorBadge": {
         "unresolvable_airport": "Airport not found",
