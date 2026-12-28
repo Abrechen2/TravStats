@@ -4,11 +4,19 @@
  * here AND shown by clients only inside a sandboxed iframe. No remote content survives — an
  * image becomes a placeholder, so opening a mail sends no tracking pixel.
  */
-import * as cheerio from "cheerio";
-
 import { prisma } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
 import { headerText, parseMimeMessage } from "../../email/mimeMessage";
+import {
+  createSpan,
+  elementsBelow,
+  innerHtmlOf,
+  parseHtmlDocument,
+  removeNode,
+  replaceNode,
+  selectFirst,
+  textOf,
+} from "../../html/htmlDocument";
 import { readKept } from "../keptOriginal";
 import { ownResult } from "./actions";
 
@@ -72,17 +80,21 @@ export const IMAGE_PLACEHOLDER = "[image removed]";
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
 
 export function sanitizeMailHtml(html: string): string | null {
-  const $ = cheerio.load(html);
+  const doc = parseHtmlDocument(html);
+  for (const el of elementsBelow(doc)) {
+    if (/^(script|style|head)$/.test(el.name)) removeNode(el);
+  }
+  // parse5 always builds a body, except for a frameset page — which shows nothing here either.
+  const body = selectFirst("body", doc);
   // Nothing readable besides images (an image-only mail): the plain text is the better view.
-  $("script, style, head").remove();
-  if (!$("body").text().trim()) return null;
-  $("img").each((_, el) => {
-    const alt = ($(el).attr("alt") ?? "").trim();
-    $(el).replaceWith($("<span></span>").text(alt ? `[${alt}]` : IMAGE_PLACEHOLDER));
-  });
-  $("body *").each((_, el) => {
-    const node = $(el);
-    const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
+  if (!body || !textOf(body).trim()) return null;
+  for (const img of elementsBelow(body)) {
+    if (img.name !== "img") continue;
+    const alt = (img.attribs.alt ?? "").trim();
+    replaceNode(img, [createSpan(alt ? `[${alt}]` : IMAGE_PLACEHOLDER)]);
+  }
+  for (const el of elementsBelow(body)) {
+    const tag = el.name.toLowerCase();
     if (!ALLOWED_TAGS.has(tag)) {
       // Script-like content is dropped with its text; harmless wrappers keep their children.
       if (
@@ -90,29 +102,32 @@ export function sanitizeMailHtml(html: string): string | null {
           tag
         )
       ) {
-        node.remove();
+        removeNode(el);
       } else {
-        node.replaceWith(node.contents());
+        replaceNode(el, [...el.children]);
       }
-      return;
+      continue;
     }
-    for (const [name, value] of Object.entries(el.attribs ?? {})) {
+    for (const [name, value] of Object.entries(el.attribs)) {
       const lower = name.toLowerCase();
       if (lower === "href" && tag === "a") {
-        if (!SAFE_HREF.test(value.trim())) node.removeAttr(name);
+        if (!SAFE_HREF.test(value.trim())) delete el.attribs[name];
       } else if (lower === "style") {
-        if (RISKY_STYLE.test(value)) node.removeAttr(name);
+        if (RISKY_STYLE.test(value)) delete el.attribs[name];
       } else if (!ALLOWED_ATTRS.has(lower)) {
-        node.removeAttr(name);
+        delete el.attribs[name];
       }
     }
-  });
-  // Links open nowhere from the sandbox, and never leak a referrer.
-  $("a").attr("rel", "noreferrer noopener").attr("target", "_blank");
+    // Links open nowhere from the sandbox, and never leak a referrer.
+    if (tag === "a") {
+      el.attribs.rel = "noreferrer noopener";
+      el.attribs.target = "_blank";
+    }
+  }
   return (
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
-    `<base target="_blank"></head><body>${$("body").html() ?? ""}</body></html>`
+    `<base target="_blank"></head><body>${innerHtmlOf(body)}</body></html>`
   );
 }
 
