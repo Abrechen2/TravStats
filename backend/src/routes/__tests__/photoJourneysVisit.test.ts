@@ -22,6 +22,7 @@ jest.mock("../../services/photoSource/photoprismSource", () => ({
 import request from "supertest";
 
 import app from "../../index";
+import * as visitLinks from "../../services/places/visitPhotoAutoLink";
 import { prisma } from "../../db";
 import type { PlaceResult } from "../../services/geo/photon";
 import { scanPhotoJourneys } from "../../services/photoJourneys/scan";
@@ -280,6 +281,26 @@ describe("visit findings (forgejo#211)", () => {
       expect(place.coverPhotoId).toBe(photos[0].id);
     });
 
+    it("finishes the explicit links before the background matcher can claim them", async () => {
+      await scan();
+      const [row] = await pending();
+      const schedule = jest.spyOn(visitLinks, "scheduleVisitAutoLink").mockImplementation(() => {});
+      try {
+        getPhotoprismConnection.mockResolvedValue({ baseUrl: "http://pp.test", apiKey: "p" });
+        photoprismSearch.mockResolvedValue({ assets: [], truncated: false });
+        const res = await accept(row.id);
+        expect(res.status).toBe(200);
+        expect(schedule).toHaveBeenCalledWith(userId, res.body.data.created.placeVisitId);
+        expect(photoprismSearch.mock.invocationCallOrder[0]).toBeLessThan(
+          schedule.mock.invocationCallOrder[0]
+        );
+        await accept(row.id);
+        expect(schedule).toHaveBeenCalledTimes(1);
+      } finally {
+        schedule.mockRestore();
+      }
+    });
+
     it("links the stop's PhotoPrism photos too, not only Immich's (#414)", async () => {
       await scan();
       const [row] = await pending();
@@ -298,6 +319,7 @@ describe("visit findings (forgejo#211)", () => {
         where: { placeVisitId: res.body.data.created.placeVisitId, provider: "photoprism" },
       });
       expect(pp.map((p) => p.immichAssetId)).toEqual(["pp-near"]);
+      expect(pp[0].provenance).toBe("manual");
     });
 
     it("creates the place and the visit in the trip, and links them to the row", async () => {

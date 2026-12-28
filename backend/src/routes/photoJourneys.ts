@@ -8,7 +8,7 @@ import { AppError } from "../middleware/errorHandler";
 import { authenticate, requireWriteScope, AuthRequest } from "../middleware/auth";
 import { immichImportLimiter } from "../middleware/rateLimit";
 import { scanPhotoJourneys } from "../services/photoJourneys/scan";
-import { acceptVisitFinding } from "../services/photoJourneys/acceptVisit";
+import { acceptVisitWithPhotos } from "../services/photoJourneys/acceptVisit";
 import { attachJourneyPhotosToVisit } from "../services/places/visitPhotoLinks";
 import { startJob } from "../services/jobs/jobRegistry";
 import { rejectDemo } from "../middleware/demoGuard";
@@ -435,13 +435,8 @@ router.patch("/:id", async (req: AuthRequest, res: Response, next: NextFunction)
       select: { kind: true },
     });
     if (row?.kind === "visit" && parsed.data.status === "accepted") {
-      const created = await acceptVisitFinding(req.userId!, req.params.id, parsed.data);
-      const photos = await attachJourneyPhotosToVisit(
-        req.userId!,
-        req.params.id,
-        created.placeVisitId
-      );
-      res.json({ success: true, data: { photos, created } });
+      const data = await acceptVisitWithPhotos(req.userId!, req.params.id, parsed.data);
+      res.json({ success: true, data });
       return;
     }
 

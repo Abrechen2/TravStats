@@ -2,8 +2,8 @@ import { prisma } from "../../db";
 import { AppError } from "../../middleware/errorHandler";
 import type { TimeFieldInput } from "../../shared/time/timeInput";
 import logger from "../../utils/logger";
-import { attachJourneyPhotosToVisit, type AttachOutcome } from "../places/visitPhotoLinks";
-import { acceptVisitFinding, type AcceptVisitOutcome } from "./acceptVisit";
+import type { AttachOutcome } from "../places/visitPhotoLinks";
+import { acceptVisitWithPhotos, type AcceptVisitOutcome } from "./acceptVisit";
 
 /**
  * Answering several photo findings at once (forgejo#211, O5): accept, correct
@@ -107,9 +107,7 @@ async function answerOne(userId: string, item: BatchReviewItem): Promise<BatchRe
 
   if (row.kind !== "visit") return fail("NOT_A_VISIT");
   if (row.status === "dismissed") return fail("ALREADY_ANSWERED");
-  const created = await acceptVisitFinding(userId, item.id, item);
-  // Reported, never thrown — as the single route: the answer is recorded.
-  const photos = await attachJourneyPhotosToVisit(userId, item.id, created.placeVisitId);
+  const { created, photos } = await acceptVisitWithPhotos(userId, item.id, item);
   return { id: item.id, action: "accept", outcome: "accepted", created, photos };
 }
 
