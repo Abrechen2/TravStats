@@ -58,7 +58,6 @@
     "archiver": "^7.0.1",
     "axios": "^1.23.0",
     "bcrypt": "^6.0.0",
-    "cheerio": "^1.2.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "csv-parse": "^7.0.3",
@@ -83,6 +82,7 @@
     "node-html-parser": "^9.0.23",
     "nodemailer": "^10.6.11",
     "otplib": "^13.6.0",
+    "parse5": "^8.1.1",
     "pdf-parse": "^2.4.5",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
@@ -151,6 +151,9 @@
     "mysql2": ">=3.24.4",
     "webdav": {
       "minimatch": "^11.0.22"
+    },
+    "archiver-utils": {
+      "glob": "^14.0.9"
     }
   }
 }

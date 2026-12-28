@@ -1,8 +1,7 @@
 import { MAIL_PALETTE, type MailContent } from "./mailShell";
 
 /**
- * The three account mails — password reset, administrator reset, invitation —
- * as `MailContent` for the shared shell (forgejo#189).
+ * Account mails as `MailContent` for the shared shell (forgejo#189).
  *
  * They are BILINGUAL, German first and English below, unlike the reminders:
  * a reminder knows its recipient's language setting, these do not. An invitee
@@ -23,6 +22,29 @@ const base = {
   accent: MAIL_PALETTE.accent,
   footer: FOOTER,
 };
+
+/** Never disclose the new address (or a reset link) to an old inbox. */
+export function recoveryAddressChangedContent(): MailContent {
+  return {
+    ...base,
+    subject: "TravStats — E-Mail-Adresse geändert / Email address changed",
+    preheader: "Deine bisherige Adresse wurde entfernt. / Your previous address was removed.",
+    eyebrow: "TravStats · Konto",
+    heading: "E-Mail-Adresse geändert",
+    blocks: [
+      {
+        kind: "text",
+        text: "Diese Adresse erhält keine Links zum Zurücksetzen deines TravStats-Passworts mehr. Falls du das nicht selbst geändert hast, kontaktiere sofort den Administrator deiner Instanz.",
+      },
+      { kind: "divider" },
+      { kind: "subheading", text: "Email address changed" },
+      {
+        kind: "text",
+        text: "This address no longer receives TravStats password reset links. If you did not make this change, contact your instance administrator immediately.",
+      },
+    ],
+  };
+}
 
 export function passwordResetContent(username: string, resetUrl: string): MailContent {
   return {

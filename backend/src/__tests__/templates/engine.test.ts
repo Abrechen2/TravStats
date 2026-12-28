@@ -33,6 +33,28 @@ describe("applyTemplate", () => {
     expect(result.parserTemplate).toBe("TA");
   });
 
+  it("takes the first match, decodes entities and reads empty fields from data-value", () => {
+    const result = applyTemplate(
+      {
+        ...mockTemplate,
+        selectors: {
+          flightNumber: ".legacy, td.flight",
+          pnr: "[data-value]",
+          coPassengers: ".names",
+        },
+      },
+      "",
+      '<table><tr><td class="flight">TA<strong>1234</strong></td></tr></table>' +
+        '<span class="legacy">other</span><span data-value=" ABC123 "></span>' +
+        '<p class="names">Fran&ccedil;ois, Alex; Jos&eacute;</p>'
+    );
+    expect(result).toMatchObject({
+      flightNumber: "TA1234",
+      bookingReference: "ABC123",
+      coPassengers: ["François", "Alex", "José"],
+    });
+  });
+
   it("applies transform functions to values", () => {
     const templateWithTransform: AirlineTemplate = {
       ...mockTemplate,

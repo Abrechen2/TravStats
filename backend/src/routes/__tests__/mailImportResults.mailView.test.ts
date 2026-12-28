@@ -5,6 +5,7 @@ import app from "../../index";
 import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
 import { generateToken } from "../../utils/jwt";
+import { sanitizeMailHtml } from "../../services/mailIntake/results/mailView";
 import { createDocument } from "../../services/documents/documentService";
 
 /** GET /mail-intake/results/:id/mail — the original mail for the result overlay. */
@@ -86,6 +87,23 @@ describe("mail import results — the original mail of a result", () => {
       /<script|<iframe|<form|<input|<img|onclick|track\.example|javascript:/i
     );
     expect(html).toContain('href="https://ok.example/x"');
+  });
+
+  it("keeps safe table formatting and escapes image descriptions as text", () => {
+    const html = sanitizeMailHtml(
+      '<table><tr><td colspan="2" style="color:navy">Ferry &amp; hotel</td></tr></table>' +
+        '<img alt="&lt;map&gt;" src="https://images.example/map">' +
+        '<a href="mailto:booking@example.com">Contact</a>'
+    );
+    expect(html).toContain('colspan="2" style="color:navy"');
+    expect(html).toContain("Ferry &amp; hotel");
+    expect(html).toContain("[&lt;map&gt;]");
+    expect(html).not.toContain("images.example");
+    expect(html).toContain('rel="noreferrer noopener" target="_blank"');
+  });
+
+  it("falls back to the text view when the document is too deeply nested", () => {
+    expect(sanitizeMailHtml("<div>".repeat(150) + "Text" + "</div>".repeat(150))).toBeNull();
   });
 
   it("answers plain text without html when the mail has no html part", async () => {

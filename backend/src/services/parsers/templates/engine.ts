@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { parse as parseHtml } from "node-html-parser";
 import { TRANSFORMS, type AirlineTemplate, type SelectorKey, type TransformName } from "./types";
 import type { ParsedBooking } from "../../bookingParser";
 
@@ -79,7 +79,7 @@ export function applyTemplate(
   plainText: string,
   htmlContent: string
 ): ParsedBooking {
-  const $ = htmlContent ? cheerio.load(htmlContent) : null;
+  const html = htmlContent ? parseHtml(htmlContent) : null;
   const result: ParsedBooking = {
     missing: [],
     parserTemplate: template.iata,
@@ -100,11 +100,9 @@ export function applyTemplate(
     let value: string | undefined;
 
     // Try HTML selector first
-    if ($ && selector) {
-      const el = $(selector);
-      if (el.length > 0) {
-        value = el.first().text().trim() || el.first().attr("data-value")?.trim();
-      }
+    if (html && selector) {
+      const el = html.querySelector(selector);
+      value = el?.textContent.trim() || el?.getAttribute("data-value")?.trim();
     }
 
     // Fallback to text patterns
@@ -128,18 +126,15 @@ export function applyTemplate(
 
   // Special handling for coPassengers (comma/semicolon-separated list)
   const coPassengersSelector = template.selectors.coPassengers;
-  if ($ && coPassengersSelector) {
-    const el = $(coPassengersSelector);
+  if (html && coPassengersSelector) {
     totalFields++;
-    if (el.length > 0) {
-      const rawText = el.first().text().trim();
-      if (rawText) {
-        result.coPassengers = rawText
-          .split(/[,;]/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        matchedFields++;
-      }
+    const rawText = html.querySelector(coPassengersSelector)?.textContent.trim();
+    if (rawText) {
+      result.coPassengers = rawText
+        .split(/[,;]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      matchedFields++;
     }
   }
 

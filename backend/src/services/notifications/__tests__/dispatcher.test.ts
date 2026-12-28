@@ -117,6 +117,19 @@ afterAll(async () => {
 });
 
 describe("notifyFlightChanged", () => {
+  it("does not deliver changes or reminders to an ambiguous pre-upgrade registration", async () => {
+    await phone();
+    await phone({ reminders: false, flightChanges: false });
+    await prisma.devicePush.updateMany({
+      where: { userId },
+      data: { token: "shared-endpoint-01" },
+    });
+    const r = recorder();
+    await notifyFlightChanged(userId, flight, gate, { pending: false }, { send: r.send });
+    await notifyReminder(userId, { ...flight, departureTime: new Date() }, 24, { send: r.send });
+    expect(r.send).not.toHaveBeenCalled();
+  });
+
   it("leaves apnsEnvironment out for an Android phone", async () => {
     await phone();
     await prisma.devicePush.updateMany({

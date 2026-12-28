@@ -1,4 +1,33 @@
 import { prisma } from "../../db";
+import type { DevicePush, Prisma } from "../../prisma";
+
+type Endpoint = Pick<DevicePush, "platform" | "token" | "apnsEnvironment">;
+
+/** Older iOS registrations without an environment use the production relay. */
+export function endpointKey(device: Endpoint): string {
+  const environment = device.platform === "ios" ? (device.apnsEnvironment ?? "production") : null;
+  return JSON.stringify([device.platform, environment, device.token]);
+}
+
+/**
+ * Older servers allowed the same address to belong to multiple pairings.
+ * Fail closed until the phone registers again, even if the other account is
+ * muted or inactive. Check the addresses in one batch, never once per phone.
+ */
+export async function exclusivePushDevices({ where }: { where: Prisma.DevicePushWhereInput }) {
+  const candidates = await prisma.devicePush.findMany({ where });
+  if (!candidates.length) return [];
+  const registrations = await prisma.devicePush.findMany({
+    where: { token: { in: candidates.map((device) => device.token) } },
+    select: { apiTokenId: true, token: true, platform: true, apnsEnvironment: true },
+  });
+  const owners = new Map<string, string | null>();
+  for (const device of registrations) {
+    const key = endpointKey(device);
+    owners.set(key, owners.has(key) ? null : device.apiTokenId);
+  }
+  return candidates.filter((device) => owners.get(endpointKey(device)) === device.apiTokenId);
+}
 
 /**
  * Push registrations of paired phones (TravStats#156).

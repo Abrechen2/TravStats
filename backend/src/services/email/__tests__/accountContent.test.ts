@@ -4,9 +4,21 @@ import {
   adminPasswordResetContent,
   invitationContent,
   passwordResetContent,
+  recoveryAddressChangedContent,
 } from "../accountContent";
 
 const RESET_URL = "https://travstats.test/reset-password?token=abc&x=1";
+
+describe("recoveryAddressChangedContent", () => {
+  it("warns the previous inbox in both languages without a reset link", () => {
+    const content = recoveryAddressChangedContent();
+    for (const part of [renderMailHtml(content), renderMailText(content)]) {
+      expect(part).toContain("E-Mail-Adresse geändert");
+      expect(part).toContain("Email address changed");
+      expect(part).not.toContain("reset-password");
+    }
+  });
+});
 
 describe("passwordResetContent", () => {
   const content = passwordResetContent("alice", RESET_URL);

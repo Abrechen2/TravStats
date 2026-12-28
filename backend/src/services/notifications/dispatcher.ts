@@ -1,8 +1,8 @@
-import { Prisma } from "../../prisma";
+import { Prisma, type DevicePush } from "../../prisma";
 import { expectingUniqueConflict, prisma } from "../../db";
 import { systemLogger } from "../../utils/logger";
 import type { FlightChange } from "../flightAutoUpdate";
-import { serverPushEnabled } from "../push/devices";
+import { exclusivePushDevices, serverPushEnabled } from "../push/devices";
 import { sendToRelay, type RelayPush, type RelayOutcome } from "../push/relayClient";
 import { sealForDevice } from "../push/seal";
 import { claimReminder, markSent, releaseClaim } from "../reminders/claims";
@@ -90,7 +90,7 @@ async function deliver(
   const at = now();
   // Only a pairing that could still sign in: not revoked, not expired, and
   // its owner not deactivated (the auth middleware refuses all three).
-  const devices = await prisma.devicePush.findMany({
+  const devices = await exclusivePushDevices({
     where: {
       userId,
       ...(switchField !== null && { [switchField]: true }),
@@ -145,7 +145,7 @@ async function deliver(
     }
 
     if (outcome === "token-invalid") {
-      await markTokenRejected(device.apiTokenId, device.token);
+      await markTokenRejected(device);
     } else if (outcome !== "sent") {
       // Not delivered: free the claim so the next run can try again.
       await prisma.pushDelivery.deleteMany({ where: { id: deliveryId } });
@@ -158,11 +158,12 @@ async function deliver(
  * settings read can say "token_rejected" and the phone knows to schedule its
  * own reminders; a registration with a different token clears the mark.
  */
-async function markTokenRejected(apiTokenId: string, token: string): Promise<void> {
+async function markTokenRejected(device: DevicePush): Promise<void> {
+  const { apiTokenId, token, platform, apnsEnvironment } = device;
   // Matched on the token too: a registration that replaced it while the send was in flight
   // must not inherit the old token's rejection.
   await prisma.devicePush.updateMany({
-    where: { apiTokenId, token },
+    where: { apiTokenId, token, platform, apnsEnvironment },
     data: { tokenRejectedAt: new Date() },
   });
 }
@@ -297,7 +298,7 @@ export async function notifyEntryReminder(
     const send = deps.send ?? sendToRelay;
     const now = deps.now ?? (() => new Date());
     const at = now();
-    const devices = await prisma.devicePush.findMany({
+    const devices = await exclusivePushDevices({
       where: {
         userId,
         reminders: true,
@@ -386,7 +387,7 @@ export async function notifyEntryReminder(
       if (outcome === "sent") {
         await markSent(claim, now());
       } else {
-        if (outcome === "token-invalid") await markTokenRejected(device.apiTokenId, device.token);
+        if (outcome === "token-invalid") await markTokenRejected(device);
         await releaseClaim(claim);
       }
     }

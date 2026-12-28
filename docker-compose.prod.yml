@@ -18,6 +18,7 @@ services:
   db:
     image: postgis/postgis:15-3.4
     container_name: travstats-db
+    # The app reaches db:5432 on the private network. Keep it unpublished.
     restart: unless-stopped
     # forgejo#415 N5: the app does NOT connect as a superuser. POSTGRES_USER is
     # the bootstrap superuser, used only while the volume is first initialised;
@@ -37,7 +38,7 @@ services:
     #
     # EXISTING installs are untouched: initdb scripts run only on an empty
     # volume, and the old `flights` superuser keeps working. To drop its
-    # privileges by hand: `ALTER ROLE flights NOSUPERUSER;` (see SECURITY.md).
+    # privileges safely, check the separate administrator first (docs/operations.md).
     # Backup and restore work either way: for an ordinary role the restore keeps
     # postgis and the other extensions in place and drops only the app's own
     # objects (backend/src/services/backup/restorePsql.ts).
@@ -140,10 +141,11 @@ services:
           memory: 1G
 
   app:
-    image: ghcr.io/abrechen2/travstats:${VERSION:-latest}
+    image: ghcr.io/abrechen2/travstats:${VERSION:-stable}
     container_name: travstats-app
     restart: unless-stopped
     working_dir: /app/backend
+    mem_limit: ${APP_MEMORY_LIMIT:-1G}
     ports:
       - "${APP_PORT:-3000}:80"
     environment:
@@ -177,7 +179,7 @@ services:
 
       # Name any reverse proxy in front of this stack (see .env.prod.example),
       # or all visitors share its address and one login rate limit.
-      TRUST_PROXY: ${TRUST_PROXY:-}
+      TRUST_PROXY: ${TRUST_PROXY:-loopback}
 
       # Default Ollama endpoint inside the stack. Copied into the instance
       # settings once, on the first start, when no address is stored yet; after
@@ -240,7 +242,7 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 1G
+          memory: ${APP_MEMORY_LIMIT:-1G}
         reservations:
           cpus: "0.25"
           memory: 256M

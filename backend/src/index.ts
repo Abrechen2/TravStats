@@ -14,6 +14,7 @@ import { apiMounts } from "./routes/mounts";
 import sharePageRouter, { isPublicShareLinkPath } from "./routes/sharePage";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { requestLoggerMiddleware } from "./middleware/requestLogger";
+import { rejectNullBytes } from "./middleware/rejectNullBytes";
 import { assetPathGuard } from "./middleware/assetPathGuard";
 import { prisma } from "./db";
 import logger from "./utils/logger";
@@ -228,7 +229,7 @@ app.use("/api", (_req, res, next) => {
 // extension-based proxy caches (Nginx Proxy Manager "Cache Assets", Cloudflare's
 // default list) ignore the no-store above. Legacy file URLs redirect to their
 // extension-less form; see middleware/assetPathGuard.ts.
-app.use("/api", assetPathGuard);
+app.use("/api", rejectNullBytes, assetPathGuard);
 
 // Health check — see routes/health.ts (reports a broken time zone lookup).
 app.get("/health", healthHandler);

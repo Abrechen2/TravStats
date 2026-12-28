@@ -4,7 +4,13 @@
  * here AND shown by clients only inside a sandboxed iframe. No remote content survives — an
  * image becomes a placeholder, so opening a mail sends no tracking pixel.
  */
-import * as cheerio from "cheerio";
+import {
+  defaultTreeAdapter as tree,
+  type DefaultTreeAdapterTypes as HtmlTree,
+  html as htmlSpec,
+  parse,
+  serialize,
+} from "parse5";
 
 import { prisma } from "../../../db";
 import { AppError } from "../../../middleware/errorHandler";
@@ -71,48 +77,64 @@ export const IMAGE_PLACEHOLDER = "[image removed]";
 /** `default-src 'none'`: nothing loads, whatever slipped through the allow-list. */
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
 
+const DROP_SUBTREE =
+  /^(script|style|iframe|frame|frameset|object|embed|svg|math|template|noscript|head|title|textarea|select|button|audio|video|canvas|applet)$/;
+
+function allowedAttributes(element: HtmlTree.Element) {
+  const attrs = element.attrs.filter(({ name, value, namespace }) => {
+    if (namespace) return false;
+    if (name === "href" && element.tagName === "a") return SAFE_HREF.test(value.trim());
+    if (name === "style") return !RISKY_STYLE.test(value);
+    return ALLOWED_ATTRS.has(name);
+  });
+  if (element.tagName === "a") {
+    attrs.push({ name: "rel", value: "noreferrer noopener" }, { name: "target", value: "_blank" });
+  }
+  return attrs;
+}
+
+/** Rebuild from permitted HTML only, so no raw markup is copied into the preview. */
 export function sanitizeMailHtml(html: string): string | null {
-  const $ = cheerio.load(html);
-  // Nothing readable besides images (an image-only mail): the plain text is the better view.
-  $("script, style, head").remove();
-  if (!$("body").text().trim()) return null;
-  $("img").each((_, el) => {
-    const alt = ($(el).attr("alt") ?? "").trim();
-    $(el).replaceWith($("<span></span>").text(alt ? `[${alt}]` : IMAGE_PLACEHOLDER));
-  });
-  $("body *").each((_, el) => {
-    const node = $(el);
-    const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
-    if (!ALLOWED_TAGS.has(tag)) {
-      // Script-like content is dropped with its text; harmless wrappers keep their children.
-      if (
-        /^(script|style|iframe|frame|frameset|object|embed|svg|math|template|noscript|head|title|textarea|select|button|audio|video|canvas|applet)$/.test(
-          tag
-        )
-      ) {
-        node.remove();
-      } else {
-        node.replaceWith(node.contents());
+  const document = parse(html);
+  const root = document.childNodes.find(tree.isElementNode);
+  const body = root?.childNodes.find((node) => node.nodeName === "body");
+  if (!body || !tree.isElementNode(body)) return null;
+  const output = tree.createDocumentFragment();
+  let readable = false;
+
+  function copy(source: HtmlTree.Element, target: HtmlTree.ParentNode, depth: number): boolean {
+    // Limit both the walk and the serializer's recursion. The text view is always available.
+    if (depth > 128) return false;
+    for (const child of source.childNodes) {
+      if (tree.isTextNode(child)) {
+        if (child.value.trim()) readable = true;
+        tree.insertText(target, child.value);
+        continue;
       }
-      return;
-    }
-    for (const [name, value] of Object.entries(el.attribs ?? {})) {
-      const lower = name.toLowerCase();
-      if (lower === "href" && tag === "a") {
-        if (!SAFE_HREF.test(value.trim())) node.removeAttr(name);
-      } else if (lower === "style") {
-        if (RISKY_STYLE.test(value)) node.removeAttr(name);
-      } else if (!ALLOWED_ATTRS.has(lower)) {
-        node.removeAttr(name);
+      if (!tree.isElementNode(child) || child.namespaceURI !== htmlSpec.NS.HTML) continue;
+      const tag = child.tagName;
+      if (DROP_SUBTREE.test(tag)) continue;
+      if (tag === "img") {
+        const alt = child.attrs.find((attribute) => attribute.name === "alt")?.value.trim();
+        tree.insertText(target, alt ? `[${alt}]` : IMAGE_PLACEHOLDER);
+        continue;
       }
+      // Drop the wrapper of an unknown element but keep its readable children.
+      let parent = target;
+      if (ALLOWED_TAGS.has(tag)) {
+        parent = tree.createElement(tag, htmlSpec.NS.HTML, allowedAttributes(child));
+        tree.appendChild(target, parent);
+      }
+      if (!copy(child, parent, depth + 1)) return false;
     }
-  });
-  // Links open nowhere from the sandbox, and never leak a referrer.
-  $("a").attr("rel", "noreferrer noopener").attr("target", "_blank");
+    return true;
+  }
+
+  if (!copy(body, output, 0) || !readable) return null;
   return (
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
-    `<base target="_blank"></head><body>${$("body").html() ?? ""}</body></html>`
+    `<base target="_blank"></head><body>${serialize(output)}</body></html>`
   );
 }
 

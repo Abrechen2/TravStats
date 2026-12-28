@@ -1,4 +1,5 @@
 import { prisma } from "../../db";
+import { exclusivePushDevices } from "./devices";
 
 /**
  * Can the server push to the calling device right now? Returned with the
@@ -39,14 +40,13 @@ export async function pushStatusFor(
   now: Date = new Date()
 ): Promise<PushStatus> {
   if (!(await relayConfigured())) return { available: false, reason: "no_relay" };
-  const devices = await prisma.devicePush.findMany({
+  const devices = await exclusivePushDevices({
     where: {
       userId,
       ...(apiTokenId !== undefined && { apiTokenId }),
       user: { isActive: true },
       apiToken: { revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
     },
-    select: { tokenRejectedAt: true },
   });
   if (devices.length === 0) return { available: false, reason: "no_device_token" };
   if (devices.every((d) => d.tokenRejectedAt !== null))

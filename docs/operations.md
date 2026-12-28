@@ -12,6 +12,8 @@ everything else.
 | Env variable | When to set it | Default |
 |---|---|---|
 | `DB_PASSWORD` | Always — shared secret between app and bundled Postgres | **required** |
+| `VERSION` | Pin a released version or follow stable releases | `stable` |
+| `APP_MEMORY_LIMIT` | Size the app for the available memory, especially for large imports | `1G` |
 | `APP_PORT` | Different host port | `3000` |
 | `DATABASE_URL` | External Postgres instead of the bundled service | *(derived from `DB_PASSWORD`)* |
 | `COOKIE_SECURE` | Reverse proxy doesn't send `X-Forwarded-Proto` | *(auto-detected)* |
@@ -19,6 +21,13 @@ everything else.
 | `TRUST_PROXY` | Another reverse proxy (NPM, Traefik, Caddy …) sits in front — name its address, e.g. `loopback, 192.0.2.10`, or every visitor shares one login rate limit | `loopback` |
 | `TZ` | Non-UTC container clock (not recommended) | `UTC` |
 | `SKIP_PRE_MIGRATION_BACKUP` | Upgrade even though the automatic pre-upgrade backup cannot be taken — see [Upgrades](#updating-and-backups) | *(unset; only the literal `true` counts)* |
+
+Keep the bundled database on the private Compose network. On an existing NAS
+or custom stack, remove the host port mapping for PostgreSQL, including any
+automatic mapping of port 5432. The app connects to `db:5432` inside the network.
+Retain the production template's dropped capabilities, explicit allowlist,
+no-new-privileges setting and log rotation (three 10 MB files per service).
+Check effective memory limits after changing the template.
 
 The annotated list is in [`.env.prod.example`](../.env.prod.example).
 
@@ -57,12 +66,30 @@ A fresh install runs the app as an ordinary Postgres role (`flights`), not a
 superuser: a one-time init script in the compose file creates the role and the
 PostGIS extension, then deletes the password of the bootstrap `postgres`
 account, so `DB_PASSWORD` opens the ordinary role only (`postgres` stays
-reachable from inside the container via `docker exec`). An install made with an older compose file keeps its
-superuser role and works unchanged; to switch it over, run once
-`docker exec travstats-db psql -U flights -d flights -c "ALTER ROLE flights NOSUPERUSER;"`.
+reachable from inside the container via `docker exec`).
+
+An older installation keeps its existing roles. Before reducing privileges,
+verify a recent backup, local access as a **separate** database administrator,
+ownership of the database and application schema by the app role, and installed
+`postgis`, `unaccent` and `pg_trgm` extensions. If the app role is the only
+administrator, arrange independent administrator access first. Only then have
+that administrator restrict the app role with
+`ALTER ROLE flights NOSUPERUSER NOCREATEDB NOCREATEROLE;`.
 Backup and restore work with either kind of role.
 
 ## Behind a reverse proxy or CDN
+
+Configure the edge proxy to overwrite incoming forwarding headers with the
+visitor's actual address and scheme. Set `TRUST_PROXY=loopback,192.0.2.10`,
+replacing the example with the exact proxy peer seen by the container.
+Avoid trusting whole client networks or a fixed hop count. Verify that two
+external visitors appear under distinct addresses. Restrict direct access to
+the app port when the proxy is the public entry point.
+
+The bundled nginx disables access logs because private calendar URLs contain
+access keys. Apply equivalent filtering to the outer proxy and CDN. HTTPS
+pages get HSTS for a year, without subdomains. If the proxy sets its own HSTS
+policy, have it replace the upstream header.
 
 **Never let a cache rule apply to `/api/`.** Every API response — receipts,
 avatars, photos, documents, exports — belongs to one signed-in user. The app
@@ -97,7 +124,8 @@ extension-based rules, but not for a rule that caches everything. So:
 
 **Update:** `docker compose -f docker-compose.prod.yml pull && docker compose -f
 docker-compose.prod.yml up -d`. Pin `VERSION` in `.env` to a release tag
-(`VERSION=X.Y.Z`) if you do not want `:latest`.
+(`VERSION=X.Y.Z`) or use `VERSION=stable` for the stable channel. Keep
+`rc-latest` and other preview tags on separate test data.
 
 **Service credentials live in the instance settings.** API keys and addresses of
 external services (flight data, routing, geocoder, AI providers, Immich, Dawarich,

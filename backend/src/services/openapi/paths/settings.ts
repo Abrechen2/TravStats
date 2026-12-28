@@ -608,7 +608,7 @@ registry.registerPath({
   path: "/settings/notifications",
   summary: "Update notification settings",
   description:
-    "Legacy fields (notificationEmail, notifyBefore24h, notifyBefore2h) keep working and fan out to every domain. `domains` takes any subset of the six domains, each with any of enabled / leadHours / channel.",
+    "Only a browser session may send or clear `notificationEmail`, the password reset address. Legacy switches (notifyBefore24h, notifyBefore2h) fan out to every domain. `domains` takes any subset of domains, each with any of enabled / leadHours / channel.",
   tags: settingsTag,
   responses: {
     200: {
@@ -616,6 +616,7 @@ registry.registerPath({
       content: { "application/json": { schema: notificationSettingsResponse } },
     },
     400: badInput,
+    403: { description: "Insufficient permission or an API token supplied notificationEmail" },
   },
 });
 
