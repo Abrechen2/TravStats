@@ -6,6 +6,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [2.9.3] - 2026-12-28
+
+**Upgrading to 2.9.3-rc.1.** One new migration, additive: one column on the push registration of a phone. A phone that was registered for more than one account receives no push messages until the app has registered again, which it does by itself when it is opened. If you copy `docker-compose.prod.yml` from this repository: it now follows `stable` instead of `latest`, limits the app to 1 GB of memory (`APP_MEMORY_LIMIT`) and trusts only a proxy on the same host (`TRUST_PROXY`). Name your reverse proxy there if it runs elsewhere, otherwise all visitors share one login limit.
+
+### Added
+
+- **The northernmost and southernmost place you have been to.** The records now look at every kind of entry, not only flights, and link to the entry that counted. They follow the travel types you have switched on.
+- **Pairing a phone no longer needs the beta switch.** The section for the TravStats Companion is always there, and its steps match the app in German and English.
+
+### Fixed
+
+- **Push messages reach only the account that uses the phone.** After switching accounts on one phone, messages for the previous account could still arrive. Each registration is now checked again right before sending.
+- **A backup fails visibly when one of its parts is missing.** A database dump or file archive that had disappeared was only a warning before; both are now required.
+- **Photos you accept with a visit keep their place.** The automatic photo matching could claim them first; it now starts after your own choice is saved.
+- **Signing out twice at the same moment no longer causes an error.**
+- **The flight import explains that arrival times stay in local time.**
+- **The note about the demo account no longer pushes pages sideways on a phone.**
+
+### Security
+
+- The notification address, which also receives password resets, can only be changed from a signed-in browser session and not with an API token. The previous address is told about the change.
+- Requests with null bytes are rejected, and the web server no longer writes request addresses to its log.
+- Dependency updates; the HTML parser used for booking mails was replaced by maintained packages.
+
 ## [2.9.2] - 2026-12-25
 
 **Upgrading to 2.9.2-rc.1.** No database migration is required.
