@@ -1,4 +1,4 @@
-import * as fs from "fs";
+import fs from "fs";
 import * as os from "os";
 import * as path from "path";
 
@@ -10,6 +10,23 @@ import { writeFinalArchive } from "../backupFiles";
  * The write error must reject, so the backup is marked failed instead.
  */
 describe("the final backup archive", () => {
+  it.each(["database.sql", "uploads.tar.gz"])(
+    "rejects a missing %s even if the destination can be written",
+    async (missing) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "backup-incomplete-"));
+      const sql = path.join(dir, "database.sql");
+      const uploads = path.join(dir, "uploads.tar.gz");
+      try {
+        fs.writeFileSync(missing === "database.sql" ? uploads : sql, "test part");
+        await expect(
+          writeFinalArchive(path.join(dir, "result"), sql, uploads, {}, "ab".repeat(32))
+        ).rejects.toMatchObject({ code: "ENOENT" });
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  );
+
   // /dev/full answers every write with ENOSPC, the real failure, no mock needed.
   const itOnLinux = fs.existsSync("/dev/full") ? it : it.skip;
   itOnLinux(
@@ -28,8 +45,48 @@ describe("the final backup archive", () => {
     }
   );
 
+  itOnLinux("closes both active sources before the caller cleans up after ENOSPC", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "backup-late-error-"));
+    const sql = path.join(dir, "database.sql");
+    const uploads = path.join(dir, "uploads.tar.gz");
+    fs.writeFileSync(sql, "select 1;");
+    fs.writeFileSync(uploads, Buffer.alloc(1024 * 1024));
+    const read = jest.spyOn(fs, "createReadStream");
+    try {
+      await expect(
+        writeFinalArchive("/dev/full", sql, uploads, {}, "ab".repeat(32))
+      ).rejects.toMatchObject({
+        code: "ENOSPC",
+      });
+      const inputs = read.mock.results.map((result) => result.value as fs.ReadStream);
+      expect(inputs).toHaveLength(2);
+      expect(inputs.every((input) => input.closed)).toBe(true);
+    } finally {
+      read.mockRestore();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fails if a source vanishes between stat and opening the stream", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "backup-read-error-"));
+    const sql = path.join(dir, "database.sql");
+    fs.writeFileSync(sql, "select 1;");
+    const realRead = fs.createReadStream;
+    const read = jest
+      .spyOn(fs, "createReadStream")
+      .mockImplementationOnce(() => realRead(path.join(dir, "vanished.sql")));
+    try {
+      await expect(
+        writeFinalArchive(path.join(dir, "result"), sql, sql, {}, "ab".repeat(32))
+      ).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      read.mockRestore();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   itOnLinux(
-    "does not crash the process when the archiver errors after the write already failed",
+    "does not leave an uncaught error when the destination is full and a source is missing",
     async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "backup-late-error-"));
       const sql = path.join(dir, "database.sql");
@@ -39,11 +96,8 @@ describe("the final backup archive", () => {
       // Jest installs its own handlers; ours runs in addition and records.
       process.on("uncaughtException", onUncaught);
       try {
-        // The uploads part is missing, so archiver reports ENOENT for it AFTER
-        // pipeline has already settled on ENOSPC; with no 'error' listener left
-        // that second event used to exit the server (the CI worker crashed with
-        // "child process exceptions", and the backup directory vanishing under
-        // a failed backup's cleanup does the same).
+        // Original worker-crash scenario. Preflight must reject without leaving
+        // a lazy reader that can emit another error after cleanup.
         await expect(
           writeFinalArchive("/dev/full", sql, path.join(dir, "missing.tar.gz"), {}, "ab".repeat(32))
         ).rejects.toThrow();
