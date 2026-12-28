@@ -14,6 +14,8 @@ import { test, expect, type Page } from "@playwright/test";
  *
  * No tile server is involved: the style and its raster tiles are answered here,
  * in a colour the app never uses, and the test counts that colour.
+ * Linux Firefox needs a display for WebGL even in headless mode. On a
+ * server, run the suite under xvfb-run so these drawing checks exercise it.
  */
 const TILE_RGB = [255, 0, 255] as const;
 const TILE_SIZE = 256;
@@ -63,7 +65,9 @@ for (const mode of ["globe", "overview"] as const) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.stack || String(error)));
 
-    await page.goto("/login");
+    // Build the fixture on the initial blank page. A signed-in /login
+    // starts a redirect and API requests that a second navigation interrupts,
+    // reported as uncaught access-control errors by WebKit.
     const tile = await solidTile(page);
     const cors = { "access-control-allow-origin": "*" };
     await page.route(
