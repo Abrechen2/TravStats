@@ -42,16 +42,22 @@ test("selects the flight updates filter for a pending suggestion", async ({ page
     await route.fulfill({ response, json: { updates: [update], count: 1 } });
   });
 
-  await Promise.all([
-    page.waitForResponse((response) => pending(new URL(response.url()))),
-    page.goto("/pending-updates"),
-  ]);
-  await expect(page).not.toHaveURL(/\/login/);
-  const filter = page.getByRole("button", { name: /Flug-Updates|Flight updates/i });
-  await expect(filter).toBeVisible({ timeout: 15_000 });
-  await filter.click();
-  await expect(filter).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/[?&]tab=updates(?:&|$)/);
+  try {
+    await Promise.all([
+      page.waitForResponse((response) => pending(new URL(response.url()))),
+      page.goto("/pending-updates"),
+    ]);
+    await expect(page).not.toHaveURL(/\/login/);
+    const filter = page.getByRole("button", { name: /Flug-Updates|Flight updates/i });
+    await expect(filter).toBeVisible({ timeout: 15_000 });
+    await filter.click();
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/[?&]tab=updates(?:&|$)/);
+  } finally {
+    // Background refreshes can request the list again while the page is closing.
+    // Wait for those responses so their real status and shape are also checked.
+    await page.unrouteAll({ behavior: "wait" });
+  }
 });
 
 /**
