@@ -70,12 +70,29 @@ const changeSchema = z.object({
     .describe(
       "create of a shared document (2026-11-29): what it is. Its bytes are fetched only on apply"
     ),
+  entryDay: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "create: the earliest day among the entry's facts (`YYYY-MM-DD`), so the inbox can warn when it lies more than 14 days outside the receiving trip's dates"
+    ),
 });
 
 const itemSchema = z.object({
   id: z.string(),
   tripId: z.string().describe("The caller's own trip of the group"),
   tripName: z.string().nullable(),
+  tripStartDay: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("The receiving trip's own start (`YYYY-MM-DD`), when it has dates"),
+  tripEndDay: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("The receiving trip's own end (`YYYY-MM-DD`), when it has dates"),
   actor: z
     .object({ id: z.string(), username: z.string(), displayName: z.string() })
     .nullable()

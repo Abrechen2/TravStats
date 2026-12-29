@@ -7,6 +7,7 @@ import { FieldError, fieldErrorProps } from "../form";
 import { useRecentCurrencies } from "../../hooks/useRecentCurrencies";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { Trip } from "../../types";
+import TripDistanceNote from "../Trips/TripDistanceNote";
 import { INPUT_CLASS, LabelledInput, type BusFieldErrorFor } from "./busFormFields";
 import { busFieldId, type BusFormDraft } from "./busFormModel";
 
@@ -135,6 +136,10 @@ export function BusFormDetails({
             ))}
           </select>
         </label>
+        <TripDistanceNote
+          trip={trips.find((trip) => trip.id === draft.tripId)}
+          day={draft.departureLocal}
+        />
         <FieldError id={tripId} error={errorFor("tripId")} />
         <label className="mt-3 block text-sm">
           {t("bus:form.notes")}

@@ -5,7 +5,9 @@ import { groupValue, shortValue, type LinkValue } from "../linkPreview";
 import { remoteActorOf, type RemoteActorView } from "../notices";
 import { PERSON_SELECT, toPerson, type SharePerson } from "../people";
 import { ownCopyOf, readUpdate } from "./changes";
+import { entryDayOf } from "./entryDay";
 import { isMootUpdate } from "./moot";
+import { revivedRecord } from "../factValues";
 
 /**
  * The pending items as the inbox shows them (owner, 2026-11-28): one per trip and sender —
@@ -39,12 +41,17 @@ export interface PendingChangeView {
   moot: boolean;
   /** create of a shared document (2026-11-29): its name, format and size; the bytes come on apply. */
   document?: { name: string | null; format: string; sizeBytes: number } | null;
+  /** create: the day the entry lands on, so the inbox can warn when it lies far outside the trip's dates (forgejo#469). */
+  entryDay?: string | null;
 }
 
 export interface PendingItemView {
   id: string;
   tripId: string;
   tripName: string | null;
+  /** The receiving trip's own dates (`YYYY-MM-DD`), when it has them — for the far-entry warning. */
+  tripStartDay?: string | null;
+  tripEndDay?: string | null;
   actor: SharePerson | null;
   remoteActor: RemoteActorView | null;
   createdAt: string;
@@ -102,6 +109,7 @@ async function changeViews(
         id: row.id,
         kind: "create",
         entryId: null,
+        entryDay: entryDayOf(entity, revivedRecord(asObject(row.after).facts as Prisma.JsonValue)),
         ...(entity === "document" ? { document: documentOf(row) } : {}),
       },
     ];
@@ -133,6 +141,17 @@ async function changeViews(
   });
 }
 
+/** A trip's own local day, the anchor date only as the fallback (as `linkProposals` reads it). */
+export function tripDay(
+  trip:
+    | { startDay: Date | null; endDay: Date | null; startDate: Date | null; endDate: Date | null }
+    | undefined,
+  end: "start" | "end"
+): string | null {
+  const d = end === "start" ? (trip?.startDay ?? trip?.startDate) : (trip?.endDay ?? trip?.endDate);
+  return d ? d.toISOString().slice(0, 10) : null;
+}
+
 async function people(ids: string[]) {
   if (ids.length === 0) return new Map<string, SharePerson>();
   const users = await prisma.user.findMany({ where: { id: { in: ids } }, select: PERSON_SELECT });
@@ -148,10 +167,18 @@ async function viewsOf(c: DbTransaction, items: ItemRow[]): Promise<PendingItemV
     people([...new Set(userIds)]),
     c.trip.findMany({
       where: { id: { in: [...new Set(items.map((i) => i.tripId))] } },
-      select: { id: true, name: true },
+      select: {
+        id: true,
+        name: true,
+        startDay: true,
+        endDay: true,
+        startDate: true,
+        endDate: true,
+      },
     }),
   ]);
   const tripName = new Map(trips.map((t) => [t.id, t.name]));
+  const tripById = new Map(trips.map((t) => [t.id, t]));
   const out: PendingItemView[] = [];
   for (const [i, item] of items.entries()) {
     const author = authors[i];
@@ -164,6 +191,8 @@ async function viewsOf(c: DbTransaction, items: ItemRow[]): Promise<PendingItemV
       id: item.id,
       tripId: item.tripId,
       tripName: tripName.get(item.tripId) ?? null,
+      tripStartDay: tripDay(tripById.get(item.tripId), "start"),
+      tripEndDay: tripDay(tripById.get(item.tripId), "end"),
       actor: author.kind === "user" ? (byId.get(author.id as string) ?? null) : null,
       remoteActor:
         author.kind === "remote"

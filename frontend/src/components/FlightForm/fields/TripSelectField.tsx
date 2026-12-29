@@ -4,6 +4,7 @@ import { tripsApi } from "../../../lib/api/trips";
 import { logger } from "../../../lib/logger";
 import { useTripPreselection } from "../../../hooks/useTripPreselection";
 import type { Trip } from "../../../types";
+import TripDistanceNote from "../../Trips/TripDistanceNote";
 
 interface TripSelectFieldProps {
   value: string;
@@ -14,6 +15,8 @@ interface TripSelectFieldProps {
   /** The departure day of a NEW flight: the trip covering it is preselected
    *  until the user touches the select. Left out when editing. */
   preselectForDate?: string;
+  /** The entry's own day, for the "trip lies far away" note; defaults to `preselectForDate`. */
+  entryDate?: string;
   labelClassName?: string;
   inputClassName?: string;
 }
@@ -29,6 +32,7 @@ export default function TripSelectField({
   onChange,
   hint,
   preselectForDate,
+  entryDate,
   labelClassName = "",
   inputClassName = "",
 }: TripSelectFieldProps): JSX.Element {
@@ -78,6 +82,10 @@ export default function TripSelectField({
           </option>
         ))}
       </select>
+      <TripDistanceNote
+        trip={trips.find((trip) => trip.id === value)}
+        day={entryDate ?? preselectForDate}
+      />
       {hint && (
         <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
           {hint}

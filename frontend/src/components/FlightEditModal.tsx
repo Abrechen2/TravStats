@@ -63,7 +63,6 @@ import { isTransientSaveError, saveErrorKey } from "../lib/saveErrorMessage";
 import { flightArrival, flightDeparture } from "../lib/entityTimes";
 import { storedFlightFolds, type FlightFolds } from "../lib/flightFolds";
 import { reportPageError } from "../store/pageErrorStore";
-
 interface FlightEditModalProps {
   flight: Flight;
   isOpen: boolean;
@@ -621,6 +620,7 @@ export default function FlightEditModal({
             <TripSelectField
               value={formData.tripId}
               onChange={(v) => update("tripId", v)}
+              entryDate={formData.departureDate}
               hint={t("flights:edit.tripHint")}
             />
 

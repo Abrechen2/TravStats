@@ -239,3 +239,30 @@ describe("PendingChangesSection", () => {
     expect(api.decidePending).toHaveBeenCalledWith("i1", "apply", ["c1"]);
   });
 });
+
+describe("PendingChangesSection — an entry far outside the trip's dates (forgejo#469)", () => {
+  const created = (id: string, entryDay: string): PendingChange =>
+    change({ id, kind: "create", entryId: null, field: null, label: id, entryDay });
+  const far: PendingItem = {
+    ...item,
+    tripStartDay: "2026-03-04",
+    tripEndDay: "2026-03-08",
+    changes: [created("Zug 2006", "2006-06-11"), created("Hotel nah", "2026-03-10")],
+  };
+
+  it("warns on the row before anything is accepted, and only on the far one", async () => {
+    api.listPending.mockResolvedValue([far]);
+    render(
+      <MemoryRouter>
+        <PendingChangesSection onCount={vi.fn()} />
+      </MemoryRouter>
+    );
+    const rows = await screen.findAllByTestId("share-pending-change");
+    expect(within(rows[0]).getByTestId("share-pending-far")).toBeInTheDocument();
+    expect(within(rows[1]).queryByTestId("share-pending-far")).toBeNull();
+    // A note, never a block: "apply all" stays enabled.
+    expect(screen.getAllByRole("button").some((b) => (b as HTMLButtonElement).disabled)).toBe(
+      false
+    );
+  });
+});

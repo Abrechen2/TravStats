@@ -8,6 +8,7 @@ import CurrencySelect from "../common/CurrencySelect";
 import CompanionPicker from "../CompanionPicker";
 import TagInput from "../TagInput";
 import { FieldError, fieldErrorProps } from "../form";
+import TripDistanceNote from "../Trips/TripDistanceNote";
 import type { CruiseFieldErrors, CruiseFormFields } from "./cruiseFormDraft";
 
 export type SetCruiseField = <K extends keyof CruiseFormFields>(
@@ -288,6 +289,10 @@ export function CruiseMetaSection({
             </option>
           ))}
         </select>
+        <TripDistanceNote
+          trip={trips.find((trip) => trip.id === fields.tripId)}
+          day={fields.startDate}
+        />
       </div>
       <label className={`mt-3 ${CRUISE_LABEL_CLASS}`}>
         {t("field.notes")}

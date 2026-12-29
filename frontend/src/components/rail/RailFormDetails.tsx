@@ -6,6 +6,7 @@ import TagInput from "../TagInput";
 import { useRecentCurrencies } from "../../hooks/useRecentCurrencies";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { Trip } from "../../types";
+import TripDistanceNote from "../Trips/TripDistanceNote";
 import {
   RAIL_TRAVEL_CLASSES,
   type RailEntrySuggestions,
@@ -180,6 +181,10 @@ export function RailFormDetails({
             ))}
           </select>
         </label>
+        <TripDistanceNote
+          trip={trips.find((trip) => trip.id === draft.tripId)}
+          day={draft.departureLocal}
+        />
         <FieldError id={railFieldId("tripId")} error={errorFor("tripId")} />
         <label className="mt-3 block text-sm">
           {t("rail:form.notes")}

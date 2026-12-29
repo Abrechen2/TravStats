@@ -16,8 +16,10 @@ import {
   type AttachFailure,
 } from "../../lib/trips/attachableEntries";
 import type { DomainKey } from "../../shared/domains";
+import type { Trip } from "../../types";
 import { formatDayLong } from "../../shared/time/calendar";
 import InlineError from "../ui/InlineError";
+import TripDistanceNote from "./TripDistanceNote";
 import { Tabs } from "../ui/Tabs";
 
 /** Rows drawn at once. More than this is a search, not a scroll — and it says so. */
@@ -70,6 +72,7 @@ export default function AddExistingEntryModal({ tripId, domains, onClose }: Prop
   const [domain, setDomain] = useState<DomainKey>(domains[0]);
   const [loads, setLoads] = useState<Partial<Record<DomainKey, DomainLoad>>>({});
   const [tripNames, setTripNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [thisTrip, setThisTrip] = useState<Trip | undefined>(undefined);
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rowFailures, setRowFailures] = useState<Record<string, AttachFailure>>({});
@@ -107,7 +110,10 @@ export default function AddExistingEntryModal({ tripId, domains, onClose }: Prop
     void (async () => {
       try {
         const trips = await tripsApi.getAll();
-        if (!cancelled) setTripNames(new Map(trips.map((trip) => [trip.id, trip.name])));
+        if (!cancelled) {
+          setTripNames(new Map(trips.map((trip) => [trip.id, trip.name])));
+          setThisTrip(trips.find((trip) => trip.id === tripId));
+        }
       } catch (error) {
         logger.warn("Loading the trip names for the entry picker failed", error);
       }
@@ -115,7 +121,7 @@ export default function AddExistingEntryModal({ tripId, domains, onClose }: Prop
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [tripId]);
 
   const attach = async (entry: AttachableEntry): Promise<void> => {
     setBusyId(entry.id);
@@ -278,6 +284,7 @@ export default function AddExistingEntryModal({ tripId, domains, onClose }: Prop
                         <span className="block text-xs" style={muted}>
                           {[entry.subtitle, formatDays(entry)].filter(Boolean).join(" · ")}
                         </span>
+                        <TripDistanceNote trip={thisTrip} day={entry.day} />
                         {moves && (
                           <span className="block text-xs" style={{ color: "var(--ts-warn)" }}>
                             {otherTrip
