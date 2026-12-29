@@ -1,7 +1,8 @@
 /**
  * ISO 3166-1 numeric → alpha-2 for the shapes in `public/countries-110m.json`
  * (Natural Earth 1:110m, keyed by the numeric code). Generated once from the
- * file and `Intl.DisplayNames`, the abbreviated names fixed by hand. Two shapes
+ * file and `Intl.DisplayNames`, the abbreviated names fixed by hand; retired codes
+ * (FX, SU, UK …) replaced by the ISO ones the server sends. Three shapes
  * carry no numeric code and are matched by name (`UNCODED_SHAPES`).
  */
 export const COUNTRY_NUMERIC_TO_ALPHA2: Readonly<Record<string, string>> = {
@@ -59,7 +60,7 @@ export const COUNTRY_NUMERIC_TO_ALPHA2: Readonly<Record<string, string>> = {
   "238": "FK",
   "242": "FJ",
   "246": "FI",
-  "250": "FX",
+  "250": "FR",
   "260": "TF",
   "262": "DJ",
   "266": "GA",
@@ -133,15 +134,15 @@ export const COUNTRY_NUMERIC_TO_ALPHA2: Readonly<Record<string, string>> = {
   "616": "PL",
   "620": "PT",
   "624": "GW",
-  "626": "TP",
+  "626": "TL",
   "630": "PR",
   "634": "QA",
   "642": "RO",
-  "643": "SU",
+  "643": "RU",
   "646": "RW",
   "682": "SA",
   "686": "SN",
-  "688": "YU",
+  "688": "RS",
   "694": "SL",
   "703": "SK",
   "704": "VN",
@@ -170,7 +171,7 @@ export const COUNTRY_NUMERIC_TO_ALPHA2: Readonly<Record<string, string>> = {
   "804": "UA",
   "807": "MK",
   "818": "EG",
-  "826": "UK",
+  "826": "GB",
   "834": "TZ",
   "840": "US",
   "854": "HV",
@@ -181,8 +182,12 @@ export const COUNTRY_NUMERIC_TO_ALPHA2: Readonly<Record<string, string>> = {
   "894": "ZM",
 };
 
-/** Shapes without a numeric code, by their name in the file: counted with the state they lie in. */
+/**
+ * Shapes without a numeric code, by their name in the file: Kosovo under the code in
+ * common use, the other two counted with the state they lie in.
+ */
 export const UNCODED_SHAPES: Readonly<Record<string, string>> = {
+  Kosovo: "XK",
   "N. Cyprus": "CY",
   Somaliland: "SO",
 };

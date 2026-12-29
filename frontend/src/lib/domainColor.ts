@@ -14,13 +14,13 @@
  * "flights per year" has no status, so those modes have nothing to say here.
  * Only a single per-domain colour can travel, and this is it.
  *
- * WHY THE MAP'S SOLID SLOT IS ONLY *SEEDED* FROM THIS, NOT BOUND TO IT. Each
+ * WHY THE MAP'S SOLID SLOT DOES NOT FOLLOW THIS. Each
  * map colour store keeps its slots deliberately independent — its own comment
  * says "switching modes back and forth never clobbers a colour the user picked
  * for another mode". Forcing `solid` to follow this value would reintroduce
- * exactly the implicit override that 2.4.0 removed. So a user who has never
- * touched the map's solid picker gets the domain colour there; one who has
- * keeps their choice.
+ * exactly the implicit override that 2.4.0 removed. The solid slot starts at
+ * the brand colour from the design tokens; a changed domain colour does not
+ * reach the map.
  */
 
 import {

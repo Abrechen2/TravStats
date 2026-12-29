@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { TravTrackMonths } from "../../../../lib/api/travtrackMonths";
@@ -66,5 +68,33 @@ describe("visitedCountries", () => {
     expect(codes.length).toBeGreaterThan(170);
     expect(new Set(codes).size).toBe(codes.length);
     expect(codes.every((c) => /^[A-Z]{2}$/.test(c))).toBe(true);
+  });
+
+  it("uses today's ISO codes, the ones the server sends, never a retired or alias one", () => {
+    // FX, TP, SU, YU and UK left France, Timor-Leste, Russia, Serbia and the UK uncoloured.
+    const codes = new Set(Object.values(COUNTRY_NUMERIC_TO_ALPHA2));
+    const retired = ["AN", "BU", "CS", "DD", "FX", "NT", "SU", "TP", "UK", "YU", "ZR"];
+    expect(retired.filter((c) => codes.has(c))).toEqual([]);
+    expect(["250", "626", "643", "688", "826"].map((n) => COUNTRY_NUMERIC_TO_ALPHA2[n])).toEqual([
+      "FR",
+      "TL",
+      "RU",
+      "RS",
+      "GB",
+    ]);
+  });
+
+  it("gives every shape of the shipped file a code", () => {
+    const world = JSON.parse(
+      readFileSync(resolve(process.cwd(), "public/countries-110m.json"), "utf8")
+    ) as {
+      objects: { countries: { geometries: { id?: string; properties: { name: string } }[] } };
+    };
+    const uncoded = world.objects.countries.geometries.filter(
+      (g) =>
+        shapeCode({ type: "Feature", ...g, geometry: { type: "Point", coordinates: [0, 0] } }) ===
+        null
+    );
+    expect(uncoded.map((g) => g.properties.name)).toEqual([]);
   });
 });
