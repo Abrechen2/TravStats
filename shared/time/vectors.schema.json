@@ -81,6 +81,7 @@
             "dayWindows",
             "tripDay",
             "ruleAt",
+            "zoneChangeNotices",
             "foldOf"
           ]
         },
@@ -415,7 +416,16 @@
         {
           "if": {
             "properties": {
-              "op": { "enum": ["zoneAt", "travelDay", "dayWindows", "tripDay", "ruleAt"] }
+              "op": {
+                "enum": [
+                  "zoneAt",
+                  "travelDay",
+                  "dayWindows",
+                  "tripDay",
+                  "ruleAt",
+                  "zoneChangeNotices"
+                ]
+              }
             }
           },
           "then": {
@@ -426,7 +436,7 @@
               },
               "expect": {
                 "type": "object",
-                "description": "zoneAt {zone, source}; travelDay {day}; dayWindows {windows [{fromAt, untilAt, zone, rule}], zoneChanges [{at, from, to}]}; tripDay {m, ns}; ruleAt {rule}"
+                "description": "zoneAt {zone, source}; travelDay {day}; dayWindows {windows [{fromAt, untilAt, zone, rule}], zoneChanges [{at, from, to}]}; tripDay {m, ns}; ruleAt {rule}; zoneChangeNotices {notices [{at, from, to}]} — input {changes [{at, from, to}]}, keeps only the changes whose clock really moves at that instant"
               }
             }
           }

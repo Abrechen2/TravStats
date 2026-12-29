@@ -198,6 +198,7 @@ export const vectorCase = z.discriminatedUnion("op", [
   travelCase("dayWindows"),
   travelCase("tripDay"),
   travelCase("ruleAt"),
+  travelCase("zoneChangeNotices"),
   foldOfCase,
 ]);
 
@@ -217,6 +218,7 @@ export const VECTOR_OPS = [
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "zoneChangeNotices",
   "foldOf",
 ] as const;
 
