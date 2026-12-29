@@ -42,7 +42,6 @@ import {
   arcLengthResample,
   dropUTurnNodes,
   insertCoastBuffers,
-  routeMaxLandRun,
   segmentAllWater,
   segmentMaxLandRun,
   simplifyDegrees,
@@ -54,6 +53,7 @@ import { haversineKm } from "../shared/geo/haversine";
 import { BinaryHeap } from "../shared/geo/binaryHeap";
 import { MASK_COLS, MASK_ROWS, cellIndex, getBit } from "../shared/geo/landMaskGrid";
 import { routeFineLocal } from "./schematicLocalRoute";
+import { guardLandCrossing } from "./schematicLandGuard";
 import { logMarnetFailureOnce, routeMarnet } from "./marnet/marnetRouter";
 
 import {
@@ -567,53 +567,6 @@ function guardRoutePlausibility(
   return route;
 }
 
-/** Longest water-less stretch (0.05° samples) a smooth part of a route may hold. */
-const MAX_LAND_RUN_SAMPLES = 1;
-/** Port rasters are often land; samples this close to a port are not judged. */
-const PORT_NEAR_DEG = 0.1;
-/** Fine-grid padding (0.025 degree cells) tried in turn: 0.25, 1 and 2 degrees. */
-const LAND_GUARD_PAD_CELLS = [10, 40, 80];
-
-function crossesLand(route: SchematicRoute): boolean {
-  return (
-    fineMaskBytes !== null &&
-    routeMaxLandRun(
-      fineMaskBytes,
-      route.waypoints,
-      route.protectedPrefixCount,
-      route.protectedSuffixCount,
-      PORT_NEAR_DEG
-    ) > MAX_LAND_RUN_SAMPLES
-  );
-}
-
-/**
- * A short leg must not claim `routed` for a line over land (companion#149:
- * Pointe-a-Pitre -> Roseau came back as a two-point chord over Basse-Terre
- * from the 1 degree grid, the coast-buffer pass finding no offshore point).
- * A land-free fine local water path replaces it; failing that the leg is
- * marked `direct`, which the clients draw and label as an unrouted line.
- */
-function guardLandCrossing(
-  dep: SchematicRoutePort,
-  arr: SchematicRoutePort,
-  route: SchematicRoute
-): SchematicRoute {
-  if (!route.routed || fineMaskBytes === null) return route;
-  if (haversineKm(dep, arr) >= LOCAL_FINE_MAX_KM || !crossesLand(route)) return route;
-  // The default box (0.25 degrees round the two ports) is too tight to go
-  // round an island such as Basse-Terre; widen it before giving up.
-  for (const pad of LAND_GUARD_PAD_CELLS) {
-    const local = localFineRoute(dep, arr, pad);
-    if (local !== null && !crossesLand(local.route)) return local.route;
-  }
-  logger.warn(
-    { operation: "schematic_router_land_crossing", method: route.method },
-    "short sea route crosses land and no water path was found; marked as a direct line"
-  );
-  return { ...route, routed: false, method: "direct" };
-}
-
 /**
  * Compute a schematic waypoint list between two ports. Always
  * returns — even in pathological cases (landlocked ports, mask
@@ -631,7 +584,13 @@ export async function computeSchematicRoute(
   const compute = async (): Promise<SchematicRoute> => {
     const raw = await computeSchematicRouteUncached(dep, arr);
     const smoothed = resampleNonCorridorMiddle(raw);
-    return guardLandCrossing(dep, arr, guardRoutePlausibility(dep, arr, { ...raw, ...smoothed }));
+    return guardLandCrossing(
+      dep,
+      arr,
+      guardRoutePlausibility(dep, arr, { ...raw, ...smoothed }),
+      fineMaskBytes,
+      localFineRoute
+    );
   };
   if (key === null) return compute();
   // RouteStore keeps only routed results; a straight-chord fallback would be
