@@ -45,7 +45,32 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
   it("marks a leg direct, never routed, when no water path exists (Geiranger -> Hellesylt)", async () => {
     const r = await computeSchematicRoute(GEIRANGER, HELLESYLT);
     if (r.routed) expect(landRun(r)).toBeLessThanOrEqual(1);
-    else expect(r.method).toBe("direct");
+    else {
+      expect(r.method).toBe("direct");
+      // The plain chord, not the detour that crossed land.
+      expect(r.waypoints).toEqual([
+        [GEIRANGER.lon, GEIRANGER.lat],
+        [HELLESYLT.lon, HELLESYLT.lat],
+      ]);
+    }
+  });
+
+  it("checks legs of 150 km and more too (La Romana -> Bridgetown, 1163 km)", async () => {
+    const r = await computeSchematicRoute(
+      { id: 9, lat: 18.4275, lon: -68.9728 },
+      { id: 10, lat: 13.1, lon: -59.62 }
+    );
+    expect(r.routed ? landRun(r) : 0).toBeLessThanOrEqual(1);
+    expect(r.method).not.toBe("maritime_graph");
+  });
+
+  it("does not let the port exemption hide land on a 21 km leg (Ponta Delgada -> Vila Franca)", async () => {
+    const r = await computeSchematicRoute(
+      { id: 11, lat: 37.7411, lon: -25.6711 },
+      { id: 12, lat: 37.7167, lon: -25.4333 }
+    );
+    expect(r.routed ? r.method : "direct").not.toBe("short_hop");
+    expect(r.routed ? landRun(r) : 0).toBeLessThanOrEqual(1);
   });
 
   it("refuses an antimeridian pair instead of searching a 350 degree box (Fiji -> Samoa)", async () => {
