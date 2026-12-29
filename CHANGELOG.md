@@ -8,7 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [2.9.3] - 2026-12-28
 
-**Upgrading to 2.9.3-rc.1.** One new migration, additive: one column on the push registration of a phone. A phone that was registered for more than one account receives no push messages until the app has registered again, which it does by itself when it is opened. If you copy `docker-compose.prod.yml` from this repository: it now follows `stable` instead of `latest`, limits the app to 1 GB of memory (`APP_MEMORY_LIMIT`) and trusts only a proxy on the same host (`TRUST_PROXY`). Name your reverse proxy there if it runs elsewhere, otherwise all visitors share one login limit.
+**Upgrading to 2.9.3-rc.2.** One new migration, additive: one column on the push registration of a phone. A phone that was registered for more than one account receives no push messages until the app has registered again, which it does by itself when it is opened. If you copy `docker-compose.prod.yml` from this repository: it now follows `stable` instead of `latest`, limits the app to 1 GB of memory (`APP_MEMORY_LIMIT`) and trusts only a proxy on the same host (`TRUST_PROXY`). Name your reverse proxy there if it runs elsewhere, otherwise all visitors share one login limit.
 
 ### Added
 
@@ -23,6 +23,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - **Signing out twice at the same moment no longer causes an error.**
 - **The flight import explains that arrival times stay in local time.**
 - **The note about the demo account no longer pushes pages sideways on a phone.**
+- **Short cruise legs are no longer drawn across land as if they were a real route.** The finished line of a leg is now checked against the coastline and repaired with a finer search near the ports. Where no clean route is found on a short leg, the map shows the plain connecting line instead. Some long legs can still touch land, and distances already stored stay as they are.
+- **The countries layer on the Track map colours every country.** France, the United Kingdom, Russia, Serbia, Kosovo, Timor-Leste, Benin and Burkina Faso stayed without a colour, because the map data led to outdated country codes for them.
 
 ### Security
 
