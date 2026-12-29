@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 vi.mock("../../../hooks/useTranslation", () => ({
   useTranslation: () => ({
@@ -10,7 +10,7 @@ vi.mock("../../../hooks/useTranslation", () => ({
 vi.mock("../../../hooks/useIsDemoAccount", () => ({ useIsDemoAccount: () => false }));
 const getAll = vi.fn();
 vi.mock("../../../lib/api/pendingUpdates", () => ({
-  pendingUpdatesApi: { getAll: () => getAll() },
+  pendingUpdatesApi: { getAll: (filters: unknown) => getAll(filters) },
 }));
 
 import AutoUpdateSection from "../AutoUpdateSection";
@@ -29,13 +29,21 @@ function renderSection(
 ) {
   render(
     <MemoryRouter>
-      <AutoUpdateSection
-        autoUpdateSettings={SETTINGS}
-        loadState="loaded"
-        onRetryLoad={vi.fn()}
-        onSave={onSave}
-        flightDataAvailable={flight}
-      />
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <AutoUpdateSection
+              autoUpdateSettings={SETTINGS}
+              loadState="loaded"
+              onRetryLoad={vi.fn()}
+              onSave={onSave}
+              flightDataAvailable={flight}
+            />
+          }
+        />
+        <Route path="/pending-updates" element={<p>Pending updates list</p>} />
+      </Routes>
     </MemoryRouter>
   );
   return onSave;
@@ -110,17 +118,46 @@ describe("AutoUpdateSection", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows how many updates are open, and leaves the count out when it cannot be read", async () => {
+  it("keeps the list available while the open count is loading", () => {
+    getAll.mockReturnValueOnce(new Promise(() => {}));
     renderSection();
-    expect(await screen.findByText(/settings:rows.openUpdates.count/)).toBeInTheDocument();
-    cleanup();
-    getAll.mockRejectedValue(new Error("down"));
+    expect(screen.getByText("common:loading.default")).toBeInTheDocument();
+    expect(screen.queryByText(/settings:rows.openUpdates.count/)).toBeNull();
+    expect(screen.getByRole("button", { name: /settings:autoUpdate.viewPending/ })).toBeEnabled();
+  });
+
+  it("shows how many updates are open", async () => {
+    renderSection();
+    expect(
+      await screen.findByText('settings:rows.openUpdates.count:{"count":2}')
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the list reachable when the count fails", async () => {
+    getAll.mockRejectedValueOnce(new Error("down"));
     renderSection();
     await act(async () => {});
     expect(screen.queryByText(/settings:rows.openUpdates.count/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /settings:autoUpdate.viewPending/ }));
+    expect(await screen.findByText("Pending updates list")).toBeInTheDocument();
+  });
+
+  it("retries the failed count and shows a real zero only after success", async () => {
+    getAll
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ updates: [], count: 0 });
+    const onSave = renderSection();
+    await act(async () => {});
+    expect(screen.getByRole("alert")).toHaveTextContent("settings:rows.openUpdates.unavailable");
+    fireEvent.click(screen.getByRole("button", { name: "common:buttons.retry" }));
+    expect(screen.getByText("common:loading.default")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(
-      screen.getByRole("button", { name: /settings:autoUpdate.viewPending/ })
+      await screen.findByText('settings:rows.openUpdates.count:{"count":0}')
     ).toBeInTheDocument();
+    expect(getAll).toHaveBeenCalledTimes(2);
+    expect(getAll).toHaveBeenLastCalledWith({ status: "pending" });
+    expect(onSave).not.toHaveBeenCalled();
   });
 
   it("hides the expiry at the standard level", async () => {
