@@ -314,21 +314,22 @@ export function dropUTurnNodes(
  * coordinates: a port's own raster cell is often land, which says nothing
  * about the leg (companion#149).
  */
-export function routeMaxLandRun(
+export function routeLandStats(
   fineBytes: Uint8Array,
   waypoints: ReadonlyArray<[number, number]>,
   protectedPrefixCount: number,
   protectedSuffixCount: number,
   nearDeg: number
-): number {
+): { maxRun: number; landSamples: number } {
   const n = waypoints.length;
-  if (n < 2) return 0;
+  if (n < 2) return { maxRun: 0, landSamples: 0 };
   const dep = waypoints[0];
   const arr = waypoints[n - 1];
   const near = (lon: number, lat: number) =>
     (Math.abs(lon - dep[0]) <= nearDeg && Math.abs(lat - dep[1]) <= nearDeg) ||
     (Math.abs(lon - arr[0]) <= nearDeg && Math.abs(lat - arr[1]) <= nearDeg);
   let maxRun = 0;
+  let landSamples = 0;
   for (let i = 1; i < n; i++) {
     if (i < protectedPrefixCount || i - 1 >= n - protectedSuffixCount) continue;
     const [lon0, lat0] = waypoints[i - 1];
@@ -345,9 +346,22 @@ export function routeMaxLandRun(
       const lat = lat0 + dy * t;
       if (!near(lon, lat) && !isFineWater(fineBytes, lat, lon)) {
         run++;
+        landSamples++;
         maxRun = Math.max(maxRun, run);
       } else run = 0;
     }
   }
-  return maxRun;
+  return { maxRun, landSamples };
+}
+
+/** Longest run of land samples; see `routeLandStats`. */
+export function routeMaxLandRun(
+  fineBytes: Uint8Array,
+  waypoints: ReadonlyArray<[number, number]>,
+  protectedPrefixCount: number,
+  protectedSuffixCount: number,
+  nearDeg: number
+): number {
+  return routeLandStats(fineBytes, waypoints, protectedPrefixCount, protectedSuffixCount, nearDeg)
+    .maxRun;
 }

@@ -1,6 +1,6 @@
 import logger from "../utils/logger";
 import { haversineKm } from "../shared/geo/haversine";
-import { routeMaxLandRun } from "./schematicPolyline";
+import { routeLandStats, routeMaxLandRun } from "./schematicPolyline";
 import type { SchematicRoute } from "./schematicRouter";
 import type { SchematicRoutePort } from "./schematicPortApproaches";
 
@@ -64,6 +64,25 @@ export function guardLandCrossing(
   // graph is the better evidence over hundreds of km (Kiel -> Oslo round Denmark,
   // Genoa -> Venice round Italy), and the 2.7 km raster misses narrow straits.
   if (chordKm >= SHORT_LEG_KM) return route;
+  // The Elbe and the Kiel Canal are water the raster calls land, so the lane route
+  // of Hamburg -> Kiel shows land on the fine mask. Drawing the chord there would
+  // cross Schleswig-Holstein: a multi-point lane route stays unless the chord is
+  // cleaner. A grid or two-point line has no such evidence and becomes the chord.
+  if (route.method === "maritime_graph" && route.waypoints.length > 2) {
+    const chord: [number, number][] = [
+      [dep.lon, dep.lat],
+      [arr.lon, arr.lat],
+    ];
+    const chordLand = routeLandStats(fine, chord, 0, 0, nearDeg).landSamples;
+    const laneLand = routeLandStats(
+      fine,
+      route.waypoints,
+      route.protectedPrefixCount,
+      route.protectedSuffixCount,
+      nearDeg
+    ).landSamples;
+    if (laneLand <= chordLand) return route;
+  }
   logger.warn(
     { operation: "schematic_router_land_crossing", method: route.method },
     "short sea route crosses land and no water path was found; drawn as a plain chord"

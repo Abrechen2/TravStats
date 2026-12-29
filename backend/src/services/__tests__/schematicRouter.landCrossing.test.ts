@@ -82,4 +82,14 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
     expect(Date.now() - t0).toBeLessThan(500);
     expect(r.waypoints[0]).toEqual([fiji.lon, fiji.lat]);
   });
+
+  it("keeps the lane route of Hamburg -> Kiel instead of a chord across Schleswig-Holstein", async () => {
+    const r = await computeSchematicRoute(
+      { id: 13, lat: 53.54, lon: 9.97 },
+      { id: 14, lat: 54.32, lon: 10.1333 }
+    );
+    expect(r.method).toBe("maritime_graph");
+    expect(r.routed).toBe(true);
+    expect(r.waypoints.length).toBeGreaterThan(2);
+  });
 });
