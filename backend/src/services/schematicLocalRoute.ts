@@ -72,16 +72,17 @@ function snapToWater(
 export function routeFineLocal(
   fineBytes: Uint8Array,
   dep: { lat: number; lon: number },
-  arr: { lat: number; lon: number }
+  arr: { lat: number; lon: number },
+  padCells: number = PAD_CELLS
 ): [number, number][] | null {
   const dr0 = latToRow(dep.lat);
   const dc0 = lonToCol(dep.lon);
   const ar0 = latToRow(arr.lat);
   const ac0 = lonToCol(arr.lon);
-  const minRow = Math.max(0, Math.min(dr0, ar0) - PAD_CELLS);
-  const maxRow = Math.min(MASK_ROWS - 1, Math.max(dr0, ar0) + PAD_CELLS);
-  const minCol = Math.max(0, Math.min(dc0, ac0) - PAD_CELLS);
-  const maxCol = Math.min(MASK_COLS - 1, Math.max(dc0, ac0) + PAD_CELLS);
+  const minRow = Math.max(0, Math.min(dr0, ar0) - padCells);
+  const maxRow = Math.min(MASK_ROWS - 1, Math.max(dr0, ar0) + padCells);
+  const minCol = Math.max(0, Math.min(dc0, ac0) - padCells);
+  const maxCol = Math.min(MASK_COLS - 1, Math.max(dc0, ac0) + padCells);
   const width = maxCol - minCol + 1;
   const height = maxRow - minRow + 1;
 
