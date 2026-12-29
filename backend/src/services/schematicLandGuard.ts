@@ -1,6 +1,7 @@
 import { catmullRomSpline } from "./catmullRom";
 import { seaPassage, km, type Passage, type Point } from "./schematicCoast";
 import { routeFineLocal } from "./schematicLocalRoute";
+import { routeLandStats } from "./schematicPolyline";
 import type { SchematicRoute } from "./schematicRouter";
 
 // Search only around the failed stretches. A long voyage can have several
@@ -119,4 +120,38 @@ export async function guardLandCrossing(
     },
     clear
   );
+}
+
+/**
+ * The pre-coast routing policy for a candidate that could not be verified.
+ * Country polygons fill canals, river approaches and narrow passages. Keep
+ * the original raster search bounds separate from the coast repair budget
+ * so exhausting the latter cannot make a previously routed pair disappear.
+ */
+export function rasterFallback(
+  route: SchematicRoute,
+  fine: Uint8Array,
+  local: (pad: number, budget: { visits: number }) => SchematicRoute | undefined
+): SchematicRoute | null {
+  const line = route.waypoints;
+  const chord: Point[] = [line[0], line[line.length - 1]];
+  const distance = km(chord[0], chord[1]);
+  const near = Math.min(0.1, (distance / 111) * 0.2);
+  const stats = (r: SchematicRoute) =>
+    routeLandStats(fine, r.waypoints, r.protectedPrefixCount, r.protectedSuffixCount, near);
+  const lane = stats(route);
+  if (lane.maxRun <= 1) return route;
+
+  const short = distance < 150;
+  const budget = { visits: short ? 60_000 : 100_000 };
+  for (const pad of short ? [10, 40, 80] : [10]) {
+    const alternative = local(pad, budget);
+    if (alternative && stats(alternative).maxRun <= 1) return alternative;
+  }
+  if (!short) return route;
+  // On a short crossing only keep a multi-point shipping lane when it
+  // has no larger a share of land samples than the direct connection.
+  if (route.method !== "maritime_graph" || line.length <= 2) return null;
+  const share = (s: ReturnType<typeof routeLandStats>) => s.landSamples / Math.max(1, s.samples);
+  return share(lane) <= share(routeLandStats(fine, chord, 0, 0, near)) ? route : null;
 }

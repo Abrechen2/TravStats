@@ -15,6 +15,7 @@ import { prisma } from "../../db";
 import type { DbTransaction } from "../../db";
 import { buildEffectivePortSequence } from "../../shared/cruise/portSequence";
 import { buildLegRouteOverrideMap, portLegRouteKey } from "../../shared/cruise/legRouteKey";
+import { isInlandLeg } from "./inlandLeg";
 import { computeLegDistance } from "./index";
 import { polylineDistanceKm } from "./polylineDistance";
 import { CRUISE_TRACK_COVERAGE_SELECT, resolveRecordedLegs } from "./recordedLegs";
@@ -33,8 +34,8 @@ import { CRUISE_STOP_ORDER_BY } from "../../shared/cruise/stopOrder";
  * lies on a known river is a river port, and the Yangtze file carries the
  * Three Gorges anchors — legs stored as chords are re-measured. A hand-drawn
  * line is untouched (the override lookup runs before the router).
- * 1.4.0 (forgejo#463): remeasure the final, coast-checked line or the
- * straight distance of an unrouted leg.
+ * 1.4.0 (forgejo#463): remeasure the final map line. A failed sea route
+ * retains its previous measurement and version so a later boot can retry.
  */
 export const ORCHESTRATOR_VERSION = "1.4.0";
 
@@ -207,11 +208,6 @@ export async function recomputeLegsForCruise(
     cruise?.arrivalPort ? toPortPoint(cruise.arrivalPort) : null
   );
 
-  // share-exempt: legs recomputed inside the cruise writes, which propagate after it
-  await client.cruiseLeg.deleteMany({ where: { cruiseId } });
-
-  if (sequence.length < 2) return 0;
-
   // A hand-corrected line wins over the router, and keeps winning: this lookup
   // is why a routerVersion bump cannot silently reset the user's kilometres
   // while the map still shows their line (spec §6, "The trap").
@@ -285,6 +281,41 @@ export async function recomputeLegsForCruise(
     });
   }
 
+  // Routing can decline normally (or fail during an ordinary edit) and
+  // fall through to haversine. Only reuse a sea measurement for the same
+  // directed pair. Stops can move, and a removed manual line or recording
+  // must never be resurrected. Keep the old version eligible for refresh.
+  const estimates = rows.filter(
+    (row) =>
+      row.method === "haversine" &&
+      !isInlandLeg(sequence[row.ordinal], sequence[row.ordinal + 1], cruise?.kind)
+  );
+  if (estimates.length) {
+    const previous = await client.cruiseLeg.findMany({
+      where: { cruiseId, method: "eurostat" },
+      select: {
+        fromPortId: true,
+        toPortId: true,
+        distanceKm: true,
+        method: true,
+        routerVersion: true,
+        dataVersion: true,
+        confidence: true,
+        notes: true,
+        computedAt: true,
+      },
+    });
+    const byPair = new Map(
+      previous.map((leg) => [portLegRouteKey(leg.fromPortId, leg.toPortId), leg])
+    );
+    for (const row of estimates) {
+      const old = byPair.get(portLegRouteKey(row.fromPortId, row.toPortId));
+      if (old) Object.assign(row, old);
+    }
+  }
+
+  // share-exempt: legs recomputed inside the cruise writes, which propagate after it
+  await client.cruiseLeg.deleteMany({ where: { cruiseId } });
   if (rows.length > 0) {
     // share-exempt: legs recomputed inside the cruise writes, which propagate after it
     await client.cruiseLeg.createMany({ data: rows });

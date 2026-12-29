@@ -366,17 +366,15 @@ const geometry = z
       "method 'river_line'; every vertex protected) and otherwise the " +
       "shipping-lane router ('sea_route'), or a straight chord between the two " +
       "ports ('chord'). A leg from a port to itself has no computed line and " +
-      "carries no feature."
+      "carries no feature. Draw each line as supplied. A sea route with " +
+      "properties.approximate set to true could not be verified against the coastline."
   );
 
 registry.registerPath({
   method: "get",
   path: "/cruises/{id}/geometry",
   summary: "Sea route geometry for one cruise",
-  description:
-    "Waypoints per leg, produced by the in-house marnet shipping-lane router. " +
-    "Clients are expected to draw a spline through them rather than connecting " +
-    "them with straight segments.",
+  description: "Final line per leg. Connect consecutive coordinates without additional smoothing.",
   tags: ["Cruises"],
   request: { params: z.object({ id: z.string().uuid() }) },
   responses: {

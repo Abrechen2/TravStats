@@ -84,18 +84,12 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
     expect(r.waypoints[0]).toEqual([fiji.lon, fiji.lat]);
   });
 
-  it("does not pass the inland Hamburg pin off as a checked sea route to Kiel", async () => {
+  it("retains the approximate Hamburg to Kiel lane even without approach metadata", async () => {
     const r = await computeSchematicRoute(
       { id: 13, lat: 53.54, lon: 9.97 },
       { id: 14, lat: 54.32, lon: 10.1333 }
     );
-    // The Elbe is missing from this stretch of the coastline. An old
-    // comparison of land percentages let 140 km over land pass as routed.
-    expect(r.method).toBe("direct");
-    expect(r.routed).toBe(false);
-    expect(r.waypoints).toEqual([
-      [9.97, 53.54],
-      [10.1333, 54.32],
-    ]);
+    expect(r).toMatchObject({ routed: true, approximate: true, method: "maritime_graph" });
+    expect(r.waypoints.length).toBeGreaterThan(2);
   });
 });

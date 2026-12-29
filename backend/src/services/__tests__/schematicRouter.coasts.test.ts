@@ -23,6 +23,7 @@ describe("coast crossings after composition (forgejo#463)", () => {
       const coast = await getCountryResolver();
       const r = await computeSchematicRoute(dep, arr);
       expect(r.routed).toBe(true);
+      expect(r.approximate).not.toBe(true);
       const hits = [];
       for (let i = 1; i < r.waypoints.length; i++) {
         const [x, y] = r.waypoints[i - 1],
@@ -46,18 +47,10 @@ describe("coast crossings after composition (forgejo#463)", () => {
     [56.15, 10.2167, 56.95, 24.1],
     [20.8783, -156.6825, 19.7242, -155.9947],
     [45, 3, 40, 1],
-  ])("rejects a leg with an inland endpoint (%s, %s)", async (lat, lon, y, x) => {
+  ])("flags an unverifiable inland approach as approximate (%s, %s)", async (lat, lon, y, x) => {
     const r = await computeSchematicRoute({ lat, lon }, { lat: y, lon: x });
-    expect(r).toMatchObject({
-      routed: false,
-      method: "direct",
-      waypoints: [
-        [lon, lat],
-        [x, y],
-      ],
-      protectedPrefixCount: 0,
-      protectedSuffixCount: 0,
-    });
+    expect(r).toMatchObject({ routed: true, approximate: true });
+    expect(r.waypoints.length).toBeGreaterThan(2);
   });
 });
 

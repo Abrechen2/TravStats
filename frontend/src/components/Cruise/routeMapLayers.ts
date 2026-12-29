@@ -1,5 +1,3 @@
-import { PathStyleExtension } from "@deck.gl/extensions";
-import { isCruiseChord } from "./cruiseLine";
 import { PathLayer } from "@deck.gl/layers";
 import type { Layer, PickingInfo } from "@deck.gl/core";
 import type { Cruise } from "../../types";
@@ -20,7 +18,6 @@ export interface CruiseRouteLayerInputs {
   geometryMap: Parameters<typeof createCruiseArcsLayer>[1];
   zoom: number;
   /** A leg is open in the editor. */
-  editMode?: boolean;
   hasEditingLeg: boolean;
   editorState: RouteEditorState | null;
   onEditorInsert: (segmentIndex: number, at: LonLat) => void;
@@ -32,7 +29,6 @@ export function buildCruiseRouteLayers({
   cruise,
   geometryMap,
   zoom,
-  editMode,
   hasEditingLeg,
   editorState,
   onEditorInsert,
@@ -56,24 +52,6 @@ export function buildCruiseRouteLayers({
   // layer would return null and the itinerary preview would stay blank.
   const portsLayers = createCruisePortsLayer([cruise], zoom, { scope: "itinerary" });
 
-  // The editor must still be able to pick a missing route and draw it by
-  // hand. Show a dashed guide only in edit mode, without sailing arrows.
-  const missing = editMode
-    ? geometryMap?.get(cruise.id)?.features.filter(isCruiseChord)
-    : undefined;
-  const chords = missing?.length
-    ? new PathLayer({
-        id: "route-editor-chords",
-        data: missing.map((f) => ({ ...f.properties, path: f.geometry.coordinates })),
-        getPath: (d) => d.path,
-        getWidth: 2,
-        widthUnits: "pixels",
-        getColor: [90, 96, 110, 200],
-        extensions: [new PathStyleExtension({ dash: true })],
-        getDashArray: [4, 3],
-        pickable: true,
-      })
-    : null;
   // One pickable guide per segment for inserting handles.
   const guideLayer =
     hasEditingLeg && editorState
@@ -108,7 +86,6 @@ export function buildCruiseRouteLayers({
       : null;
 
   return [
-    ...(chords ? [chords] : []),
     ...(arcsLayer !== null ? [arcsLayer] : []),
     ...(arrowsLayer !== null ? [arrowsLayer] : []),
     ...(portsLayers ?? []),

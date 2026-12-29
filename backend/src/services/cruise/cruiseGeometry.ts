@@ -37,6 +37,7 @@ export interface GeometryFeature {
     fromPortId: number;
     toPortId: number;
     routed: boolean;
+    approximate?: boolean;
     protectedPrefixCount: number;
     protectedSuffixCount: number;
     method:
@@ -183,8 +184,9 @@ export async function buildCruiseGeometry(
         fromPortId: a.id,
         toPortId: b.id,
         routed: route.routed,
+        ...(route.approximate && { approximate: true }),
         // Even clients that still spline unprotected spans must use the
-        // final checked curve, as they do for a hand-drawn line.
+        // final server line, as they do for a hand-drawn line.
         protectedPrefixCount: route.routed ? route.waypoints.length : 0,
         protectedSuffixCount: 0,
         method: route.method,

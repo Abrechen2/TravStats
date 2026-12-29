@@ -52,7 +52,7 @@ export interface CruiseListQuery {
 /**
  * GeoJSON feature returned by `GET /api/v1/cruises/:id/geometry`.
  * Coordinates are the complete line at every zoom. A direct chord
- * supplies distance endpoints and an editing guide only.
+ * links the endpoints when there is no route.
  */
 export type CruiseGeometrySource = "track" | "drawn" | "river" | "sea_route" | "chord";
 
@@ -63,6 +63,7 @@ export interface CruiseRouteFeature {
     fromPortId: number;
     toPortId: number;
     routed: boolean;
+    approximate?: boolean;
     protectedPrefixCount?: number;
     protectedSuffixCount?: number;
     method?:

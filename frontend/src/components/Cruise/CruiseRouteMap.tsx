@@ -213,7 +213,7 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
         x,
         y,
         radius: 8,
-        layerIds: ["cruise-arcs", "route-editor-chords"],
+        layerIds: ["cruise-arcs"],
       });
       const obj = picked?.object as { fromPortId?: number; toPortId?: number } | undefined;
       if (!obj || obj.fromPortId === undefined || obj.toPortId === undefined) return null;
@@ -327,7 +327,7 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
   const handleMapClick = useCallback(
     (info: PickingInfo): void => {
       if (!editMode || !geometry) return;
-      if (info.layer?.id !== "cruise-arcs" && info.layer?.id !== "route-editor-chords") {
+      if (info.layer?.id !== "cruise-arcs") {
         if (editorState && editorState.selected.length > 0) {
           setEditorState(clearSelection(editorState));
         }
@@ -552,22 +552,12 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
         cruise,
         geometryMap,
         zoom,
-        editMode,
         hasEditingLeg: editing !== null,
         editorState,
         onEditorInsert,
         clickBelongsToAnotherLeg,
       }),
-    [
-      cruise,
-      geometryMap,
-      zoom,
-      editMode,
-      editing,
-      editorState,
-      onEditorInsert,
-      clickBelongsToAnotherLeg,
-    ]
+    [cruise, geometryMap, zoom, editing, editorState, onEditorInsert, clickBelongsToAnotherLeg]
   );
 
   const bboxPoints = useMemo(() => cruiseBboxPoints(cruise, geometry), [cruise, geometry]);
@@ -718,6 +708,9 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
         </button>
         {editedLegKeys.size > 0 && (
           <span className="text-xs text-(--text-muted)">{t("cruise:routeEditor.editedBadge")}</span>
+        )}
+        {geometry?.features.some((f) => f.properties.approximate) && (
+          <span className="text-xs text-(--text-muted)">{t("cruise:routeEditor.approximate")}</span>
         )}
         {geometry?.features.some(isCruiseChord) && (
           <span className="text-xs text-(--text-muted)">{t("cruise:routeEditor.unrouted")}</span>

@@ -26,7 +26,7 @@ import { haversineKm } from "../shared/geo/haversine";
 import { BinaryHeap } from "../shared/geo/binaryHeap";
 import { MASK_COLS, MASK_ROWS, cellIndex, getBit } from "../shared/geo/landMaskGrid";
 import { routeFineLocal } from "./schematicLocalRoute";
-import { guardLandCrossing } from "./schematicLandGuard";
+import { guardLandCrossing, rasterFallback } from "./schematicLandGuard";
 import { logMarnetFailureOnce, routeMarnet } from "./marnet/marnetRouter";
 
 import {
@@ -435,7 +435,9 @@ export interface SchematicRoute {
   /** Number of trailing waypoints that must be rendered as an exact
    * polyline for fixed harbour approaches into the arrival port. */
   readonly protectedSuffixCount: number;
-  /** False for a distance-only chord when no checked route was found. */
+  /** The raster or lane graph supplied a route the vector coast could not verify. */
+  readonly approximate?: boolean;
+  /** False for a direct, unrouted link. */
   readonly routed: boolean;
   readonly method: "short_hop" | "maritime_graph" | "coarse_a_star" | "local_fine" | "direct";
 }
@@ -565,10 +567,17 @@ export async function computeSchematicRoute(
   const compute = async (): Promise<SchematicRoute> => {
     const raw = await computeSchematicRouteUncached(dep, arr);
     const smoothed = resampleNonCorridorMiddle(raw);
-    return guardLandCrossing(
-      guardRoutePlausibility(dep, arr, { ...raw, ...smoothed }),
-      fineMaskBytes
+    const candidate = guardRoutePlausibility(dep, arr, { ...raw, ...smoothed });
+    const checked = await guardLandCrossing(candidate, fineMaskBytes);
+    if (checked.routed || !candidate.routed || !fineMaskBytes) return checked;
+    // A failed coast repair is not evidence that the ship had no route.
+    // Keep the previous raster/lane decision, without adding a spline to it.
+    const fallback = rasterFallback(
+      candidate,
+      fineMaskBytes,
+      (pad, budget) => localFineRoute(dep, arr, pad, budget)?.route
     );
+    return fallback ? { ...fallback, approximate: true } : checked;
   };
   if (key === null) return compute();
   // RouteStore keeps only routed results; a straight-chord fallback would be

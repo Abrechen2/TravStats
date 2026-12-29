@@ -1,4 +1,3 @@
-import { isCruiseChord } from "../Cruise/cruiseLine";
 import { resolveCruiseArcColor, type CruiseColorConfig } from "../../lib/cruiseColor";
 import type { Cruise } from "../../types/cruise";
 import type { CruiseRouteFeatureCollection } from "../../lib/api/cruise";
@@ -43,7 +42,6 @@ export function buildCruisePaths(
     for (const ld of legDates) dateByPair.set(`${ld.fromPortId}:${ld.toPortId}`, ld);
 
     for (const feature of fc.features) {
-      if (isCruiseChord(feature)) continue;
       const path = feature.geometry.coordinates as [number, number][];
       if (path.length < 2) continue;
       const { fromPortId, toPortId } = feature.properties;

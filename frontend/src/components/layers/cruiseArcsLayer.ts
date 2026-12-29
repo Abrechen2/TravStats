@@ -1,7 +1,11 @@
 import { groupMapData, pathIdentity } from "./routeAggregation";
 import { IconLayer, PathLayer } from "@deck.gl/layers";
 import { screenTangentDeg } from "./screenTangent";
-import { CollisionFilterExtension, type CollisionFilterExtensionProps } from "@deck.gl/extensions";
+import {
+  PathStyleExtension,
+  CollisionFilterExtension,
+  type CollisionFilterExtensionProps,
+} from "@deck.gl/extensions";
 import type { Layer } from "@deck.gl/core";
 import type { Cruise } from "../../types";
 import type { CruiseStatus } from "../../types/cruise";
@@ -16,6 +20,7 @@ import {
 } from "../../lib/cruiseColor";
 
 interface ArcDatum {
+  chord: boolean;
   path: [number, number][];
   cruiseId: string;
   memberIds?: string[];
@@ -99,9 +104,10 @@ export function buildCruiseArcs(
 
     for (const feature of geometry?.features ?? []) {
       const path = feature.geometry.coordinates;
-      if (path.length < 2 || isCruiseChord(feature)) continue;
+      if (path.length < 2) continue;
       const { fromPortId, toPortId } = feature.properties;
       arcs.push({
+        chord: isCruiseChord(feature),
         path,
         cruiseId: cruise.id,
         cruiseLine: cruise.cruiseLine,
@@ -115,7 +121,7 @@ export function buildCruiseArcs(
   }
   return groupMapData(
     arcs,
-    (a) => JSON.stringify([a.color, a.planned, pathIdentity(a.path, true)]),
+    (a) => JSON.stringify([a.color, a.planned, a.chord, pathIdentity(a.path, true)]),
     (a) => a.cruiseId
   );
 }
@@ -146,7 +152,7 @@ export function createCruiseArcsLayer(
   const arcs = withCruiseLegHover(
     groupMapData(
       options.arcs ?? buildCruiseArcs(cruises, geometryByCruise, options),
-      (a) => JSON.stringify([a.color, a.planned, pathIdentity(a.path)]),
+      (a) => JSON.stringify([a.color, a.planned, a.chord, pathIdentity(a.path)]),
       (a) => a.cruiseId
     ),
     indexCruiseLegs(cruises)
@@ -167,6 +173,10 @@ export function createCruiseArcsLayer(
     id: "cruise-arcs",
     wrapLongitude: true,
     data: arcs,
+    ...(arcs.some((a) => a.chord) && {
+      extensions: [new PathStyleExtension({ dash: true })],
+      getDashArray: (d: ArcDatum) => (d.chord ? [4, 3] : [0, 0]),
+    }),
     getPath: (d) =>
       altitudeM === 0
         ? d.path
@@ -221,7 +231,9 @@ export function createCruiseArrowsLayer(
   selectedCruiseId: string | null = null,
   options: CruiseArcBuildOptions = {}
 ): Layer | null {
-  const arcs = options.arcs ?? buildCruiseArcs(cruises, geometryByCruise, options);
+  const arcs = (options.arcs ?? buildCruiseArcs(cruises, geometryByCruise, options)).filter(
+    (arc) => !arc.chord
+  );
   // Out-and-back detection: when the SAME port pair is sailed in both
   // directions (one cruise's return leg, or two cruises passing each other),
   // both legs share one path and their midpoint arrows would stack into an

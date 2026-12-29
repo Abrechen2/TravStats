@@ -30,11 +30,15 @@ const fc: CruiseRouteFeatureCollection = {
   ],
 };
 const map = new Map([[cruise.id, fc]]);
-it("omits a direct fallback from the flat map and arrows", () =>
-  expect(buildCruiseArcs([cruise], map)).toEqual([]));
-it("omits a direct fallback from the trip map", () =>
-  expect(buildTripCruisePaths([cruise], map, config)).toEqual([]));
-it("omits a direct fallback from the globe", () =>
+it("draws a direct fallback on the flat map", () =>
+  expect(buildCruiseArcs([cruise], map)).toMatchObject([
+    { path: fc.features[0].geometry.coordinates },
+  ]));
+it("draws a direct fallback on the trip map", () =>
+  expect(buildTripCruisePaths([cruise], map, config)).toMatchObject([
+    { path: fc.features[0].geometry.coordinates },
+  ]));
+it("draws a direct fallback on the globe", () =>
   expect(
     buildCruisePaths([cruise], map, new Map(), config, {
       mode: "off",
@@ -42,22 +46,31 @@ it("omits a direct fallback from the globe", () =>
       filterStart: null,
       filterEnd: null,
     })
-  ).toEqual([]));
+  ).toMatchObject([{ path: fc.features[0].geometry.coordinates }]));
 
-it("offers an unrouted leg as a pickable dashed guide only in the editor", () => {
-  const layers = (editMode: boolean) =>
+it("draws one pickable dashed chord without sailing arrows, also in the editor", () => {
+  const layers = (hasEditingLeg: boolean) =>
     buildCruiseRouteLayers({
       cruise,
       geometryMap: map,
       zoom: 5,
-      editMode,
-      hasEditingLeg: false,
+      hasEditingLeg,
       editorState: null,
       onEditorInsert: () => {},
       clickBelongsToAnotherLeg: () => false,
     });
-  const guide = (editMode: boolean) => layers(editMode).find((l) => l.id === "route-editor-chords");
-  expect(guide(false)).toBeUndefined();
-  expect(guide(true)?.props).toMatchObject({ pickable: true, getDashArray: [4, 3] });
-  expect(layers(true).some((l) => l.id === "cruise-arc-arrows")).toBe(false);
+  for (const editMode of [false, true]) {
+    const result = layers(editMode);
+    const arc = result.find((l) => l.id === "cruise-arcs");
+    expect(arc?.props.pickable).toBe(true);
+    const { data, getDashArray } = arc?.props as unknown as {
+      data: unknown[];
+      getDashArray: (row: unknown) => number[];
+    };
+    expect(data).toHaveLength(1);
+    expect(getDashArray(data[0])).toEqual([4, 3]);
+    expect(result.some((l) => l.id === "cruise-arc-arrows" || l.id === "route-editor-chords")).toBe(
+      false
+    );
+  }
 });

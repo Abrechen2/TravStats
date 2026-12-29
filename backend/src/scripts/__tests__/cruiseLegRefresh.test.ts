@@ -1,4 +1,5 @@
 import { prisma } from "../../db";
+import * as router from "../../services/schematicRouter";
 import { backfill } from "../backfillCruiseLegs";
 import {
   ORCHESTRATOR_VERSION,
@@ -88,6 +89,54 @@ describe("versioned coastal distance refresh (forgejo#463)", () => {
     await backfill(true);
     expect(await rows()).toEqual(fresh);
   }, 30000);
+  it("retains a stored sea measurement when routing declines, including on ordinary edits", async () => {
+    await prisma.cruiseLeg.updateMany({
+      where: { cruiseId, ordinal: 0 },
+      data: { method: "eurostat", distanceKm: 1019, confidence: "high", notes: "maritime_graph" },
+    });
+    const [old] = await rows();
+    const route = jest.spyOn(router, "computeSchematicRoute").mockResolvedValue({
+      waypoints: [
+        [25.43, 36.42],
+        [25.33, 37.45],
+      ],
+      method: "direct",
+      routed: false,
+      protectedPrefixCount: 0,
+      protectedSuffixCount: 0,
+    });
+    const expected = {
+      distanceKm: old.distanceKm,
+      method: old.method,
+      confidence: old.confidence,
+      notes: old.notes,
+      routerVersion: old.routerVersion,
+      computedAt: old.computedAt,
+    };
+    expect((await backfill(true)).failed).toBe(0);
+    expect(route).toHaveBeenCalled();
+    expect((await rows())[0]).toMatchObject(expected);
+    route.mockResolvedValue({
+      waypoints: [
+        [25.43, 36.42],
+        [25.33, 37.45],
+      ],
+      method: "short_hop",
+      routed: true,
+      approximate: true,
+      protectedPrefixCount: 0,
+      protectedSuffixCount: 0,
+    });
+    await recomputeLegsForCruise(cruiseId);
+    expect((await rows())[0]).toMatchObject(expected);
+    // A previous row at this ordinal for another direction must not leak in.
+    await prisma.cruiseLeg.updateMany({
+      where: { cruiseId, ordinal: 0 },
+      data: { fromPortId: old.toPortId, toPortId: old.fromPortId },
+    });
+    await recomputeLegsForCruise(cruiseId);
+    expect((await rows())[0].method).toBe("haversine");
+  });
   it("keeps the previous rows on calculator failure, allowing a retry", async () => {
     const old = await rows();
     jest.spyOn(seaRouteCalculator, "compute").mockRejectedValue(new Error("missing coastline"));
