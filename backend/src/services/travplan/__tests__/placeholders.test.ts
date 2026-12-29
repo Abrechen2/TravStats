@@ -2,6 +2,8 @@ import { randomUUID } from "crypto";
 import { emptyState, bookingSchema } from "../schema";
 import { applyOperation } from "../operations";
 import { deriveBudget } from "../rules";
+import { newArrivingFerry } from "../ferryHandover";
+import { scheduleRoute } from "../routeSchedule";
 import { matchPlaceholders, replacePlaceholder } from "../placeholders";
 import type { PlanBooking, PlanPlace, PlanStage, PlanState, PlanStation } from "../types";
 
@@ -83,6 +85,280 @@ function planWithPlaceholder() {
   };
   return { state, ph, a, b, g };
 }
+
+describe("dates following a flexible crossing", () => {
+  function itinerary() {
+    const { state, a, b, ph, g } = planWithPlaceholder();
+    state.startDay = "2027-05-18";
+    state.endDay = "2027-05-30";
+    b.nights = 0;
+    g.departDay = null;
+    g.overnight = true;
+    g.bookingId = ph.id;
+    ph.arrivalDay = "2027-05-20";
+    const plan = applyOperation(
+      state,
+      { type: "upsert", collection: "bookings", value: { ...ph } },
+      1
+    );
+    const visit = {
+      ...plan.items[0],
+      id: uid(),
+      title: "Walk around the port",
+      kind: "activity" as const,
+      booked: false,
+      bookingId: null,
+      stationId: b.id,
+      day: "2027-05-20",
+      duration: 75,
+      time: "16:00",
+    };
+    plan.items.push(visit);
+    const nights = (n: number) => ({
+      type: "upsert" as const,
+      collection: "stations" as const,
+      value: { ...a, nights: n },
+    });
+    return { plan, visit, nights, ph, g, b };
+  }
+
+  it("shifts the planned sailing, its generated entry and a zero-night visit with earlier nights", () => {
+    const { plan, nights, ph, visit } = itinerary();
+    const next = applyOperation(plan, nights(4), 2);
+    expect(next.bookings[0]).toMatchObject({
+      id: ph.id,
+      day: "2027-05-22",
+      arrivalDay: "2027-05-23",
+      placeholder: true,
+    });
+    expect(next.items[0]).toMatchObject({ bookingId: ph.id, day: "2027-05-22" });
+    expect(next.items[1]).toEqual({ ...visit, day: "2027-05-23" });
+    expect(plan.bookings[0].day).toBe("2027-05-19");
+    const back = applyOperation(next, nights(1), 3);
+    expect(back.items).toEqual(plan.items);
+  });
+
+  it("uses the current scheduled departure for matching and differences even on old plans", () => {
+    const { plan } = itinerary();
+    plan.stations[0].nights = 4;
+    const [match] = matchPlaceholders(booking({ day: "2027-05-23" }), plan);
+    expect(match.differences).toContainEqual({
+      field: "day",
+      plan: "2027-05-22",
+      booking: "2027-05-23",
+      change: "changed",
+    });
+    expect(matchPlaceholders(booking(), plan)).toEqual([]);
+    plan.stations.reverse();
+    expect(matchPlaceholders(booking(), plan)).toEqual([]);
+  });
+
+  it("moves an arrival stop once when replacing and then writing the same stage, even after a disconnect", () => {
+    const { plan, ph, g, visit, b, nights } = itinerary();
+    const ticket = booking({ day: "2027-05-23", arrivalDay: "2027-05-24" });
+    const next = applyOperation(
+      plan,
+      {
+        type: "batch",
+        operations: [
+          { type: "move_station", id: b.id, toIndex: 0 },
+          { type: "replace_placeholder", placeholderId: ph.id, value: { ...ticket } },
+          { type: "upsert", collection: "stages", value: { ...g } },
+          { type: "move_station", id: b.id, toIndex: 1 },
+        ],
+      },
+      2
+    );
+    expect(next.items[1]).toEqual({ ...visit, day: "2027-05-24" });
+    const later = applyOperation(next, nights(2), 3);
+    expect(later.bookings[0].day).toBe("2027-05-23");
+    expect(later.items).toEqual(next.items);
+  });
+
+  it("leaves bookings, actual visits, skipped visits and deliberate dates alone across a batch", () => {
+    const { plan, visit, nights } = itinerary();
+    const reserved = booking({ kind: "activity", day: visit.day });
+    plan.bookings.push(reserved);
+    plan.items.push(
+      { ...visit, id: uid(), execution: "confirmed" },
+      { ...visit, id: uid(), execution: "skipped" },
+      { ...visit, id: uid(), source: { kind: "visit", id: uid() } },
+      { ...visit, id: uid(), booked: true, bookingId: reserved.id },
+      { ...visit, id: uid(), day: "2027-05-21" },
+      { ...visit, id: uid(), day: null }
+    );
+    const next = applyOperation(
+      plan,
+      {
+        type: "batch",
+        operations: [
+          nights(2),
+          nights(4),
+          { type: "upsert", collection: "items", value: { ...visit, day: "2027-05-25" } },
+        ],
+      },
+      2
+    );
+    expect(next.items.find((i) => i.id === visit.id)?.day).toBe("2027-05-25");
+    expect(next.items[0].day).toBe("2027-05-22");
+    for (const item of plan.items.slice(2)) expect(next.items).toContainEqual(item);
+  });
+
+  it("preserves a separately dated placeholder and its linked item", () => {
+    const { plan, nights } = itinerary();
+    plan.bookings[0].day = plan.items[0].day = "2027-05-18";
+    const next = applyOperation(plan, nights(4), 2);
+    expect(next.bookings).toEqual(plan.bookings);
+    expect(next.items[0]).toEqual(plan.items[0]);
+  });
+
+  it("does not retime a handed-over station or a visit during a multi-night stay", () => {
+    const { plan, b, nights, visit } = itinerary();
+    plan.stations[1].nights = 2;
+    expect(applyOperation(plan, nights(3), 2).items).toContainEqual(visit);
+    plan.stations[1].nights = 0;
+    plan.stationLinks = [{ stationId: b.id, tripStopId: uid(), created: [] }];
+    expect(applyOperation(plan, nights(3), 2).items).toContainEqual(visit);
+  });
+});
+
+describe("a motorhome ticket replacing a tentative crossing", () => {
+  const rome = "Europe/Rome";
+  function planned() {
+    const { state, ph, a, b, g } = planWithPlaceholder();
+    const document = uid();
+    ph.documentIds = [document];
+    ph.details = { note: "Camper deck", cabin: "TBD" };
+    state.startDay = "2027-05-18";
+    a.place = { ...a.place, zone: rome };
+    b.place = { ...b.place, zone: rome };
+    b.night = { kind: "onboard" };
+    const leg: PlanStage = {
+      ...g,
+      overnight: true,
+      bookingId: ph.id,
+      departTime: "22:00",
+      durationMinutes: 840,
+      distanceKm: 700,
+      metricsSource: "straight",
+      note: "Bring ramps",
+    };
+    state.stages = [leg];
+    state.variants = [{ id: uid(), name: "Alternative", stations: [a, b], stages: [leg] }];
+    return { state, ph, leg, document, a, b };
+  }
+  const dayTicket = () =>
+    booking({
+      day: "2027-05-20",
+      time: "07:00",
+      arrivalDay: "2027-05-20",
+      arrivalTime: "19:30",
+      overnight: true,
+      details: { cabin: "12" },
+      reference: "T1",
+    });
+
+  it("keeps originals, annotations, station and variant links through a stale stage write", () => {
+    const { state, ph, leg, document } = planned();
+    const original = uid();
+    const next = applyOperation(
+      state,
+      {
+        type: "batch",
+        operations: [
+          {
+            type: "replace_placeholder",
+            placeholderId: ph.id,
+            value: { ...dayTicket(), documentIds: [document, original] },
+          },
+          { type: "upsert", collection: "stages", value: { ...leg } },
+        ],
+      },
+      3
+    );
+    expect(next.bookings).toHaveLength(1);
+    expect(next.bookings[0]).toMatchObject({
+      id: ph.id,
+      stageId: leg.id,
+      documentIds: [document, original],
+      overnight: false,
+      details: { note: "Camper deck", cabin: "12", replaced: { estimate: ph.estimate } },
+    });
+    for (const route of [next, next.variants[0]]) {
+      expect(route.stages[0]).toMatchObject({
+        id: leg.id,
+        bookingId: ph.id,
+        departDay: "2027-05-20",
+        departTime: "07:00",
+        overnight: false,
+        durationMinutes: 750,
+        distanceKm: 700,
+        metricsSource: "straight",
+        note: "Bring ramps",
+      });
+      expect(route.stations[1].night).toEqual({ kind: "spontaneous" });
+    }
+    expect(scheduleRoute(next).lastDay).toBe("2027-05-21");
+    expect(state.stations[1].night.kind).toBe("onboard");
+    expect(state.stages[0].overnight).toBe(true);
+  });
+
+  it("can turn a day trip into a night crossing and times it across the clock change", () => {
+    const { state, ph } = planned();
+    const first = replacePlaceholder(state, ph.id, dayTicket(), null);
+    const next = applyOperation(
+      first,
+      {
+        type: "upsert",
+        collection: "bookings",
+        value: {
+          ...first.bookings[0],
+          day: "2027-10-30",
+          time: "21:00",
+          arrivalDay: "2027-10-31",
+          arrivalTime: "07:00",
+        },
+      },
+      4
+    );
+    expect(next.stages[0]).toMatchObject({ overnight: true, durationMinutes: 660 });
+    expect(scheduleRoute(next).stations[1].arriveDay).toBe("2027-10-31");
+    expect(next.stations[1].night.kind).toBe("spontaneous");
+  });
+
+  it("keeps a planned night when arrival remains unknown and discards an outdated day duration", () => {
+    const { state, ph } = planned();
+    expect(replacePlaceholder(state, ph.id, booking(), null).stages[0].overnight).toBe(true);
+    const changed = replacePlaceholder(state, ph.id, { ...dayTicket(), arrivalTime: null }, null);
+    expect(changed.stages[0]).toMatchObject({ overnight: false, durationMinutes: null });
+  });
+
+  it("refuses reversed times or too many originals without dropping existing data", () => {
+    const { state, ph } = planned();
+    expect(() =>
+      replacePlaceholder(state, ph.id, { ...dayTicket(), arrivalTime: "06:00" }, null)
+    ).toThrow(/before departure/);
+    expect(() =>
+      replacePlaceholder(
+        state,
+        ph.id,
+        { ...dayTicket(), documentIds: Array.from({ length: 10 }, uid) },
+        null
+      )
+    ).toThrow(/originals/);
+    expect(state.bookings[0].documentIds).toHaveLength(1);
+  });
+
+  it("hands over only the current route's actual booked leg, never a projected logbook crossing", () => {
+    const { state, ph, b } = planned();
+    expect(newArrivingFerry(state, b.id)).toBeNull();
+    const next = replacePlaceholder(state, ph.id, dayTicket(), null);
+    expect(newArrivingFerry(next, b.id)?.booking.id).toBe(ph.id);
+    expect(newArrivingFerry({ ...next, stations: [...next.stations].reverse() }, b.id)).toBeNull();
+    next.bookings[0].source = "existing";
+    expect(newArrivingFerry(next, b.id)).toBeNull();
+  });
+});
 
 describe("placeholders", () => {
   it("replacing keeps the id so stage and night still point at it", () => {
@@ -167,6 +443,20 @@ describe("placeholders", () => {
     });
     const next = replacePlaceholder(state, ph.id, real, null);
     expect(next.items[0].duration).toBe(600);
+  });
+
+  it("refuses a second copy of the same ticket while allowing its return sailing", () => {
+    const { state, ph } = planWithPlaceholder();
+    state.bookings.push(booking({ reference: "ABC", time: "15:30" }));
+    const ticket = booking({ reference: "abc", time: "15:30" });
+    expect(() => replacePlaceholder(state, ph.id, ticket, null)).toThrow(/already in the plan/);
+    const back = replacePlaceholder(
+      state,
+      ph.id,
+      { ...ticket, originPlace: ticket.place, place: "Palermo" },
+      null
+    );
+    expect(back.bookings.filter((b) => !b.placeholder)).toHaveLength(2);
   });
 
   it("refuses a replacement of another kind", () => {

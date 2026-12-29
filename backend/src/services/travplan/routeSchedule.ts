@@ -5,7 +5,7 @@ import type { PlanBooking, PlanStage, PlanState, PlanStation, RouteSchedule } fr
 const MINUTES_PER_DAY = 1440;
 const MS_PER_DAY = 86_400_000;
 
-function addDays(day: string, count: number): string {
+export function addDays(day: string, count: number): string {
   return fromDbDate(new Date(toDbDate(day).getTime() + count * MS_PER_DAY));
 }
 

@@ -1,7 +1,8 @@
 import { AppError } from "../../middleware/errorHandler";
 import { collectionSchemas } from "./schema";
+import { instantMinute } from "./temporal";
 import { applyVariantOperation, isVariantOperation, pruneStationScoped } from "./variants";
-import type { PlanOperation, PlanStage, PlanState, PlanStation } from "./types";
+import type { PlanBooking, PlanOperation, PlanStage, PlanState, PlanStation } from "./types";
 
 const ROUTE_COLLECTIONS = new Set(["stations", "stages"]);
 
@@ -35,7 +36,8 @@ export function assertNightsHold(state: PlanState): void {
   }
 }
 
-const hasOvernightFerryArriving = (state: PlanState, stationId: string) =>
+type Route = Pick<PlanState, "stations" | "stages">;
+const hasOvernightFerryArriving = (state: Route, stationId: string) =>
   state.stages.some((g) => g.toStationId === stationId && g.overnight && g.mode === "ferry");
 
 /**
@@ -43,7 +45,7 @@ const hasOvernightFerryArriving = (state: PlanState, stationId: string) =>
  * that night into "spontaneous" in the same operation, the way removing an item
  * clears its ideas' link. Refusing would make the stage or station undeletable.
  */
-function cascadeOnboard(state: PlanState): PlanState {
+function cascadeOnboard<T extends Route>(state: T): T {
   if (
     !state.stations.some(
       (s) => s.night.kind === "onboard" && !hasOvernightFerryArriving(state, s.id)
@@ -58,6 +60,58 @@ function cascadeOnboard(state: PlanState): PlanState {
         : s
     ),
   };
+}
+
+/** A ticket fixes its crossing, including in parked variants. A second stage
+ * write in the same batch can still carry the old, provisional timetable. */
+export function syncBookedFerry(state: PlanState, booking: PlanBooking): PlanState {
+  if (booking.kind !== "ferry" || booking.placeholder) return state;
+  const align = <T extends Route>(route: T): T => {
+    const linked = (g: PlanStage) => g.mode === "ferry" && g.bookingId === booking.id;
+    if (!route.stages.some(linked)) return route;
+    const zone = (id: string) => route.stations.find((s) => s.id === id)?.place.zone ?? null;
+    const stages = route.stages.map((g): PlanStage => {
+      if (!linked(g)) return g;
+      const start = instantMinute(
+        booking.day,
+        booking.time,
+        booking.timezone ?? zone(g.fromStationId)
+      );
+      const end = instantMinute(
+        booking.arrivalDay ?? null,
+        booking.arrivalTime ?? null,
+        booking.arrivalTimezone ?? zone(g.toStationId)
+      );
+      if (start !== null && end !== null && end < start)
+        throw new AppError("Ferry arrives before departure", 409, "PLAN_PROTECTED");
+      const duration =
+        start !== null && end !== null && end - start <= 14400 ? Math.round(end - start) : null;
+      const overnight =
+        booking.day && booking.arrivalDay
+          ? booking.arrivalDay > booking.day
+          : Boolean(booking.overnight || g.overnight);
+      const stale = overnight !== g.overnight || g.metricsSource === "booking";
+      return {
+        ...g,
+        departDay: booking.day ?? g.departDay,
+        departTime: booking.time ?? g.departTime,
+        overnight,
+        durationMinutes: duration ?? (stale ? null : g.durationMinutes),
+        // A straight-line estimate remains a straight-line estimate even when
+        // the ticket supplies the duration.
+        metricsSource:
+          g.metricsSource === "straight"
+            ? "straight"
+            : duration !== null
+              ? "booking"
+              : g.metricsSource === "booking"
+                ? null
+                : g.metricsSource,
+      };
+    });
+    return cascadeOnboard({ ...route, stages });
+  };
+  return { ...align(state), variants: state.variants.map(align) };
 }
 
 function removeStation(state: PlanState, id: string): PlanState {
@@ -213,7 +267,10 @@ export function applyRouteOperation(state: PlanState, op: PlanOperation): PlanSt
       state,
       upsertRouteEntry(state, op.collection as "stations" | "stages", op.value)
     );
-    if (op.collection === "stages") next = cascadeOnboard(next);
+    if (op.collection === "stages") {
+      const booking = state.bookings.find((b) => b.id === op.value.bookingId);
+      next = cascadeOnboard(booking ? syncBookedFerry(next, booking) : next);
+    }
   } else if (op.type === "remove" && op.collection === "stations")
     next = cascadeOnboard(removeStation(state, op.id));
   else if (op.type === "remove" && op.collection === "stages") {

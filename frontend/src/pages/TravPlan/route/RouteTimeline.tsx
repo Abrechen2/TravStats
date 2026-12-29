@@ -89,6 +89,17 @@ export function StationCard({
     weather = state.stationWeather.find((w) => w.stationId === station.id);
   const arrive = planDay(when?.arriveDay ?? null),
     depart = planDay(when?.departDay ?? null);
+  // Moving past a port also detaches its crossing, even if the moved station is a campsite.
+  const port = (id?: string) =>
+    !!id &&
+    state.stages.some(
+      (g) =>
+        g.mode === "ferry" &&
+        g.bookingId &&
+        (g.fromStationId === id || g.toStationId === id) &&
+        state.bookings.some((b) => b.id === g.bookingId && !b.placeholder)
+    );
+  const locked = port(station.id);
   const candidates = station.night.kind === "idea" ? station.night.candidates : [];
   return (
     <Card
@@ -156,20 +167,20 @@ export function StationCard({
           {t("edit")}
         </Button>
         <Button
-          disabled={busy || index === 0}
+          disabled={busy || locked || index === 0 || port(state.stations[index - 1]?.id)}
           aria-label={t("route.station.up")}
           onClick={() => onMove(index - 1)}
         >
           ↑
         </Button>
         <Button
-          disabled={busy || index === total - 1}
+          disabled={busy || locked || index === total - 1 || port(state.stations[index + 1]?.id)}
           aria-label={t("route.station.down")}
           onClick={() => onMove(index + 1)}
         >
           ↓
         </Button>
-        <Button variant="danger" disabled={busy} onClick={onRemove}>
+        <Button variant="danger" disabled={busy || locked} onClick={onRemove}>
           {t("delete")}
         </Button>
         {canHandOver && !wroteRecords(state, station.id) && (

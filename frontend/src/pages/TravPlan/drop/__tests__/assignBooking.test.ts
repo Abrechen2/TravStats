@@ -4,6 +4,10 @@ import { routePlan } from "../../route/__tests__/routeFixture";
 import type { PlanBooking, PlanState } from "../../../../lib/api/travplan";
 
 const { state, schedule } = routePlan();
+const crossing: PlanState = {
+  ...state,
+  stages: state.stages.map((stage) => ({ ...stage, mode: "ferry" })),
+};
 const booking = (over: Partial<PlanBooking>): PlanBooking => ({
   ...state.bookings[0],
   id: "new",
@@ -15,7 +19,7 @@ const value = (op: unknown) => (op as { value: Record<string, unknown> }).value;
 describe("assignBooking to a journey", () => {
   it("links the ticket and takes its mode, day and time", () => {
     const ferry = booking({ kind: "ferry", day: "2026-05-03", time: "18:30" });
-    const step = assignBooking(state, schedule, ferry, { kind: "stage", stageId: "g1" });
+    const step = assignBooking(crossing, schedule, ferry, { kind: "stage", stageId: "g1" });
     expect(step.conflict).toBeNull();
     expect(step.ops[0]).toMatchObject({ type: "upsert", collection: "bookings" });
     expect(value(step.ops[0])).toMatchObject({ id: "new", stageId: "g1", placeholder: false });
@@ -28,7 +32,11 @@ describe("assignBooking to a journey", () => {
       overnight: false,
     });
     // The plan never deletes a booking: taking the step back leaves it kept, unlinked.
-    expect(step.undo[0]).toEqual({ type: "upsert", collection: "stages", value: state.stages[0] });
+    expect(step.undo[0]).toEqual({
+      type: "upsert",
+      collection: "stages",
+      value: crossing.stages[0],
+    });
     expect(step.undo[1]).toMatchObject({
       type: "upsert",
       collection: "bookings",
@@ -38,16 +46,16 @@ describe("assignBooking to a journey", () => {
 
   it("marks an overnight crossing", () => {
     const ferry = booking({ kind: "ferry", day: "2026-05-03", arrivalDay: "2026-05-04" });
-    const step = assignBooking(state, schedule, ferry, { kind: "stage", stageId: "g1" });
+    const step = assignBooking(crossing, schedule, ferry, { kind: "stage", stageId: "g1" });
     expect(value(step.ops[1]).overnight).toBe(true);
   });
 
   it("fills a placeholder on the journey and keeps its id", () => {
     const held: PlanState = {
       ...state,
-      stages: state.stages.map((g) => (g.id === "g2" ? { ...g, bookingId: "bk-hold" } : g)),
+      stages: crossing.stages.map((g) => (g.id === "g2" ? { ...g, bookingId: "bk-hold" } : g)),
     };
-    const step = assignBooking(held, schedule, booking({ kind: "ferry" }), {
+    const step = assignBooking(held, schedule, booking({ kind: "ferry", day: "2026-05-04" }), {
       kind: "stage",
       stageId: "g2",
     });
@@ -57,6 +65,125 @@ describe("assignBooking to a journey", () => {
       type: "upsert",
       collection: "bookings",
       value: state.bookings[1],
+    });
+  });
+});
+
+describe("ferry safeguards", () => {
+  const target = { kind: "stage", stageId: "g1" } as const;
+  const dayTicket = booking({
+    kind: "ferry",
+    day: "2026-05-03",
+    arrivalDay: "2026-05-03",
+    arrivalTime: "22:00",
+    documentIds: ["new"],
+  });
+  it("uses a day sailing instead of the planned overnight sailing and keeps notes, documents and links", () => {
+    const held: PlanState = {
+      ...crossing,
+      stages: crossing.stages.map((g) =>
+        g.id === "g1"
+          ? {
+              ...g,
+              bookingId: "bk-hold",
+              overnight: true,
+              departDay: "2026-05-04",
+              note: "Check in early",
+            }
+          : g
+      ),
+      bookings: crossing.bookings.map((b) => (b.placeholder ? { ...b, documentIds: ["old"] } : b)),
+    };
+    const step = assignBooking(held, schedule, dayTicket, target);
+    expect(step.ops[0]).toMatchObject({
+      type: "replace_placeholder",
+      placeholderId: "bk-hold",
+      value: { documentIds: ["old", "new"], overnight: false, stageId: "g1" },
+    });
+    expect(value(step.ops[1])).toMatchObject({
+      bookingId: "bk-hold",
+      overnight: false,
+      durationMinutes: null,
+      departDay: "2026-05-03",
+      note: "Check in early",
+    });
+  });
+  it("keeps the planned onboard night if arrival is missing", () => {
+    const held = { ...crossing, stages: crossing.stages.map((g) => ({ ...g, overnight: true })) };
+    const step = assignBooking(held, schedule, { ...dayTicket, arrivalDay: null }, target);
+    expect(value(step.ops[1]).overnight).toBe(true);
+  });
+  it("keeps the distance visibly approximate when an exact ticket time replaces an estimate", () => {
+    const step = assignBooking(
+      crossing,
+      schedule,
+      { ...dayTicket, day: "2026-05-04", arrivalDay: "2026-05-05" },
+      { kind: "stage", stageId: "g2" }
+    );
+    expect(value(step.ops[1])).toMatchObject({
+      distanceKm: 40,
+      durationMinutes: null,
+      metricsSource: "straight",
+      fallbackReason: "provider_error",
+    });
+  });
+  it("updates a linked crossing without losing the previous price, payment or documents", () => {
+    const twin = {
+      ...dayTicket,
+      id: "ticket",
+      stageId: "g1",
+      documentIds: ["old"],
+      amount: 440,
+      paid: 100,
+      currency: "SEK",
+    };
+    const linked = {
+      ...crossing,
+      bookings: [...crossing.bookings, twin],
+      stages: crossing.stages.map((g) => (g.id === "g1" ? { ...g, bookingId: twin.id } : g)),
+    };
+    const step = updateBooking(linked, schedule, twin.id, {
+      ...dayTicket,
+      amount: null,
+      arrivalDay: "2026-05-04",
+    });
+    expect(value(step.ops[0])).toMatchObject({
+      id: "ticket",
+      stageId: "g1",
+      amount: 440,
+      paid: 100,
+      currency: "SEK",
+      overnight: true,
+      documentIds: ["old", "new"],
+    });
+    expect(value(step.ops[1])).toMatchObject({ bookingId: "ticket", overnight: true });
+  });
+  it("cannot overwrite a drive or a stage that someone else booked meanwhile", () => {
+    expect(assignBooking(state, schedule, dayTicket, target).ops).toEqual([]);
+    const booked = {
+      ...crossing,
+      stages: crossing.stages.map((g) => ({ ...g, bookingId: "bk-booked" })),
+    };
+    expect(assignBooking(booked, schedule, dayTicket, target).ops).toEqual([]);
+  });
+  it("rejects impossible dates, an unreachable port, or a missed booked connection", () => {
+    for (const [day, arrivalDay, ferryReason] of [
+      ["2026-05-04", "2026-05-03", "arrival"],
+      ["2026-05-02", "2026-05-03", "late"],
+      ["2026-05-09", "2026-05-11", "outside"],
+    ]) {
+      expect(
+        assignBooking(crossing, schedule, { ...dayTicket, day, arrivalDay }, target)
+      ).toMatchObject({ ops: [], ferryReason });
+    }
+    const onward = {
+      ...crossing,
+      stages: crossing.stages.map((g) => (g.id === "g2" ? { ...g, bookingId: "bk-booked" } : g)),
+    };
+    expect(assignBooking(onward, schedule, dayTicket, target)).toMatchObject({
+      ops: [],
+      conflict: "Gothenburg",
+      ferryReason: "fixed",
     });
   });
 });

@@ -1,4 +1,5 @@
 /** Pure helpers of the route-plan screens (spec §5.8). No React, no clock besides the argument. */
+import { daysBetween } from "../../../shared/time";
 import { newPlanId } from "../../../lib/travplanId";
 import type {
   PlanBooking,
@@ -66,6 +67,13 @@ export function stageBetween(state: PlanState, from: PlanStation, to: PlanStatio
   return state.stages.find((g) => g.fromStationId === from.id && g.toStationId === to.id);
 }
 
+/** Only adjacent stations form an active leg. A reorder can leave detached stages in the plan. */
+export function orderedStages(state: PlanState) {
+  return state.stations
+    .slice(1)
+    .flatMap((to, i) => stageBetween(state, state.stations[i], to) ?? []);
+}
+
 export interface RouteTotals {
   stations: number;
   nights: number;
@@ -81,9 +89,17 @@ export function routeTotals(state: PlanState): RouteTotals {
     minutes = 0,
     measuredKm = 0,
     measuredMin = 0,
-    unmeasured = 0;
+    unmeasured = 0,
+    nights = state.stations.reduce((n, s) => n + s.nights, 0);
   state.stations.slice(1).forEach((to, i) => {
     const stage = stageBetween(state, state.stations[i], to);
+    if (stage?.overnight && stage.mode === "ferry") {
+      const ticket = state.bookings.find((b) => b.id === stage.bookingId && !b.placeholder);
+      nights +=
+        ticket?.day && ticket.arrivalDay
+          ? Math.max(0, daysBetween(ticket.day, ticket.arrivalDay))
+          : 1;
+    }
     if (!stage || stage.mode !== "drive") return;
     if (stage.distanceKm === null) unmeasured++;
     else {
@@ -97,7 +113,7 @@ export function routeTotals(state: PlanState): RouteTotals {
   });
   return {
     stations: state.stations.length,
-    nights: state.stations.reduce((n, s) => n + s.nights, 0),
+    nights,
     km: measuredKm ? Math.round(km) : null,
     minutes: measuredMin ? minutes : null,
     unmeasured,

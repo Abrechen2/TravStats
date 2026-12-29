@@ -6,7 +6,7 @@ import type {
   RouteSchedule,
 } from "../../../lib/api/travplan";
 import { daysBetween } from "../../../shared/time";
-import { isHome, stationDays } from "../route/routeModel";
+import { isHome, orderedStages, stationDays } from "../route/routeModel";
 
 /** Where a booking can go: the night at a place, or a journey between two places. */
 export type DropTarget = { kind: "night"; stationId: string } | { kind: "stage"; stageId: string };
@@ -50,8 +50,9 @@ const fold = (s: string | undefined | null) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/\b(?:genua|genoa)\b/g, "genova")
     .trim();
-/** "Palermo" in "Porto di Palermo", "Genova" not in "Genua": containment, three letters at least. */
+/** "Palermo" in "Porto di Palermo", "Genova" also as "Genua": containment, three letters at least. */
 export function samePlace(names: (string | undefined | null)[], station: PlanStation): boolean {
   const own = [fold(station.title), fold(station.place.name)].filter((s) => s.length >= 3);
   return names
@@ -66,26 +67,34 @@ const dayGap = (a: string, b: string) => daysBetween(b, a);
 /** Is this booking a place to sleep rather than a way to get somewhere? */
 export const isLodging = (booking: Pick<PlanBooking, "kind">) => LODGING.has(booking.kind);
 
-const ownedElsewhere = (state: PlanState, bookingId: string | null) =>
-  !!bookingId && state.bookings.some((b) => b.id === bookingId && !b.placeholder);
-
-/** Every row a booking of this kind could be put on, in route order. */
+/** Manual choices must obey the same protections as automatic suggestions. */
 export function targetsFor(state: PlanState, booking: Pick<PlanBooking, "kind">): DropTarget[] {
+  const available = (id: string | null) =>
+    id === null ||
+    state.bookings.some((b) => b.id === id && b.placeholder && b.kind === booking.kind);
   if (isLodging(booking))
     return state.stations
-      .filter((s) => s.nights > 0 && !isHome(state, s))
+      .filter(
+        (s) =>
+          s.nights > 0 &&
+          !isHome(state, s) &&
+          (s.night.kind !== "booked" || available(s.night.bookingId))
+      )
       .map((s) => ({ kind: "night", stationId: s.id }));
-  return state.stages.map((g) => ({ kind: "stage", stageId: g.id }));
+  return orderedStages(state)
+    .filter(
+      (g) =>
+        available(g.bookingId) &&
+        (g.mode === "ferry" ? MODE_OF[booking.kind] === "ferry" : booking.kind !== "ferry")
+    )
+    .map((g) => ({ kind: "stage", stageId: g.id }));
 }
 
 function nightScore(
-  state: PlanState,
   schedule: RouteSchedule | undefined,
   booking: PlanBooking,
   station: PlanStation
 ): number | null {
-  if (station.night.kind === "booked" && ownedElsewhere(state, station.night.bookingId))
-    return null;
   const { arrive, depart } = stationDays(schedule, station.id);
   let score = 0;
   if (booking.day && arrive) {
@@ -105,7 +114,6 @@ function stageScore(
   booking: PlanBooking,
   stage: PlanStage
 ): number | null {
-  if (ownedElsewhere(state, stage.bookingId)) return null;
   const from = state.stations.find((s) => s.id === stage.fromStationId),
     to = state.stations.find((s) => s.id === stage.toStationId);
   if (!from || !to) return null;
@@ -152,6 +160,7 @@ export function matchBooking(
     state.bookings.find(
       (b) =>
         !b.placeholder &&
+        b.kind === booking.kind &&
         b.reference?.trim().toUpperCase() === ref &&
         b.day === booking.day &&
         (b.originPlace ?? "") === (booking.originPlace ?? "") &&
@@ -163,7 +172,6 @@ export function matchBooking(
       const base =
         target.kind === "night"
           ? nightScore(
-              state,
               schedule,
               booking,
               state.stations.find((s) => s.id === target.stationId)!
@@ -181,7 +189,12 @@ export function matchBooking(
     .sort((a, b) => b.score - a.score);
   const [best, next] = matches;
   if (!best || best.score < ASK) return { kind: "none" };
-  if (best.score >= SURE && (!next || best.score - next.score >= SURE_LEAD))
+  // A ferry can move several nights. Always preview the change, even on a perfect match.
+  if (
+    booking.kind !== "ferry" &&
+    best.score >= SURE &&
+    (!next || best.score - next.score >= SURE_LEAD)
+  )
     return { kind: "sure", match: best };
   return { kind: "ask", best, others: matches.slice(1).filter((m) => m.score >= ASK) };
 }
