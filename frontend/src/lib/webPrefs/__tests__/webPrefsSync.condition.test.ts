@@ -35,13 +35,13 @@ function memoryStorage() {
 type Device = ReturnType<typeof device>;
 
 /** One device. `storage` is its localStorage; the store survives a "restart". */
-function device(initial: Colors = {}) {
+function device(initial: Colors = {}, defaults: Colors = {}) {
   const store: StoreApi<{ colors: Colors }> = createStore(() => ({ colors: initial }));
   const section: WebPrefSectionDef = {
     name: "domainColors",
     read: () => store.getState().colors,
-    isDefault: (v) => Object.keys(v as object).length === 0,
-    defaultValue: {},
+    isDefault: (v) => JSON.stringify(v) === JSON.stringify(defaults),
+    defaultValue: defaults,
     apply: (v) => store.setState({ colors: v as Colors }),
     subscribe: (cb) =>
       store.subscribe((s, p) => {
@@ -247,6 +247,22 @@ describe("web prefs sync — conditional writes (forgejo#466)", () => {
     expect(Date.parse(third.ifUpdatedAt as string)).toBeGreaterThan(Date.parse(T0));
     expect(server.sections.domainColors.value).toEqual({ flight: "#333333" });
     expect(server.transport.put).toHaveBeenCalledTimes(3); // no extra round for a stale
+  });
+
+  it("does not let a device's untouched defaults overwrite the other device's first change", async () => {
+    const defaults = { opacity: "0.4", tint: "none" };
+    const [a, b] = [device(defaults, defaults), device(defaults, defaults)];
+    const server = contractServer(); // nothing stored yet
+    const [syncA, syncB] = [startSync(a, server), startSync(b, server)];
+    await syncA.start();
+    await syncB.start();
+
+    a.store.setState({ colors: { ...defaults, opacity: "0.9" } });
+    await tick(300);
+    b.store.setState({ colors: { ...defaults, tint: "warm" } });
+    await tick(5000);
+
+    expect(server.sections.domainColors.value).toEqual({ opacity: "0.9", tint: "warm" });
   });
 
   it("delivers an edit that survived a restart, merged with what changed meanwhile", async () => {

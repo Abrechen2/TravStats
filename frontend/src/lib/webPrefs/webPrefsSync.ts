@@ -445,7 +445,10 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       return;
     }
     if (!base || rounds > MAX_MERGE_ROUNDS) {
-      if (base) warn(`web prefs: section ${name} kept changing, adopting the server's value`);
+      if (base) {
+        warn(`web prefs: section ${name} kept changing, adopting the server's value`);
+        tell("rejected");
+      }
       if (pending[name] === sentAt) {
         withoutPending(name);
         applyServer(name, server.value, server.updatedAt);
@@ -455,7 +458,10 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       return;
     }
     const localWins = Date.parse(pending[name]) > Date.parse(server.updatedAt);
-    const merged = threeWayMerge(base.value, section.read(), server.value, localWins);
+    // A section the server never held was, for this purpose, its defaults: a
+    // device that left a key alone has not "changed" it to the default.
+    const baseValue = "value" in base ? base.value : section.defaultValue;
+    const merged = threeWayMerge(baseValue, section.read(), server.value, localWins);
     if (stableStringify(merged) === stableStringify(server.value)) {
       // Nothing of this device's edit is left to say.
       withoutPending(name);
@@ -467,7 +473,11 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       try {
         section.apply(merged);
       } catch (error) {
+        // Sending the unmerged local value on the server's new stamp would
+        // overwrite the other device's keys: keep the old base, so the next
+        // attempt is refused again (and after the round cap adopts the server).
         warn(`web prefs: could not apply merged section ${name}`, error);
+        return;
       } finally {
         applying = false;
       }
