@@ -21,6 +21,7 @@ import { BusTerminalChips as TerminalChips } from "../bus/BusTerminalChips";
 import { useEntrySuggestions } from "../../hooks/useEntrySuggestions";
 import { entrySuggestionsApi, NO_FERRY_SUGGESTIONS } from "../../lib/api/entrySuggestions";
 import Banner from "../ui/Banner";
+import TripDistanceNote from "../Trips/TripDistanceNote";
 import { reportPageError } from "../../store/pageErrorStore";
 
 const TEXT = [
@@ -466,6 +467,10 @@ export function FerryFormModal({
               ))}
             </select>
           </label>
+          <TripDistanceNote
+            trip={trips.find((trip) => trip.id === fields.tripId)}
+            day={fields.departureLocal}
+          />
           {journey?.roadtripLegId && <p className="t-caption">{t("ferry:roadtrip.tripLocked")}</p>}
           <div>
             <span className="block text-sm">{t("ferry:tags")}</span>

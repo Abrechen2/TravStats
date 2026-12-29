@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import type { Trip } from "../../types";
 import { useTripPreselection } from "../../hooks/useTripPreselection";
+import TripDistanceNote from "../Trips/TripDistanceNote";
 import { StayEditorSection } from "./StayEditorSection";
 
 interface StayEditorTripSectionProps {
@@ -61,6 +62,7 @@ export function StayEditorTripSection({
           </option>
         ))}
       </select>
+      <TripDistanceNote trip={trips.find((trip) => trip.id === tripId)} day={checkIn} />
     </StayEditorSection>
   );
 }
