@@ -61,6 +61,35 @@ const changed = base({
 });
 
 describe("TrackDayZones", () => {
+  it("shows no notice for a zone change that leaves the clock alone (Berlin to Vienna)", () => {
+    render(
+      <TrackDayZones
+        day={{
+          ...changed,
+          zoneChanges: [{ at: "2026-12-01T12:00:00Z", from: "Europe/Berlin", to: "Europe/Vienna" }],
+        }}
+      />
+    );
+    expect(screen.queryByTestId("track-zone-change")).toBeNull();
+  });
+
+  it("keeps the notice for Berlin to London and decides Berlin to Tunis at the instant", () => {
+    const at = (iso: string, to: string) => ({ at: iso, from: "Europe/Berlin", to });
+    render(
+      <TrackDayZones
+        day={{
+          ...changed,
+          zoneChanges: [
+            at("2026-12-01T12:00:00Z", "Europe/London"),
+            at("2026-12-01T13:00:00Z", "Africa/Tunis"),
+            at("2026-07-01T13:00:00Z", "Africa/Tunis"),
+          ],
+        }}
+      />
+    );
+    expect(screen.getAllByTestId("track-zone-change")).toHaveLength(2);
+  });
+
   it("words a zone change once, on both clocks", () => {
     render(<TrackDayZones day={changed} />);
     const note = screen.getByTestId("track-zone-change").textContent ?? "";

@@ -3,7 +3,7 @@ import type { ZoneCardRow, ZoneCompletionCard } from "../../../lib/api/zoneCompl
 import { Icon, type IconName } from "../../ui/Icon";
 import InfoLine from "../../ui/InfoLine";
 import LegacyFlightEvidence from "./LegacyFlightEvidence";
-import { legacyOf, routeText, shownDeparture } from "./rowText";
+import { legacyOf, localStamp, routeText, shownDeparture } from "./rowText";
 import ZoneChoiceRow from "./ZoneChoiceRow";
 
 /**
@@ -76,7 +76,10 @@ export default function ZoneChoiceSections({ card, open, picks, onPick }: Props)
               const legacy = legacyOf(r);
               const legend = legacy
                 ? routeText(legacy.route)
-                : [t(`pendingUpdates:zoneCompletion.domains.${r.domain}`), r.sample?.before ?? null]
+                : [
+                    t(`pendingUpdates:zoneCompletion.domains.${r.domain}`),
+                    r.sample?.before ? localStamp(r.sample.before) : null,
+                  ]
                     .filter(Boolean)
                     .join(" · ");
               const choice = (

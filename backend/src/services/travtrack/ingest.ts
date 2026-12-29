@@ -389,7 +389,7 @@ async function ingestIn(
     // D-1 .. D+8: a fix moves a travel-local day edge and its zone governs up to a week on
     // (ADR 0004); late uploads re-derive the days they reach, nothing is frozen.
     await markTravTrackDaysDirty(tx, userId, [
-      ...zoneEvidenceDays(utcDaysOf(fresh.map((p) => p.tMs))),
+      ...zoneEvidenceDays(utcDaysOf(fresh.map((p) => p.tMs)), Date.now()),
       ...(await neighbourDaysOf(tx, userId, fresh)),
     ]);
   }

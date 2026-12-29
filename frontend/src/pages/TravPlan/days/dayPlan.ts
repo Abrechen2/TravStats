@@ -9,7 +9,7 @@ import type {
   RouteSchedule,
 } from "../../../lib/api/travplan";
 import { addDays } from "../../../shared/time";
-import { isHome } from "../route/routeModel";
+import { isHome, orderedStages } from "../route/routeModel";
 
 export interface DayLeg {
   stage: PlanStage;
@@ -68,13 +68,22 @@ export function buildDayPlan(
 ): DayPlan {
   const station = new Map(state.stations.map((s) => [s.id, s]));
   const rows = schedule?.stations ?? [];
+  const active = orderedStages(state);
   const stageRows = schedule?.stages ?? [];
   // A booking a stage or an entry carries shows there; one whose entry was skipped or cancelled
   // stays out with it rather than coming back as a loose booking.
   const carried = new Set(
-    [...state.stages.map((g) => g.bookingId), ...state.items.map((i) => i.bookingId)].filter(
-      Boolean
-    )
+    [...active.map((g) => g.bookingId), ...state.items.map((i) => i.bookingId)].filter(Boolean)
+  );
+  const crossingTickets = new Set(
+    active
+      .filter(
+        (g) =>
+          g.mode === "ferry" &&
+          g.bookingId &&
+          stageRows.some((row) => row.stageId === g.id && row.departDay)
+      )
+      .map((g) => g.bookingId)
   );
   const nightAt = (day: string) => {
     const row = rows.find(
@@ -83,7 +92,7 @@ export function buildDayPlan(
     return row ? (station.get(row.stationId) ?? null) : null;
   };
   const legsOn = (day: string): DayLeg[] =>
-    state.stages.flatMap((stage) => {
+    active.flatMap((stage) => {
       const from = station.get(stage.fromStationId),
         to = station.get(stage.toStationId),
         departs = stageRows.find((r) => r.stageId === stage.id)?.departDay ?? null;
@@ -92,14 +101,14 @@ export function buildDayPlan(
   // A crossing holds every night from the day it is travelled (see travelDay) until the place it
   // reaches takes over, not only the first.
   const aboardOn = (day: string): { leg: DayLeg; sea: boolean } | null => {
-    for (const stage of state.stages) {
+    for (const stage of active) {
       if (!stage.overnight) continue;
       const r = stageRows.find((x) => x.stageId === stage.id),
         from = station.get(stage.fromStationId),
         to = station.get(stage.toStationId);
       if (!r?.departDay || !from || !to) continue;
       const leaves = travelDay(stage, to, r.departDay)!,
-        reached = rows.find((x) => x.stationId === to.id)?.arriveDay ?? r.arriveDay,
+        reached = r.arriveDay ?? rows.find((x) => x.stationId === to.id)?.arriveDay,
         lands = reached && reached > leaves ? reached : addDays(leaves, 1);
       if (leaves <= day && day < lands) return { leg: { stage, from, to }, sea: leaves < day };
     }
@@ -121,7 +130,12 @@ export function buildDayPlan(
           // The start is not "reached" on the first day; it is where the trip begins.
           .filter((s) => s.id !== state.stations[0]?.id),
         legs: legsOn(day),
-        items: state.items.filter((i) => i.day === day && isActive(i)).sort(byTime),
+        items: state.items
+          .filter(
+            (i) =>
+              i.day === day && isActive(i) && !(i.bookingId && crossingTickets.has(i.bookingId))
+          )
+          .sort(byTime),
         bookings: state.bookings.filter((b) => b.day === day && !carried.has(b.id)),
         // Done tasks stay on their day, ticked, so a tick can be taken back where it was made.
         tasks: state.tasks.filter((t) => t.due === day),

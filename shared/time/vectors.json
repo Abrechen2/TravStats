@@ -1,6 +1,6 @@
 {
   "$schema": "./vectors.schema.json",
-  "version": 4,
+  "version": 5,
   "minTzdata": "2025a",
   "cases": [
     {
@@ -2432,6 +2432,124 @@
       "note": "a clock that happened once is its earlier (only) occurrence",
       "input": { "utc": "2026-10-25T12:00:00Z", "zone": "Europe/Berlin" },
       "expect": { "fold": "earlier" }
+    },
+    {
+      "id": "zone-notice-berlin-vienna-none",
+      "op": "zoneChangeNotices",
+      "note": "Berlin and Vienna share one clock all year: no notice",
+      "input": {
+        "changes": [
+          {
+            "at": "2026-12-01T10:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Europe/Vienna"
+          },
+          {
+            "at": "2026-07-01T10:00:00Z",
+            "from": "Europe/Vienna",
+            "to": "Europe/Berlin"
+          }
+        ]
+      },
+      "expect": {
+        "notices": []
+      }
+    },
+    {
+      "id": "zone-notice-berlin-london-one",
+      "op": "zoneChangeNotices",
+      "note": "the clock moves by an hour: the notice stays",
+      "input": {
+        "changes": [
+          {
+            "at": "2026-12-01T10:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Europe/London"
+          }
+        ]
+      },
+      "expect": {
+        "notices": [
+          {
+            "at": "2026-12-01T10:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Europe/London"
+          }
+        ]
+      }
+    },
+    {
+      "id": "zone-notice-berlin-tunis-winter-none",
+      "op": "zoneChangeNotices",
+      "note": "the two agree in winter (+01:00 both)",
+      "input": {
+        "changes": [
+          {
+            "at": "2026-12-01T10:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Africa/Tunis"
+          }
+        ]
+      },
+      "expect": {
+        "notices": []
+      }
+    },
+    {
+      "id": "zone-notice-berlin-tunis-summer-one",
+      "op": "zoneChangeNotices",
+      "note": "Berlin is +02:00 in summer, Tunis stays +01:00: decided at the instant",
+      "input": {
+        "changes": [
+          {
+            "at": "2026-07-01T10:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Africa/Tunis"
+          }
+        ]
+      },
+      "expect": {
+        "notices": [
+          {
+            "at": "2026-07-01T10:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Africa/Tunis"
+          }
+        ]
+      }
+    },
+    {
+      "id": "zone-notice-mixed-keeps-order",
+      "op": "zoneChangeNotices",
+      "note": "only the changes that move the clock survive, in their order",
+      "input": {
+        "changes": [
+          {
+            "at": "2026-12-01T08:00:00Z",
+            "from": "Europe/Berlin",
+            "to": "Europe/Vienna"
+          },
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "Europe/Vienna",
+            "to": "America/New_York"
+          },
+          {
+            "at": "2026-12-01T20:00:00Z",
+            "from": "America/New_York",
+            "to": "America/Toronto"
+          }
+        ]
+      },
+      "expect": {
+        "notices": [
+          {
+            "at": "2026-12-01T12:00:00Z",
+            "from": "Europe/Vienna",
+            "to": "America/New_York"
+          }
+        ]
+      }
     }
   ]
 }

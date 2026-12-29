@@ -12,7 +12,8 @@ import { Button } from "../ui";
 import { Card } from "../ui/Card";
 import { Icon } from "../ui/Icon";
 import InfoLine from "../ui/InfoLine";
-import { legacyOf, routeText } from "./zoneCompletion/rowText";
+import AppliedLine from "./zoneCompletion/AppliedLine";
+import { legacyOf, localStamp, routeText } from "./zoneCompletion/rowText";
 import ZoneChoiceSections, { isChoiceRow } from "./zoneCompletion/ZoneChoiceSections";
 
 /**
@@ -39,6 +40,8 @@ export default function ZoneCompletionSection(): JSX.Element | null {
   const [error, setError] = useState<ErrorKey | null>(null);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [includeUnseen, setIncludeUnseen] = useState(false);
+  // Details of an applied run: the one-line summary opens into the full card.
+  const [details, setDetails] = useState(false);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -67,6 +70,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       setError(null);
       setPicks({});
       setIncludeUnseen(false);
+      setDetails(false);
     } catch (err) {
       logger.warn(`Zone completion ${key} failed:`, err);
       setError(key === "confirm" && httpStatus(err) === 409 ? "tokenMismatch" : key);
@@ -77,6 +81,22 @@ export default function ZoneCompletionSection(): JSX.Element | null {
   };
 
   if (!card && !error) return null;
+
+  // Applied and nothing to confirm: one line, the full card only behind "Details". A new run
+  // (a check that found something) has its own id, so it is never hidden by this one's state.
+  const applied =
+    card?.run.status === "applied" && !card.confirmToken && card.run.skipped === 0 && !error;
+  if (card && applied && !details) {
+    return (
+      <AppliedLine
+        key={card.run.id}
+        card={card}
+        busy={busy}
+        onUndo={() => void act("undo", () => zoneCompletionApi.undo(card.run.id))}
+        onDetails={() => setDetails(true)}
+      />
+    );
+  }
 
   const run = card?.run;
   const counts = Object.values(card?.counts.domains ?? {}).reduce(
@@ -91,7 +111,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
     const legacy = legacyOf(r);
     return [
       legacy ? routeText(legacy.route) : t(`pendingUpdates:zoneCompletion.domains.${r.domain}`),
-      r.sample ? `${r.sample.before ?? "–"} → ${r.sample.after ?? "–"}` : null,
+      r.sample ? `${localStamp(r.sample.before)} → ${localStamp(r.sample.after)}` : null,
       r.zone ?? (r.candidates.length > 0 ? r.candidates.join(" / ") : null),
       legacy?.placeholder ? t("pendingUpdates:zoneCompletion.legacy.placeholder") : null,
       legacy?.noZone ? t("pendingUpdates:zoneCompletion.legacy.noZone") : null,
@@ -119,9 +139,13 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       </h3>
       <InfoLine
         style={{ marginTop: "var(--ts-space-xs)" }}
-        text={t("pendingUpdates:zoneCompletion.intro", {
-          count: counts.write + counts.ask + counts.report,
-        })}
+        text={
+          applied
+            ? t("pendingUpdates:zoneCompletion.applied.intro")
+            : t("pendingUpdates:zoneCompletion.intro", {
+                count: counts.write + counts.ask + counts.report,
+              })
+        }
         more={t("pendingUpdates:zoneCompletion.introMore")}
         subject={t("pendingUpdates:zoneCompletion.title")}
       />
@@ -136,17 +160,19 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       )}
       {run && card && (
         <>
-          <p
-            className="text-sm"
-            style={{ marginTop: "var(--ts-space-md)" }}
-            data-testid="zone-completion-counts"
-          >
-            {t("pendingUpdates:zoneCompletion.counts", {
-              write: counts.write,
-              report: counts.report,
-              ask: counts.ask,
-            })}
-          </p>
+          {!applied && (
+            <p
+              className="text-sm"
+              style={{ marginTop: "var(--ts-space-md)" }}
+              data-testid="zone-completion-counts"
+            >
+              {t("pendingUpdates:zoneCompletion.counts", {
+                write: counts.write,
+                report: counts.report,
+                ask: counts.ask,
+              })}
+            </p>
+          )}
           <ul className="t-caption" style={{ marginTop: "var(--ts-space-xs)" }}>
             {Object.entries(card.counts.domains).map(([domain, d]) => (
               <li key={domain}>
@@ -251,6 +277,11 @@ export default function ZoneCompletionSection(): JSX.Element | null {
                 onClick={() => void act("undo", () => zoneCompletionApi.undo(run.id))}
               >
                 {t("pendingUpdates:zoneCompletion.actions.undo")}
+              </Button>
+            )}
+            {applied && (
+              <Button disabled={busy} onClick={() => setDetails(false)}>
+                {t("pendingUpdates:zoneCompletion.applied.collapse")}
               </Button>
             )}
             {!RUNNING.has(run.status) && (

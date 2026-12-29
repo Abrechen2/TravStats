@@ -6,6 +6,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import type { TravTrackDay } from "../../lib/api/travtrack";
 import { formatTime } from "../../lib/format";
 import { isSkippedDay } from "../../lib/travelDayZones";
+import { visibleZoneChanges } from "../../shared/time";
 import { spanText } from "./map/trackLegFormat";
 
 /**
@@ -17,7 +18,8 @@ import { spanText } from "./map/trackLegFormat";
 export default function TrackDayZones({ day }: { day: TravTrackDay }): JSX.Element | null {
   const { t } = useTranslation(["track"]);
   const windows = day.windows ?? [];
-  const changes = day.zoneChanges ?? [];
+  // Only changes where the clock really moves: a notice for Berlin -> Vienna says nothing (forgejo#468).
+  const changes = visibleZoneChanges(day.zoneChanges ?? []);
   if (!day.zoneSource && day.windows === undefined) return null;
 
   if (isSkippedDay(day)) {

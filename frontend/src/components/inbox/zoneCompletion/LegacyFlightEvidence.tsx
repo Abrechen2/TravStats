@@ -1,3 +1,4 @@
+import { localStamp } from "./rowText";
 import { useTranslation } from "../../../hooks/useTranslation";
 import type { LegacyEvidence, LegacyReading } from "../../../lib/api/zoneCompletion";
 import { Icon } from "../../ui/Icon";
@@ -50,10 +51,10 @@ function ReadingRow({
       {reading ? (
         <>
           <div role="cell" style={CELL}>
-            {reading.dep ?? "–"}
+            {localStamp(reading.dep)}
           </div>
           <div role="cell" style={CELL}>
-            {reading.arr ?? "–"}
+            {localStamp(reading.arr)}
           </div>
           <div role="cell" style={CELL}>
             <Verdict reading={reading} />
@@ -84,8 +85,8 @@ export default function LegacyFlightEvidence({
     <div className="t-caption" style={{ margin: "var(--ts-space-xs) 0" }}>
       <p style={{ margin: 0 }}>
         {t(`${key}.stored`, {
-          dep: evidence.stored.dep ?? "–",
-          arr: evidence.stored.arr ?? "–",
+          dep: localStamp(evidence.stored.dep),
+          arr: localStamp(evidence.stored.arr),
           zones: `${evidence.zones.dep} → ${evidence.zones.arr}`,
         })}
       </p>

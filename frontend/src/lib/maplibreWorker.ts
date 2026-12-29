@@ -13,11 +13,12 @@
 // requested, black canvas" to `isStyleLoaded === true` the moment the worker
 // file sat next to the bundle.
 //
-// `?worker&url` is the idiom that survives this: Vite bundles the worker WITH
-// its own imports (the worker entry imports maplibre's shared chunk, so a bare
-// `?url` would emit one file whose relative import 404s) and hands back the
-// emitted URL, hashed and served from the same origin.
+// MapLibre 6.23 ships a self-contained module. Passing that already-minified
+// module through Vite's worker transform breaks GeoJSON processing in the
+// production build ("e is not defined"): markers render, route lines vanish.
+// Keep the original bytes. vite.config.ts gives this asset a .js extension
+// for the static server. The regression test checks for new worker imports.
 import { setWorkerUrl } from "maplibre-gl";
-import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
 setWorkerUrl(maplibreWorkerUrl);

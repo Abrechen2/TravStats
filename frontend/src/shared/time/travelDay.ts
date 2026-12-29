@@ -662,6 +662,21 @@ export function cruiseDay(stops: CruiseStopDay[], today: string, occurrence = 0)
   return numbers[Math.min(occurrence, numbers.length - 1)];
 }
 
+/**
+ * The zone changes worth a notice: only those where the clock really jumps at that instant.
+ * `dayWindows` cuts on zone NAMES (Berlin -> Vienna is a change), but a person reads the
+ * wall clock, so a notice for a change that moves it by nothing is noise (forgejo#468). Decided
+ * per instant, not per zone pair: Berlin and Tunis agree in winter and differ by an hour in
+ * summer. `zoneChanges` itself stays whole — `zoneAtOf` and the current-day lookup read it.
+ */
+export function visibleZoneChanges(changes: readonly ZoneChange[]): ZoneChange[] {
+  return changes.filter((c) => {
+    const at = Date.parse(c.at);
+    if (!Number.isFinite(at)) return false;
+    return zoneOffsetMs(at, c.from) !== zoneOffsetMs(at, c.to);
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Vector glue — one evaluator for the five ops, shared by every runner
 // ---------------------------------------------------------------------------
@@ -672,6 +687,7 @@ export const TRAVEL_VECTOR_OPS = [
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "zoneChangeNotices",
 ] as const;
 
 interface VectorTimelineInput {
@@ -680,6 +696,7 @@ interface VectorTimelineInput {
   instant?: string;
   date?: string;
   legacyCut?: "home" | "utc";
+  changes?: ZoneChange[];
 }
 
 /** Evaluates one travel vector; the result has exactly the keys the case's `expect` names. */
@@ -716,6 +733,8 @@ export function evaluateTravelVector(op: string, input: unknown): Record<string,
     }
     case "ruleAt":
       return { rule: ruleAt(i.rules ?? {}, i.instant as string) };
+    case "zoneChangeNotices":
+      return { notices: visibleZoneChanges(i.changes ?? []) };
     default:
       throw new Error(`Unknown travel vector op: ${op}`);
   }

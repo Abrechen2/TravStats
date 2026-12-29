@@ -76,9 +76,9 @@ const card: ZoneCompletionCard = {
   },
 };
 
-const renderIt = () =>
+const renderIt = (at = "/pending-updates") =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <ZoneCompletionSection />
     </MemoryRouter>
   );
@@ -95,7 +95,7 @@ describe("ZoneCompletionSection", () => {
     expect(screen.getByTestId("zone-section-legacy_fake_utc")).toBeInTheDocument();
     expect(screen.getByTestId("zone-section-no_place")).toBeInTheDocument();
     expect(screen.getByTestId("zone-completion-samples")).toHaveTextContent(
-      "2027-03-10T15:00 → 2027-03-10T15:00"
+      "10.03.2027 15:00 → 10.03.2027 15:00"
     );
   });
 
@@ -124,5 +124,102 @@ describe("ZoneCompletionSection", () => {
     const { container } = renderIt();
     await vi.waitFor(() => expect(api.card).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
+  });
+
+  describe("an applied run with nothing open (forgejo#470)", () => {
+    const applied: ZoneCompletionCard = {
+      ...card,
+      confirmToken: null,
+      run: { ...card.run, id: "run-applied", status: "applied", applied: 39, skipped: 0 },
+      samples: [
+        {
+          ...card.samples[0],
+          sample: { before: "2023-08-24T05:00", after: "2023-08-24T05:00" },
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      window.localStorage.clear();
+      api.card.mockResolvedValue(applied);
+    });
+
+    it("is one line, with the examples and the sections behind Details", async () => {
+      renderIt();
+      const line = await screen.findByTestId("zone-completion-applied");
+      expect(line).toHaveTextContent("zoneCompletion.applied.line");
+      expect(screen.queryByTestId("zone-completion-samples")).toBeNull();
+      expect(screen.queryByTestId("zone-section-no_place")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: /applied\.details|Details/ }));
+      expect(await screen.findByTestId("zone-completion-samples")).toBeInTheDocument();
+    });
+
+    it("no longer says 'werden übernommen' or 'fehlt die Zeitzone' once applied", async () => {
+      const { container } = renderIt();
+      await userEvent.click(
+        await screen.findByRole("button", { name: /applied\.details|Details/ })
+      );
+      await screen.findByTestId("zone-completion-samples");
+      // The test env renders keys: the applied header must use its own intro, not the open one.
+      expect(container.textContent).toContain("zoneCompletion.applied.intro");
+      expect(container.textContent).not.toMatch(/zoneCompletion\.intro(?!More)/);
+      expect(screen.queryByTestId("zone-completion-counts")).toBeNull();
+    });
+
+    it("shows a stored wall-clock stamp in the account's date format, not as raw ISO", async () => {
+      renderIt();
+      await userEvent.click(
+        await screen.findByRole("button", { name: /applied\.details|Details/ })
+      );
+      const samples = await screen.findByTestId("zone-completion-samples");
+      expect(samples.textContent).not.toContain("2023-08-24T05:00");
+      expect(samples.textContent).toMatch(/24\.08\.2023|08\/24\/2023|2023-08-24|24\. /);
+      expect(samples.textContent).toContain("05:00");
+    });
+
+    it("undoes from the line", async () => {
+      api.undo.mockResolvedValue(undefined);
+      renderIt();
+      await userEvent.click(
+        await screen.findByRole("button", { name: /actions\.undo|Rückgängig|undo/i })
+      );
+      expect(api.undo).toHaveBeenCalledWith("run-applied");
+    });
+
+    it("closes the line, and the close is remembered for that run only", async () => {
+      renderIt();
+      await userEvent.click(await screen.findByRole("button", { name: /applied\.close|close/i }));
+      expect(screen.queryByTestId("zone-completion-applied")).toBeNull();
+      expect(window.localStorage.getItem("travstats.notice.zone-completion.run-applied")).toBe("1");
+    });
+
+    it("stays closed for the closed run and shows again for a new one", async () => {
+      window.localStorage.setItem("travstats.notice.zone-completion.run-applied", "1");
+      api.card.mockResolvedValue({ ...applied, run: { ...applied.run, id: "run-next" } });
+      renderIt();
+      expect(await screen.findByTestId("zone-completion-applied")).toBeInTheDocument();
+    });
+
+    it("shows a closed line again for the flight list's link to it, and closes from there", async () => {
+      window.localStorage.setItem("travstats.notice.zone-completion.run-applied", "1");
+      renderIt("/pending-updates#zone-completion");
+      expect(await screen.findByTestId("zone-completion-applied")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /applied\.close|close/i }));
+      expect(screen.queryByTestId("zone-completion-applied")).toBeNull();
+    });
+
+    it("keeps the full card when entries were skipped, so nothing is hidden", async () => {
+      api.card.mockResolvedValue({ ...applied, run: { ...applied.run, skipped: 2 } });
+      renderIt();
+      expect(await screen.findByTestId("zone-completion-samples")).toBeInTheDocument();
+      expect(screen.queryByTestId("zone-completion-applied")).toBeNull();
+    });
+
+    it("opens as the full card again when a new check finds something open", async () => {
+      api.card.mockResolvedValue({ ...card, run: { ...card.run, id: "run-new" } });
+      renderIt();
+      expect(await screen.findByTestId("zone-completion-counts")).toBeInTheDocument();
+      expect(screen.queryByTestId("zone-completion-applied")).toBeNull();
+    });
   });
 });
