@@ -30,7 +30,12 @@ export default defineConfig({
       output: {
         chunkFileNames: "assets/js/[name]-[hash].js",
         entryFileNames: "assets/js/[name]-[hash].js",
-        assetFileNames: "assets/[ext]/[name]-[hash].[ext]",
+        // The bundled nginx serves .js with a module-safe MIME type. Keep
+        // MapLibre's standalone worker intact (see src/lib/maplibreWorker.ts).
+        assetFileNames: ({ names }) =>
+          names.some((n) => n.endsWith("maplibre-gl-worker.mjs"))
+            ? "assets/js/[name]-[hash].js"
+            : "assets/[ext]/[name]-[hash].[ext]",
         sourcemapIgnoreList: () => true,
         // Force heavy third-party libs into named vendor chunks so feature
         // chunks (mapAnimationHelpers, AdvancedStatsPage, …) don't drag a

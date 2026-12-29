@@ -24,6 +24,7 @@ const SEEKING: PlanNight["kind"][] = ["spontaneous", "pitch", "idea"];
 /** Edit one station: its place (picked, never typed), nights, pinned day and what happens at night. */
 export function StationEditor({
   station,
+  port = false,
   bookings,
   vehicle = null,
   allowOnboard,
@@ -32,6 +33,7 @@ export function StationEditor({
   onClose,
 }: {
   station: PlanStation;
+  port?: boolean;
   bookings: PlanBooking[];
   vehicle?: PlanVehicle["kind"] | null;
   /** Only an overnight ferry arriving here makes "an Bord" a valid night. */
@@ -95,7 +97,11 @@ export function StationEditor({
             .filter(Boolean)
             .join(" · ")}
         >
-          <PlacePicker label={t("route.station.changePlace")} onPick={setPlace} />
+          {port ? (
+            <p className="t-caption">{t("camper.portFixed")}</p>
+          ) : (
+            <PlacePicker label={t("route.station.changePlace")} onPick={setPlace} />
+          )}
         </Field>
         <Field label={t("route.station.title")} htmlFor={uid + "-title"}>
           <Input

@@ -32,6 +32,7 @@ import { LODGING_TYPES } from "../../schemas/lodging";
 import { ROADTRIP_VEHICLES } from "../../shared/tour/roadtrip";
 import { restoreLeg, snapshotOf } from "../../routes/ferry/roadtrip";
 import { prepareHotel } from "./execution";
+import { newArrivingFerry } from "./ferryHandover";
 import { scheduleRoute } from "./routeSchedule";
 import type { PlanBooking, PlanState, PlanStation, PlanStationLink } from "./types";
 
@@ -399,19 +400,13 @@ async function writeFerry(
   legs: { id: string; toStopId: string; fromStopId: string }[],
   stopId: string
 ): Promise<Created | null> {
-  const stage = state.stages.find((g) => g.toStationId === station.id && g.mode === "ferry");
-  const booking = stage && state.bookings.find((b) => b.id === stage.bookingId);
-  const from = stage && state.stations.find((s) => s.id === stage.fromStationId);
-  if (!stage || !booking || booking.placeholder || !from) return null;
+  const crossing = newArrivingFerry(state, station.id);
+  if (!crossing) return null;
+  const { stage, booking, from } = crossing;
   // Only the leg that really joins the stage's two stations is the crossing; handing stations
   // over out of order must not turn some other drive into a ferry.
   const fromStop = state.stationLinks.find((l) => l.stationId === stage.fromStationId)?.tripStopId;
   const leg = legs.find((l) => l.toStopId === stopId && l.fromStopId === fromStop);
-  const prior = await tx.ferryJourney.findFirst({
-    where: { userId, externalRef: "travplan:" + stage.id },
-    select: { id: true, updatedAt: true },
-  });
-  if (prior) return { kind: "ferry", id: prior.id, version: prior.updatedAt.toISOString() };
   const day = booking.day ?? stage.departDay;
   if (!day) return null;
   const clock = (d: string, t: string | null | undefined) => (t ? `${d}T${t.slice(0, 5)}` : d);
@@ -440,6 +435,20 @@ async function writeFerry(
     tripId,
   });
   const merged = mergeFerryJourney(null, input);
+  // An existing ticket, including one imported separately after planning, is
+  // never this handover's creation. Withdrawal must not be able to delete it.
+  const sameJourney: Prisma.FerryJourneyWhereInput[] = [{ externalRef: "travplan:" + stage.id }];
+  if (leg) sameJourney.push({ roadtripLegId: leg.id });
+  if (booking.reference)
+    sameJourney.push({
+      bookingReference: { equals: booking.reference, mode: "insensitive" },
+      departureTime: merged.departureTime,
+    });
+  const prior = await tx.ferryJourney.findFirst({
+    where: { userId, tripId, OR: sameJourney },
+    select: { id: true },
+  });
+  if (prior) return null;
   const fx = await fxColumnsFor(
     { amount: input.price, currency: input.currency, date: merged.departureTime },
     await getBaseCurrency(userId)
@@ -462,7 +471,8 @@ async function writeFerry(
         include: { ferryJourney: { select: { id: true } } },
       })
     : null;
-  const linkable = legRow && !legRow.ferryJourney;
+  if (legRow?.ferryJourney) return null;
+  const linkable = legRow !== null;
   const created = await tx.ferryJourney.create({
     data: {
       ...plain,

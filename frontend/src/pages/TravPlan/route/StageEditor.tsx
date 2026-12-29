@@ -1,3 +1,4 @@
+import { clocksValid } from "../days/clockInput";
 import DateField from "../../../components/ui/DateField";
 import { useId, useState, type FormEvent } from "react";
 import { Button, Dialog, Field, Input, Select, TextArea } from "../../../components/ui";
@@ -12,12 +13,14 @@ const num = (text: string) => (text.trim() === "" ? null : Math.max(0, Number(te
 /** Edit a stage by hand. Figures typed here are the user's own word (`metricsSource: "user"`). */
 export function StageEditor({
   stage,
+  ticket = false,
   title,
   busy,
   onSave,
   onClose,
 }: {
   stage: PlanStage;
+  ticket?: boolean;
   title: string;
   busy: boolean;
   onSave: (stage: PlanStage) => Promise<boolean>;
@@ -26,8 +29,9 @@ export function StageEditor({
   const { t } = useTranslation("travplan"),
     uid = useId(),
     [value, setValue] = useState(stage);
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!clocksValid(e.currentTarget)) return;
     const figuresChanged =
       value.distanceKm !== stage.distanceKm || value.durationMinutes !== stage.durationMinutes;
     const next: PlanStage = figuresChanged
@@ -48,9 +52,11 @@ export function StageEditor({
         className="flex flex-col"
         style={{ gap: "var(--ts-space-lg)" }}
       >
+        {ticket && <p className="t-caption">{t("camper.ticketFixed")}</p>}
         <Field label={t("route.stage.mode")} htmlFor={uid + "-mode"}>
           <Select
             id={uid + "-mode"}
+            disabled={!!stage.bookingId}
             value={value.mode}
             onChange={(e) => setValue({ ...value, mode: e.target.value as PlanStage["mode"] })}
           >
@@ -68,6 +74,7 @@ export function StageEditor({
             hint={t("route.stage.departHint")}
           >
             <DateField
+              disabled={ticket}
               id={uid + "-day"}
               value={value.departDay ?? ""}
               onChange={(e) => setValue({ ...value, departDay: e.target.value || null })}
@@ -75,6 +82,7 @@ export function StageEditor({
           </Field>
           <Field label={t("route.stage.departTime")} htmlFor={uid + "-time"}>
             <DateField
+              disabled={ticket}
               id={uid + "-time"}
               kind="time"
               value={value.departTime ?? ""}
@@ -92,6 +100,7 @@ export function StageEditor({
           </Field>
           <Field label={t("route.stage.duration")} htmlFor={uid + "-min"}>
             <Input
+              disabled={ticket}
               id={uid + "-min"}
               type="number"
               min={0}
@@ -108,6 +117,7 @@ export function StageEditor({
         </div>
         {value.mode === "ferry" && (
           <PlanCheck
+            disabled={ticket}
             checked={value.overnight}
             onChange={(overnight) => setValue({ ...value, overnight })}
           >
