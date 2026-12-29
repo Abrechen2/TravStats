@@ -21,6 +21,11 @@ describe("zoneEvidenceDays", () => {
     expect(days[9]).toBe("2026-11-18");
   });
 
+  it("keeps future days for a confirmed zone, which may belong to a future booking", () => {
+    const days = zoneEvidenceDays(["2099-03-10"]);
+    expect([days[0], days[9]]).toEqual(["2099-03-09", "2099-03-18"]);
+  });
+
   it("keeps a named day even when a phone's clock runs ahead", () => {
     expect(zoneEvidenceDays(["2027-01-05"], Date.parse("2026-12-29T09:00:00Z"))).toEqual([
       "2027-01-04",

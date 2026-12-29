@@ -50,7 +50,7 @@ export async function projectionsOnHistoryDeleted(
   // The monthly values of their months (L3), likewise.
   await monthsOnHistoryDeleted(tx, userId, days);
   // A removed fix was zone evidence too: its days and the week it governed re-derive.
-  await markTravTrackDaysDirty(tx, userId, [...affected, ...zoneEvidenceDays(days)]);
+  await markTravTrackDaysDirty(tx, userId, [...affected, ...zoneEvidenceDays(days, Date.now())]);
 }
 
 /** The removal hook (`onPointsRemoved`): every cause names the days it emptied. */
