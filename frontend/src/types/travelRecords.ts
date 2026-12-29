@@ -55,5 +55,33 @@ export interface TravelRecord {
  */
 export interface TravelRecordsResponse {
   success: boolean;
-  data: { records: TravelRecord[] };
+  data: { records: TravelRecord[]; furthestPoints?: FurthestPoints };
+}
+
+/**
+ * The extreme points over every domain (companion#148) — beside `records`,
+ * whose flight-only `northernmost` stays an airport. Absent on a server that
+ * predates it; a null side means nothing located counts.
+ */
+export interface FurthestPoint {
+  kind: "airport" | "port" | "place" | "lodging";
+  lat: number;
+  lon: number;
+  name: string | null;
+  iata?: string;
+  refId?: string;
+  stayId?: string;
+  /** Counted entry behind an airport or port, when served by this version. */
+  source?: { kind: "flight" | "cruise" | "ferry"; id: string };
+}
+
+export interface FurthestPoints {
+  northernmost: FurthestPoint | null;
+  southernmost: FurthestPoint | null;
+}
+
+/** What the records section reads: the tiles and, when served, the cross-domain points. */
+export interface TravelRecordsPayload {
+  records: TravelRecord[];
+  furthestPoints: FurthestPoints | null;
 }

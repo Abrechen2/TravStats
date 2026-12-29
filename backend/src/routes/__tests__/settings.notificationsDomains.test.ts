@@ -1,4 +1,5 @@
 import request from "supertest";
+import * as mail from "../../services/emailService";
 
 import app from "../../index";
 import { prisma } from "../../db";
@@ -75,6 +76,47 @@ describe("settings/notifications per domain", () => {
     await prisma.adminSettings.updateMany({ data: { pushEnabled: false } });
     await prisma.user.deleteMany({ where: { id: userId } });
     await prisma.$disconnect();
+  });
+
+  it.each(["other@example.com", null])(
+    "a paired phone cannot set the recovery address to %s, even in a mixed write",
+    async (notificationEmail) => {
+      const phone = await pairedDevice(userId, "address");
+      await prisma.user.update({
+        where: { id: userId },
+        data: { notificationEmail: "owner@example.com" },
+      });
+      await request(app)
+        .put(URL)
+        .set(phone.auth)
+        .send({ notificationEmail, notifyBefore2h: true })
+        .expect(403);
+      const after = await request(app).get(URL).set("Cookie", cookie).expect(200);
+      expect(after.body).toMatchObject({
+        notificationEmail: "owner@example.com",
+        notifyBefore2h: false,
+      });
+      await request(app).put(URL).set(phone.auth).send({ notifyBefore2h: true }).expect(200);
+    }
+  );
+
+  it("notifies only the old address on change or removal, even when SMTP is unavailable", async () => {
+    const notice = jest
+      .spyOn(mail, "sendRecoveryAddressChangedEmail")
+      .mockRejectedValue(new Error("offline"));
+    try {
+      for (const notificationEmail of [
+        "first@example.com",
+        "first@example.com",
+        "next@example.com",
+        null,
+      ]) {
+        await request(app).put(URL).set("Cookie", cookie).send({ notificationEmail }).expect(200);
+      }
+      expect(notice.mock.calls).toEqual([["first@example.com"], ["next@example.com"]]);
+    } finally {
+      notice.mockRestore();
+    }
   });
 
   it("an old client's GET still carries the three legacy fields", async () => {
@@ -206,6 +248,20 @@ describe("settings/notifications per domain", () => {
       expect(badRes.body.push).toEqual({ available: false, reason: "token_rejected" });
       const goodRes = await request(app).get(URL).set(good.auth);
       expect(goodRes.body.push).toEqual({ available: true, reason: null });
+    });
+
+    it("treats ambiguous legacy addresses as unregistered until the phone registers again", async () => {
+      const first = await pairedDevice(userId, "first");
+      const second = await pairedDevice(userId, "second");
+      await first.register();
+      await second.register();
+      await prisma.devicePush.updateMany({
+        where: { userId },
+        data: { token: "legacy-shared-address" },
+      });
+      const res = await request(app).get(URL).set(first.auth).expect(200);
+      expect(res.body.push).toEqual({ available: false, reason: "no_device_token" });
+      await request(app).get("/api/v1/devices/me/push").set(first.auth).expect(404);
     });
 
     it("a browser session is judged by the account's devices", async () => {

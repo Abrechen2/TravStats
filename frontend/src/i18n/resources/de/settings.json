@@ -847,7 +847,7 @@
         "flags": "Hinweise"
       },
       "warningBadge": {
-        "duration_mismatch": "Duration-Diskrepanz — verwende berechnete Ankunftszeit aus Abflug + Dauer"
+        "duration_mismatch": "Die angegebene Dauer passt nicht zu den Ortszeiten. Wir verwenden die Ankunftszeit aus der Datei."
       },
       "errorBadge": {
         "unresolvable_airport": "Flughafen nicht gefunden",
@@ -1007,12 +1007,12 @@
     "title": "Companion-App",
     "connectButton": "Telefon koppeln",
     "qrTitle": "Mit der TravStats-App scannen",
-    "qrHint": "App öffnen → Einstellungen → „Gerät verbinden\" und diesen Code scannen.",
+    "qrHint": "In der App „Server verbinden“ wählen und diesen Code scannen.",
     "qrAlt": "QR-Code für die Gerätekopplung",
     "codeLabel": "Kopplungs-Code zum Abtippen",
     "codeCopy": "Kopieren",
     "codeCopied": "Kopiert",
-    "codeHint": "Kein QR-Code? In der App „Manuell verbinden“ wählen und den Code eingeben.",
+    "codeHint": "Kein QR-Code? In der App „Manuell: URL + Code“ wählen und die Serveradresse und den Code eingeben.",
     "countdown": "Läuft ab in {{time}}",
     "expired": "Abgelaufen",
     "retry": "Neuen Code erzeugen",

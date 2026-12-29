@@ -6,6 +6,7 @@ import { prisma } from "../../db";
 import { hashPassword } from "../../utils/password";
 import { generateToken } from "../../utils/jwt";
 import { BULK_EDIT_PATHS, type BulkDomain } from "../../schemas/domainBulkEdit";
+import { bulkEditDomain } from "../../services/bulkEdit/domainBulkEdit";
 import * as propagation from "../../services/sharing/propagate";
 import {
   makeAccount,
@@ -351,13 +352,21 @@ describe("POST /<domain>/bulk-edit", () => {
   it("takes the version claim back when the write fails, so the retry is not a conflict", async () => {
     const a = await MAKE.rail(userId);
     const base = ((await READ.rail(a.id))?.updatedAt as Date).toISOString();
-    // Postgres refuses a NUL byte in text: a real failure of the write itself.
-    const bad = await send("rail", {
+    const invalid = await send("rail", {
       ids: [a.id],
       tags: { mode: "add", values: ["a\u0000b"] },
       baseVersions: { [a.id]: base },
     });
-    expect(bad.body.data.results).toEqual([{ id: a.id, status: "failed", code: "UPDATE_FAILED" }]);
+    expect(invalid.status).toBe(400);
+    expect(((await READ.rail(a.id))?.updatedAt as Date).toISOString()).toBe(base);
+    // HTTP rejects NUL before a transaction starts. Exercise the database
+    // rollback separately, with the same invalid tag at the service boundary.
+    const bad = await bulkEditDomain(userId, "rail", {
+      ids: [a.id],
+      tags: { mode: "add", values: ["a\u0000b"] },
+      baseVersions: { [a.id]: base },
+    });
+    expect(bad).toEqual([{ id: a.id, status: "failed", code: "UPDATE_FAILED" }]);
     expect(((await READ.rail(a.id))?.updatedAt as Date).toISOString()).toBe(base);
     const retry = await send("rail", {
       ids: [a.id],

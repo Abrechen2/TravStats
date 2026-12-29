@@ -43,6 +43,11 @@ updates:
       # names 7 in its peer range (#283).
       - dependency-name: typescript
         versions: [">=7.0.0"]
+      # 6.23.1 throws an uncaught error on our maps: the globe and the flat map
+      # lose their basemap (2.9.1). Pinned exactly in package.json.
+      # Lift only with e2e/map.basemap.spec.ts green and a look in a browser.
+      - dependency-name: maplibre-gl
+        versions: [">=6.18.1"]
 
   # GitHub Actions
   - package-ecosystem: github-actions

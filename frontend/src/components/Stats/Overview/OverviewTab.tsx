@@ -24,6 +24,7 @@ import DomainSummaryCard from "./DomainSummaryCard";
 import TravelAccountSection from "./TravelAccountSection";
 import CarbonByModeSection from "./CarbonByModeSection";
 import DomainRecordsSection from "./DomainRecordsSection";
+import RecordsSection from "../RecordsSection";
 import CrossDomainSection from "./CrossDomainSection";
 import YearsSection from "./YearsSection";
 import CompanionsTogetherSection from "./CompanionsTogetherSection";
@@ -204,7 +205,16 @@ export default function OverviewTab({
       {show("carbon") && <CarbonByModeSection />}
 
       {/* Records beyond flights (forgejo#265), one per visible domain. */}
-      {show("domainRecords") && <DomainRecordsSection />}
+      {show("domainRecords") && (
+        <>
+          <DomainRecordsSection />
+          {/* The flight tab normally hosts these two cross-domain records. */}
+          {!enabled.includes("flight") &&
+            enabled.some((domain) => ["cruise", "ferry", "lodging", "poi"].includes(domain)) && (
+              <RecordsSection flights={[]} pointsOnly />
+            )}
+        </>
+      )}
 
       {/* Streaks, time shift, Schengen days and more from data already held (forgejo#399). */}
       {show("crossDomain") && <CrossDomainSection />}

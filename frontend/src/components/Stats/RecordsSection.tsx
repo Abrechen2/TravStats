@@ -12,7 +12,7 @@ import { statsApi } from "../../lib/api";
 import { logger } from "../../lib/logger";
 import { useSettingsStore } from "../../store/settingsStore";
 import type { Flight } from "../../types";
-import type { TravelRecord } from "../../types/travelRecords";
+import type { FurthestPoint, FurthestPoints, TravelRecord } from "../../types/travelRecords";
 
 /**
  * Rekorde — the seven records `GET /stats/records` derives (forgejo#41, #53).
@@ -28,7 +28,8 @@ import type { TravelRecord } from "../../types/travelRecords";
  * apply the reader's distance unit, the reader's language and the reader's
  * date format.
  *
- * Each record opens the FLIGHTS it was taken from — the leg, the day's legs,
+ * Cross-domain points open the exact entry when the server supplies it.
+ * Each flight record opens its witness flights — the leg, the day's legs,
  * the streak's flights (`evidenceMeasuresFlightWitnesses`, forgejo#256). The
  * record itself is an `extremum`, which release 1 does not serve; the panel
  * counts flights, so only the busiest day — a number of flights — passes its
@@ -45,6 +46,8 @@ import type { TravelRecord } from "../../types/travelRecords";
 interface RecordsSectionProps {
   /** The page's countable flights — read for names and dates only. */
   flights: readonly Flight[];
+  /** A reader without a flight tab sees only the cross-domain points on the overview. */
+  pointsOnly?: boolean;
 }
 
 /** The witness measure behind each record (`evidenceMeasuresFlightWitnesses`). */
@@ -69,27 +72,49 @@ const KNOWN_IDS = new Set<TravelRecord["id"]>([
   "longest-streak",
 ]);
 
-export default function RecordsSection({ flights }: RecordsSectionProps): JSX.Element {
+/** Use the winning row, including when two airports share a latitude. */
+function pointEvidence(point: FurthestPoint): { to: string } | undefined {
+  const { kind, refId, source } = point;
+  const id = kind === "place" || kind === "lodging" ? refId : source?.id;
+  if (typeof id !== "string" || !/^[a-zA-Z0-9_-]+$/.test(id)) return undefined;
+  const segment = id;
+  if (kind === "place") return { to: `/places/${segment}` };
+  if (kind === "lodging") return { to: `/lodging/${segment}` };
+  if (kind === "airport" && source?.kind === "flight") return { to: `/flights/${segment}` };
+  if (kind === "port" && source?.kind === "ferry") return { to: `/ferry/${segment}` };
+  if (kind === "port" && source?.kind === "cruise") return { to: `/cruises/${segment}` };
+  return undefined;
+}
+
+export default function RecordsSection({
+  flights,
+  pointsOnly = false,
+}: RecordsSectionProps): JSX.Element | null {
   const { t, i18n } = useTranslation(["stats", "common"]);
   const distanceUnit = useSettingsStore((s) => s.units.distanceUnit);
   const display = useDisplayFormat();
 
   const [records, setRecords] = useState<TravelRecord[] | null>(null);
+  const [points, setPoints] = useState<FurthestPoints | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback((): void => {
     setFailed(false);
     statsApi
-      .getRecords()
-      .then((rows) => setRecords(rows.filter((row) => KNOWN_IDS.has(row.id))))
+      .getRecordsPayload()
+      .then((payload) => {
+        setRecords(pointsOnly ? [] : payload.records.filter((row) => KNOWN_IDS.has(row.id)));
+        setPoints(payload.furthestPoints);
+      })
       .catch((err) => {
         // A failed load must never fall through to an empty grid, which reads
         // as "you have no records" — the one thing it does not mean.
         setRecords(null);
+        setPoints(null);
         setFailed(true);
         logger.error("Failed to load travel records:", err);
       });
-  }, []);
+  }, [pointsOnly]);
 
   useEffect(() => {
     load();
@@ -152,6 +177,16 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
     }
   };
 
+  /**
+   * The point's name, and the airport code when it is an airport. A point with
+   * no name (an airport the catalogue lacks) keeps its code; none at all says
+   * so rather than staying blank.
+   */
+  const pointDetail = (point: FurthestPoint): string | null => {
+    if (point.kind === "airport") return airportLabel(point.iata, airportNames);
+    return point.name;
+  };
+
   const footnoteOf = (record: TravelRecord): JSX.Element | string | null => {
     const flight = record.flightId ? flightsById.get(record.flightId) : undefined;
     const stamp =
@@ -175,34 +210,63 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
     );
   };
 
+  const north = points?.northernmost ?? null;
+  const south = points?.southernmost ?? null;
+  // No point on an older server or an account with no located visits.
+  if (pointsOnly && !failed && !north && !south) return null;
+
   /** "So wird gezählt" for every record (forgejo#256). */
-  const help = [
-    {
-      term: t("stats:records.names.longest-flight"),
-      helpKey: "flightStatsHelp:records.longestFlight",
-    },
-    {
-      term: t("stats:records.names.shortest-flight"),
-      helpKey: "flightStatsHelp:records.shortestFlight",
-    },
-    { term: t("stats:records.names.busiest-day"), helpKey: "flightStatsHelp:records.busiestDay" },
-    {
-      term: t("stats:records.names.longest-aloft"),
-      helpKey: "flightStatsHelp:records.longestAloft",
-    },
-    {
-      term: t("stats:records.names.biggest-delay"),
-      helpKey: "flightStatsHelp:records.biggestDelay",
-    },
+  const pointHelp = [
     {
       term: t("stats:records.names.northernmost"),
       helpKey: "flightStatsHelp:records.northernmost",
     },
-    {
-      term: t("stats:records.names.longest-streak"),
-      helpKey: "flightStatsHelp:records.longestStreak",
-    },
+    ...(south
+      ? [
+          {
+            term: t("stats:records.names.southernmost"),
+            helpKey: "flightStatsHelp:records.southernmost",
+          },
+        ]
+      : []),
   ];
+  const help = pointsOnly
+    ? pointHelp
+    : [
+        {
+          term: t("stats:records.names.longest-flight"),
+          helpKey: "flightStatsHelp:records.longestFlight",
+        },
+        {
+          term: t("stats:records.names.shortest-flight"),
+          helpKey: "flightStatsHelp:records.shortestFlight",
+        },
+        {
+          term: t("stats:records.names.busiest-day"),
+          helpKey: "flightStatsHelp:records.busiestDay",
+        },
+        {
+          term: t("stats:records.names.longest-aloft"),
+          helpKey: "flightStatsHelp:records.longestAloft",
+        },
+        {
+          term: t("stats:records.names.biggest-delay"),
+          helpKey: "flightStatsHelp:records.biggestDelay",
+        },
+        ...pointHelp,
+        {
+          term: t("stats:records.names.longest-streak"),
+          helpKey: "flightStatsHelp:records.longestStreak",
+        },
+      ];
+
+  const ctx = { distanceUnit, language: i18n.language, t };
+  const legacyNorth = records?.find((r) => r.id === "northernmost");
+  const shown = records ?? [];
+  const cards: TravelRecord[] =
+    north && !legacyNorth
+      ? [...shown, { id: "northernmost", value: north.lat, unit: "degrees-north" }]
+      : shown;
 
   return (
     <section className="mt-8" aria-labelledby="stats-records-heading">
@@ -227,32 +291,61 @@ export default function RecordsSection({ flights }: RecordsSectionProps): JSX.El
 
       {/* An empty array is a real answer: the account has no flight a record
           can be derived from. It is not a failure, and it is not zeroes. */}
-      {!failed && records !== null && records.length === 0 && (
+      {!failed && records !== null && cards.length === 0 && !south && (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           {t("stats:records.empty")}
         </p>
       )}
 
-      {!failed && records !== null && records.length > 0 && (
+      {!failed && records !== null && (cards.length > 0 || south) && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {records.map((record) => (
+          {cards.map((record) => {
+            const point = record.id === "northernmost" ? north : null;
+            // Flight evidence uses the legacy winner. The point can be a port, a place,
+            // a stay or a different airport at the same latitude.
+            const hasFlightEvidence =
+              !point ||
+              (point.kind === "airport" &&
+                !!point.iata &&
+                point.lat === legacyNorth?.value &&
+                point.iata === legacyNorth.airportIata);
+            return (
+              <StatCard
+                key={record.id}
+                valueSize="md"
+                title={t(`stats:records.names.${record.id}`)}
+                value={formatRecordValue(point ? { ...record, value: point.lat } : record, ctx)}
+                description={
+                  (point ? pointDetail(point) : detailOf(record)) ?? t("stats:records.noDetail")
+                }
+                footnote={point ? null : footnoteOf(record)}
+                evidence={
+                  !hasFlightEvidence && point
+                    ? pointEvidence(point)
+                    : {
+                        kind: "metric",
+                        key: EVIDENCE_KEYS[record.id],
+                        scope: { period: "allTime" },
+                        renderedValue: record.id === "busiest-day" ? record.value : null,
+                      }
+                }
+                // The footnote carries its own link to the flight page.
+                descriptionHasOwnTrigger
+              />
+            );
+          })}
+          {south && (
             <StatCard
-              key={record.id}
               valueSize="md"
-              title={t(`stats:records.names.${record.id}`)}
-              value={formatRecordValue(record, { distanceUnit, language: i18n.language, t })}
-              description={detailOf(record) ?? t("stats:records.noDetail")}
-              footnote={footnoteOf(record)}
-              evidence={{
-                kind: "metric",
-                key: EVIDENCE_KEYS[record.id],
-                scope: { period: "allTime" },
-                renderedValue: record.id === "busiest-day" ? record.value : null,
-              }}
-              // The footnote carries its own link to the flight page.
-              descriptionHasOwnTrigger
+              title={t("stats:records.names.southernmost")}
+              value={formatRecordValue(
+                { id: "northernmost", value: south.lat, unit: "degrees-north" },
+                ctx
+              )}
+              description={pointDetail(south) ?? t("stats:records.noDetail")}
+              evidence={pointEvidence(south)}
             />
-          ))}
+          )}
         </div>
       )}
       <CountingHelp entries={help} testId="records-counting-help" />

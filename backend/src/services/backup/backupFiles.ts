@@ -92,37 +92,52 @@ export async function writeFinalArchive(
   metadata: Record<string, string | number>,
   keyHex: string
 ): Promise<void> {
+  // archive.file() opens files lazily and treats an absent input as a warning.
+  // Both parts are mandatory. Supplying stats also keeps the tar plugin from
+  // buffering an entire stream to determine the entry size.
+  const parts = [
+    { path: dbBackupPath, name: "database.sql" },
+    { path: filesBackupPath, name: "uploads.tar.gz" },
+  ];
+  const stats = await Promise.all(parts.map((part) => fs.promises.lstat(part.path)));
+  if (stats.some((stat) => !stat.isFile())) {
+    throw new Error("Backup inputs must be regular files");
+  }
+  const metadataJson = JSON.stringify(metadata, null, 2);
+  const encryptor = createArchiveEncryptor({ keyHex });
   const archive = archiver("tar", { gzip: true });
-  archive.file(dbBackupPath, { name: "database.sql" });
-  archive.file(filesBackupPath, { name: "uploads.tar.gz" });
-  archive.append(JSON.stringify(metadata, null, 2), { name: "metadata.json" });
   const output = fs.createWriteStream(finalArchivePath);
-  // pipeline carries an ENOSPC on the file, an archiver error and an encryption
-  // error alike into the rejection and tears the other streams down; an
-  // unhandled stream error would exit the server instead of failing the backup.
-  const done = pipeline(archive, createArchiveEncryptor({ keyHex }), output);
-  // pipeline detaches its listeners once it settles, but archiver keeps working
-  // through its queue and reports a vanished source file (the failed backup's
-  // directory is already being removed) as a late 'error'. With no listener left
-  // that exits the process; the first failure is the one that rejects, so later
-  // ones are only logged. Measured on the CI runner as "Jest worker encountered
-  // 4 child process exceptions".
-  archive.on("error", (err: Error) => {
-    logger.warn({
-      operation: "backup_archive_late_error",
-      message: "Archive error after the backup already failed",
-      error: err.message,
-    });
+  const sources: fs.ReadStream[] = [];
+  const closed: Promise<void>[] = [];
+  const done = pipeline(archive, encryptor, output);
+  // An error from a queued entry can arrive after the pipeline has settled.
+  // Preserve the first failure without exposing paths in the diagnostic.
+  archive.on("error", () => {
+    logger.warn({ operation: "backup_archive_error", message: "Backup archive stream failed" });
   });
-  void archive.finalize().catch(() => undefined); // its failure surfaces through pipeline
-  // A partial file is removed with the backup directory by createBackup's cleanup.
   try {
+    for (const [index, part] of parts.entries()) {
+      const source = fs.createReadStream(part.path);
+      sources.push(source);
+      closed.push(new Promise<void>((resolve) => source.once("close", resolve)));
+      // archiver pipes input through a PassThrough, which does not forward
+      // source errors. Fail the pipeline even if the file vanished after stat.
+      source.on("error", (err) => archive.destroy(err));
+      archive.append(source, { name: part.name, stats: stats[index] });
+    }
+    archive.append(metadataJson, { name: "metadata.json" });
+    void archive.finalize().catch((err: Error) => archive.destroy(err));
     await done;
   } catch (err) {
-    // Stop archiver's queue: its pending source reads would otherwise fail once
-    // that cleanup removes the directory.
     archive.abort();
+    archive.destroy();
+    await done.catch(() => undefined);
     throw err;
+  } finally {
+    // abort() only stops queued jobs. The caller removes the temp directory as
+    // soon as we return, so active readers must have released their handles.
+    for (const source of sources) source.destroy();
+    await Promise.all(closed);
   }
 }
 

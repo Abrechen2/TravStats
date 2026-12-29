@@ -176,11 +176,14 @@ describe("level filtering", () => {
     expect(linked.hiddenExpert).toBe(0);
   });
 
-  it("lets a link lift the device-pairing gate, and no other", () => {
-    const closed = (deepLinked: string | null) =>
-      sectionsOf(account, { level: "expert", isGateOpen: () => false, isAdmin: false, deepLinked });
-    expect(closed(null).shown).not.toContain("devices");
-    expect(closed("devices").shown).toContain("devices");
+  it("shows device pairing with every beta gate closed (out of beta 2026-12-28)", () => {
+    const { shown } = sectionsOf(account, {
+      level: "standard",
+      isGateOpen: () => false,
+      isAdmin: false,
+      deepLinked: null,
+    });
+    expect(shown).toContain("devices");
   });
 
   it("shows TravTrack's section only while its server condition holds, and no link lifts it", () => {

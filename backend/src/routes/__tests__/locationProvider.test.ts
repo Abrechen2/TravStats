@@ -45,6 +45,9 @@ describe("settings — location provider", () => {
 
   beforeEach(async () => {
     await prisma.userSettings.deleteMany({ where: { userId } });
+    // Instance-wide row: a suite before this one in the same database may have
+    // left TravTrack on, and every case here is about an instance without it.
+    await prisma.travTrackConfig.deleteMany({});
   });
 
   afterAll(async () => {

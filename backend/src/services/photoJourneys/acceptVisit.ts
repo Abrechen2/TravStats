@@ -11,6 +11,7 @@ import { normaliseNamePair } from "../geo/gluedPlaceName";
 import { findPlaceIdByRef } from "../places/placeRefs";
 import { visitColumnsFromResolved } from "../timeModel/visitColumns";
 import { recheckAchievements } from "../../utils/achievements";
+import { attachJourneyPhotosToVisit, type AttachOutcome } from "../places/visitPhotoLinks";
 import { scheduleVisitAutoLink } from "../places/visitPhotoAutoLink";
 import { SHARE_TX_TIMEOUT_MS, propagateWrite } from "../sharing/propagate";
 
@@ -246,8 +247,26 @@ export async function acceptVisitFinding(
   );
 
   await recheckAchievements(userId, "photo visit accept");
-  if (outcome.visitCreated) scheduleVisitAutoLink(userId, outcome.placeVisitId);
   return outcome;
+}
+
+/**
+ * Both acceptance paths explicitly link the stop's photos. Give those links
+ * precedence over the background matcher so that the manual links keep their
+ * provenance and count, even when the provider responses arrive out of order.
+ */
+export async function acceptVisitWithPhotos(
+  userId: string,
+  journeyId: string,
+  input: AcceptVisitInput
+): Promise<{ created: AcceptVisitOutcome; photos: AttachOutcome }> {
+  const created = await acceptVisitFinding(userId, journeyId, input);
+  try {
+    const photos = await attachJourneyPhotosToVisit(userId, journeyId, created.placeVisitId);
+    return { created, photos };
+  } finally {
+    if (created.visitCreated) scheduleVisitAutoLink(userId, created.placeVisitId);
+  }
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

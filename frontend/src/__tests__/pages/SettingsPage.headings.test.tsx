@@ -422,8 +422,8 @@ describe("SettingsPage — no heading repeats the one above it (forgejo#321)", (
     useSettingsLevelStore.setState({ level: "expert" });
   });
 
-  // A page whose every mount sits behind a closed beta key (Telefone, while
-  // device pairing is in beta) draws nothing to measure at this setting.
+  // A page whose every mount sits behind a closed beta key draws nothing to
+  // measure at this setting.
   it.each(OWN_PAGES.filter((p) => p.sections.some((s) => !s.gate)).map((p) => [p.id]))(
     "holds on /settings/%s",
     async (page) => {

@@ -1,10 +1,12 @@
 import { Router, Response, NextFunction } from "express";
 import { z } from "zod";
-import { AuthRequest } from "../../middleware/auth";
+import { AuthRequest, requireBrowserSession } from "../../middleware/auth";
 import { prisma } from "../../db";
 import { REMINDER_USER_SELECT } from "../../services/reminders/prefs";
 import { applySettings, domainsInput, domainsView } from "../../services/reminders/settingsApi";
 import { pushStatusFor } from "../../services/push/deviceStatus";
+import { sendRecoveryAddressChangedEmail } from "../../services/emailService";
+import { securityLogger } from "../../utils/logger";
 
 const router = Router();
 
@@ -65,7 +67,22 @@ router.put("/", async (req: AuthRequest, res: Response, next: NextFunction) => {
       return;
     }
     const { domains, ...legacy } = notificationPrefsSchema.parse(req.body);
-    await applySettings(userId, legacy, domains);
+    // This address also receives password resets. Reject the entire request,
+    // including an explicit clear, before changing any reminder preferences.
+    if (legacy.notificationEmail !== undefined && req.apiToken) {
+      return requireBrowserSession(req, res, next);
+    }
+    const previousAddress = await applySettings(userId, legacy, domains);
+    if (previousAddress) {
+      // The update is committed. A failed notice must not turn it into a failed save.
+      void sendRecoveryAddressChangedEmail(previousAddress).catch(() => {
+        securityLogger.warn({
+          operation: "recovery_address_notice_failed",
+          message: "Could not notify the previous recovery address",
+          context: { userId },
+        });
+      });
+    }
     const body = await view(req, userId);
     if (!body) {
       res.status(404).json({ error: "User not found" });

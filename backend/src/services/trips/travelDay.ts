@@ -1,4 +1,3 @@
-import { prisma } from "../../db";
 import { now as clockNow } from "../../shared/time/clock";
 import { tripDay } from "../../shared/time/travelDay";
 import { currentZoneOf } from "../travtrack/travelDay/current";

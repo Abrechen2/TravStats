@@ -1221,7 +1221,7 @@
     "beta": {
       "t": "Show beta features",
       "s": "For every account",
-      "h": "Opens: pairing phones, tours, planning, ship tracks, flight path upload, leaderboard, encrypted handover, calendar feed, sharing with other servers, TravTrack."
+      "h": "Opens: planning, encrypted handover, sharing with other servers."
     },
     "ttoffer": {
       "t": "Offer TravTrack",

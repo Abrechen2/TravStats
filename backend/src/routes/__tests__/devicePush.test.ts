@@ -171,6 +171,94 @@ describe("Device push registration", () => {
     await request(app).get("/api/v1/devices/me/push").set(auth).expect(404);
   });
 
+  it("moves a phone between accounts without transferring mutes or touching other environments", async () => {
+    const endpoint = "/api/v1/devices/me/push";
+    const old = await pairedToken(userId, "old-account");
+    const sandbox = await pairedToken(userId, "sandbox");
+    const android = await pairedToken(userId, "android");
+    const account = await prisma.user.create({
+      data: { username: "switch-" + userId, passwordHash: await hashPassword("password123") },
+    });
+    try {
+      const current = await pairedToken(account.id, "new-account");
+      const register = (pat: typeof old, patch: object) =>
+        request(app)
+          .put(endpoint)
+          .set("Authorization", `Bearer ${pat.plaintext}`)
+          .send({ ...body, token: "c".repeat(64), ...patch })
+          .expect(200);
+      await register(old, { mutedTripIds: ["private-trip"] });
+      await prisma.devicePush.update({
+        where: { apiTokenId: old.id },
+        data: { apnsEnvironment: null },
+      });
+      await register(sandbox, { apnsEnvironment: "sandbox" });
+      await register(android, { platform: "android" });
+      await register(current, {});
+      await request(app).get(endpoint).set("Authorization", `Bearer ${old.plaintext}`).expect(404);
+      const fresh = await request(app)
+        .get(endpoint)
+        .set("Authorization", `Bearer ${current.plaintext}`)
+        .expect(200);
+      expect(fresh.body.mutedTripIds).toEqual([]);
+      expect(
+        await prisma.devicePush.count({
+          where: { apiTokenId: { in: [sandbox.id, android.id] } },
+        })
+      ).toBe(2);
+
+      // Whichever concurrent claim wins, a relay address has only one owner.
+      await Promise.all([
+        register(old, { platform: "android" }),
+        register(current, { platform: "android" }),
+      ]);
+      expect(
+        await prisma.devicePush.count({
+          where: { platform: "android", token: "c".repeat(64) },
+        })
+      ).toBe(1);
+    } finally {
+      await prisma.user.delete({ where: { id: account.id } });
+    }
+  });
+
+  it("requires a fresh registration for a surviving legacy duplicate and keeps its mutes", async () => {
+    const pat = await pairedToken(userId, "dev-blocked");
+    const auth = { Authorization: `Bearer ${pat.plaintext}` };
+    const endpoint = "/api/v1/devices/me/push";
+    const payload = { ...body, token: "k".repeat(64) };
+    await request(app)
+      .put(endpoint)
+      .set(auth)
+      .send({ ...payload, mutedTripIds: ["keep"] })
+      .expect(200);
+    await prisma.devicePush.update({
+      where: { apiTokenId: pat.id },
+      data: { needsRegistration: true },
+    });
+    await request(app).get(endpoint).set(auth).expect(404);
+    await request(app).put(endpoint).set(auth).send(payload).expect(200);
+    const fresh = await request(app).get(endpoint).set(auth).expect(200);
+    expect(fresh.body.mutedTripIds).toEqual(["keep"]);
+  });
+
+  it("clears rejection only on a real endpoint change", async () => {
+    const pat = await pairedToken(userId, "dev-rejection");
+    const register = (apnsEnvironment: string) =>
+      request(app)
+        .put("/api/v1/devices/me/push")
+        .set("Authorization", `Bearer ${pat.plaintext}`)
+        .send({ ...body, apnsEnvironment })
+        .expect(200);
+    const where = { apiTokenId: pat.id };
+    await register("sandbox");
+    await prisma.devicePush.update({ where, data: { tokenRejectedAt: new Date() } });
+    await register("sandbox");
+    expect((await prisma.devicePush.findUniqueOrThrow({ where })).tokenRejectedAt).not.toBeNull();
+    await register("production");
+    expect((await prisma.devicePush.findUniqueOrThrow({ where })).tokenRejectedAt).toBeNull();
+  });
+
   it("ignores apnsEnvironment on Android", async () => {
     const pat = await pairedToken(userId, "dev-android");
     await request(app)

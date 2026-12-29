@@ -47,20 +47,6 @@ test.afterAll(() => {
 });
 
 /**
- * The session now comes from the `setup` project (AUD-098), so this no longer
- * signs in — it CONFIRMS that a session exists before the spec relies on one.
- *
- * It used to log in itself, which broke the moment the suite gained a shared
- * session: `/login` redirects away for an authenticated visitor, so the helper
- * waited thirty seconds for a username field that was never going to render.
- * Two sign-ins were always one too many; the shared one is the real thing.
- */
-async function loginAsAdmin(page: import("@playwright/test").Page): Promise<void> {
-  await page.goto("/");
-  await expect(page).not.toHaveURL(/\/login/);
-}
-
-/**
  * Remove what a previous run of this file imported.
  *
  * The synthetic CSV is fixed, so its row accumulates: after two runs the list
@@ -71,17 +57,17 @@ async function loginAsAdmin(page: import("@playwright/test").Page): Promise<void
  */
 async function removeFixtureFlights(page: import("@playwright/test").Page): Promise<void> {
   const res = await page.request.get("/api/v1/flights?limit=500");
-  if (!res.ok()) return;
+  // Validate the setup session here. Navigating twice via the dashboard
+  // races its redirect in Firefox and can abort the import navigation.
+  await expect(res).toBeOK();
   const body = (await res.json()) as { flights?: { id: string; flightNumber: string | null }[] };
   for (const flight of (body.flights ?? []).filter((f) => f.flightNumber === "LH400")) {
-    await page.request.delete(`/api/v1/flights/${flight.id}`);
+    await expect(await page.request.delete(`/api/v1/flights/${flight.id}`)).toBeOK();
   }
 }
 
 test("Generic-CSV importer — wizard maps custom columns", async ({ page }) => {
-  await loginAsAdmin(page);
   await removeFixtureFlights(page);
-  await loginAsAdmin(page);
   // Import is a section of the Daten page — see the note in import.fr24.spec.ts.
   await page.goto("/settings/data?section=import");
   // Confirm Import section is shown

@@ -7,7 +7,7 @@ services:
     env_file:
       - .env.dev.local
     ports:
-      - "5433:5432" # Non-standard port: 5433 instead of 5432
+      - "127.0.0.1:5433:5432" # Only local backend and test processes need Postgres.
     volumes:
       - travstats-db-dev-data:/var/lib/postgresql/data
     networks:

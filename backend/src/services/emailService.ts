@@ -39,6 +39,7 @@ import {
   adminPasswordResetContent,
   invitationContent,
   passwordResetContent,
+  recoveryAddressChangedContent,
 } from "./email/accountContent";
 
 /**
@@ -291,6 +292,11 @@ async function sendAccountMail(
     logger.error({ operation: `${operation}_failed`, error: { message: errorMessage(error) } });
     throw error;
   }
+}
+
+export async function sendRecoveryAddressChangedEmail(to: string): Promise<void> {
+  const config = await smtpConfig();
+  if (config) await deliver(config, to, recoveryAddressChangedContent());
 }
 
 export async function sendPasswordResetEmail(

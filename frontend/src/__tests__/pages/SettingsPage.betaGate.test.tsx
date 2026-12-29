@@ -266,56 +266,33 @@ const renderSettings = (initialEntry: string): ReturnType<typeof render> =>
     </MemoryRouter>
   );
 
-/**
- * The gate now decides whether the section is on the page at all, not whether
- * a sidebar lists it — the sidebar lists groups. "Shown" therefore means the
- * Devices section is mounted on the rendered group. Its landmark carries the
- * label so the query works even with the section itself stubbed.
- */
 const devicesShown = (): boolean => screen.queryByRole("region", { name: DEVICES_LABEL }) !== null;
 
-describe("SettingsPage — beta gate: devicePairing", () => {
+/**
+ * Device pairing left the beta switch on 2026-12-28 (owner): the page is the
+ * only way to pair a phone, so it must draw whatever the instance flag says,
+ * by its own address and by the old `?section=devices` link alike.
+ */
+describe("SettingsPage — device pairing needs no beta switch", () => {
   beforeEach(() => {
     useSettingsStore.setState({ betaFeaturesEnabled: null, enabledDomains: ["flight"] });
   });
 
-  it("does not put Devices on the account page when the flag is OFF", async () => {
-    useSettingsStore.setState({ betaFeaturesEnabled: false });
-    renderSettings("/settings/profil");
-    await screen.findByRole("region", { name: "settings:profile.title" });
-    expect(devicesShown()).toBe(false);
+  it.each([
+    ["OFF", false],
+    ["unknown", null],
+    ["ON", true],
+  ])("draws Devices when the flag is %s", async (_label, flag) => {
+    useSettingsStore.setState({ betaFeaturesEnabled: flag });
+    for (const address of ["/settings/telefone", "/settings?section=devices"]) {
+      const { unmount } = renderSettings(address);
+      expect(await screen.findByTestId("devices-section")).toBeTruthy();
+      expect(devicesShown()).toBe(true);
+      unmount();
+    }
   });
 
-  it("puts Devices on the account page when the flag is ON", async () => {
-    useSettingsStore.setState({ betaFeaturesEnabled: true });
-    renderSettings("/settings/telefone");
-    expect(await screen.findByTestId("devices-section")).toBeTruthy();
-  });
-
-  /**
-   * THE load-bearing case. With the nav entry hidden, /settings?section=devices
-   * is the ONLY way to reach the QR pairing flow — the owner still uses it. The
-   * section model and the nav list are separate concepts precisely so this
-   * deep link keeps working; a naive "remove devices from the sections array"
-   * would bounce the user to "profile" instead.
-   */
-  it("still renders DevicesSection for ?section=devices with the flag OFF", async () => {
-    useSettingsStore.setState({ betaFeaturesEnabled: false });
-    renderSettings("/settings?section=devices");
-
-    expect(await screen.findByTestId("devices-section")).toBeTruthy();
-  });
-
-  it("renders DevicesSection for ?section=devices with the flag ON too", async () => {
-    useSettingsStore.setState({ betaFeaturesEnabled: true });
-    renderSettings("/settings?section=devices");
-
-    expect(await screen.findByTestId("devices-section")).toBeTruthy();
-    expect(devicesShown()).toBe(true);
-  });
-
-  it("leaves Devices off the account page when nothing names it", async () => {
-    useSettingsStore.setState({ betaFeaturesEnabled: false });
+  it("leaves Devices off the profile page", async () => {
     renderSettings("/settings/profil");
     await screen.findByRole("region", { name: "settings:profile.title" });
     expect(screen.queryByTestId("devices-section")).toBeNull();

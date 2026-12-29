@@ -14,7 +14,7 @@ jest.mock("../../services/schematicRouter", () => ({
   })),
 }));
 jest.mock("../../services/ferry/aisStream", () => ({
-  aisConfigured: () => false,
+  aisConfigured: jest.fn(() => false),
   lookupVessel: jest.fn(),
 }));
 jest.mock("../../services/vessel/vesselResolver", () => ({
@@ -23,7 +23,8 @@ jest.mock("../../services/vessel/vesselResolver", () => ({
 }));
 import { resolveVessel } from "../../services/vessel/vesselResolver";
 import { previewFerryText } from "../../services/ferry/ticketPreview";
-import { lookupVessel } from "../../services/ferry/aisStream";
+import * as policy from "../../services/externalServices/policy";
+import { aisConfigured, lookupVessel } from "../../services/ferry/aisStream";
 // The FX lookup is replaced (as in bus.fx.test.ts): the global test guard refuses
 // the network, so the real one logged a warning per save. "No rate" is its
 // answer here, which is what the null-not-zero assertion below is about.
@@ -582,6 +583,19 @@ describe("Ferry rides API", () => {
       .send({ text: "1" });
     expect(res.body.data.reason).toBe("noText");
   });
+  it("returns an error response when the live policy is unavailable", async () => {
+    jest.mocked(aisConfigured).mockReturnValueOnce(true);
+    const check = jest
+      .spyOn(policy, "isServiceDisabledByAdmin")
+      .mockRejectedValueOnce(new Error("offline"));
+    try {
+      await request(app).get("/api/v1/ferry/live-availability").set("Cookie", cookie).expect(500);
+      expect(check).toHaveBeenCalledWith("aisstream");
+    } finally {
+      check.mockRestore();
+    }
+  });
+
   it("checks ownership before any live provider request and exposes no credential", async () => {
     jest.mocked(lookupVessel).mockClear();
     const mine = await create(base);

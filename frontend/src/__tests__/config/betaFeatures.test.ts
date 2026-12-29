@@ -42,7 +42,7 @@ function sourceFiles(dir: string, acc: string[] = []): string[] {
  * usePlacesAccess) was invisible to the "nothing gates it" check below. The
  * `gatedSections` table arrived with the settings routes in 2.7.0 and is the
  * same story: the settings page now resolves its gate from a variable, so a
- * scan that only knows call sites would have declared `devicePairing`
+ * scan that only knows call sites would have declared device pairing
  * ungated on the day it moved into a table. The domain switches moved into
  * `DOMAIN_BETA_GATES` the same way (2026-10-16).
  */
@@ -57,14 +57,14 @@ function gateKeysInSource(): { key: string; file: string }[] {
     for (const match of matches) {
       found.push({ key: match[1], file });
     }
-    // A gate declared as data: `gatedSections: { devices: "devicePairing" }`.
+    // A gate declared as data: `gatedSections: { x: "someKey" }`.
     for (const table of contents.matchAll(/gatedSections:\s*\{([^}]*)\}/g)) {
       for (const entry of table[1].matchAll(/["'`]([^"'`]+)["'`]/g)) {
         found.push({ key: entry[1], file });
       }
     }
     // A gate declared on a settings section (forgejo#321):
-    // `section("devices", "standard", { gate: "devicePairing" })`.
+    // `section("x", "standard", { gate: "someKey" })`.
     for (const entry of contents.matchAll(/\bsection\([^)]*?\bgate:\s*["'`]([^"'`]+)["'`]/g)) {
       found.push({ key: entry[1], file });
     }
@@ -123,10 +123,10 @@ describe("beta feature registry", () => {
 });
 
 describe("what is still beta for 2.8 (owner, 2026-11-23)", () => {
-  it("has left tours, roadtrips, TravTrack, comparison and cruise tracks, and keeps exactly the other four", async () => {
+  it("has left tours, roadtrips, TravTrack, comparison and cruise tracks, and keeps exactly the other three", async () => {
     const { BETA_FEATURE_KEYS } = await import("../../config/betaFeatures");
     expect([...BETA_FEATURE_KEYS].sort()).toEqual(
-      ["devicePairing", "encryptedShare", "federatedTripSharing", "travPlan"].sort()
+      ["encryptedShare", "federatedTripSharing", "travPlan"].sort()
     );
   });
 });

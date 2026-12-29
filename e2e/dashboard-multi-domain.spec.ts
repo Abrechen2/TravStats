@@ -1,16 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 
-// ---------------------------------------------------------------------------
-// The session comes from the `setup` project (AUD-098), so this confirms one
-// exists rather than creating a second. Signing in here broke as soon as the
-// suite gained a shared session: `/login` redirects an authenticated visitor
-// away, so the helper waited for a username field that never rendered.
-// ---------------------------------------------------------------------------
-async function loginAsAdmin(page: Page): Promise<void> {
-  await page.goto("/dashboard");
-  await expect(page).not.toHaveURL(/\/login/);
-}
-
 /**
  * Open the map control panel, which holds the mode selector.
  *
@@ -94,7 +83,9 @@ async function showOnly(page: Page, name: RegExp): Promise<void> {
 // ---------------------------------------------------------------------------
 test.describe("Multi-domain dashboard", () => {
   test.beforeEach(async ({ page }) => {
-    await loginAsAdmin(page);
+    // The setup project already signed in. Verify that session without
+    // opening a second dashboard that can race the deep link in Firefox.
+    await expect(await page.request.get("/api/v1/auth/me")).toBeOK();
   });
 
   // -------------------------------------------------------------------------

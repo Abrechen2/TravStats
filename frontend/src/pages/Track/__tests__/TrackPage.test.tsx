@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { TravTrackDay } from "../../../lib/api/travtrack";
+import { settleTrackDay } from "../map/__tests__/settleTrackDay";
 
 const api = vi.hoisted(() => ({
   day: vi.fn(),
@@ -194,6 +195,7 @@ describe("TrackPage", () => {
     });
     renderAt();
     const line = await screen.findByTestId("track-last-seen");
+    await settleTrackDay();
     expect(line.textContent).toContain("track:lastSeen.line");
     expect(line.textContent).toContain("Pixel 9");
     expect(line.textContent).not.toContain("37.5");
@@ -202,6 +204,7 @@ describe("TrackPage", () => {
   it("the day shows segments and labels them from TravStats context", async () => {
     renderAt();
     expect(await screen.findByTestId("track-day-map-stub")).toHaveTextContent("2 segments");
+    await settleTrackDay();
     expect(api.day).toHaveBeenCalledWith("2026-10-12");
     fireEvent.click(screen.getByRole("tab", { name: "track:map.dayCard.log" }));
     const timeline = screen.getByTestId("track-timeline");
@@ -216,6 +219,7 @@ describe("TrackPage", () => {
   it("the map page has no title, intro, live, export or delete — and the gear leads to the settings", async () => {
     renderAt();
     await screen.findByTestId("track-day-map-stub");
+    await settleTrackDay();
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByText("track:intro")).not.toBeInTheDocument();
     for (const name of ["track:map.live.off", "track:actions.export", "track:actions.delete"]) {
@@ -232,6 +236,7 @@ describe("TrackPage", () => {
     api.day.mockRejectedValue({ response: { status: 403, data: { code: "TRAVTRACK_DISABLED" } } });
     renderAt();
     expect(await screen.findByRole("alert")).toHaveTextContent("track:errors.disabled");
+    await settleTrackDay();
     expect(screen.queryByTestId("track-day-map-stub")).not.toBeInTheDocument();
   });
 
@@ -246,6 +251,7 @@ describe("TrackPage", () => {
   ])("%s renders the main bar and no tab strip of its own", async (path) => {
     renderAt(path);
     expect(await screen.findByTestId("main-bar-stub")).toBeInTheDocument();
+    await settleTrackDay();
     // The old view tabs were a radio group; the map's own controls (route
     // colour) are radio groups too, so the tab strip is looked up by its name.
     expect(screen.queryByRole("radiogroup", { name: "track:tabs.label" })).not.toBeInTheDocument();
@@ -286,6 +292,7 @@ describe("TrackPage", () => {
     api.day.mockResolvedValue({ ...DAY, segments: [], pointCount: 0, context: [] });
     renderAt();
     expect(await screen.findByTestId("track-day-empty")).toBeInTheDocument();
+    await settleTrackDay();
     fireEvent.click(screen.getByRole("tab", { name: "track:map.dayCard.log" }));
     expect(screen.getByText("track:timeline.none")).toBeInTheDocument();
   });

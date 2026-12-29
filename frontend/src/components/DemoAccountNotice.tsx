@@ -34,7 +34,9 @@ export function DemoAccountNotice({ variant }: { variant: "chip" | "menu" }): JS
       to={DEMO_ACCOUNT_TARGET}
       data-testid={`demo-account-${variant}`}
       aria-label={`${label}. ${t("common:demoAccount.hint")}`}
-      className="inline-flex shrink-0 items-center rounded-full whitespace-nowrap"
+      // A phone's header has no room for the chip: it pushed the whole page
+      // sideways at 320 px. The `menu` variant still says it there.
+      className={`${variant === "chip" ? "hidden sm:inline-flex" : "inline-flex"} shrink-0 items-center rounded-full whitespace-nowrap`}
       style={{
         minHeight: coarse ? 40 : 24,
         padding: "0 var(--ts-space-sm)",

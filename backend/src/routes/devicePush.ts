@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db";
 import { authenticate, AuthRequest, requireWriteScope } from "../middleware/auth";
 import { AppError } from "../middleware/errorHandler";
-import { serverPushEnabled } from "../services/push/devices";
+import { endpointKey, exclusivePushDevices, serverPushEnabled } from "../services/push/devices";
 
 /**
  * /api/v1/devices/me/push — the calling phone's push registration
@@ -60,21 +60,40 @@ router.put("/me/push", async (req: AuthRequest, res: Response, next: NextFunctio
       apnsEnvironment:
         parsed.data.platform === "ios" ? (parsed.data.apnsEnvironment ?? "production") : null,
     };
-    // A new token clears a rejection; re-sending the rejected one does not (the
-    // relay already named it dead, so the phone keeps scheduling its own).
-    const previous = await prisma.devicePush.findUnique({
-      where: { apiTokenId },
-      select: { token: true },
-    });
-    const tokenChanged = previous !== null && previous.token !== data.token;
-    await prisma.devicePush.upsert({
-      where: { apiTokenId },
-      create: { apiTokenId, userId: req.userId!, ...data, mutedTripIds: muted ?? [] },
-      update: {
-        ...data,
-        ...(tokenChanged && { tokenRejectedAt: null }),
-        ...(muted !== undefined && { mutedTripIds: muted }),
-      },
+    await prisma.$transaction(async (tx) => {
+      // The OS token can survive a sign-out. Serialize claims of the same
+      // endpoint, including concurrent registrations under different accounts.
+      // Compare the full address below; a hash collision merely serializes work.
+      const key = endpointKey(data);
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('push_registration'), hashtext(${key}))`;
+      await tx.devicePush.deleteMany({
+        where: {
+          apiTokenId: { not: apiTokenId },
+          token: data.token,
+          platform: data.platform,
+          ...(data.platform === "ios" &&
+            (data.apnsEnvironment === "sandbox"
+              ? { apnsEnvironment: "sandbox" }
+              : { OR: [{ apnsEnvironment: "production" }, { apnsEnvironment: null }] })),
+        },
+      });
+      const previous = await tx.devicePush.findUnique({
+        where: { apiTokenId },
+        select: { token: true, platform: true, apnsEnvironment: true },
+      });
+      // Only a different endpoint clears a relay rejection. The calling
+      // pairing keeps its own mutes, never those of a previous account.
+      const changed = previous !== null && endpointKey(previous) !== key;
+      await tx.devicePush.upsert({
+        where: { apiTokenId },
+        create: { apiTokenId, userId: req.userId!, ...data, mutedTripIds: muted ?? [] },
+        update: {
+          ...data,
+          needsRegistration: false,
+          ...(changed && { tokenRejectedAt: null }),
+          ...(muted !== undefined && { mutedTripIds: muted }),
+        },
+      });
     });
     res.json({ registered: true, serverPushEnabled: await serverPushEnabled() });
   } catch (err) {
@@ -85,24 +104,23 @@ router.put("/me/push", async (req: AuthRequest, res: Response, next: NextFunctio
 router.get("/me/push", async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const apiTokenId = deviceTokenId(req);
-    const [row, enabled] = await Promise.all([
-      prisma.devicePush.findUnique({
-        where: { apiTokenId },
-        select: {
-          platform: true,
-          flightChanges: true,
-          reminders: true,
-          locale: true,
-          mutedTripIds: true,
-        },
-      }),
+    const [[row], enabled] = await Promise.all([
+      exclusivePushDevices({ where: { apiTokenId } }),
       serverPushEnabled(),
     ]);
     if (!row) {
       res.status(404).json({ error: "not_registered", serverPushEnabled: enabled });
       return;
     }
-    res.json({ ...row, serverPushEnabled: enabled });
+    const { platform, flightChanges, reminders, locale, mutedTripIds } = row;
+    res.json({
+      platform,
+      flightChanges,
+      reminders,
+      locale,
+      mutedTripIds,
+      serverPushEnabled: enabled,
+    });
   } catch (err) {
     next(err);
   }

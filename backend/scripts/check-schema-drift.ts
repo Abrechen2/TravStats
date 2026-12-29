@@ -114,9 +114,19 @@ async function main(): Promise<void> {
   // developer never has to set a second variable, overridable because a shared
   // CI role may not be allowed to CREATE DATABASE. It is never written to by
   // anything else and holds no data worth keeping.
-  const shadowUrl =
-    process.env.SHADOW_DATABASE_URL ??
-    `${databaseUrl.replace(/\/[^/?]+(\?|$)/, "/")}${DERIVED_SHADOW_NAME}`;
+  // Keep query parameters such as connection_limit separate from the DB name.
+  // Never run Prisma's destructive shadow replay against the original database.
+  const source = new URL(databaseUrl);
+  const shadow = new URL(process.env.SHADOW_DATABASE_URL || databaseUrl);
+  if (!process.env.SHADOW_DATABASE_URL) shadow.pathname = "/" + DERIVED_SHADOW_NAME;
+  if (
+    source.hostname === shadow.hostname &&
+    (source.port || "5432") === (shadow.port || "5432") &&
+    decodeURIComponent(source.pathname) === decodeURIComponent(shadow.pathname)
+  ) {
+    fail("The migration shadow must be a separate database.");
+  }
+  const shadowUrl = shadow.toString();
   if (!process.env.SHADOW_DATABASE_URL) await ensureDerivedShadowDatabase(databaseUrl);
 
   // Prisma 7 renamed `--to-schema-datamodel` to `--to-schema` and removed

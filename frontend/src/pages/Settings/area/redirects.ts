@@ -383,10 +383,9 @@ export function resolveAddress(input: AddressInput): ResolvedAddress {
     fallback = true;
     adminOnly = true;
   }
-  // A page drawing ONE mount: that mount's name is the page's address — unless a
-  // closed gate gives way to the name alone (Telefone: `?section=devices`).
+  // A page drawing ONE mount: that mount's name is the page's address.
   const only = findAreaPage(page)?.sections;
-  const nameIsAddress = only?.length === 1 && sectionId === only[0].id && !only[0].gateYieldsToLink;
+  const nameIsAddress = only?.length === 1 && sectionId === only[0].id;
   if (fallback || nameIsAddress) sectionId = undefined;
 
   const query = new URLSearchParams();

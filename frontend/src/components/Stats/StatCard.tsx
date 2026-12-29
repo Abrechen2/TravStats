@@ -1,4 +1,5 @@
 import type { CSSProperties, JSX, ReactNode } from "react";
+import { Link } from "react-router-dom";
 import EvidenceTrigger from "./EvidenceTrigger";
 import type { EvidenceKind } from "../../shared/evidence";
 import type { EvidenceScopeParams } from "../evidence/useEvidence";
@@ -24,8 +25,8 @@ interface StatCardProps {
    */
   accent?: string;
   title2?: never;
-  /** Present only when this card's number is a served evidence measure (Task 9) — omitted, the card stays a plain `<div>`, exactly as before. */
-  evidence?: StatCardEvidence;
+  /** A served evidence measure or the exact local entry behind a record. */
+  evidence?: StatCardEvidence | { to: string };
   /**
    * Set where the DESCRIPTION carries a trigger of its own, which only happens
    * on a card that is also `evidence`-wired. Without it the two nest, and a
@@ -95,6 +96,15 @@ export default function StatCard({
       {footnote && <p className="mt-2 text-xs opacity-60">{footnote}</p>}
     </>
   );
+
+  if (evidence && "to" in evidence) {
+    return (
+      <Link to={evidence.to} className={className} style={style}>
+        {heading}
+        {prose}
+      </Link>
+    );
+  }
 
   if (evidence) {
     const trigger = (

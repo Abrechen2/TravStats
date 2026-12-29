@@ -847,7 +847,7 @@
         "flags": "Flags"
       },
       "warningBadge": {
-        "duration_mismatch": "Duration mismatch — using calculated arrival from departure + duration"
+        "duration_mismatch": "The duration does not match the local times. We use the arrival time from the file."
       },
       "errorBadge": {
         "unresolvable_airport": "Airport not found",
@@ -1007,12 +1007,12 @@
     "title": "Companion app",
     "connectButton": "Pair a phone",
     "qrTitle": "Scan with the TravStats app",
-    "qrHint": "Open the app → Settings → \"Connect device\" and scan this code.",
+    "qrHint": "Choose “Connect server” in the app and scan this code.",
     "qrAlt": "Device pairing QR code",
     "codeLabel": "Pairing code to type in",
     "codeCopy": "Copy",
     "codeCopied": "Copied",
-    "codeHint": "No QR code? Choose “Connect manually” in the app and enter the code.",
+    "codeHint": "No QR code? Choose “Manual: URL + code” in the app and enter the server address and code.",
     "countdown": "Expires in {{time}}",
     "expired": "Expired",
     "retry": "Generate new code",

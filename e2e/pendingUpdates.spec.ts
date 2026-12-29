@@ -27,6 +27,38 @@
  * strings with the English alternative beside them.
  */
 import { test, expect } from "@playwright/test";
+import { update } from "../frontend/src/components/inbox/workspace/__tests__/fixtures";
+
+// The toolbar disappears when the last source finishes loading with no items.
+// Keep the authenticated API call, then supply one known suggestion for this
+// read-only UI test. The persistence tests below still require a real row.
+test("selects the flight updates filter for a pending suggestion", async ({ page }) => {
+  const pending = (url: URL) =>
+    url.pathname === "/api/v1/pending-updates" && url.searchParams.get("status") === "pending";
+  await page.route(pending, async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    expect((await response.json()).updates).toEqual(expect.any(Array));
+    await route.fulfill({ response, json: { updates: [update], count: 1 } });
+  });
+
+  try {
+    await Promise.all([
+      page.waitForResponse((response) => pending(new URL(response.url()))),
+      page.goto("/pending-updates"),
+    ]);
+    await expect(page).not.toHaveURL(/\/login/);
+    const filter = page.getByRole("button", { name: /Flug-Updates|Flight updates/i });
+    await expect(filter).toBeVisible({ timeout: 15_000 });
+    await filter.click();
+    await expect(filter).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/[?&]tab=updates(?:&|$)/);
+  } finally {
+    // Background refreshes can request the list again while the page is closing.
+    // Wait for those responses so their real status and shape are also checked.
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});
 
 /**
  * Everything below this line needs a pending update to exist, and nothing in
@@ -50,21 +82,6 @@ test.describe("Pending updates page", () => {
 
   test("is reachable and names itself", async ({ page }) => {
     await expect(page.getByRole("heading", { name: /^Posteingang$|^Inbox$/i })).toBeVisible({
-      timeout: 15_000,
-    });
-  });
-
-  test("names the section these suggestions live in", async ({ page }) => {
-    // The page is the Inbox, and flight updates are one of its sections. The
-    // old file asserted "Ausstehende Updates", a string from a namespace this
-    // page does not use — it never had to be right, because it was reached
-    // through a login redirect where nothing matched anyway.
-    // Since the round-4 inbox (2db14145) the section is a TAB, not a heading:
-    // the first CI run on the merged main (2026-09-19, f1e1085c) failed here
-    // three times over with "element(s) not found" while the tab was on screen.
-    // Since the consolidated inbox (2026-10-16) the kinds are filter buttons of
-    // one workspace (aria-pressed), no longer tabs.
-    await expect(page.getByRole("button", { name: /Flug-Updates|Flight updates/i })).toBeVisible({
       timeout: 15_000,
     });
   });

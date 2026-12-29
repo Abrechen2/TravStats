@@ -30,9 +30,10 @@ export function buildWelcomeEmbed(): EmbedBuilder {
     .setColor(0xf0a947)
     .setDescription(
       [
-        "**TravStats** is a self-hosted travel logbook (flights, cruises & more).",
+        "**TravStats** is a self-hosted travel logbook for flights, cruises, stays, rail and more.",
         "",
-        "🔗 GitHub: https://github.com/abrechen2/travstats",
+        "🔗 GitHub: https://github.com/Abrechen2/TravStats",
+        "🌍 Website and live demo: https://travstats.de",
         "📖 Docs: https://travstats.de/docs/",
         "",
         "➡️ Read the rules in #rules and ask setup questions in **#install-help**.",

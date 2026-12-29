@@ -30,7 +30,7 @@ export function createSchematicRouteStore(): RouteStore<SchematicRoute> {
 }
 
 /** Bump when the routing algorithm changes; data changes are hashed below. */
-const SCHEMATIC_ROUTE_POLICY = "schematic-v2";
+const SCHEMATIC_ROUTE_POLICY = "schematic-v3";
 const DATA_DIRECTORY = path.resolve(__dirname, "..", "..", "..", "data");
 const SCHEMATIC_DATA_FILES = [
   path.join(DATA_DIRECTORY, "marnet", "marnet.geojson"),
@@ -47,7 +47,7 @@ export function dataFingerprint(files: readonly string[]): string {
 let version: string | null = null;
 /**
  * Part of every sea-route key. Routes were stored forever under a fixed
- * "schematic-v2" key, so an updated shipping-lane graph or land mask was never
+ * "schematic-v3" key, so an updated shipping-lane graph or land mask was never
  * used for any port pair already routed once.
  */
 export function schematicRouteVersion(): string {

@@ -39,7 +39,7 @@
     "dead-code": "ts-prune | grep -v \"(used in module)\"",
     "lint:py": "ruff check src/scripts/",
     "refresh:airline-logos": "bash scripts/refresh-airline-logos.sh",
-    "typecheck:tests": "node --max-old-space-size=6144 ../scripts/check-test-types.mjs",
+    "typecheck:tests": "node --max-old-space-size=8192 ../scripts/check-test-types.mjs",
     "typecheck:manual": "tsc -p tsconfig.manual.json"
   },
   "keywords": [
@@ -58,11 +58,13 @@
     "archiver": "^7.0.1",
     "axios": "^1.23.0",
     "bcrypt": "^6.0.0",
-    "cheerio": "^1.2.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
+    "css-select": "^7.0.0",
     "csv-parse": "^7.0.3",
     "date-fns-tz": "^3.2.0",
+    "domhandler": "^6.0.1",
+    "domutils": "^4.1.2",
     "dotenv": "^18.0.10",
     "exifreader": "^4.58.0",
     "express": "^4.22.3",
@@ -79,10 +81,12 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "node-cache": "^5.1.2",
-    "node-cron": "^4.6.0",
+    "node-cron": "^4.6.2",
     "node-html-parser": "^9.0.23",
     "nodemailer": "^10.6.11",
     "otplib": "^13.6.0",
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2",
     "pdf-parse": "^2.4.5",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
@@ -151,6 +155,9 @@
     "mysql2": ">=3.24.4",
     "webdav": {
       "minimatch": "^11.0.22"
+    },
+    "archiver-utils": {
+      "glob": "^14.0.9"
     }
   }
 }

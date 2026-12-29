@@ -7,7 +7,13 @@ import type { TravelRecord } from "../../../types/travelRecords";
 
 const getRecordsMock = vi.fn();
 vi.mock("../../../lib/api", () => ({
-  statsApi: { getRecords: () => getRecordsMock() },
+  // A test resolves a bare record list (an older server) or a full payload.
+  statsApi: {
+    getRecordsPayload: async () => {
+      const v = await getRecordsMock();
+      return Array.isArray(v) ? { records: v, furthestPoints: null } : v;
+    },
+  },
 }));
 
 import RecordsSection from "../RecordsSection";
@@ -241,5 +247,124 @@ describe("RecordsSection", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(screen.getByText("stats:page.loadError")).toBeTruthy();
     expect(screen.queryByText("stats:records.empty")).toBeNull();
+  });
+
+  describe("cross-domain furthest points (companion#148)", () => {
+    const NORTH_RECORD = ALL_SEVEN.find((r) => r.id === "northernmost")!;
+    const evidenceButton = (): HTMLElement | null =>
+      screen.queryByRole("button", { name: /stats:records\.names\.northernmost/ });
+
+    it("shows a cruise port as the northernmost point and offers no flight evidence for it", async () => {
+      getRecordsMock.mockResolvedValue({
+        records: [NORTH_RECORD],
+        furthestPoints: {
+          northernmost: { kind: "port", lat: 78.2, lon: 15.6, name: "Longyearbyen" },
+          southernmost: { kind: "lodging", lat: -33.9, lon: 18.4, name: "Cape Hotel", refId: "l1" },
+        },
+      });
+      renderSection();
+
+      expect(await screen.findByText("Longyearbyen")).toBeTruthy();
+      expect(screen.getByText("78.2° stats:records.units.north")).toBeTruthy();
+      expect(screen.queryByText("TOS")).toBeNull();
+      expect(evidenceButton()).toBeNull();
+      // The southernmost tile, its latitude south of the equator.
+      expect(
+        screen.getByRole("heading", { name: "stats:records.names.southernmost" })
+      ).toBeTruthy();
+      expect(screen.getByText("Cape Hotel")).toBeTruthy();
+      expect(screen.getByText("33.9° stats:records.units.south")).toBeTruthy();
+      expect(screen.getByRole("link", { name: /southernmost/ }).getAttribute("href")).toBe(
+        "/lodging/l1"
+      );
+    });
+
+    it.each([
+      ["airport", "flight", "/flights/f1"],
+      ["port", "ferry", "/ferry/f1"],
+      ["port", "cruise", "/cruises/f1"],
+    ])("opens the winning %s entry from the %s on both cards", async (kind, sourceKind, href) => {
+      const point = {
+        kind,
+        lat: 10,
+        lon: 12,
+        name: "Port",
+        iata: "XYZ",
+        source: { kind: sourceKind, id: "f1" },
+      };
+      getRecordsMock.mockResolvedValue({
+        records: [],
+        furthestPoints: { northernmost: point, southernmost: point },
+      });
+      renderSection([]);
+      const links = await screen.findAllByRole("link", { name: /stats:records.names./ });
+      expect(links.map((a) => a.getAttribute("href"))).toEqual([href, href]);
+    });
+
+    it("keeps malformed or mismatched entry references off the page", async () => {
+      const point = { kind: "port", lat: 10, lon: 12, name: "Quay" };
+      getRecordsMock.mockResolvedValue({
+        records: [],
+        furthestPoints: {
+          northernmost: { ...point, source: { kind: "flight", id: "a" } },
+          southernmost: { ...point, source: { kind: "ferry", id: "../settings" } },
+        },
+      });
+      renderSection([]);
+      expect(await screen.findAllByText("Quay")).toHaveLength(2);
+      expect(screen.queryAllByRole("link")).toHaveLength(0);
+    });
+
+    it("does not open a different airport's flights when two airports tie", async () => {
+      getRecordsMock.mockResolvedValue({
+        records: [NORTH_RECORD],
+        furthestPoints: {
+          northernmost: {
+            kind: "airport",
+            lat: NORTH_RECORD.value,
+            lon: 8,
+            name: null,
+            iata: "AAA",
+          },
+          southernmost: null,
+        },
+      });
+      renderSection();
+      expect(await screen.findByText("AAA")).toBeTruthy();
+      expect(evidenceButton()).toBeNull();
+    });
+
+    it("keeps the airport code and the flight evidence when the point is an airport", async () => {
+      getRecordsMock.mockResolvedValue({
+        records: [NORTH_RECORD],
+        furthestPoints: {
+          northernmost: { kind: "airport", lat: 69.9726, lon: 18.9, name: null, iata: "TOS" },
+          southernmost: null,
+        },
+      });
+      renderSection();
+
+      expect(await screen.findByText("TOS")).toBeTruthy();
+      expect(evidenceButton()).not.toBeNull();
+      expect(screen.queryByText("stats:records.names.southernmost")).toBeNull();
+    });
+
+    it("draws a northernmost tile for an account whose point is not a flight", async () => {
+      getRecordsMock.mockResolvedValue({
+        records: [],
+        furthestPoints: {
+          northernmost: { kind: "place", lat: 71.1, lon: 25.8, name: "Nordkapp", refId: "p1" },
+          southernmost: { kind: "place", lat: 71.1, lon: 25.8, name: "Nordkapp", refId: "p1" },
+        },
+      });
+      renderSection([]);
+
+      expect((await screen.findAllByText("Nordkapp")).length).toBe(2);
+      expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+        "/places/p1",
+        "/places/p1",
+      ]);
+      expect(screen.queryByText("stats:records.empty")).toBeNull();
+    });
   });
 });

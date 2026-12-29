@@ -8,15 +8,19 @@ import { isServiceDisabledByAdmin } from "../../services/externalServices/policy
 import { ensureVesselMmsi, loadVesselJourney } from "../../services/vessel/vesselJourney";
 const router = Router();
 router.use(authenticate);
-router.get("/live-availability", async (_req, res) =>
-  res.json({
-    success: true,
-    data: {
-      configured: aisConfigured() && !(await isServiceDisabledByAdmin("aisstream")),
-      provider: "AISStream",
-    },
-  })
-);
+router.get("/live-availability", async (_req, res, next) => {
+  try {
+    res.json({
+      success: true,
+      data: {
+        configured: aisConfigured() && !(await isServiceDisabledByAdmin("aisstream")),
+        provider: "AISStream",
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 router.get(
   "/:id/live-position",
   rejectDemoQuota,

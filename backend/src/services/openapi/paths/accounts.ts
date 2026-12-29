@@ -345,7 +345,8 @@ registry.registerPath({
   summary: "Register this paired phone for push notifications",
   description:
     "API token only (a browser session gets 400). Stores the device token and the " +
-    "X25519 public key the server seals each notification with; neither is ever returned.",
+    "X25519 public key the server seals each notification with; neither is ever returned. " +
+    "Registering the same push address replaces any prior pairing's registration for it.",
   tags: devicesTag,
   security: [{ BearerAuth: [] }],
   request: { body: { content: { "application/json": { schema: devicePushInput } } } },

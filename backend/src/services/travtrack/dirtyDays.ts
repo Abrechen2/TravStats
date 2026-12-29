@@ -116,19 +116,27 @@ export async function markAllPointDaysDirty(
 export const ZONE_EVIDENCE_AFTER_DAYS = 8;
 /** Days before: a travel-local day overlaps up to three UTC days (UTC-12 .. UTC+14). */
 export const ZONE_EVIDENCE_BEFORE_DAYS = 1;
+/** UTC+14: where a calendar day begins first. */
+const EARLIEST_ZONE_AHEAD_MS = 14 * 60 * 60 * 1000;
 
 /**
  * Every UTC day a stored or removed point (or any evidence of the zone timeline) can change the
  * travel-local windows of (ADR 0004): D-1 .. D+8 for each named day D. A superset is cheap, a
  * missing day is a stale window.
+ *
+ * Point writers pass `nowMs`: a day that has not begun anywhere on Earth (UTC+14) holds no points
+ * to re-cut and only inflated `derivationProgress` (forgejo#457), so it is left out; a named day
+ * itself always stays. Zone completion passes none: a confirmed zone may belong to a future booking.
  */
-export function zoneEvidenceDays(days: readonly string[]): string[] {
+export function zoneEvidenceDays(days: readonly string[], nowMs?: number): string[] {
+  const latestBegun = nowMs === undefined ? null : utcDayOf(nowMs + EARLIEST_ZONE_AHEAD_MS);
   const out = new Set<string>();
   for (const day of days) {
     if (!DAY.test(day)) continue;
     const ms = Date.parse(`${day}T00:00:00.000Z`);
     for (let k = -ZONE_EVIDENCE_BEFORE_DAYS; k <= ZONE_EVIDENCE_AFTER_DAYS; k++) {
-      out.add(utcDayOf(ms + k * DAY_MS));
+      const marked = utcDayOf(ms + k * DAY_MS);
+      if (k <= 0 || latestBegun === null || marked <= latestBegun) out.add(marked);
     }
   }
   return [...out].sort();

@@ -60,4 +60,15 @@ describe("DemoAccountNotice (the admin-only demo account warning)", () => {
     renderChip("menu");
     expect(screen.getByTestId("demo-account-menu").textContent).toBe("common:demoAccount.label");
   });
+
+  it("leaves the phone header, where it pushed every page sideways, but stays in the settings menu", () => {
+    setUser(true);
+    useDemoAccountStore.setState({ active: true });
+    renderChip("menu");
+    expect(screen.getByTestId("demo-account-menu").className).not.toContain("hidden");
+    cleanup();
+    admin.getSystemInfo.mockResolvedValue({ demoUserExists: true, demoUserActive: true });
+    renderChip();
+    expect(screen.getByTestId("demo-account-chip").className).toContain("hidden sm:inline-flex");
+  });
 });

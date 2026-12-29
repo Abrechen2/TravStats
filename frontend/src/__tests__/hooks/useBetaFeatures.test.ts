@@ -15,32 +15,32 @@ describe("useBetaFeatures", () => {
   it("hides everything while the flag is unknown (not loaded yet)", () => {
     const { result } = renderHook(() => useBetaFeatures());
     expect(result.current.betaFeaturesEnabled).toBeNull();
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(false);
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(false);
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(false);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(false);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(false);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(false);
   });
 
   it("hides everything when the flag is off", () => {
     useSettingsStore.setState({ betaFeaturesEnabled: false });
     const { result } = renderHook(() => useBetaFeatures());
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(false);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(false);
   });
 
   it("shows registered features when the flag is on", () => {
     useSettingsStore.setState({ betaFeaturesEnabled: true });
     const { result } = renderHook(() => useBetaFeatures());
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(true);
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(true);
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(true);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(true);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(true);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(true);
   });
 
   it("reacts to the flag arriving from the settings request", () => {
     const { result } = renderHook(() => useBetaFeatures());
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(false);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(false);
     act(() => {
       useSettingsStore.setState({ betaFeaturesEnabled: true });
     });
-    expect(result.current.isFeatureVisible("devicePairing")).toBe(true);
+    expect(result.current.isFeatureVisible("travPlan")).toBe(true);
   });
 
   it("never persists the flag to localStorage", () => {

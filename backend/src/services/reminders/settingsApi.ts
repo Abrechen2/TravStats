@@ -63,19 +63,30 @@ export interface LegacyWrite {
  * lead untouched). A new client sends `domains`: every domain gets a row, and
  * the legacy columns are re-derived (a preset lead in use by an enabled
  * domain) so an old client reading them sees the truth.
+ * Returns the previous recovery address only when it needs a change notice.
  */
 export async function applySettings(
   userId: string,
   legacy: LegacyWrite,
   domains: DomainsInput | undefined
-): Promise<void> {
+): Promise<string | null> {
+  let previousAddress: string | null = null;
   await prisma.$transaction(async (tx) => {
     // One writer per user at a time: a PUT reads the current rows and derives the legacy
     // switches from them, so two concurrent PUTs (phone + browser) must not read the same
     // snapshot. Released at commit.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('reminder_prefs'), hashtext(${userId}))`;
     const data: LegacyWrite = {};
-    if (legacy.notificationEmail !== undefined) data.notificationEmail = legacy.notificationEmail;
+    if (legacy.notificationEmail !== undefined) {
+      const current = await tx.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { notificationEmail: true },
+      });
+      if (current.notificationEmail !== legacy.notificationEmail) {
+        previousAddress = current.notificationEmail;
+        data.notificationEmail = legacy.notificationEmail;
+      }
+    }
     if (legacy.notifyBefore24h !== undefined) data.notifyBefore24h = legacy.notifyBefore24h;
     if (legacy.notifyBefore2h !== undefined) data.notifyBefore2h = legacy.notifyBefore2h;
     if (Object.keys(data).length > 0) await tx.user.update({ where: { id: userId }, data });
@@ -151,4 +162,5 @@ export async function applySettings(
       data: { notifyBefore24h: used(24), notifyBefore2h: used(2) },
     });
   });
+  return previousAddress;
 }
