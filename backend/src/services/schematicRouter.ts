@@ -505,7 +505,8 @@ function routeLengthKm(waypoints: ReadonlyArray<[number, number]>): number {
 function localFineRoute(
   dep: SchematicRoutePort,
   arr: SchematicRoutePort,
-  padCells?: number
+  padCells?: number,
+  budget?: { visits: number }
 ): { route: SchematicRoute; km: number } | null {
   if (fineMaskBytes === null) return null;
   const depApproach = getPortApproach(dep);
@@ -516,7 +517,8 @@ function localFineRoute(
     fineMaskBytes,
     { lat: dLat, lon: dLon },
     { lat: aLat, lon: aLon },
-    padCells
+    padCells,
+    budget
   );
   if (middle === null) return null;
   const composed = composeRouteWaypoints(dep, depApproach, middle, arrApproach, arr);

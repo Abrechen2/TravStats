@@ -77,7 +77,8 @@ export function routeFineLocal(
   fineBytes: Uint8Array,
   dep: { lat: number; lon: number },
   arr: { lat: number; lon: number },
-  padCells: number = PAD_CELLS
+  padCells: number = PAD_CELLS,
+  budget: { visits: number } = { visits: LOCAL_SEARCH_CELL_BUDGET }
 ): [number, number][] | null {
   const dr0 = latToRow(dep.lat);
   const dc0 = lonToCol(dep.lon);
@@ -112,13 +113,12 @@ export function routeFineLocal(
   });
 
   let found = false;
-  let visited = 0;
   while (heap.size > 0) {
     const cur = heap.pop()!;
     const ci = local(cur.row, cur.col);
     if (closed[ci]) continue;
     closed[ci] = 1;
-    if (++visited > LOCAL_SEARCH_CELL_BUDGET) return null;
+    if (--budget.visits < 0) return null;
     if (cur.row === goal.row && cur.col === goal.col) {
       found = true;
       break;

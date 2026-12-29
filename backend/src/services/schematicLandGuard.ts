@@ -14,13 +14,19 @@ const PORT_NEAR_CHORD_SHARE = 0.2;
 const KM_PER_DEGREE = 111;
 /** Below this chord an unrepairable land crossing is drawn as a plain chord. */
 const SHORT_LEG_KM = 150;
+/** Fine-grid visits one leg may spend over all its attempts, ~5 us each (measured):
+ * a short leg needs at most ~46k (its widest box), a long one gets 100k because
+ * a failed search is pure cost; at 640k a random 1000-leg cold batch took 26 s. */
+const SHORT_LEG_VISITS = 60_000;
+const LONG_LEG_VISITS = 100_000;
 /** Fine-grid padding tried in turn: 0.25, 1 and 2 degrees. */
 const LAND_GUARD_PAD_CELLS = [10, 40, 80];
 
 type LocalFine = (
   dep: SchematicRoutePort,
   arr: SchematicRoutePort,
-  padCells?: number
+  padCells?: number,
+  budget?: { visits: number }
 ) => { route: SchematicRoute } | null;
 
 /**
@@ -46,8 +52,12 @@ export function guardLandCrossing(
   if (!crosses(route)) return route;
   // The default box (0.25 degrees round the ports) is too tight to go round an
   // island such as Basse-Terre; widen it before giving up.
-  for (const pad of LAND_GUARD_PAD_CELLS) {
-    const local = localFine(dep, arr, pad);
+  // One visit budget for all attempts of this leg, and a single box for a long
+  // leg, so a request (or a batch of uncached legs) stays bounded.
+  const budget = { visits: chordKm >= SHORT_LEG_KM ? LONG_LEG_VISITS : SHORT_LEG_VISITS };
+  const pads = chordKm >= SHORT_LEG_KM ? LAND_GUARD_PAD_CELLS.slice(0, 1) : LAND_GUARD_PAD_CELLS;
+  for (const pad of pads) {
+    const local = localFine(dep, arr, pad, budget);
     if (local !== null && !crosses(local.route)) return local.route;
   }
   // A long leg that the fine grid cannot repair keeps its lane-graph route: the
