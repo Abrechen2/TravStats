@@ -90,6 +90,15 @@ export const FLIGHT_SIGNAL_MAX_DAYS = 30;
  */
 export const TRIP_DERIVED_WINDOW_MAX_DAYS = 60;
 
+/**
+ * A linked entry widens a trip that has dates of its own only when it lies
+ * within this many days of them. A late flight home or an early arrival is
+ * part of the journey; an entry years away is a wrong date (a typo in the
+ * year, a mixed-up import) and must not stretch the trip into a window that
+ * swallows every absence in between (forgejo#469). The entry stays linked.
+ */
+export const TRIP_LINK_REACH_DAYS = 14;
+
 /** The owner's threshold: at least one night away AND at least two entries. */
 export const MIN_NIGHTS_AWAY = 1;
 export const MIN_NEW_TRIP_ENTRIES = 2;
