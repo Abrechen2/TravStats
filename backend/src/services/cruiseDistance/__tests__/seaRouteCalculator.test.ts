@@ -50,7 +50,10 @@ describe("a sea leg is measured along the route the map draws", () => {
       const leg = await computeLegDistance(from, to);
       const drawn = await computeSchematicRoute(from, to);
 
-      expect(drawn.method).toBe("maritime_graph");
+      // A lane route over land is replaced by a fine water path (companion#149), so the
+      // method may be local_fine; the claim here is that it is routed, not a chord.
+      expect(drawn.routed).toBe(true);
+      expect(drawn.method).not.toBe("direct");
       // `haversine` is what the cruise page labels "Luftlinie".
       expect(leg.method).not.toBe("haversine");
       const drawnKm = polylineLengthKm(drawn.waypoints.map(([lon, lat]) => ({ lat, lon })));

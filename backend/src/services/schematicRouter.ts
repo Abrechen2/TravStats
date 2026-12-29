@@ -53,6 +53,7 @@ import { haversineKm } from "../shared/geo/haversine";
 import { BinaryHeap } from "../shared/geo/binaryHeap";
 import { MASK_COLS, MASK_ROWS, cellIndex, getBit } from "../shared/geo/landMaskGrid";
 import { routeFineLocal } from "./schematicLocalRoute";
+import { guardLandCrossing } from "./schematicLandGuard";
 import { logMarnetFailureOnce, routeMarnet } from "./marnet/marnetRouter";
 
 import {
@@ -503,14 +504,22 @@ function routeLengthKm(waypoints: ReadonlyArray<[number, number]>): number {
 /** Fine local water path between the ports' approach ends, approaches kept. */
 function localFineRoute(
   dep: SchematicRoutePort,
-  arr: SchematicRoutePort
+  arr: SchematicRoutePort,
+  padCells?: number,
+  budget?: { visits: number }
 ): { route: SchematicRoute; km: number } | null {
   if (fineMaskBytes === null) return null;
   const depApproach = getPortApproach(dep);
   const arrApproach = getPortApproach(arr);
   const [dLon, dLat] = depApproach[depApproach.length - 1] ?? [dep.lon, dep.lat];
   const [aLon, aLat] = arrApproach[arrApproach.length - 1] ?? [arr.lon, arr.lat];
-  const middle = routeFineLocal(fineMaskBytes, { lat: dLat, lon: dLon }, { lat: aLat, lon: aLon });
+  const middle = routeFineLocal(
+    fineMaskBytes,
+    { lat: dLat, lon: dLon },
+    { lat: aLat, lon: aLon },
+    padCells,
+    budget
+  );
   if (middle === null) return null;
   const composed = composeRouteWaypoints(dep, depApproach, middle, arrApproach, arr);
   return {
@@ -577,7 +586,13 @@ export async function computeSchematicRoute(
   const compute = async (): Promise<SchematicRoute> => {
     const raw = await computeSchematicRouteUncached(dep, arr);
     const smoothed = resampleNonCorridorMiddle(raw);
-    return guardRoutePlausibility(dep, arr, { ...raw, ...smoothed });
+    return guardLandCrossing(
+      dep,
+      arr,
+      guardRoutePlausibility(dep, arr, { ...raw, ...smoothed }),
+      fineMaskBytes,
+      localFineRoute
+    );
   };
   if (key === null) return compute();
   // RouteStore keeps only routed results; a straight-chord fallback would be
