@@ -117,6 +117,21 @@ describe("AddExistingEntryModal", () => {
     ).toHaveTextContent("trips:addExisting.add");
   });
 
+  it("warns on an entry more than 14 days from this trip's dates, and on no other (forgejo#469)", async () => {
+    stubGet({
+      "/trips": async () => ({
+        trips: [{ id: TRIP, name: "Sommer", startDate: "2024-06-01", endDate: "2024-06-05" }],
+      }),
+    });
+    renderPicker();
+    await screen.findByText("AIDAnova");
+    await waitFor(() =>
+      expect(screen.getAllByText('trips:farFromEntry {"days":14}')).toHaveLength(1)
+    );
+    const far = screen.getByText("Mein Schiff München").closest("li") as HTMLElement;
+    expect(within(far).getByText('trips:farFromEntry {"days":14}')).toBeInTheDocument();
+  });
+
   it("searches without minding umlauts, and says when nothing matches", async () => {
     renderPicker();
     await screen.findByText("AIDAnova");
