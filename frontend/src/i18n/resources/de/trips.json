@@ -1301,5 +1301,6 @@
     "deleteText": "Löscht nur deine Kopie, die andere Seite behält ihre. Das lässt sich nicht rückgängig machen. Von {{entries}} Einträgen bleiben Flüge, Unterkünfte und Ähnliches einzeln erhalten; {{photos}} Fotos und {{documents}} Dokumentverknüpfungen der Reise gehen verloren.",
     "confirm": "Verknüpfung lösen",
     "deleteConfirm": "Reise löschen"
-  }
+  },
+  "farFromEntry": "Die Reise liegt mehr als {{days}} Tage vom Eintrag entfernt – stimmt das Datum?"
 }

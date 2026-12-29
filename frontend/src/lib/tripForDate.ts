@@ -43,3 +43,24 @@ export function tripIdForDate(trips: readonly DatedTrip[], day: string): string 
   const matches = tripsContainingDate(trips, day);
   return matches.length === 1 ? matches[0].id : null;
 }
+
+/**
+ * How many days an entry's day lies outside a trip's own dates; 0 inside, null
+ * when the trip has no dates to measure against. Mirrors the server's
+ * `TRIP_LINK_REACH_DAYS` (`backend/src/shared/tripSuggestionRules.ts`): beyond
+ * it a linked entry no longer counts for the trip's window (forgejo#469).
+ */
+export const TRIP_LINK_REACH_DAYS = 14;
+
+const DAY_MS = 86_400_000;
+const utcDay = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+
+export function daysOutsideTrip(trip: DatedTrip, day: string | null | undefined): number | null {
+  const target = dayOf(day);
+  const start = dayOf(trip.startDate) ?? dayOf(trip.endDate);
+  const end = dayOf(trip.endDate) ?? start;
+  if (!target || !start || !end) return null;
+  if (target < start) return Math.round((utcDay(start) - utcDay(target)) / DAY_MS);
+  if (target > end) return Math.round((utcDay(target) - utcDay(end)) / DAY_MS);
+  return 0;
+}

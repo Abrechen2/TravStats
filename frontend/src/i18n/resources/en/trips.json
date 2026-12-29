@@ -1301,5 +1301,6 @@
     "deleteText": "Deletes only your copy; the other side keeps theirs. This cannot be undone. Of {{entries}} entries, flights, stays and the like stay as single entries; {{photos}} photos and {{documents}} document links of the trip are lost.",
     "confirm": "Unlink",
     "deleteConfirm": "Delete trip"
-  }
+  },
+  "farFromEntry": "This trip is more than {{days}} days from the entry – is the date right?"
 }
