@@ -25,6 +25,10 @@ import { segmentAllWater, simplifyDegrees } from "./schematicPolyline";
 const PAD_CELLS = 10;
 /** How far a port on a land cell may be snapped to water, in fine cells. */
 const SNAP_CELLS = 6;
+/** Largest search box (cells) and visits one local search may spend: 20 x 20 degrees. A
+ * pair across the antimeridian or near a pole is short on the sphere but spans
+ * thousands of columns on the grid; it is refused, not searched. */
+export const LOCAL_SEARCH_CELL_BUDGET = 640_000;
 const SIMPLIFY_TOLERANCE_DEG = 0.015;
 
 const STEPS: ReadonlyArray<readonly [number, number]> = [
@@ -85,6 +89,7 @@ export function routeFineLocal(
   const maxCol = Math.min(MASK_COLS - 1, Math.max(dc0, ac0) + padCells);
   const width = maxCol - minCol + 1;
   const height = maxRow - minRow + 1;
+  if (width * height > LOCAL_SEARCH_CELL_BUDGET) return null;
 
   const start = snapToWater(fineBytes, dr0, dc0);
   const goal = snapToWater(fineBytes, ar0, ac0);
@@ -107,11 +112,13 @@ export function routeFineLocal(
   });
 
   let found = false;
+  let visited = 0;
   while (heap.size > 0) {
     const cur = heap.pop()!;
     const ci = local(cur.row, cur.col);
     if (closed[ci]) continue;
     closed[ci] = 1;
+    if (++visited > LOCAL_SEARCH_CELL_BUDGET) return null;
     if (cur.row === goal.row && cur.col === goal.col) {
       found = true;
       break;

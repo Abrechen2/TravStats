@@ -1,6 +1,7 @@
 import { readFileSync } from "fs";
 import path from "path";
 
+import { routeFineLocal } from "../schematicLocalRoute";
 import { routeMaxLandRun } from "../schematicPolyline";
 import {
   clearSchematicRouteCache,
@@ -45,5 +46,15 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
     const r = await computeSchematicRoute(GEIRANGER, HELLESYLT);
     if (r.routed) expect(landRun(r)).toBeLessThanOrEqual(1);
     else expect(r.method).toBe("direct");
+  });
+
+  it("refuses an antimeridian pair instead of searching a 350 degree box (Fiji -> Samoa)", async () => {
+    const fiji = { id: 7, lat: -17.7, lon: 178.4 };
+    const samoa = { id: 8, lat: -13.8, lon: -172.0 };
+    expect(routeFineLocal(fine, fiji, samoa)).toBeNull();
+    const t0 = Date.now();
+    const r = await computeSchematicRoute(fiji, samoa);
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect(r.waypoints[0]).toEqual([fiji.lon, fiji.lat]);
   });
 });
