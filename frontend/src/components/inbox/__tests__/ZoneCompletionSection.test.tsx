@@ -200,6 +200,13 @@ describe("ZoneCompletionSection", () => {
       expect(await screen.findByTestId("zone-completion-applied")).toBeInTheDocument();
     });
 
+    it("keeps the full card when entries were skipped, so nothing is hidden", async () => {
+      api.card.mockResolvedValue({ ...applied, run: { ...applied.run, skipped: 2 } });
+      renderIt();
+      expect(await screen.findByTestId("zone-completion-samples")).toBeInTheDocument();
+      expect(screen.queryByTestId("zone-completion-applied")).toBeNull();
+    });
+
     it("opens as the full card again when a new check finds something open", async () => {
       api.card.mockResolvedValue({ ...card, run: { ...card.run, id: "run-new" } });
       renderIt();

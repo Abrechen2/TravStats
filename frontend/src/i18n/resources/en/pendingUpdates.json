@@ -279,7 +279,7 @@
       "ambiguous": "This local time happens twice (clock change). The time stays marked unconfirmed."
     },
     "applied": {
-      "intro": "The time zones are filled in. Local times stayed the same.",
+      "intro": "The time zones are filled in.",
       "line": "{{count}} applied",
       "details": "Details",
       "collapse": "Collapse",

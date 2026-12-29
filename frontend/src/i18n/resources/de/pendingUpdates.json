@@ -279,7 +279,7 @@
       "ambiguous": "Diese Ortszeit gibt es zweimal (Zeitumstellung). Die Zeit bleibt als unbestätigt markiert."
     },
     "applied": {
-      "intro": "Die Zeitzonen sind ergänzt. Die Ortszeit blieb gleich.",
+      "intro": "Die Zeitzonen sind ergänzt.",
       "line": "{{count}} übernommen",
       "details": "Details",
       "collapse": "Einklappen",

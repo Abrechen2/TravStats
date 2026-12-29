@@ -70,6 +70,7 @@ export default function ZoneCompletionSection(): JSX.Element | null {
       setError(null);
       setPicks({});
       setIncludeUnseen(false);
+      setDetails(false);
     } catch (err) {
       logger.warn(`Zone completion ${key} failed:`, err);
       setError(key === "confirm" && httpStatus(err) === 409 ? "tokenMismatch" : key);
@@ -83,7 +84,8 @@ export default function ZoneCompletionSection(): JSX.Element | null {
 
   // Applied and nothing to confirm: one line, the full card only behind "Details". A new run
   // (a check that found something) has its own id, so it is never hidden by this one's state.
-  const applied = card?.run.status === "applied" && !card.confirmToken && !error;
+  const applied =
+    card?.run.status === "applied" && !card.confirmToken && card.run.skipped === 0 && !error;
   if (card && applied && !details) {
     return (
       <AppliedLine
