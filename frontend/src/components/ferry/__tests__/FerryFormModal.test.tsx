@@ -122,6 +122,18 @@ describe("Ferry editor", () => {
     expect(input).not.toHaveProperty("departureLocal");
     expect(input).not.toHaveProperty("departureStation");
   });
+  it("warns when the chosen trip lies far from the crossing, and only then (forgejo#469)", async () => {
+    mocks.trips.mockResolvedValue([
+      { id: "near", name: "Adriatic", startDate: "2026-10-18", endDate: "2026-10-25" },
+      { id: "far", name: "Wrong year", startDate: "2006-10-18", endDate: "2006-10-25" },
+    ]);
+    render(<FerryFormModal journey={ride} onClose={vi.fn()} onSaved={vi.fn()} />);
+    const picker = (await screen.findByRole("option", { name: "Wrong year" })).closest("select")!;
+    fireEvent.change(picker, { target: { value: "near" } });
+    expect(screen.queryByTestId("trip-distance-note")).toBeNull();
+    fireEvent.change(picker, { target: { value: "far" } });
+    expect(screen.getByTestId("trip-distance-note")).toBeInTheDocument();
+  });
   // forgejo#396: companions were a comma-separated text box and tags had no input at all.
   it("edits companions through the picker and tags through the tag input, keeping the stored ones", async () => {
     mocks.save.mockResolvedValue(ride);
