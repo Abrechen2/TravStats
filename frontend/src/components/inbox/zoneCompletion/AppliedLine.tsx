@@ -1,4 +1,5 @@
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
+import { useLocation } from "react-router-dom";
 
 import { useDismissedNotice } from "../../../hooks/useDismissedNotice";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -10,9 +11,12 @@ import { Icon } from "../../ui/Icon";
  * An applied run with nothing left to decide is ONE line (owner, 2026-12-29, forgejo#470): how
  * many entries were written, undo, details, close. The close is remembered per run in this
  * browser, so a later run (a new check that found something) shows again. It is not part of the
- * inbox counter — that counts only the inbox workspace's own items.
+ * inbox counter — that counts only the inbox workspace's own items. The flight list links to
+ * `#zone-completion`: that link shows a closed line again, otherwise it would lead nowhere and
+ * undo would be out of reach.
  */
 
+const ANCHOR = "zone-completion";
 const linkClass = "t-caption min-h-11 px-2 underline";
 
 interface Props {
@@ -25,11 +29,13 @@ interface Props {
 export default function AppliedLine({ card, busy, onUndo, onDetails }: Props): JSX.Element | null {
   const { t } = useTranslation(["pendingUpdates"]);
   const { dismissed, dismiss } = useDismissedNotice(`zone-completion.${card.run.id}`);
-  if (dismissed) return null;
+  const { hash } = useLocation();
+  const [linkedTo, setLinkedTo] = useState(hash === `#${ANCHOR}`);
+  if (dismissed && !linkedTo) return null;
   const base = "pendingUpdates:zoneCompletion.applied";
   return (
     <Card
-      id="zone-completion"
+      id={ANCHOR}
       style={{ marginBottom: "var(--ts-space-xl)" }}
       data-testid="zone-completion-applied"
     >
@@ -55,7 +61,10 @@ export default function AppliedLine({ card, busy, onUndo, onDetails }: Props): J
           type="button"
           className="ml-auto flex min-h-11 min-w-11 items-center justify-center"
           aria-label={t(`${base}.close`)}
-          onClick={dismiss}
+          onClick={() => {
+            setLinkedTo(false);
+            dismiss();
+          }}
         >
           <Icon name="x" size={16} />
         </button>

@@ -76,9 +76,9 @@ const card: ZoneCompletionCard = {
   },
 };
 
-const renderIt = () =>
+const renderIt = (at = "/pending-updates") =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[at]}>
       <ZoneCompletionSection />
     </MemoryRouter>
   );
@@ -198,6 +198,14 @@ describe("ZoneCompletionSection", () => {
       api.card.mockResolvedValue({ ...applied, run: { ...applied.run, id: "run-next" } });
       renderIt();
       expect(await screen.findByTestId("zone-completion-applied")).toBeInTheDocument();
+    });
+
+    it("shows a closed line again for the flight list's link to it, and closes from there", async () => {
+      window.localStorage.setItem("travstats.notice.zone-completion.run-applied", "1");
+      renderIt("/pending-updates#zone-completion");
+      expect(await screen.findByTestId("zone-completion-applied")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: /applied\.close|close/i }));
+      expect(screen.queryByTestId("zone-completion-applied")).toBeNull();
     });
 
     it("keeps the full card when entries were skipped, so nothing is hidden", async () => {
