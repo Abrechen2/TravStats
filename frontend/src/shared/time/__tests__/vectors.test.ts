@@ -57,6 +57,7 @@ const WEB_OPS = new Set([
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "zoneChangeNotices",
   "foldOf",
 ]);
 const SERVER_ONLY_OPS = new Set(["toInstant", "span", "floatingDate"]);
@@ -90,6 +91,7 @@ function evaluate(c: VectorCase): Record<string, unknown> {
     case "dayWindows":
     case "tripDay":
     case "ruleAt":
+    case "zoneChangeNotices":
       return evaluateTravelVector(c.op, c.input);
     default:
       throw new Error(`No web implementation for op ${c.op} (${c.id})`);
@@ -121,7 +123,7 @@ function run(c: VectorCase): Record<string, unknown> {
 
 describe("the vector file", () => {
   it("is one this runner understands, on tzdata at least as new as it needs", () => {
-    expect(vectors.version).toBe(4);
+    expect(vectors.version).toBe(5);
     const tz = process.versions.tz;
     expect(tz, "Node reports no tzdata version").toBeTruthy();
     expect((tz as string) >= vectors.minTzdata).toBe(true);

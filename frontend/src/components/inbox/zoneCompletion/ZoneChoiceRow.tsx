@@ -1,3 +1,4 @@
+import { localStamp } from "./rowText";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -30,10 +31,10 @@ interface Props {
 export function useOptionLabel(showZone: boolean): (o: ZoneCardOption) => string {
   const { t } = useTranslation(["pendingUpdates"]);
   return (o) => {
-    const at = o.sample?.after ?? "–";
+    const at = localStamp(o.sample?.after);
     if (o.reading && o.flight) {
       const kind = t(`pendingUpdates:zoneCompletion.choice.flight.${o.reading}`);
-      return `${kind} · ${o.flight.departure} → ${o.flight.arrival} · ${o.flight.minutes} min`;
+      return `${kind} · ${localStamp(o.flight.departure)} → ${localStamp(o.flight.arrival)} · ${o.flight.minutes} min`;
     }
     if (o.reading) return t(`pendingUpdates:zoneCompletion.choice.reading.${o.reading}`, { at });
     const gap = o.gap ? t(`pendingUpdates:zoneCompletion.choice.gap.${o.gap}`, { at }) : null;
@@ -79,7 +80,7 @@ export default function ZoneChoiceRow({
         <p className="flex items-center gap-1" role="status">
           <Icon name="check" />
           {t("pendingUpdates:zoneCompletion.choice.chosen", {
-            answer: row.sample?.after ?? row.zone ?? "–",
+            answer: row.sample?.after ? localStamp(row.sample.after) : (row.zone ?? "–"),
             status: t(`pendingUpdates:zoneCompletion.rowStatus.${row.status}`, {
               defaultValue: row.status,
             }),

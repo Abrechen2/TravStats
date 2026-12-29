@@ -29,6 +29,7 @@ const SERVER_OPS = new Set<VectorCase["op"]>([
   "dayWindows",
   "tripDay",
   "ruleAt",
+  "zoneChangeNotices",
   "foldOf",
 ]);
 
@@ -130,6 +131,7 @@ function evaluate(c: VectorCase): Record<string, unknown> {
     case "dayWindows":
     case "tripDay":
     case "ruleAt":
+    case "zoneChangeNotices":
       return evaluateTravelVector(c.op, c.input);
     case "visitWriter": {
       const { stored, createdAt, zone, writtenVia, firstDeviceAt } = c.input;

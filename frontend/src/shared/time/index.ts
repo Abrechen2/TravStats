@@ -51,6 +51,7 @@ export {
   dayWindows,
   evaluateTravelVector,
   ruleAt,
+  visibleZoneChanges,
   travelDay,
   tripDay,
   zoneAt,

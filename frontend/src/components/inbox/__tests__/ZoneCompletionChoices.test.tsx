@@ -202,7 +202,7 @@ describe("ZoneCompletionSection — per-entry choice", () => {
     renderIt();
     const flight = await screen.findByTestId("zone-choice-f1-semantics");
     // The UTC reading lands before departure in New York: flagged as not fitting the distance.
-    expect(within(flight).getByText("2026-04-10T08:45")).toBeInTheDocument();
+    expect(within(flight).getByText("10.04.2026 08:45")).toBeInTheDocument();
     expect(within(flight).getByText(/legacy\.fits|passt zur|fits the/)).toBeInTheDocument();
     expect(
       within(flight).getByText(/legacy\.doesNotFit|passt nicht|does not fit/)
@@ -283,6 +283,8 @@ describe("ZoneCompletionSection — per-entry choice", () => {
   it("disables the picks once the card's run is no longer open", async () => {
     api.card.mockResolvedValue(cardOf("applied"));
     renderIt();
+    // An applied run is one line first; its entries sit behind "Details".
+    await userEvent.click(await screen.findByRole("button", { name: /applied\.details|Details/ }));
     const border = await screen.findByTestId("zone-choice-c1-row");
     for (const radio of within(border).getAllByRole("radio")) expect(radio).toBeDisabled();
     expect(confirmButton()).toBeNull();

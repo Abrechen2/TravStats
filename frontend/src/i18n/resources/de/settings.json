@@ -1852,6 +1852,7 @@
     },
     "openUpdates": {
       "name": "Offene Änderungen",
+      "unavailable": "Anzahl gerade nicht verfügbar",
       "count": "{{count}} offen"
     },
     "enrichment": {

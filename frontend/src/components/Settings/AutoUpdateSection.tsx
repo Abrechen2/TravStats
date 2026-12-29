@@ -7,6 +7,7 @@ import { logger } from "../../lib/logger";
 import { SettingRows } from "../ui/SettingRow";
 import {
   JumpControl,
+  LinkButton,
   SettingItem,
   SwitchControl,
   useGuardedNavigate,
@@ -32,6 +33,49 @@ interface AutoUpdateSectionProps {
   flightDataAvailable?: boolean | null;
 }
 
+function OpenUpdatesCount(): JSX.Element {
+  const { t } = useTranslation(["settings", "common"]);
+  const [count, setCount] = useState<number | "loading" | "failed">("loading");
+
+  useEffect(() => {
+    if (count !== "loading") return;
+    let alive = true;
+    async function loadCount(): Promise<void> {
+      try {
+        const result = await pendingUpdatesApi.getAll({ status: "pending" });
+        if (alive) setCount(result.count);
+      } catch (error) {
+        if (!alive) return;
+        logger.warn("Failed to count open updates", error);
+        setCount("failed");
+      }
+    }
+    void loadCount();
+    return () => {
+      alive = false;
+    };
+  }, [count]);
+
+  if (count === "failed") {
+    return (
+      <>
+        <span role="alert" className="t-caption" style={{ color: "var(--ts-bad)" }}>
+          {t("settings:rows.openUpdates.unavailable")}
+        </span>
+        <LinkButton onClick={() => setCount("loading")}>{t("common:buttons.retry")}</LinkButton>
+      </>
+    );
+  }
+
+  return (
+    <span role="status" className="t-caption">
+      {count === "loading"
+        ? t("common:loading.default")
+        : t("settings:rows.openUpdates.count", { count })}
+    </span>
+  );
+}
+
 /** Live-Updates: whether they run, whether they wait for approval, how long they stay open. */
 export default function AutoUpdateSection({
   autoUpdateSettings: settings,
@@ -46,20 +90,6 @@ export default function AutoUpdateSection({
   // Checks follow the fixed per-flight schedule (forgejo#389); the interval and
   // "only during flight" are gone from the screen. The expiry is tuning.
   const expert = useExpertRows(settings.enabled ? 1 : 0);
-  const [open, setOpen] = useState<number | null>(null);
-
-  const loaded = loadState === "loaded";
-  useEffect(() => {
-    if (!loaded) return;
-    let alive = true;
-    pendingUpdatesApi
-      .getAll({ status: "pending" })
-      .then((r) => alive && setOpen(r.count))
-      .catch((error: unknown) => logger.warn("Failed to count open updates", error));
-    return () => {
-      alive = false;
-    };
-  }, [loaded]);
 
   const enabled = useSettingWrite<boolean>("autoUpdate.enabled", settings.enabled, (enabled) =>
     onSave({ enabled })
@@ -147,11 +177,7 @@ export default function AutoUpdateSection({
           title={t("settings:rows.openUpdates.name")}
           control={
             <>
-              {open !== null && (
-                <span className="t-caption">
-                  {t("settings:rows.openUpdates.count", { count: open })}
-                </span>
-              )}
+              <OpenUpdatesCount />
               <JumpControl
                 label={t("settings:autoUpdate.viewPending")}
                 onJump={() => navigate("/pending-updates")}
