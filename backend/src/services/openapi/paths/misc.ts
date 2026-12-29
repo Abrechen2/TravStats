@@ -590,6 +590,13 @@ const versionInfo = registry.register(
               "`POST` and `DELETE /app-ping` exist (the Companion's anonymous usage ping, relayed under the " +
                 "instance's usage-statistics consent); replaces probing it"
             ),
+          webPrefsPrecondition: z
+            .boolean()
+            .describe(
+              "`PUT /settings/web-prefs` honours `ifUpdatedAt` per section (forgejo#466, 2.10.0): " +
+                "a client sends the stamp it changed the section on and merges after `stale`. " +
+                "An older server ignores the field and overwrites by `updatedAt`"
+            ),
         })
         .describe("What this server does that a client may rely on; a missing key means false"),
       features: z

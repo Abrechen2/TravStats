@@ -202,6 +202,26 @@ describe("Web preferences API", () => {
     expect(Object.keys(get.body.sections).sort()).toEqual(["statsCompare", "tablePrefs"]);
   });
 
+  it("writes exactly one of two concurrent conditional PUTs on the same stamp; the other is stale (forgejo#466)", async () => {
+    const first = await request(app)
+      .put(PATH)
+      .set("Cookie", cookieA)
+      .send({ sections: { statsCompare: { value: { compareEnabled: false } } } });
+    const stamp = first.body.sections.statsCompare.updatedAt as string;
+    const put = (value: Record<string, unknown>) =>
+      request(app)
+        .put(PATH)
+        .set("Cookie", cookieA)
+        .send({ sections: { statsCompare: { value, ifUpdatedAt: stamp } } });
+    const [x, y] = await Promise.all([put({ compareEnabled: true }), put({ other: 1 })]);
+    const stale = [x, y].map((r) => r.body.stale as string[]);
+    expect(stale.filter((s) => s.includes("statsCompare"))).toHaveLength(1);
+    const get = await request(app).get(PATH).set("Cookie", cookieA);
+    const winner = stale[0].length === 0 ? x : y;
+    expect(get.body.sections.statsCompare.value).toEqual(winner.body.sections.statsCompare.value);
+    expect(get.body.sections.statsCompare.updatedAt).not.toBe(stamp);
+  });
+
   it("lets concurrent FIRST writes all land, when the account has no settings row yet", async () => {
     // The race lives in creating the row, not in the locked merge after it, so
     // it is only reachable while no row exists — repeated to make it likely.

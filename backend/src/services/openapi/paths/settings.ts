@@ -663,7 +663,13 @@ registry.registerPath({
     "Merges per section: sections not named in the body are kept. Within a section " +
     "the newer `updatedAt` wins (capped at the server's now); an older write is not " +
     "applied and is listed in `stale`. Unknown section names are ignored and listed " +
-    "in `dropped`. Read-scoped tokens and the shared demo account are refused.",
+    "in `dropped`. Read-scoped tokens and the shared demo account are refused. " +
+    "A section may carry `ifUpdatedAt` (the stamp it was changed on; `null` = it did not " +
+    "exist; forgejo#466, `capabilities.webPrefsPrecondition`): the write is applied only " +
+    "when it equals the stored stamp, whatever the device clock says, and the stamp then " +
+    "moves by at least 1 ms. A value equal to the stored one is not written and not stale " +
+    "(the repeat after a lost answer). Anything else is listed in `stale`, with the stored " +
+    "value and stamp in `sections`, for the client to merge and send again. Absent: as before.",
   tags: settingsTag,
   request: { body: { content: { "application/json": { schema: putWebPrefsSchema } } } },
   responses: {

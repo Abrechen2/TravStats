@@ -44,6 +44,7 @@ router.get("/version", async (_req, res, next) => {
         offerAcceptLikelyCopyGuard: true,
         tours: true,
         appPing: true,
+        webPrefsPrecondition: true,
       },
       // ADR 0004 (plan §9): windows, zone changes and the current zone are answered. The
       // Companion gates its travel-day logic on this; an old server lacks the field.

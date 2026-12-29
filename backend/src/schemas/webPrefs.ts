@@ -16,6 +16,12 @@ const sectionWriteSchema = z.object({
   value: z.unknown(),
   /** When the value was changed on the device. Absent = the server's now. */
   updatedAt: z.string().datetime({ offset: true }).optional(),
+  /**
+   * The `updatedAt` of the section this change was made on (forgejo#466);
+   * `null` = the section did not exist. Absent = the unconditional write
+   * installed apps send.
+   */
+  ifUpdatedAt: z.string().datetime({ offset: true }).nullable().optional(),
 });
 
 export const putWebPrefsSchema = z.object({

@@ -31,10 +31,24 @@
  *    one (400/403/413) keeps the local value and says so once.
  * 5. **No echo.** Applying a server value does not count as a local change,
  *    and a "change" that leaves a section's value as last agreed is ignored.
- * 6. **Nothing is sent after sign-out.** `stop()` cancels every timer and
+ * 6. **A write names what it was made on, and a refusal is merged, not lost**
+ *    (forgejo#466). Per section the engine keeps the stamp and value last agreed
+ *    with the server (the base). A write carries `ifUpdatedAt` = the stamp the
+ *    edit was made on; a server that finds another stamp answers `stale`. The
+ *    engine then merges base, local and server three ways (`webPrefsMerge.ts`:
+ *    a key changed on one side takes that side, on both sides the newer instant
+ *    wins — the edit's against the stored stamp), keeps the merged value
+ *    pending and sends it again. The base of an undelivered edit is persisted
+ *    with it, so it survives a restart. An older server ignores the field; a
+ *    record saved before bases existed has none and behaves as before.
+ * 7. **A read never travels back in time.** A GET answer for a section older
+ *    than the stamp already known (a write overtook it) is ignored.
+ * 8. **Nothing is sent after sign-out.** `stop()` cancels every timer and
  *    discards the answer of a request still in flight. Pending changes stay
  *    recorded for the same account; another account discards them.
  */
+
+import { cloneJson, stableStringify, threeWayMerge } from "./webPrefsMerge";
 
 export interface WebPrefSectionDef {
   /** The server's section name (`backend/src/services/webPrefs/sections.ts`). */
@@ -66,11 +80,16 @@ export interface WebPrefsPutResult extends WebPrefsState {
   dropped?: string[];
 }
 
+export interface WebPrefsWrite {
+  value: unknown;
+  updatedAt: string;
+  /** The stamp the edit was made on; `null` = the section did not exist; absent = unconditional. */
+  ifUpdatedAt?: string | null;
+}
+
 export interface WebPrefsTransport {
   get: () => Promise<WebPrefsState>;
-  put: (
-    sections: Record<string, { value: unknown; updatedAt: string }>
-  ) => Promise<WebPrefsPutResult>;
+  put: (sections: Record<string, WebPrefsWrite>) => Promise<WebPrefsPutResult>;
 }
 
 export type WebPrefsFailure = "retrying" | "tooLarge" | "rejected";
@@ -107,25 +126,23 @@ export const PENDING_STORAGE_KEY = "travstats.webPrefs.pending.v1";
 /** The account this device's synced sections belong to. Per device, never synced. */
 export const OWNER_STORAGE_KEY = "travstats.webPrefs.owner.v1";
 
+/** What an undelivered edit was made on. `value` absent = the section did not exist. */
+interface PendingBase {
+  value?: unknown;
+  stamp: string | null;
+}
+
 interface PendingRecord {
   userId: string;
   sections: Record<string, string>;
+  /** Absent in records saved before forgejo#466: those edits are sent unconditionally. */
+  bases?: Record<string, PendingBase>;
 }
 
-/**
- * JSON with object keys sorted, so two equal values compare equal however
- * their keys were ordered — Postgres `jsonb` reorders them on the way back.
- */
-export function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  if (value !== null && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
+/** Merge rounds for one section before the engine gives up and adopts the server's value. */
+const MAX_MERGE_ROUNDS = 5;
+
+export { stableStringify };
 
 function statusOf(error: unknown): number | null {
   const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
@@ -160,10 +177,18 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
   const told = new Set<WebPrefsFailure>();
   /** What this device and the server last agreed a section is. */
   const agreed = new Map<string, string>();
+  /** What the server last said a section's value is (parsed, for the merge). */
+  const baseValues = new Map<string, unknown>();
+  /** The stamp of that value; a section the server does not hold has none. */
+  const knownStamps = new Map<string, string>();
+  /** Section → what its undelivered edit was made on (forgejo#466). */
+  const pendingBases = new Map<string, PendingBase>();
+  const mergeRounds = new Map<string, number>();
   /** Section → instant of the newest local change the server has not confirmed. */
   let pending: Record<string, string> = {};
   /** Pending changes from an earlier page, read at `start`. */
   let carried: Record<string, string> = {};
+  let carriedBases: Record<string, PendingBase> = {};
   /** Whether this device's synced sections were last another account's (rule 2). */
   let ownedByOther = false;
 
@@ -175,23 +200,34 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     onFailure?.(kind);
   }
 
-  function readPending(): Record<string, string> {
+  function readPending(): { sections: Record<string, string>; bases: Record<string, PendingBase> } {
+    const none = { sections: {}, bases: {} };
     try {
       const raw = storage.getItem(PENDING_STORAGE_KEY);
-      if (!raw) return {};
+      if (!raw) return none;
       const parsed = JSON.parse(raw) as Partial<PendingRecord>;
       // Another account's unsent edits must never reach this account.
       if (parsed.userId !== userId || typeof parsed.sections !== "object" || !parsed.sections) {
-        return {};
+        return none;
       }
-      return Object.fromEntries(
+      const sections = Object.fromEntries(
         Object.entries(parsed.sections).filter(
           ([name, at]) =>
             byName.has(name) && typeof at === "string" && !Number.isNaN(Date.parse(at))
         )
       );
+      const bases: Record<string, PendingBase> = {};
+      for (const [name, base] of Object.entries(parsed.bases ?? {})) {
+        if (!(name in sections) || typeof base !== "object" || base === null) continue;
+        const stamp = (base as PendingBase).stamp;
+        if (stamp !== null && (typeof stamp !== "string" || Number.isNaN(Date.parse(stamp)))) {
+          continue;
+        }
+        bases[name] = "value" in base ? { value: base.value, stamp } : { stamp };
+      }
+      return { sections, bases };
     } catch {
-      return {};
+      return none;
     }
   }
 
@@ -216,7 +252,14 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
   function writePending(): void {
     try {
       if (Object.keys(pending).length === 0) storage.removeItem(PENDING_STORAGE_KEY);
-      else storage.setItem(PENDING_STORAGE_KEY, JSON.stringify({ userId, sections: pending }));
+      else {
+        const bases = Object.fromEntries(
+          Object.keys(pending)
+            .filter((name) => pendingBases.has(name))
+            .map((name) => [name, pendingBases.get(name)])
+        );
+        storage.setItem(PENDING_STORAGE_KEY, JSON.stringify({ userId, sections: pending, bases }));
+      }
     } catch {
       // Storage blocked: the change is still sent this page, it just cannot
       // outlive a reload.
@@ -248,6 +291,10 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       // defaults overwrite a customised device at its next load.
       if (!agreed.has(name) && section.isDefault(local)) return;
     }
+    if (loaded && !(name in pending)) {
+      // The first edit since the last delivery: remember what it was made on.
+      pendingBases.set(name, baseOf(name));
+    }
     pending = { ...pending, [name]: iso() };
     writePending();
     // Before the load has answered there is nothing to compare against; the
@@ -255,7 +302,21 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     if (loaded && !retryTimer) scheduleFlush(debounceMs);
   }
 
-  function applyServer(name: string, value: unknown): void {
+  /** What the server last agreed this section is, and the stamp it carried. */
+  function baseOf(name: string): PendingBase {
+    const stamp = knownStamps.get(name) ?? null;
+    return baseValues.has(name) ? { value: baseValues.get(name), stamp } : { stamp };
+  }
+
+  /** Records `value` (as this device now reads it) as what the server holds under `stamp`. */
+  function agree(name: string, value: unknown, stamp: string | undefined): void {
+    agreed.set(name, stableStringify(value));
+    baseValues.set(name, cloneJson(value));
+    if (stamp !== undefined) knownStamps.set(name, stamp);
+    else knownStamps.delete(name);
+  }
+
+  function applyServer(name: string, value: unknown, stamp?: string): void {
     const section = byName.get(name);
     if (!section) return;
     if (stableStringify(section.read()) !== stableStringify(value)) {
@@ -268,7 +329,7 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
         applying = false;
       }
     }
-    agreed.set(name, stableStringify(section.read()));
+    agree(name, section.read(), stamp);
   }
 
   function withoutPending(name: string): void {
@@ -276,40 +337,63 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     const next = { ...pending };
     delete next[name];
     pending = next;
+    pendingBases.delete(name);
+    mergeRounds.delete(name);
   }
 
   function reconcile(state: WebPrefsState, initial: boolean): void {
     for (const section of sections) {
       const { name } = section;
       const server = state.sections[name];
+      // An answer that was overtaken by a write of ours (rule 7).
+      const known = knownStamps.get(name);
+      if (server && known && Date.parse(server.updatedAt) < Date.parse(known)) continue;
       if (initial) {
         if (!server) {
           // Rule 2: nothing on the server yet — seed it from a real choice,
           // and say nothing about a default.
+          knownStamps.delete(name);
+          baseValues.delete(name);
           const local = section.read();
           if (section.isDefault(local)) withoutPending(name);
           else if (ownedByOther && !(name in pending)) {
             // Another account's taste on a shared browser: seeding it would
             // make it this account's on every device. Start from the defaults.
             applyServer(name, section.defaultValue);
-          } else if (!(name in pending)) pending = { ...pending, [name]: iso() };
+          } else {
+            if (!(name in pending)) pending = { ...pending, [name]: iso() };
+            // Made on "nothing" — unless an older record carries no base (rule 6).
+            if (!pendingBases.has(name) && !(name in carried && !carriedBases[name])) {
+              pendingBases.set(name, { stamp: null });
+            }
+          }
           continue;
         }
         const carriedAt = carried[name];
-        if (carriedAt !== undefined && Date.parse(carriedAt) > Date.parse(server.updatedAt)) {
-          // Rule 3: an undelivered edit newer than the server's copy. Keep it
-          // pending (with the newer of its instants) and upload it.
-          agreed.set(name, stableStringify(server.value));
+        const carriedBase = carriedBases[name];
+        if (
+          carriedAt !== undefined &&
+          (carriedBase !== undefined || Date.parse(carriedAt) > Date.parse(server.updatedAt))
+        ) {
+          // Rule 3: an undelivered edit. With a base it is kept whatever the
+          // clocks say — the write is conditional and the server decides; without
+          // one it must be newer than the server's copy. Kept pending and uploaded.
+          agree(name, server.value, server.updatedAt);
+          if (carriedBase) pendingBases.set(name, carriedBase);
           continue;
         }
         withoutPending(name);
-        applyServer(name, server.value);
+        applyServer(name, server.value, server.updatedAt);
         continue;
       }
       // A refresh: adopt what another device changed, unless this device has
       // an edit of its own in the pipeline — the PUT settles that one.
       if (!server || name in pending) continue;
-      if (stableStringify(server.value) !== agreed.get(name)) applyServer(name, server.value);
+      if (stableStringify(server.value) !== agreed.get(name)) {
+        applyServer(name, server.value, server.updatedAt);
+      } else {
+        knownStamps.set(name, server.updatedAt);
+      }
     }
   }
 
@@ -323,6 +407,7 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       loaded = true;
       failures = 0;
       carried = {};
+      carriedBases = {};
       writePending();
       if (Object.keys(pending).length > 0) await flush();
     } catch (error) {
@@ -342,6 +427,59 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     return Math.min(retryBaseMs * 2 ** Math.max(0, failures - 1), retryMaxMs);
   }
 
+  /**
+   * The server refused a write as stale (rule 6). With a base, merge and keep
+   * the result pending for another send; without one — an old record, or the
+   * merge keeps failing — adopt the server's value as before.
+   */
+  function settleStale(name: string, server: StoredSection | undefined, sentAt: string): void {
+    const section = byName.get(name)!;
+    const base = pendingBases.get(name);
+    const rounds = (mergeRounds.get(name) ?? 0) + 1;
+    mergeRounds.set(name, rounds);
+    if (!server) {
+      // The condition named a section the server does not hold: start from nothing.
+      pendingBases.set(name, { stamp: null });
+      knownStamps.delete(name);
+      baseValues.delete(name);
+      return;
+    }
+    if (!base || rounds > MAX_MERGE_ROUNDS) {
+      if (base) warn(`web prefs: section ${name} kept changing, adopting the server's value`);
+      if (pending[name] === sentAt) {
+        withoutPending(name);
+        applyServer(name, server.value, server.updatedAt);
+      } else {
+        agree(name, server.value, server.updatedAt);
+      }
+      return;
+    }
+    const localWins = Date.parse(pending[name]) > Date.parse(server.updatedAt);
+    const merged = threeWayMerge(base.value, section.read(), server.value, localWins);
+    if (stableStringify(merged) === stableStringify(server.value)) {
+      // Nothing of this device's edit is left to say.
+      withoutPending(name);
+      applyServer(name, server.value, server.updatedAt);
+      return;
+    }
+    if (stableStringify(merged) !== stableStringify(section.read())) {
+      applying = true;
+      try {
+        section.apply(merged);
+      } catch (error) {
+        warn(`web prefs: could not apply merged section ${name}`, error);
+      } finally {
+        applying = false;
+      }
+    }
+    agree(name, server.value, server.updatedAt);
+    pendingBases.set(name, { value: cloneJson(server.value), stamp: server.updatedAt });
+    // An older server compares instants, not stamps: never send below its copy.
+    if (Date.parse(pending[name]) < Date.parse(server.updatedAt)) {
+      pending = { ...pending, [name]: server.updatedAt };
+    }
+  }
+
   async function flush(): Promise<void> {
     debounceTimer = clearTimer(debounceTimer);
     if (!active || !loaded || inFlight) return;
@@ -349,11 +487,13 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     if (names.length === 0) return;
 
     const gen = generation;
-    const sent: Record<string, { value: unknown; updatedAt: string }> = {};
+    const sent: Record<string, WebPrefsWrite> = {};
     const sentJson = new Map<string, string>();
     for (const name of names) {
       const value = byName.get(name)!.read();
+      const base = pendingBases.get(name);
       sent[name] = { value, updatedAt: pending[name] };
+      if (base) sent[name].ifUpdatedAt = base.stamp;
       sentJson.set(name, stableStringify(value));
     }
 
@@ -364,20 +504,17 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       failures = 0;
       const stale = new Set(result.stale ?? []);
       for (const name of names) {
-        const unchangedSince = pending[name] === sent[name].updatedAt;
+        const server = result.sections[name];
         if (stale.has(name)) {
-          // The server holds a newer value from another device. Adopt it,
-          // unless the user has changed this section again since sending —
-          // that newer edit gets its own write.
-          const server = result.sections[name];
-          if (unchangedSince) {
-            withoutPending(name);
-            if (server) applyServer(name, server.value);
-          }
+          settleStale(name, server, sent[name].updatedAt);
           continue;
         }
-        agreed.set(name, sentJson.get(name)!);
-        if (unchangedSince) withoutPending(name);
+        // Delivered — or already stored with this very value (a repeat after a
+        // lost answer): the server's stamp is what the next edit is made on.
+        mergeRounds.delete(name);
+        agree(name, JSON.parse(sentJson.get(name)!), server?.updatedAt);
+        if (pending[name] === sent[name].updatedAt) withoutPending(name);
+        else if (server) pendingBases.set(name, baseOf(name)); // edited again in flight
       }
       for (const name of result.dropped ?? []) {
         warn(`web prefs: the server does not know section ${name}`);
@@ -422,9 +559,16 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     loaded = false;
     failures = 0;
     agreed.clear();
-    carried = readPending();
+    baseValues.clear();
+    knownStamps.clear();
+    pendingBases.clear();
+    mergeRounds.clear();
+    const record = readPending();
+    carried = record.sections;
+    carriedBases = record.bases;
     ownedByOther = readOwnedByOther();
     pending = { ...carried };
+    for (const [name, base] of Object.entries(carriedBases)) pendingBases.set(name, base);
     writePending();
     unsubscribers = sections.map((s) => s.subscribe(() => onLocalChange(s.name)));
     await load(generation);

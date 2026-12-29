@@ -132,3 +132,110 @@ describe("latestStamp", () => {
     ).toBe("2026-10-02T00:00:00.000Z");
   });
 });
+
+describe("mergeWebPrefs — conditional write, ifUpdatedAt (forgejo#466)", () => {
+  const STAMP = "2026-10-03T00:00:00.000Z";
+  const stored = { theme: { value: { mapTheme: "classic", a: 1 }, updatedAt: STAMP } };
+
+  it("writes when the condition equals the stored stamp, even if the device clock is older", () => {
+    const out = mergeWebPrefs(
+      stored,
+      {
+        theme: {
+          value: { mapTheme: "glass", a: 1 },
+          updatedAt: "2026-10-01T00:00:00.000Z",
+          ifUpdatedAt: STAMP,
+        },
+      },
+      NOW
+    );
+    expect(out.ok && out.stale).toEqual([]);
+    expect(out.ok && out.next.theme?.value).toEqual({ mapTheme: "glass", a: 1 });
+  });
+
+  it("names a mismatching condition stale and keeps the stored section", () => {
+    const out = mergeWebPrefs(
+      stored,
+      {
+        theme: {
+          value: { mapTheme: "glass" },
+          updatedAt: "2026-10-04T11:00:00.000Z",
+          ifUpdatedAt: "2026-10-02T00:00:00.000Z",
+        },
+      },
+      NOW
+    );
+    expect(out.ok && out.stale).toEqual(["theme"]);
+    expect(out.ok && out.next.theme).toEqual(stored.theme);
+  });
+
+  it("treats null as 'did not exist': writes into nothing, stale against something", () => {
+    const into = mergeWebPrefs({}, { theme: { value: {}, ifUpdatedAt: null } }, NOW);
+    expect(into.ok && into.stale).toEqual([]);
+    expect(into.ok && into.next.theme?.value).toEqual({});
+    const against = mergeWebPrefs(
+      stored,
+      { theme: { value: { mapTheme: "x" }, ifUpdatedAt: null } },
+      NOW
+    );
+    expect(against.ok && against.stale).toEqual(["theme"]);
+  });
+
+  it("does not write or flag a value equal to the stored one, key order ignored", () => {
+    const out = mergeWebPrefs(
+      stored,
+      { theme: { value: { a: 1, mapTheme: "classic" }, ifUpdatedAt: "2026-09-01T00:00:00.000Z" } },
+      NOW
+    );
+    expect(out.ok && out.stale).toEqual([]);
+    expect(out.ok && out.next.theme).toEqual(stored.theme);
+  });
+
+  it("moves the stamp past the stored one when the device clock is behind it", () => {
+    const out = mergeWebPrefs(
+      stored,
+      {
+        theme: {
+          value: { mapTheme: "glass" },
+          updatedAt: "2026-09-01T00:00:00.000Z",
+          ifUpdatedAt: STAMP,
+        },
+      },
+      NOW
+    );
+    expect(out.ok && out.next.theme?.updatedAt).toBe("2026-10-03T00:00:00.001Z");
+  });
+
+  it("moves the stamp even when the device instant equals the stored stamp", () => {
+    const out = mergeWebPrefs(
+      stored,
+      { theme: { value: { mapTheme: "glass" }, updatedAt: STAMP, ifUpdatedAt: STAMP } },
+      NOW
+    );
+    expect(out.ok && Date.parse(out.next.theme!.updatedAt)).toBeGreaterThan(Date.parse(STAMP));
+  });
+
+  it("still caps a future device clock at now", () => {
+    const out = mergeWebPrefs(
+      stored,
+      {
+        theme: {
+          value: { mapTheme: "glass" },
+          updatedAt: "2099-01-01T00:00:00.000Z",
+          ifUpdatedAt: STAMP,
+        },
+      },
+      NOW
+    );
+    expect(out.ok && out.next.theme?.updatedAt).toBe(NOW.toISOString());
+  });
+
+  it("leaves a write without the field exactly as before (older write is stale)", () => {
+    const out = mergeWebPrefs(
+      stored,
+      { theme: { value: { mapTheme: "glass" }, updatedAt: "2026-10-02T00:00:00.000Z" } },
+      NOW
+    );
+    expect(out.ok && out.stale).toEqual(["theme"]);
+  });
+});

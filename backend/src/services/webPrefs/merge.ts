@@ -1,3 +1,4 @@
+import { canonical } from "../travplan/canonical";
 import {
   WEB_PREFS_LIMITS,
   byteLength,
@@ -24,6 +25,11 @@ export type StoredWebPrefs = Partial<Record<WebPrefSection, StoredWebPref>>;
 export interface IncomingWebPref {
   value: unknown;
   updatedAt?: string;
+  /**
+   * The stamp of the section this change was made on (forgejo#466). `null`:
+   * the section did not exist. `undefined`: unconditional, as before.
+   */
+  ifUpdatedAt?: string | null;
 }
 
 export type MergeOutcome =
@@ -71,6 +77,17 @@ function stampOf(incoming: string | undefined, now: Date): string {
   return new Date(Math.min(at, now.getTime())).toISOString();
 }
 
+/**
+ * The stamp a conditional write is filed under: the device's instant capped at
+ * now, but always at least a millisecond past the stamp it replaces — so a
+ * device whose clock runs behind the stored stamp still moves it, and the next
+ * conditional write by another device cannot match the old one.
+ */
+function conditionalStamp(incoming: string | undefined, now: Date, current?: string): string {
+  const base = Date.parse(stampOf(incoming, now));
+  return new Date(current ? Math.max(base, Date.parse(current) + 1) : base).toISOString();
+}
+
 export function mergeWebPrefs(
   stored: StoredWebPrefs,
   incoming: Record<string, IncomingWebPref>,
@@ -94,8 +111,30 @@ export function mergeWebPrefs(
         problem,
       };
     }
-    const updatedAt = stampOf(entry.updatedAt, now);
     const current = stored[name];
+    if (entry.ifUpdatedAt !== undefined) {
+      // Conditional write (forgejo#466): decided by the stamp the change was
+      // made on, not by the device clock.
+      if (current && canonical(current.value) === canonical(entry.value)) {
+        // Already stored — the repeat after a lost answer. Not stale, not written.
+        continue;
+      }
+      const matches =
+        entry.ifUpdatedAt === null
+          ? current === undefined
+          : current !== undefined &&
+            Date.parse(entry.ifUpdatedAt) === Date.parse(current.updatedAt);
+      if (!matches) {
+        stale.push(name);
+        continue;
+      }
+      next[name] = {
+        value: entry.value,
+        updatedAt: conditionalStamp(entry.updatedAt, now, current?.updatedAt),
+      };
+      continue;
+    }
+    const updatedAt = stampOf(entry.updatedAt, now);
     // Equal instants are accepted: a retried write must not report itself stale.
     if (current && Date.parse(updatedAt) < Date.parse(current.updatedAt)) {
       stale.push(name);

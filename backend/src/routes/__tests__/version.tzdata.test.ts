@@ -30,6 +30,11 @@ describe("GET /api/v1/version", () => {
     expect(res.body.capabilities).toMatchObject({ appPing: true });
   });
 
+  it("announces capabilities.webPrefsPrecondition so clients send ifUpdatedAt (forgejo#466)", async () => {
+    const res = await request(app).get("/api/v1/version");
+    expect(res.body.capabilities).toMatchObject({ webPrefsPrecondition: true });
+  });
+
   it("announces capabilities.tours so the Companion stops probing POST /tours with an empty body", async () => {
     const res = await request(app).get("/api/v1/version");
     expect(res.body.capabilities).toMatchObject({ tours: true });
