@@ -51,6 +51,15 @@ describe("TripSelectField — a trip far from the entry (forgejo#469)", () => {
     expect(screen.queryByTestId("trip-distance-note")).toBeNull();
   });
 
+  it("does not warn for a day after the start of an open-ended trip", async () => {
+    vi.mocked(tripsApi.getAll).mockResolvedValue([
+      { id: "trip-march", name: "Frühling", startDate: "2026-03-04T00:00:00.000Z", endDate: null },
+    ] as unknown as Trip[]);
+    render(<Harness day="2026-06-30" />);
+    await pick();
+    expect(screen.queryByTestId("trip-distance-note")).toBeNull();
+  });
+
   it("says nothing while no trip is chosen", async () => {
     render(<Harness day="2006-06-11" />);
     await waitFor(() => expect(tripsApi.getAll).toHaveBeenCalled());

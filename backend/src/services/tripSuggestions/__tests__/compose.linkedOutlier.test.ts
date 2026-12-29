@@ -75,19 +75,28 @@ describe("composeSuggestions — a linked entry far outside the trip's own dates
   });
 
   it("matches by country when the places are far apart but both sides know it", () => {
+    const milan = { lat: 45.4642, lon: 9.19 };
     const entries = [
-      { ...romeMarch(), tripId: "t1", country: "IT" },
-      stay("milan", { lat: 45.4642, lon: 9.19 }, "2026-03-06", "2026-03-07", "Mailand", {
-        country: "IT",
-      }),
-      stay("milan-b", { lat: 45.4642, lon: 9.19 }, "2026-03-07", "2026-03-09", "Mailand", {
-        country: "IT",
-      }),
+      {
+        ...stay("rome-short", AT.ROMA, "2026-03-04", "2026-03-05", "Rom", { country: "IT" }),
+        tripId: "t1",
+      },
+      ride(
+        "rail",
+        "home",
+        AT.ROMA,
+        AT.MUNICH_HBF,
+        { day: "2026-03-05", hour: 8 },
+        { day: "2026-03-05", hour: 19 },
+        { tripId: "t1" }
+      ),
+      stay("milan", milan, "2026-03-06", "2026-03-07", "Mailand", { country: "IT" }),
+      stay("milan-b", milan, "2026-03-07", "2026-03-09", "Mailand", { country: "IT" }),
     ];
     const out = composeSuggestions(
       input({ entries, trips: [trip("t1", "2026-03-04", "2026-03-08")] })
     );
-    expect(out[0]).toMatchObject({ trip: { id: "t1" } });
+    expect(out[0]).toMatchObject({ kind: "assign", trip: { id: "t1" } });
   });
 
   it("an empty planned trip still gets the entries that fall on its dates", () => {
@@ -100,6 +109,67 @@ describe("composeSuggestions — a linked entry far outside the trip's own dates
     );
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ kind: "assign", trip: { id: "planned" } });
+  });
+});
+
+describe("composeSuggestions — outliers that only the date rule can catch", () => {
+  const lisbonMarch = () => ({
+    ...stay("lisbon-march", AT.LISBON_HOTEL, "2026-03-04", "2026-03-08", "Lissabon"),
+    tripId: "t1",
+  });
+
+  it("does not let a 2006 stay in the same city stretch the trip over January", () => {
+    const old = { ...stay("lisbon-2006", AT.LISBON_HOTEL, "2006-06-11", "2006-06-12", "Lissabon") };
+    const entries = [lisbonMarch(), { ...old, tripId: "t1" }, ...lisbonJanuary()];
+    const out = composeSuggestions(
+      input({ entries, trips: [trip("t1", "2026-03-04", "2026-03-08")] })
+    );
+    expect(out.filter((p) => p.trip?.id === "t1")).toEqual([]);
+  });
+
+  it("does not take the wrong-dated entry's neighbours into the trip by shared membership", () => {
+    const entries = [
+      { ...stay("rome-2006", AT.ROMA, "2006-06-11", "2006-06-12", "Rom"), tripId: "t1" },
+      stay("rome-2006-b", AT.ROMA, "2006-06-12", "2006-06-14", "Rom"),
+      stay("rome-2006-c", AT.ROMA, "2006-06-14", "2006-06-16", "Rom"),
+      romeMarch(),
+    ];
+    const out = composeSuggestions(
+      input({
+        entries: entries.map((e) => (e.id === "rome-march" ? { ...e, tripId: "t1" } : e)),
+        trips: [trip("t1", "2026-03-04", "2026-03-08")],
+      })
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: "new_trip", startDay: "2006-06-11" });
+  });
+
+  it("does not count the home end of a ride as the trip's place", () => {
+    const entries = [
+      { ...romeMarch(), tripId: "t1" },
+      ride(
+        "rail",
+        "home",
+        AT.ROMA,
+        AT.MUNICH_HBF,
+        { day: "2026-03-08", hour: 8 },
+        { day: "2026-03-08", hour: 19 },
+        { tripId: "t1" }
+      ),
+      ride(
+        "flight",
+        "out",
+        AT.MUC,
+        AT.LIS,
+        { day: "2026-03-09", hour: 7 },
+        { day: "2026-03-09", hour: 10 }
+      ),
+      stay("lisbon-x", AT.LISBON_HOTEL, "2026-03-09", "2026-03-11", "Lissabon"),
+    ];
+    const out = composeSuggestions(
+      input({ entries, trips: [trip("t1", "2026-03-04", "2026-03-10")] })
+    );
+    expect(out.filter((p) => p.trip?.id === "t1")).toEqual([]);
   });
 });
 

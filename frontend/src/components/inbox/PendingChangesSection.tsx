@@ -20,6 +20,7 @@ import {
   senderName,
   type PendingRow,
 } from "./pendingChangeCopy";
+import { TRIP_LINK_REACH_DAYS, daysOutsideTrip } from "../../lib/tripForDate";
 import { locationPhrase, possessive } from "../sharing/plainChanges";
 import { relativeTimeFromNow } from "./relativeTime";
 
@@ -149,6 +150,7 @@ export default function PendingChangesSection({
                   row={row}
                   other={other}
                   locale={locale}
+                  trip={{ startDate: item.tripStartDay ?? null, endDate: item.tripEndDay ?? null }}
                   disabled={off}
                   ticked={isTicked(row)}
                   onTick={(on) => setUnticked((prev) => ({ ...prev, [row.ids[0]]: !on }))}
@@ -242,6 +244,7 @@ function PendingRowView({
   row,
   other,
   locale,
+  trip,
   disabled,
   ticked,
   onTick,
@@ -250,13 +253,16 @@ function PendingRowView({
   row: PendingRow;
   other: string;
   locale: string;
+  trip: { startDate: string | null; endDate: string | null };
   disabled: boolean;
   ticked: boolean;
   onTick: (on: boolean) => void;
   onDecide: (how: "apply" | "reject") => void;
 }) {
-  const { t, i18n } = useTranslation(["sharing"]);
+  const { t, i18n } = useTranslation(["sharing", "trips"]);
   const { change, plain, conflict } = row;
+  // A create far outside the trip's dates is most often a wrong year (forgejo#469); a note, no block.
+  const away = change.kind === "create" ? daysOutsideTrip(trip, change.entryDay) : null;
   const isDelete = change.kind === "delete";
   const owner = possessive(other, i18n.language);
   const entry = change.label ?? t("sharing:inbox.notices.unknownEntry");
@@ -292,6 +298,15 @@ function PendingRowView({
             </span>
           )}
           {detail && <span className="block t-caption">{detail}</span>}
+          {away !== null && away > TRIP_LINK_REACH_DAYS && (
+            <span
+              className="block t-caption"
+              style={{ color: "var(--warning, #b45309)" }}
+              data-testid="share-pending-far"
+            >
+              {t("trips:farFromEntry", { days: TRIP_LINK_REACH_DAYS })}
+            </span>
+          )}
           {loc?.mapUrl && (
             <a
               className="t-caption underline"

@@ -25,12 +25,17 @@ export interface PendingChange {
   moot?: boolean;
   /** create of a shared document: its name, format and size; the bytes come on apply. */
   document?: { name: string | null; format: string; sizeBytes: number } | null;
+  /** create: the entry's earliest day (`YYYY-MM-DD`), for the far-from-trip warning. */
+  entryDay?: string | null;
 }
 
 export interface PendingItem {
   id: string;
   tripId: string;
   tripName: string | null;
+  /** The receiving trip's own dates (`YYYY-MM-DD`), when it has them. */
+  tripStartDay?: string | null;
+  tripEndDay?: string | null;
   actor: SharePerson | null;
   remoteActor: RemoteActor | null;
   createdAt: string;

@@ -55,11 +55,18 @@ export const TRIP_LINK_REACH_DAYS = 14;
 const DAY_MS = 86_400_000;
 const utcDay = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 
-export function daysOutsideTrip(trip: DatedTrip, day: string | null | undefined): number | null {
+export function daysOutsideTrip(
+  trip: { startDate?: string | null; endDate?: string | null },
+  day: string | null | undefined
+): number | null {
   const target = dayOf(day);
   const start = dayOf(trip.startDate) ?? dayOf(trip.endDate);
+  if (!target || !start) return null;
+  // A trip with a start but no end is open-ended: it covers every later day (`tripCoversDate`).
+  if (dayOf(trip.startDate) && !dayOf(trip.endDate)) {
+    return target < start ? Math.round((utcDay(start) - utcDay(target)) / DAY_MS) : 0;
+  }
   const end = dayOf(trip.endDate) ?? start;
-  if (!target || !start || !end) return null;
   if (target < start) return Math.round((utcDay(start) - utcDay(target)) / DAY_MS);
   if (target > end) return Math.round((utcDay(target) - utcDay(end)) / DAY_MS);
   return 0;

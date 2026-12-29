@@ -144,9 +144,11 @@ function countsForTrip(entry: PresenceEntry, trip: TripContext | undefined): boo
   const start = trip?.startDay ?? trip?.endDay;
   const end = trip?.endDay ?? trip?.startDay;
   if (!start || !end) return true;
+  // The whole entry must lie inside the widened dates: a journey that merely
+  // ends in the trip but starts years earlier is the same wrong date.
   return (
-    entry.endDay >= addDays(start, -TRIP_LINK_REACH_DAYS) &&
-    entry.startDay <= addDays(end, TRIP_LINK_REACH_DAYS)
+    entry.startDay >= addDays(start, -TRIP_LINK_REACH_DAYS) &&
+    entry.endDay <= addDays(end, TRIP_LINK_REACH_DAYS)
   );
 }
 
@@ -159,18 +161,32 @@ export interface TripReach {
 /** The reach of every trip, from the linked entries that count for it. */
 export function tripReaches(
   trips: readonly TripContext[],
-  entries: readonly PresenceEntry[]
+  entries: readonly PresenceEntry[],
+  homeAt: HomeAt
 ): Map<string, TripReach> {
   const tripById = new Map(trips.map((t) => [t.id, t]));
   const out = new Map<string, TripReach>();
   for (const e of entries) {
     if (!e.tripId || !countsForTrip(e, tripById.get(e.tripId))) continue;
     const reach = out.get(e.tripId) ?? { points: [], countries: new Set<string>() };
-    reach.points.push(...e.points);
+    // Home is no place the trip was at: the ride back ends there, and the next
+    // trip starts from there.
+    reach.points.push(...awayPoints(e.points, homeAt));
     if (e.country) reach.countries.add(e.country.trim().toLowerCase());
     out.set(e.tripId, reach);
   }
   return out;
+}
+
+/** The points that are not home — a ride's home end proves nothing about where the trip was. */
+function awayPoints(
+  points: readonly PresenceEntry["points"][number][],
+  homeAt: HomeAt
+): PresenceEntry["points"][number][] {
+  return points.filter((p) => {
+    const home = homeAt(p.day);
+    return home === null || haversineKm(home, p) > AWAY_KM;
+  });
 }
 
 /** Some point lies within `TRIP_PLAUSIBLE_KM` of something the trip holds. */
@@ -184,12 +200,15 @@ function nearReach(reach: TripReach, points: readonly PresenceEntry["points"][nu
  * dates, or an empty planned trip would never get its entries. Otherwise the
  * absence must be near something the trip holds, or in a country both sides know.
  */
-function plausibleFor(absence: Absence, reach: TripReach | undefined): boolean {
+function plausibleFor(absence: Absence, reach: TripReach | undefined, homeAt: HomeAt): boolean {
   if (!reach || reach.points.length === 0) return true;
   if (
     nearReach(
       reach,
-      absence.entries.flatMap((e) => e.points)
+      awayPoints(
+        absence.entries.flatMap((e) => e.points),
+        homeAt
+      )
     )
   )
     return true;
@@ -234,11 +253,18 @@ export function tripSpans(
 function tripFor(
   absence: Absence,
   spans: Map<string, TripSpan>,
-  reaches: ReadonlyMap<string, TripReach>
+  reaches: ReadonlyMap<string, TripReach>,
+  tripById: ReadonlyMap<string, TripContext>,
+  homeAt: HomeAt
 ): string | null {
   const byMembers = new Map<string, number>();
   for (const entry of absence.entries) {
-    if (entry.tripId && spans.has(entry.tripId)) {
+    // An entry the trip does not listen to (a wrong date) is no vote for it.
+    if (
+      entry.tripId &&
+      spans.has(entry.tripId) &&
+      countsForTrip(entry, tripById.get(entry.tripId))
+    ) {
       byMembers.set(entry.tripId, (byMembers.get(entry.tripId) ?? 0) + 1);
     }
   }
@@ -247,7 +273,7 @@ function tripFor(
 
   let best: { id: string; days: number } | null = null;
   for (const [id, span] of spans) {
-    if (!span.window || !plausibleFor(absence, reaches.get(id))) continue;
+    if (!span.window || !plausibleFor(absence, reaches.get(id), homeAt)) continue;
     const window = {
       startDay: addDays(span.startDay, -TRIP_WINDOW_PAD_DAYS),
       endDay: addDays(span.endDay, TRIP_WINDOW_PAD_DAYS),
@@ -307,7 +333,7 @@ export function proposalsFromAbsences(
   homeAt: HomeAt
 ): TripSuggestion[] {
   const spans = tripSpans(trips, entries);
-  const reaches = tripReaches(trips, entries);
+  const reaches = tripReaches(trips, entries, homeAt);
   const tripById = new Map(trips.map((t) => [t.id, t]));
   const out: TripSuggestion[] = [];
 
@@ -315,7 +341,7 @@ export function proposalsFromAbsences(
     const tripless = absence.entries.filter((e) => e.linkable && e.tripId === null);
     if (tripless.length === 0) continue;
     const signals = [...absence.signals].sort();
-    const tripId = tripFor(absence, spans, reaches);
+    const tripId = tripFor(absence, spans, reaches, tripById, homeAt);
 
     if (tripId !== null) {
       const span = spans.get(tripId)!;
@@ -374,7 +400,7 @@ export function proposalsByWindow(
 ): TripSuggestion[] {
   const spans = tripSpans(trips, entries);
   const tripById = new Map(trips.map((t) => [t.id, t]));
-  const reaches = tripReaches(trips, entries);
+  const reaches = tripReaches(trips, entries, homeAt);
   const byTrip = new Map<string, PresenceEntry[]>();
   for (const entry of unplaced) {
     if (!entry.linkable || entry.tripId !== null) continue;
