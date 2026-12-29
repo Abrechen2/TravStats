@@ -320,9 +320,9 @@ export function routeLandStats(
   protectedPrefixCount: number,
   protectedSuffixCount: number,
   nearDeg: number
-): { maxRun: number; landSamples: number } {
+): { maxRun: number; landSamples: number; samples: number } {
   const n = waypoints.length;
-  if (n < 2) return { maxRun: 0, landSamples: 0 };
+  if (n < 2) return { maxRun: 0, landSamples: 0, samples: 0 };
   const dep = waypoints[0];
   const arr = waypoints[n - 1];
   const near = (lon: number, lat: number) =>
@@ -330,6 +330,7 @@ export function routeLandStats(
     (Math.abs(lon - arr[0]) <= nearDeg && Math.abs(lat - arr[1]) <= nearDeg);
   let maxRun = 0;
   let landSamples = 0;
+  let sampled = 0;
   for (let i = 1; i < n; i++) {
     if (i < protectedPrefixCount || i - 1 >= n - protectedSuffixCount) continue;
     const [lon0, lat0] = waypoints[i - 1];
@@ -344,6 +345,7 @@ export function routeLandStats(
       const t = s / samples;
       const lon = lon0 + dx * t;
       const lat = lat0 + dy * t;
+      if (!near(lon, lat)) sampled++;
       if (!near(lon, lat) && !isFineWater(fineBytes, lat, lon)) {
         run++;
         landSamples++;
@@ -351,7 +353,7 @@ export function routeLandStats(
       } else run = 0;
     }
   }
-  return { maxRun, landSamples };
+  return { maxRun, landSamples, samples: sampled };
 }
 
 /** Longest run of land samples; see `routeLandStats`. */

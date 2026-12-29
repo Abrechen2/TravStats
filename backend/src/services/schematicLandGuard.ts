@@ -66,22 +66,25 @@ export function guardLandCrossing(
   if (chordKm >= SHORT_LEG_KM) return route;
   // The Elbe and the Kiel Canal are water the raster calls land, so the lane route
   // of Hamburg -> Kiel shows land on the fine mask. Drawing the chord there would
-  // cross Schleswig-Holstein: a multi-point lane route stays unless the chord is
-  // cleaner. A grid or two-point line has no such evidence and becomes the chord.
+  // cross Schleswig-Holstein: a multi-point lane route stays unless the chord has
+  // a smaller land share. A grid or two-point line has no such evidence and becomes the chord.
   if (route.method === "maritime_graph" && route.waypoints.length > 2) {
     const chord: [number, number][] = [
       [dep.lon, dep.lat],
       [arr.lon, arr.lat],
     ];
-    const chordLand = routeLandStats(fine, chord, 0, 0, nearDeg).landSamples;
-    const laneLand = routeLandStats(
+    const chordStats = routeLandStats(fine, chord, 0, 0, nearDeg);
+    const laneStats = routeLandStats(
       fine,
       route.waypoints,
       route.protectedPrefixCount,
       route.protectedSuffixCount,
       nearDeg
-    ).landSamples;
-    if (laneLand <= chordLand) return route;
+    );
+    // Compared as a share of the line: a lane route is far longer than the chord.
+    const share = (st: { landSamples: number; samples: number }) =>
+      st.samples === 0 ? 0 : st.landSamples / st.samples;
+    if (share(laneStats) <= share(chordStats)) return route;
   }
   logger.warn(
     { operation: "schematic_router_land_crossing", method: route.method },
