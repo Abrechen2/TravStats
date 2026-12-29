@@ -343,6 +343,104 @@ describe("web prefs sync — conditional writes (forgejo#466)", () => {
   });
 });
 
+describe("web prefs sync — a lost answer and an undo (forgejo#466)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-10-04T12:00:00.000Z"));
+  });
+  afterEach(() => {
+    for (const s of syncs.splice(0)) s.stop();
+    vi.useRealTimers();
+  });
+
+  it("keeps a switch off after: on, answer lost, off", async () => {
+    const dev = device({ solid: "off" });
+    const server = contractServer({ domainColors: { value: { solid: "off" }, updatedAt: T0 } });
+    server.loseAnswerOfCall(1);
+    await startSync(dev, server).start();
+
+    dev.store.setState({ colors: { solid: "on" } });
+    await tick(1000); // stored on the server, answer lost
+    dev.store.setState({ colors: { solid: "off" } }); // back to the base value
+    await tick(10_000);
+
+    expect(server.sections.domainColors.value).toEqual({ solid: "off" });
+    expect(dev.store.getState().colors).toEqual({ solid: "off" });
+    expect(dev.storage.data.has(PENDING_STORAGE_KEY)).toBe(false);
+  });
+
+  it("keeps a switch off when the tab was killed between the lost answer and the undo", async () => {
+    const dev = device({ solid: "off" });
+    const server = contractServer({ domainColors: { value: { solid: "off" }, updatedAt: T0 } });
+    server.loseAnswerOfCall(1);
+    const first = startSync(dev, server);
+    await first.start();
+
+    dev.store.setState({ colors: { solid: "on" } });
+    await tick(1000);
+    first.stop();
+    expect(JSON.parse(dev.storage.data.get(PENDING_STORAGE_KEY)!).attempts.domainColors).toEqual([
+      { solid: "on" },
+    ]);
+    dev.store.setState({ colors: { solid: "off" } }); // made while no engine ran
+    await startSync(dev, server).start();
+    await tick(10_000);
+
+    expect(server.sections.domainColors.value).toEqual({ solid: "off" });
+    expect(dev.store.getState().colors).toEqual({ solid: "off" });
+  });
+
+  it("does not bring back a key that was added (answer lost) and then deleted", async () => {
+    const dev = device({});
+    const server = seed();
+    server.loseAnswerOfCall(1);
+    await startSync(dev, server).start();
+
+    dev.store.setState({ colors: { flight: "#111111" } });
+    await tick(1000);
+    dev.store.setState({ colors: {} });
+    await tick(10_000);
+
+    expect(server.sections.domainColors.value).toEqual({});
+    expect(dev.store.getState().colors).toEqual({});
+  });
+
+  it("still keeps another device's key written in between", async () => {
+    const [a, b] = [device(), device()];
+    const server = seed();
+    server.loseAnswerOfCall(1);
+    await startSync(a, server).start();
+    await startSync(b, server).start();
+
+    a.store.setState({ colors: { flight: "#111111" } });
+    await tick(1000); // A's write lands, the answer is lost
+    b.store.setState({ colors: { rail: "#0000bb" } });
+    await tick(500);
+    await tick(10_000);
+
+    // The server's value then held B's key as well, so it matched no attempt of
+    // A: the ordinary three-way merge applies and both keys survive.
+    expect(server.sections.domainColors.value).toEqual({ flight: "#111111", rail: "#0000bb" });
+  });
+
+  it("with an undo in that case the ordinary merge applies: B's key survives, A's undone key may return", async () => {
+    const [a, b] = [device(), device()];
+    const server = seed();
+    server.loseAnswerOfCall(1);
+    await startSync(a, server).start();
+    await startSync(b, server).start();
+
+    a.store.setState({ colors: { flight: "#111111" } });
+    await tick(1000);
+    b.store.setState({ colors: { rail: "#0000bb" } });
+    await tick(500);
+    a.store.setState({ colors: {} });
+    await tick(10_000);
+
+    expect(server.sections.domainColors.value).toMatchObject({ rail: "#0000bb" });
+  });
+});
+
 describe("threeWayMerge", () => {
   it("takes the side that changed a key, recursively, and the winner on a clash", () => {
     const base = { a: 1, n: { x: 1, y: 1 }, list: [1] };

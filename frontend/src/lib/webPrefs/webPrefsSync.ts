@@ -137,10 +137,15 @@ interface PendingRecord {
   sections: Record<string, string>;
   /** Absent in records saved before forgejo#466: those edits are sent unconditionally. */
   bases?: Record<string, PendingBase>;
+  /** Values sent on the current base whose answer may have been lost (forgejo#466). */
+  attempts?: Record<string, unknown[]>;
 }
 
 /** Merge rounds for one section before the engine gives up and adopts the server's value. */
 const MAX_MERGE_ROUNDS = 5;
+
+/** Attempts remembered per section: enough for a few lost answers, bounded on disk. */
+const MAX_ATTEMPTS = 5;
 
 export { stableStringify };
 
@@ -184,11 +189,14 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
   /** Section → what its undelivered edit was made on (forgejo#466). */
   const pendingBases = new Map<string, PendingBase>();
   const mergeRounds = new Map<string, number>();
+  /** Section → values sent on the current base, newest last (see `PendingRecord.attempts`). */
+  const attempts = new Map<string, unknown[]>();
   /** Section → instant of the newest local change the server has not confirmed. */
   let pending: Record<string, string> = {};
   /** Pending changes from an earlier page, read at `start`. */
   let carried: Record<string, string> = {};
   let carriedBases: Record<string, PendingBase> = {};
+  let carriedAttempts: Record<string, unknown[]> = {};
   /** Whether this device's synced sections were last another account's (rule 2). */
   let ownedByOther = false;
 
@@ -200,8 +208,12 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     onFailure?.(kind);
   }
 
-  function readPending(): { sections: Record<string, string>; bases: Record<string, PendingBase> } {
-    const none = { sections: {}, bases: {} };
+  function readPending(): {
+    sections: Record<string, string>;
+    bases: Record<string, PendingBase>;
+    attempts: Record<string, unknown[]>;
+  } {
+    const none = { sections: {}, bases: {}, attempts: {} };
     try {
       const raw = storage.getItem(PENDING_STORAGE_KEY);
       if (!raw) return none;
@@ -225,7 +237,11 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
         }
         bases[name] = "value" in base ? { value: base.value, stamp } : { stamp };
       }
-      return { sections, bases };
+      const tried: Record<string, unknown[]> = {};
+      for (const [name, list] of Object.entries(parsed.attempts ?? {})) {
+        if (name in bases && Array.isArray(list)) tried[name] = list.slice(-MAX_ATTEMPTS);
+      }
+      return { sections, bases, attempts: tried };
     } catch {
       return none;
     }
@@ -258,7 +274,15 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
             .filter((name) => pendingBases.has(name))
             .map((name) => [name, pendingBases.get(name)])
         );
-        storage.setItem(PENDING_STORAGE_KEY, JSON.stringify({ userId, sections: pending, bases }));
+        const tried = Object.fromEntries(
+          Object.keys(pending)
+            .filter((name) => attempts.has(name))
+            .map((name) => [name, attempts.get(name)])
+        );
+        storage.setItem(
+          PENDING_STORAGE_KEY,
+          JSON.stringify({ userId, sections: pending, bases, attempts: tried })
+        );
       }
     } catch {
       // Storage blocked: the change is still sent this page, it just cannot
@@ -285,7 +309,9 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     if (!section) return;
     if (loaded) {
       const local = section.read();
-      if (stableStringify(local) === agreed.get(name)) return;
+      // An undo of an undelivered edit is still a change: the section stays
+      // pending, with a new instant, and the write settles it.
+      if (stableStringify(local) === agreed.get(name) && !(name in pending)) return;
       // Nothing on the server and nothing chosen here: a map writing its
       // defaults on mount is not a choice, and uploading it would make those
       // defaults overwrite a customised device at its next load.
@@ -339,6 +365,7 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     pending = next;
     pendingBases.delete(name);
     mergeRounds.delete(name);
+    attempts.delete(name);
   }
 
   function reconcile(state: WebPrefsState, initial: boolean): void {
@@ -460,7 +487,14 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     const localWins = Date.parse(pending[name]) > Date.parse(server.updatedAt);
     // A section the server never held was, for this purpose, its defaults: a
     // device that left a key alone has not "changed" it to the default.
-    const baseValue = "value" in base ? base.value : section.defaultValue;
+    let baseValue = "value" in base ? base.value : section.defaultValue;
+    // The server holds a value this device itself sent earlier (its answer was
+    // lost): that is no other device's change, so it is the base, and what the
+    // user did since — an undo included — wins.
+    const serverJson = stableStringify(server.value);
+    if ((attempts.get(name) ?? []).some((v) => stableStringify(v) === serverJson)) {
+      baseValue = server.value;
+    }
     const merged = threeWayMerge(baseValue, section.read(), server.value, localWins);
     if (stableStringify(merged) === stableStringify(server.value)) {
       // Nothing of this device's edit is left to say.
@@ -484,6 +518,7 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     }
     agree(name, server.value, server.updatedAt);
     pendingBases.set(name, { value: cloneJson(server.value), stamp: server.updatedAt });
+    attempts.delete(name);
     // An older server compares instants, not stamps: never send below its copy.
     if (Date.parse(pending[name]) < Date.parse(server.updatedAt)) {
       pending = { ...pending, [name]: server.updatedAt };
@@ -507,6 +542,17 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       sentJson.set(name, stableStringify(value));
     }
 
+    // Record what is about to go out before it does: a killed tab must still
+    // know that this value may have reached the server.
+    for (const name of names) {
+      if (!pendingBases.has(name)) continue;
+      const list = attempts.get(name) ?? [];
+      if (!list.some((v) => stableStringify(v) === sentJson.get(name))) {
+        attempts.set(name, [...list, cloneJson(sent[name].value)].slice(-MAX_ATTEMPTS));
+      }
+    }
+    writePending();
+
     inFlight = true;
     try {
       const result = await transport.put(sent);
@@ -524,7 +570,10 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
         mergeRounds.delete(name);
         agree(name, JSON.parse(sentJson.get(name)!), server?.updatedAt);
         if (pending[name] === sent[name].updatedAt) withoutPending(name);
-        else if (server) pendingBases.set(name, baseOf(name)); // edited again in flight
+        else if (server) {
+          pendingBases.set(name, baseOf(name)); // edited again in flight
+          attempts.delete(name);
+        }
       }
       for (const name of result.dropped ?? []) {
         warn(`web prefs: the server does not know section ${name}`);
@@ -576,6 +625,9 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     const record = readPending();
     carried = record.sections;
     carriedBases = record.bases;
+    carriedAttempts = record.attempts;
+    attempts.clear();
+    for (const [name, list] of Object.entries(carriedAttempts)) attempts.set(name, list);
     ownedByOther = readOwnedByOther();
     pending = { ...carried };
     for (const [name, base] of Object.entries(carriedBases)) pendingBases.set(name, base);
