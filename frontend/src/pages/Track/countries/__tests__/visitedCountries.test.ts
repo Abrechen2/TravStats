@@ -71,17 +71,14 @@ describe("visitedCountries", () => {
   });
 
   it("uses today's ISO codes, the ones the server sends, never a retired or alias one", () => {
-    // FX, TP, SU, YU and UK left France, Timor-Leste, Russia, Serbia and the UK uncoloured.
-    const codes = new Set(Object.values(COUNTRY_NUMERIC_TO_ALPHA2));
-    const retired = ["AN", "BU", "CS", "DD", "FX", "NT", "SU", "TP", "UK", "YU", "ZR"];
-    expect(retired.filter((c) => codes.has(c))).toEqual([]);
-    expect(["250", "626", "643", "688", "826"].map((n) => COUNTRY_NUMERIC_TO_ALPHA2[n])).toEqual([
-      "FR",
-      "TL",
-      "RU",
-      "RS",
-      "GB",
-    ]);
+    // FX, UK, SU, YU, TP, DY and HV left seven countries uncoloured. Intl knows the
+    // successor of every retired region code, so none can slip back in.
+    const outdated = Object.values(COUNTRY_NUMERIC_TO_ALPHA2).filter(
+      (code) => new Intl.Locale(`und-${code}`).region !== code
+    );
+    expect(outdated).toEqual([]);
+    const named = ["250", "826", "643", "688", "626", "204", "854"];
+    expect(named.map((n) => COUNTRY_NUMERIC_TO_ALPHA2[n]).join(" ")).toBe("FR GB RU RS TL BJ BF");
   });
 
   it("gives every shape of the shipped file a code", () => {
