@@ -335,6 +335,8 @@ export function routeMaxLandRun(
     const [lon1, lat1] = waypoints[i];
     const dx = lon1 - lon0;
     const dy = lat1 - lat0;
+    // A segment over the antimeridian would be sampled the long way round.
+    if (Math.abs(dx) > 180) continue;
     const samples = Math.max(3, Math.ceil(Math.hypot(dx, dy) / 0.05));
     let run = 0;
     for (let s = 0; s <= samples; s++) {
