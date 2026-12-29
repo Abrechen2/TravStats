@@ -15,8 +15,7 @@
  *
  * So a leg the router could route is measured along exactly that route, and
  * a leg it could not route ("direct") declines here and falls through to the
- * chord — which is then also what the map draws. Label, distance and picture
- * come from one result.
+ * chord for a distance estimate. The map omits that missing route.
  */
 
 import { polylineLengthKm } from "../../shared/geo/haversine";

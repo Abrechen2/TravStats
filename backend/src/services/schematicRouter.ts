@@ -2,37 +2,10 @@ import { createSchematicRouteStore, schematicRouteVersion } from "./routing/sche
 import { routeKey } from "./routing/routeStore";
 import { LruMap } from "../utils/lruMap";
 /**
- * Schematic cruise-route pipeline — coarse waypoints + spline approach.
- *
- * Completely replaces the Hybrid-v2 A* pipeline (`seaRouter.ts`). The
- * old approach tried to produce a nautically-accurate polyline on a
- * 0.1°/0.05° grid, fought with mask resolution at every narrow strait,
- * and still looked bad because 0.1° zig-zags are ugly. This one treats
- * cruise routes as symbolic links between ports, like the illustrated
- * travel maps cruise operators show their customers.
- *
- * Contract:
- *   - Input: `dep`, `arr` = lat/lon of two ports
- *   - Output: an array of `[lon, lat]` waypoints (3-8 points typical);
- *     first is always `dep`, last is always `arr`
- *   - The frontend runs a Catmull-Rom spline through the waypoints
- *     and renders a smooth curve. Missing intermediate waypoints are
- *     not a bug — they're how the aesthetic works
- *
- * Algorithm:
- *   1. A 1° A* finds a coarse water path. 1° cells are 111 km at the
- *      equator, so fjords and narrow straits collapse — that's fine,
- *      the spline smooths everything
- *   2. Douglas-Peucker simplification compresses the A* grid path to
- *      3-8 cell-centre waypoints along the route
- *   3. The raw port coords are always the first/last waypoint so the
- *      rendered arc starts/ends exactly at the port marker
- *   4. If A* fails (truly disconnected, e.g. Caspian Sea ↔ ocean),
- *      return `[dep, arr]` — a straight chord — rather than null. The
- *      spline still produces a reasonable curve, the user sees a
- *      direct connection instead of nothing
+ * A shipping lane or coarse grid supplies the initial line. After resampling
+ * and the short-hop plausibility pass, schematicLandGuard checks the entire
+ * line, repairs local cuts and validates smoothing before caching.
  */
-
 import { promises as fs } from "fs";
 import path from "path";
 
@@ -186,6 +159,13 @@ const FINE_PER_COARSE_AXIS = MASK_COLS / MASK1_COLS;
 const FINE_PER_COARSE_TOTAL = FINE_PER_COARSE_AXIS * FINE_PER_COARSE_AXIS;
 
 function downsampleMask(finBytes: Uint8Array): Uint8Array {
+  // Each 40-cell row is five full bytes. Count wet bits a byte at a
+  // time during cold initialization, retaining the generic unaligned case.
+  const wet = Uint8Array.from({ length: 256 }, (_, byte) => {
+    let count = 8;
+    for (let b = byte; b; b &= b - 1) count--;
+    return count;
+  });
   const out = new Uint8Array(MASK1_BYTES);
   for (let row = 0; row < MASK1_ROWS; row++) {
     const fineRowStart = row * FINE_PER_COARSE_AXIS;
@@ -195,6 +175,11 @@ function downsampleMask(finBytes: Uint8Array): Uint8Array {
       for (let dr = 0; dr < FINE_PER_COARSE_AXIS; dr++) {
         const fr = fineRowStart + dr;
         if (fr >= MASK_ROWS) continue;
+        if (FINE_PER_COARSE_AXIS % 8 === 0) {
+          const start = cellIndex(fr, fineColStart) >> 3;
+          for (let j = 0; j < FINE_PER_COARSE_AXIS / 8; j++) water += wet[finBytes[start + j]];
+          continue;
+        }
         for (let dc = 0; dc < FINE_PER_COARSE_AXIS; dc++) {
           const fc = (fineColStart + dc) % MASK_COLS;
           if (getBit(finBytes, cellIndex(fr, fc)) === 0) water++;
@@ -441,10 +426,7 @@ async function computeMaritimeGraphRoute(
 }
 
 export interface SchematicRoute {
-  /** [lon, lat] waypoints. First is always `dep`, last is always
-   * `arr`. Intermediates are continental-scale detours around
-   * landmasses (usually 0-5 of them). Frontend splines through
-   * these to get the final curve. */
+  /** The line shared by the map and distance calculator, in [lon, lat]. */
   readonly waypoints: [number, number][];
   /** Number of leading waypoints that must be rendered as an exact
    * polyline. Used for river/harbour exits such as Hamburg -> German
@@ -453,10 +435,7 @@ export interface SchematicRoute {
   /** Number of trailing waypoints that must be rendered as an exact
    * polyline for fixed harbour approaches into the arrival port. */
   readonly protectedSuffixCount: number;
-  /** True when A* found a coarse water path; false when ports were on
-   * disconnected components and we fell back to a direct chord. The
-   * frontend renders both identically — the flag is informational,
-   * letting callers surface a "direct line" badge if desired. */
+  /** False for a distance-only chord when no checked route was found. */
   readonly routed: boolean;
   readonly method: "short_hop" | "maritime_graph" | "coarse_a_star" | "local_fine" | "direct";
 }
@@ -573,7 +552,7 @@ function guardRoutePlausibility(
  * Compute a schematic waypoint list between two ports. Always
  * returns — even in pathological cases (landlocked ports, mask
  * inconsistencies) you get `{waypoints: [dep, arr], routed: false}`,
- * which the frontend can still render as a straight link.
+ * which callers can use for a straight-line distance estimate.
  *
  * Cache identity includes coordinates and harbour approaches, not only IDs.
  */
@@ -587,11 +566,8 @@ export async function computeSchematicRoute(
     const raw = await computeSchematicRouteUncached(dep, arr);
     const smoothed = resampleNonCorridorMiddle(raw);
     return guardLandCrossing(
-      dep,
-      arr,
       guardRoutePlausibility(dep, arr, { ...raw, ...smoothed }),
-      fineMaskBytes,
-      localFineRoute
+      fineMaskBytes
     );
   };
   if (key === null) return compute();
@@ -620,7 +596,7 @@ async function computeSchematicRouteUncached(
   // Short-hop bypass: skip the 1° A* entirely WHEN the direct chord
   // doesn't clip land. The grid is too coarse to add useful
   // intermediate waypoints over <150 km open-water hops, and the
-  // spline produced from [port, port] alone curves nicely.
+  // short hop can then be checked directly.
   //
   // CRITICAL: only bypass when the chord is all-water on the fine
   // mask. Without this guard, fjord-to-fjord hops (Bergen → Flåm,

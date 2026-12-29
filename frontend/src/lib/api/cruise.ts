@@ -51,11 +51,8 @@ export interface CruiseListQuery {
 
 /**
  * GeoJSON feature returned by `GET /api/v1/cruises/:id/geometry`.
- * Each feature's coordinates are the 3-8 schematic waypoints the
- * coarse router produced — the frontend runs a Catmull-Rom spline
- * through them to render a smooth curve. `routed: false` means the
- * ports were on disconnected seas; those get a 2-point direct chord
- * which the spline renders as a straight line.
+ * Coordinates are the complete line at every zoom. A direct chord
+ * supplies distance endpoints and an editing guide only.
  */
 export type CruiseGeometrySource = "track" | "drawn" | "river" | "sea_route" | "chord";
 

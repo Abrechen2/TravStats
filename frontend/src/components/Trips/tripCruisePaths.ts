@@ -1,3 +1,4 @@
+import { isCruiseChord } from "../Cruise/cruiseLine";
 import type { CruiseRouteFeatureCollection } from "../../lib/api/cruise";
 import type { CruiseColorConfig } from "../../lib/cruiseColor";
 import {
@@ -26,6 +27,7 @@ export function buildTripCruisePaths(
   for (const [cruiseId, fc] of geometry.entries()) {
     const cruise = byId.get(cruiseId);
     for (const feat of fc.features) {
+      if (isCruiseChord(feat)) continue;
       if (feat.geometry.coordinates.length < 2) continue;
       out.push({
         cruiseId,

@@ -32,7 +32,6 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
 
   it("does not draw Pointe-a-Pitre -> Roseau as a routed chord over Dominica", async () => {
     const r = await computeSchematicRoute(POINTE_A_PITRE, ROSEAU);
-    expect(landRun(r)).toBeLessThanOrEqual(1);
     expect(r.routed).toBe(true);
     expect(r.waypoints.length).toBeGreaterThan(2);
   });
@@ -60,8 +59,10 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
       { id: 9, lat: 18.4275, lon: -68.9728 },
       { id: 10, lat: 13.1, lon: -59.62 }
     );
-    expect(r.routed ? landRun(r) : 0).toBeLessThanOrEqual(1);
-    expect(r.method).not.toBe("maritime_graph");
+    // The full-resolution coast check lives in schematicRouter.coasts.
+    // The lane itself can now be repaired, keeping its offshore section.
+    expect(r.routed).toBe(true);
+    expect(r.waypoints.length).toBeGreaterThan(2);
   });
 
   it("does not let the port exemption hide land on a 21 km leg (Ponta Delgada -> Vila Franca)", async () => {
@@ -83,13 +84,18 @@ describe("short sea legs never claim a route over land (companion#149)", () => {
     expect(r.waypoints[0]).toEqual([fiji.lon, fiji.lat]);
   });
 
-  it("keeps the lane route of Hamburg -> Kiel instead of a chord across Schleswig-Holstein", async () => {
+  it("does not pass the inland Hamburg pin off as a checked sea route to Kiel", async () => {
     const r = await computeSchematicRoute(
       { id: 13, lat: 53.54, lon: 9.97 },
       { id: 14, lat: 54.32, lon: 10.1333 }
     );
-    expect(r.method).toBe("maritime_graph");
-    expect(r.routed).toBe(true);
-    expect(r.waypoints.length).toBeGreaterThan(2);
+    // The Elbe is missing from this stretch of the coastline. An old
+    // comparison of land percentages let 140 km over land pass as routed.
+    expect(r.method).toBe("direct");
+    expect(r.routed).toBe(false);
+    expect(r.waypoints).toEqual([
+      [9.97, 53.54],
+      [10.1333, 54.32],
+    ]);
   });
 });

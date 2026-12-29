@@ -30,11 +30,12 @@ export function createSchematicRouteStore(): RouteStore<SchematicRoute> {
 }
 
 /** Bump when the routing algorithm changes; data changes are hashed below. */
-const SCHEMATIC_ROUTE_POLICY = "schematic-v3";
+const SCHEMATIC_ROUTE_POLICY = "schematic-v4";
 const DATA_DIRECTORY = path.resolve(__dirname, "..", "..", "..", "data");
 const SCHEMATIC_DATA_FILES = [
   path.join(DATA_DIRECTORY, "marnet", "marnet.geojson"),
   path.join(DATA_DIRECTORY, "land-mask.bin"),
+  path.join(DATA_DIRECTORY, "countries", "countries-10m.geojson"),
 ];
 
 /** Content hash of the files a route was computed from. */

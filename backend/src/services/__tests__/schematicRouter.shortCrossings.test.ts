@@ -35,7 +35,7 @@ describe("sea routes of short crossings (forgejo#428)", () => {
     expect(r.waypoints[r.waypoints.length - 1]).toEqual([arr.lon, arr.lat]);
   });
 
-  it("leaves a long route that legitimately detours unchanged (Kiel -> Oslo around Denmark)", async () => {
+  it("keeps a long route that legitimately detours (Kiel -> Oslo around Denmark)", async () => {
     await loadCoarseMask();
     const dep = { id: 3, lat: 54.3233, lon: 10.1394 };
     const arr = { id: 4, lat: 59.9, lon: 10.74 };
@@ -43,7 +43,12 @@ describe("sea routes of short crossings (forgejo#428)", () => {
     const r = await computeSchematicRoute(dep, arr);
     expect(r.routed).toBe(true);
     expect(r.method).not.toBe("local_fine");
-    expect(km(r.waypoints)).toBeGreaterThan(chord * 1.1);
+    // Check the actual detour through the Great Belt. Cutting the old
+    // land crossings also shortened the old zigzag below 1.1x the chord.
+    expect(r.waypoints.some(([lon, lat]) => lon > 10.7 && lon < 11.4 && lat > 55 && lat < 56)).toBe(
+      true
+    );
+    expect(km(r.waypoints)).toBeGreaterThan(chord);
     expect(km(r.waypoints)).toBeLessThanOrEqual(chord * maxPlausibleRatio(chord));
   });
 

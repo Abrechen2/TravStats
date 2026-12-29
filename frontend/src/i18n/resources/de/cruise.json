@@ -206,8 +206,8 @@
   "map": {
     "layer": "Kreuzfahrten",
     "fallbackTitle": "Kreuzfahrt",
-    "geometryFailed_one": "Der Seeweg von {{count}} Kreuzfahrt konnte nicht geladen werden – sie wird als gerade Linie gezeigt.",
-    "geometryFailed_other": "Die Seewege von {{count}} Kreuzfahrten konnten nicht geladen werden – sie werden als gerade Linien gezeigt."
+    "geometryFailed_one": "Der Seeweg von {{count}} Kreuzfahrt konnte nicht geladen werden.",
+    "geometryFailed_other": "Die Seewege von {{count}} Kreuzfahrten konnten nicht geladen werden."
   },
   "routeEditor": {
     "edit": "Route bearbeiten",
@@ -222,7 +222,8 @@
     "removeHandle": "Wegpunkt entfernen",
     "editedBadge": "von Hand korrigiert",
     "saveFailed": "Speichern fehlgeschlagen. Die Linie auf der Karte ist noch deine — noch einmal versuchen?",
-    "geometryFailed": "Die Route konnte nicht geladen werden. Die Linien auf der Karte sind nur gerade Verbindungen.",
+    "unrouted": "Für einzelne Etappen fehlt ein Wasserweg. Die Entfernung zählt als Luftlinie.",
+    "geometryFailed": "Die Route konnte nicht geladen werden.",
     "discardConfirm": "Änderungen an dieser Etappe verwerfen?",
     "tool": "Werkzeug",
     "toolPan": "Karte bewegen",

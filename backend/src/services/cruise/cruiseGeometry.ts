@@ -127,11 +127,7 @@ export async function buildCruiseGeometry(
           fromPortId: a.id,
           toPortId: b.id,
           routed: false,
-          // Every vertex protected: the client splines a router's sparse
-          // control points into a curve, and doing that to a recording would
-          // smooth away what was measured and multiply a dense line twelvefold
-          // (`buildRenderableRoutePath` in cruiseArcsLayer.ts draws a fully
-          // protected line exactly as given).
+          // Legacy clients must not spline a recording.
           protectedPrefixCount: coordinates.length,
           protectedSuffixCount: 0,
           method: "recorded_track",
@@ -187,8 +183,10 @@ export async function buildCruiseGeometry(
         fromPortId: a.id,
         toPortId: b.id,
         routed: route.routed,
-        protectedPrefixCount: route.protectedPrefixCount,
-        protectedSuffixCount: route.protectedSuffixCount,
+        // Even clients that still spline unprotected spans must use the
+        // final checked curve, as they do for a hand-drawn line.
+        protectedPrefixCount: route.routed ? route.waypoints.length : 0,
+        protectedSuffixCount: 0,
         method: route.method,
         geometrySource: route.routed ? "sea_route" : "chord",
       },

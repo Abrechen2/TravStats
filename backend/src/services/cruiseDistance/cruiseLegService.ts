@@ -33,8 +33,10 @@ import { CRUISE_STOP_ORDER_BY } from "../../shared/cruise/stopOrder";
  * lies on a known river is a river port, and the Yangtze file carries the
  * Three Gorges anchors — legs stored as chords are re-measured. A hand-drawn
  * line is untouched (the override lookup runs before the router).
+ * 1.4.0 (forgejo#463): remeasure the final, coast-checked line or the
+ * straight distance of an unrouted leg.
  */
-export const ORCHESTRATOR_VERSION = "1.3.0";
+export const ORCHESTRATOR_VERSION = "1.4.0";
 
 /** `cruise_legs.method` of a leg measured along a recording (2.7). */
 export const RECORDED_TRACK_METHOD = "recorded_track";
@@ -54,8 +56,8 @@ export const RECORDED_TRACK_METHOD = "recorded_track";
  */
 export type LegDistanceCache = Map<string, ComputedLeg>;
 
-const legCacheKey = (fromId: number, toId: number, kind: string | undefined) =>
-  `${fromId}>${toId}|${kind ?? ""}`;
+const legCacheKey = (from: PortPoint, to: PortPoint, kind: string | undefined) =>
+  JSON.stringify([from, to, kind]);
 
 const toPortPoint = (p: {
   id: number;
@@ -84,6 +86,7 @@ export async function precomputeLegDistances(input: {
   arrivalPortId: number | null | undefined;
   /** Port calls in itinerary order; sea days and unresolved stops left out. */
   stopPortIds: number[];
+  failOnError?: boolean;
   /** Which legs of the sequence a drawn line or a recording already decides. */
   coveredLegs?: (sequence: PortPoint[]) => boolean[];
 }): Promise<LegDistanceCache> {
@@ -113,18 +116,24 @@ export async function precomputeLegDistances(input: {
     // A leg a recording or a manual line decides is never routed (see
     // `recomputeLegsForCruise`), so measuring it here would be wasted work.
     if (covered[i - 1]) continue;
-    const key = legCacheKey(sequence[i - 1].id, sequence[i].id, input.kind);
+    const key = legCacheKey(sequence[i - 1], sequence[i], input.kind);
     if (cache.has(key)) continue;
     cache.set(
       key,
-      await computeLegDistance(sequence[i - 1], sequence[i], { cruiseKind: input.kind })
+      await computeLegDistance(sequence[i - 1], sequence[i], {
+        cruiseKind: input.kind,
+        failOnError: input.failOnError,
+      })
     );
   }
   return cache;
 }
 
 /** Same, for a cruise's itinerary as it is stored now (writes that leave stops alone). */
-export async function precomputeLegDistancesForCruise(cruiseId: string): Promise<LegDistanceCache> {
+export async function precomputeLegDistancesForCruise(
+  cruiseId: string,
+  options: { failOnError?: boolean } = {}
+): Promise<LegDistanceCache> {
   const [cruise, stops, overrides, tracks] = await Promise.all([
     prisma.cruise.findUnique({
       where: { id: cruiseId },
@@ -144,6 +153,7 @@ export async function precomputeLegDistancesForCruise(cruiseId: string): Promise
   if (!cruise) return new Map();
   const overrideByLeg = buildLegRouteOverrideMap(overrides);
   return precomputeLegDistances({
+    failOnError: options.failOnError,
     kind: cruise.kind,
     departurePortId: cruise.departurePortId,
     arrivalPortId: cruise.arrivalPortId,
@@ -161,7 +171,8 @@ export async function precomputeLegDistancesForCruise(cruiseId: string): Promise
 export async function recomputeLegsForCruise(
   cruiseId: string,
   tx?: DbTransaction,
-  precomputed?: LegDistanceCache
+  precomputed?: LegDistanceCache,
+  options: { requirePrecomputed?: boolean } = {}
 ): Promise<number> {
   const client = tx ?? prisma;
 
@@ -254,9 +265,10 @@ export async function recomputeLegsForCruise(
       continue;
     }
 
-    const computed =
-      precomputed?.get(legCacheKey(from.id, to.id, cruise?.kind)) ??
-      (await computeLegDistance(from, to, { cruiseKind: cruise?.kind }));
+    const cached = precomputed?.get(legCacheKey(from, to, cruise?.kind));
+    if (!cached && options.requirePrecomputed)
+      throw new Error("Cruise legs changed during refresh");
+    const computed = cached ?? (await computeLegDistance(from, to, { cruiseKind: cruise?.kind }));
     rows.push({
       cruiseId,
       ordinal: i - 1,

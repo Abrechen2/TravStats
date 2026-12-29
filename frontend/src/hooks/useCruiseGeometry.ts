@@ -16,11 +16,8 @@ function chunks<T>(items: readonly T[], size: number): T[][] {
  * Real sea-route geometry for each cruise, indexed by cruise id.
  *
  * Fetched lazily after mount in batches of at most the server's cap (100);
- * the arcs layer renders a straight chord until an entry lands here, then
- * swaps to the computed route. A failed batch leaves its cruises as missing
- * entries — the chord fallback keeps the map working — and SAYS so: more than
- * 100 cruises used to be one 400, a cold batch outlasted the 10 s default
- * timeout, and either way every route became a straight line in silence.
+ * ports stay visible while the line loads. A failed batch leaves its
+ * cruises without lines and reports the failure.
  *
  * Only re-runs when the cruise list itself changes: a ref mirrors the state
  * so a successful fetch does not re-trigger the effect, and anything already
@@ -64,7 +61,7 @@ export function useCruiseGeometry(
           });
         } catch (err) {
           if (cancelled) return;
-          logger.warn("Cruise sea-route batch failed; those cruises keep straight lines", err);
+          logger.warn("Cruise sea-route batch failed; those cruises have no paths", err);
           failed += ids.length;
         }
       }
