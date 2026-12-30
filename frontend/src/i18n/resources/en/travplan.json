@@ -1,4 +1,10 @@
 {
+  "airport": {
+    "from": "Departure airport (IATA)",
+    "to": "Arrival airport (IATA)",
+    "required": "Select both airports from the results to save this flight.",
+    "fix": "Choose missing airports"
+  },
   "camper": {
     "add": "Add to route",
     "edit": "Edit {{title}}",

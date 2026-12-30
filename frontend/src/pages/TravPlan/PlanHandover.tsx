@@ -5,6 +5,8 @@ import { ActualRecordPicker } from "./ActualRecordPicker";
 import { todayIn } from "../../shared/time";
 import { RouteHandoverCard } from "./route/RouteHandoverCard";
 import { PlanActions, PlanCardHead, PlanGrow, PlanLink, PlanRow, PlanStack } from "./planLayout";
+import { flightCodes } from "./flightCodes";
+import type { PlanCtx } from "./planContext";
 import { planDay } from "./format";
 
 const CONFIRMABLE_KINDS = ["activity", "free", "transfer", "flight", "hotel"];
@@ -25,8 +27,10 @@ export function PlanHandover({
   plan,
   busy,
   mutate,
+  edit,
 }: {
   plan: PlanView;
+  edit: PlanCtx["edit"];
   busy: boolean;
   mutate: (op: PlanOperation) => Promise<boolean>;
 }) {
@@ -55,36 +59,51 @@ export function PlanHandover({
         </PlanActions>
       </Card>
       <Card>
-        {state.items.map((i) => (
-          <PlanRow key={i.id}>
-            <PlanGrow>
-              <h3 className="t-card-title">{i.title}</h3>
-              <p className="t-body">
-                {planDay(i.day)} · {t("options." + i.kind)}
-              </p>
-            </PlanGrow>
-            {confirmable(state, i, today) && (
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void mutate({
-                    type: "execution",
-                    id: i.id,
-                    execution: i.execution === "confirmed" ? "unconfirmed" : "confirmed",
-                  })
-                }
-              >
-                {t(i.execution === "confirmed" ? "unconfirmVisit" : "confirmVisit")}
-              </Button>
-            )}
-            <ActualRecordPicker
-              tripId={tripId}
-              item={i}
-              busy={busy}
-              onLink={(sourceId) => void mutate({ type: "link_actual", id: i.id, sourceId })}
-            />
-          </PlanRow>
-        ))}
+        {state.items.map((i) => {
+          const booking = state.bookings.find((b) => b.id === i.bookingId);
+          const missing =
+            i.kind === "flight" &&
+            !i.source &&
+            booking &&
+            booking.source !== "existing" &&
+            !flightCodes(booking).complete;
+          return (
+            <PlanRow key={i.id}>
+              <PlanGrow>
+                <h3 className="t-card-title">{i.title}</h3>
+                <p className="t-body">
+                  {planDay(i.day)} · {t("options." + i.kind)}
+                </p>
+              </PlanGrow>
+              {missing ? (
+                <Button disabled={busy} onClick={() => edit("bookings", booking, { review: true })}>
+                  {t("airport.fix")}
+                </Button>
+              ) : (
+                confirmable(state, i, today) && (
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void mutate({
+                        type: "execution",
+                        id: i.id,
+                        execution: i.execution === "confirmed" ? "unconfirmed" : "confirmed",
+                      })
+                    }
+                  >
+                    {t(i.execution === "confirmed" ? "unconfirmVisit" : "confirmVisit")}
+                  </Button>
+                )
+              )}
+              <ActualRecordPicker
+                tripId={tripId}
+                item={i}
+                busy={busy}
+                onLink={(sourceId) => void mutate({ type: "link_actual", id: i.id, sourceId })}
+              />
+            </PlanRow>
+          );
+        })}
       </Card>
     </PlanStack>
   );

@@ -1,4 +1,10 @@
 {
+  "airport": {
+    "from": "Abflughafen (IATA)",
+    "to": "Zielflughafen (IATA)",
+    "required": "Wähle beide Flughäfen aus der Trefferliste, um den Flug zu speichern.",
+    "fix": "Fehlende Flughäfen auswählen"
+  },
   "camper": {
     "add": "Route ergänzen",
     "edit": "{{title}} bearbeiten",

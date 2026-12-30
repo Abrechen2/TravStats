@@ -343,7 +343,7 @@ export default function PlanContent({
       {section === "packing" && <PackingSection ctx={ctx} />}
       {section === "budget" && <BudgetSection ctx={ctx} />}
       {section === "handover" && !remote && (
-        <PlanHandover plan={plan} busy={busy} mutate={mutate} />
+        <PlanHandover edit={edit} plan={plan} busy={busy} mutate={mutate} />
       )}
       {deleting && (
         <PlanDeleteDialog
