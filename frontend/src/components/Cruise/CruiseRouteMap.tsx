@@ -1,3 +1,4 @@
+import { isCruiseChord } from "./cruiseLine";
 import { Icon } from "../ui/Icon";
 import { SharedMapOverlays } from "../map/SharedMapOverlays";
 import { useBasemapStyle } from "../map/useBasemapStyle";
@@ -67,8 +68,7 @@ interface EditingLeg {
 /**
  * Mini-map for the cruise detail page — shows this one cruise's sea
  * route with port markers. Fetches the schematic waypoint FeatureCollection
- * from `/cruises/:id/geometry`; the shared cruiseArcsLayer splines the
- * waypoints into smooth continental-detour curves. Auto-fits bounds on
+ * from `/cruises/:id/geometry` and draws it as sent. Auto-fits bounds on
  * first geometry + port load, then lets the user pan/zoom freely.
  */
 export function CruiseRouteMap({ cruise }: Props): JSX.Element {
@@ -114,23 +114,9 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
   const [editMode, setEditMode] = useState(false);
   const [saveError, setSaveError] = useState(false);
 
-  /**
-   * Opening the editor only changes what the map's container LOOKS like — it
-   * does not move the map.
-   *
-   * The first version of this dialog rendered the map in a second place in the
-   * tree (inside `Modal`), which is an unmount plus a mount: maplibre threw its
-   * WebGL context away and deck.gl's overlay came up against the new one with
-   * every layer failing to initialise ("deck.gl: assertion failed") — the
-   * dialog opened onto a bare basemap with no route on it. Resetting the
-   * "loaded" flag hid that in the dev server and did NOT hold in a production
-   * build, which is how it reached an RC. So the map now stays exactly where it
-   * is and its container is restyled to fill the screen. Nothing unmounts,
-   * nothing re-initialises, and there is no flag to get wrong.
-   *
-   * The bounds fit is the one thing that must run again: it is computed for the
-   * container size, and the container just changed by an order of magnitude.
-   */
+  // Keep the map mounted when the editor opens. Moving it to a modal
+  // destroys the WebGL context and leaves deck.gl on a bare basemap.
+  // Refit after resizing the existing container.
   const switchMapSurface = useCallback((toEditor: boolean): void => {
     didFit.current = false;
     setEditMode(toEditor);
@@ -209,14 +195,7 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
     return [clientX - box.left, clientY - box.top];
   }, []);
 
-  /**
-   * Which handle, if any, sits under a screen point.
-   *
-   * The handles are DOM markers rather than a deck layer, so deck's picking
-   * cannot answer this — `document.elementFromPoint` can, and it answers with
-   * what the user actually sees, overlaps included. That is also how this
-   * project measured the invisible overlay that once ate every dialog click.
-   */
+  // DOM markers are outside deck picking. Hit-test the topmost element.
   const handleIndexAt = useCallback((clientX: number, clientY: number): number | null => {
     const el = document.elementFromPoint(clientX, clientY);
     const marker = el?.closest<HTMLElement>("[data-waypoint-index]");
@@ -230,7 +209,12 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
     (x: number, y: number): { fromPortId: number; toPortId: number } | null => {
       const deck = deckRef.current;
       if (!deck) return null;
-      const picked = deck.pickObject({ x, y, radius: 8, layerIds: ["cruise-arcs"] });
+      const picked = deck.pickObject({
+        x,
+        y,
+        radius: 8,
+        layerIds: ["cruise-arcs"],
+      });
       const obj = picked?.object as { fromPortId?: number; toPortId?: number } | undefined;
       if (!obj || obj.fromPortId === undefined || obj.toPortId === undefined) return null;
       return { fromPortId: obj.fromPortId, toPortId: obj.toPortId };
@@ -247,16 +231,8 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
     [toBoxPoint, legAtBox]
   );
 
-  /**
-   * Is this click aimed at a leg OTHER than the open one?
-   *
-   * The guide line sits on top of the whole map and deck gives it the click
-   * first, so before this existed a click meant for a different leg was
-   * swallowed and inserted a waypoint into the leg already open. Measured in a
-   * browser: 20 of 20 handles unchanged plus one new, on a click 300 pixels
-   * away from the open line. The fix to the root handler alone did nothing,
-   * because the root handler never saw the click.
-   */
+  // The guide receives clicks first. Let clicks on another leg fall
+  // through so they switch legs instead of inserting a waypoint.
   const clickBelongsToAnotherLeg = useCallback(
     (x: number, y: number): boolean => {
       if (!editing) return false;
@@ -732,6 +708,12 @@ export function CruiseRouteMap({ cruise }: Props): JSX.Element {
         </button>
         {editedLegKeys.size > 0 && (
           <span className="text-xs text-(--text-muted)">{t("cruise:routeEditor.editedBadge")}</span>
+        )}
+        {geometry?.features.some((f) => f.properties.approximate) && (
+          <span className="text-xs text-(--text-muted)">{t("cruise:routeEditor.approximate")}</span>
+        )}
+        {geometry?.features.some(isCruiseChord) && (
+          <span className="text-xs text-(--text-muted)">{t("cruise:routeEditor.unrouted")}</span>
         )}
         {saveError && !editMode && <InlineError>{t("cruise:routeEditor.saveFailed")}</InlineError>}
         {geometryFailed && !geometry && (

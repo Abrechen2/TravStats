@@ -1,3 +1,4 @@
+import { geometryFor } from "./cruiseGeometryFixture.testUtils";
 import { describe, it, expect } from "vitest";
 import { buildCruiseArcs } from "./cruiseArcsLayer";
 import {
@@ -34,7 +35,7 @@ function cruise(id: string, status: string, color?: string): Cruise {
 
 /** Colour of the (single) arc the flat map builds for `c` under `cfg`. */
 function arcColor(c: Cruise, cfg: CruiseColorConfig): Rgb {
-  const arcs = buildCruiseArcs([c], new Map(), { colorConfig: cfg });
+  const arcs = buildCruiseArcs([c], geometryFor(c), { colorConfig: cfg });
   if (arcs.length === 0) throw new Error("no arc built");
   return arcs[0].color;
 }
@@ -63,7 +64,10 @@ describe("buildCruiseArcs — the user's colours reach the arcs", () => {
     expect(arcColor(cruise("c1", "flown"), DEFAULT_CRUISE_COLOR_CONFIG)).toEqual(
       DEFAULT_CRUISE_COLORS.past
     );
-    const arcs = buildCruiseArcs([cruise("c1", "scheduled")], new Map());
+    const arcs = buildCruiseArcs(
+      [cruise("c1", "scheduled")],
+      geometryFor(cruise("c1", "scheduled"))
+    );
     expect(arcs[0].color).toEqual(DEFAULT_CRUISE_COLORS.planned);
   });
 });

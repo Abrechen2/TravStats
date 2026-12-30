@@ -50,6 +50,7 @@ export async function computeLegDistance(
       // Calculator accepted but post-inspection declined (e.g. marnet
       // ratio < detour threshold). Continue down the chain.
     } catch (err) {
+      if (context.failOnError) throw err;
       // A calculator accepted but failed at runtime (e.g. marnet
       // route-not-found, missing data file). Log and continue to the
       // next calculator in the chain so the leg still gets a value.

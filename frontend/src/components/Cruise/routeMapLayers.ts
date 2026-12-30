@@ -52,11 +52,7 @@ export function buildCruiseRouteLayers({
   // layer would return null and the itinerary preview would stay blank.
   const portsLayers = createCruisePortsLayer([cruise], zoom, { scope: "itinerary" });
 
-  // The straight guide between handles, one path per segment so a click
-  // resolves directly to the segment index insertWaypoint wants. The
-  // drawn route is a spline THROUGH the handles and bows away from this
-  // straight line — without the guide, a click on the curve could not say
-  // which two handles it belongs between.
+  // One pickable guide per segment for inserting handles.
   const guideLayer =
     hasEditingLeg && editorState
       ? new PathLayer<{ path: LonLat[]; segment: number }>({

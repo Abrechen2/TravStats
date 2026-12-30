@@ -1,13 +1,16 @@
 import { groupMapData, pathIdentity } from "./routeAggregation";
 import { IconLayer, PathLayer } from "@deck.gl/layers";
 import { screenTangentDeg } from "./screenTangent";
-import { CollisionFilterExtension, type CollisionFilterExtensionProps } from "@deck.gl/extensions";
+import {
+  PathStyleExtension,
+  CollisionFilterExtension,
+  type CollisionFilterExtensionProps,
+} from "@deck.gl/extensions";
 import type { Layer } from "@deck.gl/core";
 import type { Cruise } from "../../types";
 import type { CruiseStatus } from "../../types/cruise";
 import type { CruiseRouteFeatureCollection } from "../../lib/api/cruise";
-import { effectivePortSequence } from "../Cruise/cruisePorts";
-import { catmullRomSpline } from "./catmullRom";
+import { isCruiseChord } from "../Cruise/cruiseLine";
 import { indexCruiseLegs, withCruiseLegHover } from "../map/cards/journeys/cruiseLegJourneys";
 import {
   DEFAULT_CRUISE_COLOR_CONFIG,
@@ -17,6 +20,7 @@ import {
 } from "../../lib/cruiseColor";
 
 interface ArcDatum {
+  chord: boolean;
   path: [number, number][];
   cruiseId: string;
   memberIds?: string[];
@@ -43,11 +47,7 @@ interface ArrowDatum {
 }
 
 interface CruiseArcBuildOptions {
-  /**
-   * Rounded map zoom. At close range the layer renders backend
-   * coordinates directly so fixed harbour and river approaches become
-   * more exact as the user zooms in.
-   */
+  /** Geometry stays identical at every zoom. */
   zoom?: number;
   /** User multiplier on cruise-arc line width (1 = default). */
   arcWidthScale?: number;
@@ -74,7 +74,7 @@ interface CruiseArcBuildOptions {
   /**
    * Arcs already built by `buildCruiseArcs` with these same options. The arc
    * and arrow layers share them, so a caller that builds both passes this and
-   * the splines are computed once, not twice (forgejo#383, PERF-23).
+   * the legs are grouped once, not twice (forgejo#383, PERF-23).
    */
   arcs?: ArcDatum[];
 }
@@ -83,41 +83,10 @@ interface CruiseArcBuildOptions {
 // "this is the one you clicked" is a different message than "this is a cruise".
 const CRUISE_HIGHLIGHT_COLOR: [number, number, number] = [253, 224, 71];
 
-interface LegGeometry {
-  coordinates: [number, number][];
-  protectedPrefixCount: number;
-  protectedSuffixCount: number;
-}
-
-const EXACT_ROUTE_ZOOM = 8;
-
-/**
- * Per-cruise sea-route waypoints from `GET /api/v1/cruises/:id/geometry`.
- * Map provides one FeatureCollection per visible cruise; missing
- * entries (still fetching, fetch failed) fall through to the
- * waypoint-less chord fallback in `createCruiseArcsLayer`.
- */
 export type CruiseGeometryMap = ReadonlyMap<string, CruiseRouteFeatureCollection>;
 
-/**
- * Build a PathLayer of cruise legs rendered as smooth Catmull-Rom
- * splines through the backend's coarse waypoints. One path per
- * consecutive pair in the effective port sequence (departure port →
- * port-call stops → arrival port). At-sea days and stops without a
- * resolved port are skipped.
- *
- * When the backend hasn't returned geometry for a cruise yet, legs
- * fall back to a 2-vertex direct chord which the spline renders as
- * a straight line — nothing in the map ever looks disconnected.
- *
- * Returns `null` when no leg can be drawn so callers can omit the
- * layer entirely rather than mounting a no-op.
- */
-/**
- * Compute the per-leg spline paths used by both the arc PathLayer and
- * the directional arrow TextLayer. Exported so the arrow layer can
- * share the exact same paths without recomputing the spline.
- */
+/** The map and arrows share the exact server line. No provisional arrows
+ * across land while geometry is loading, or after a failed request. */
 export function buildCruiseArcs(
   cruises: Cruise[],
   geometryByCruise: CruiseGeometryMap = new Map(),
@@ -125,7 +94,6 @@ export function buildCruiseArcs(
 ): ArcDatum[] {
   const colorConfig = options.colorConfig ?? DEFAULT_CRUISE_COLOR_CONFIG;
   const arcs: ArcDatum[] = [];
-  const rendered = new Map<string, [number, number][]>();
   for (const cruise of cruises) {
     if (cruise.status === "cancelled") continue;
     const geometry = geometryByCruise.get(cruise.id);
@@ -134,15 +102,12 @@ export function buildCruiseArcs(
     const color = resolveCruiseArcColor(cruise, colorConfig);
     const planned = cruise.status === "scheduled";
 
-    for (const leg of cruiseLegs(cruise, geometry)) {
-      const { fromPortId, toPortId, routeGeometry } = leg;
-      const shapeKey = JSON.stringify(routeGeometry);
-      let path = rendered.get(shapeKey);
-      if (!path) {
-        path = buildRenderableRoutePath(routeGeometry, options);
-        rendered.set(shapeKey, path);
-      }
+    for (const feature of geometry?.features ?? []) {
+      const path = feature.geometry.coordinates;
+      if (path.length < 2) continue;
+      const { fromPortId, toPortId } = feature.properties;
       arcs.push({
+        chord: isCruiseChord(feature),
         path,
         cruiseId: cruise.id,
         cruiseLine: cruise.cruiseLine,
@@ -156,7 +121,7 @@ export function buildCruiseArcs(
   }
   return groupMapData(
     arcs,
-    (a) => JSON.stringify([a.color, a.planned, pathIdentity(a.path, true)]),
+    (a) => JSON.stringify([a.color, a.planned, a.chord, pathIdentity(a.path, true)]),
     (a) => a.cruiseId
   );
 }
@@ -187,7 +152,7 @@ export function createCruiseArcsLayer(
   const arcs = withCruiseLegHover(
     groupMapData(
       options.arcs ?? buildCruiseArcs(cruises, geometryByCruise, options),
-      (a) => JSON.stringify([a.color, a.planned, pathIdentity(a.path)]),
+      (a) => JSON.stringify([a.color, a.planned, a.chord, pathIdentity(a.path)]),
       (a) => a.cruiseId
     ),
     indexCruiseLegs(cruises)
@@ -206,7 +171,12 @@ export function createCruiseArcsLayer(
 
   return new PathLayer<ArcDatum>({
     id: "cruise-arcs",
+    wrapLongitude: true,
     data: arcs,
+    ...(arcs.some((a) => a.chord) && {
+      extensions: [new PathStyleExtension({ dash: true })],
+      getDashArray: (d: ArcDatum) => (d.chord ? [4, 3] : [0, 0]),
+    }),
     getPath: (d) =>
       altitudeM === 0
         ? d.path
@@ -261,7 +231,9 @@ export function createCruiseArrowsLayer(
   selectedCruiseId: string | null = null,
   options: CruiseArcBuildOptions = {}
 ): Layer | null {
-  const arcs = options.arcs ?? buildCruiseArcs(cruises, geometryByCruise, options);
+  const arcs = (options.arcs ?? buildCruiseArcs(cruises, geometryByCruise, options)).filter(
+    (arc) => !arc.chord
+  );
   // Out-and-back detection: when the SAME port pair is sailed in both
   // directions (one cruise's return leg, or two cruises passing each other),
   // both legs share one path and their midpoint arrows would stack into an
@@ -442,11 +414,11 @@ function haversineKm(a: readonly [number, number], b: readonly [number, number])
 
 /**
  * Pick position(s) + screen-space angle(s) for directional arrow(s) along
- * a splined leg path, spaced by real-world (great-circle) arc length
+ * a leg path, spaced by real-world (great-circle) arc length
  * rather than vertex index.
  *
- * Why arc length and not index: the path is a densified Catmull-Rom
- * spline, so its vertices are NOT evenly spaced — the spline places more
+ * Why arc length and not index: the server line has unevenly spaced
+ * vertices. Smoothing adds more
  * vertices where the route curves, which for harbour approaches is right
  * next to the port. The previous version anchored at
  * `path[floor(path.length * 0.88)]`, which both (a) deliberately targeted
@@ -519,13 +491,18 @@ function interpolateAlongPath(
 
   const [x0, y0] = path[segStart];
   const [x1, y1] = path[segStart + 1];
-  const dx = x1 - x0;
+  const delta = x1 - x0;
+  const dx = Math.abs(delta) > 180 ? delta - Math.sign(delta) * 360 : delta;
   const dy = y1 - y0;
   if (dx === 0 && dy === 0) return null;
 
   const segLength = cumulative[segStart + 1] - cumulative[segStart];
   const t = segLength > 0 ? (targetDist - cumulative[segStart]) / segLength : 0;
-  const position: [number, number] = [x0 + dx * t, y0 + dy * t];
+  const lon = x0 + dx * t;
+  const position: [number, number] = [
+    Math.abs(lon) > 180 ? lon - Math.sign(lon) * 360 : lon,
+    y0 + dy * t,
+  ];
   // deck.gl's icon/text rotation shader rotates the local (pre-flip) offset
   // and only afterwards negates its y-component, which nets out to a standard
   // y-up getAngle convention (angle 0 = pointing +x/east, positive =
@@ -538,109 +515,10 @@ function interpolateAlongPath(
   // out that way, which is small enough to survive a browser check;
   // Reykjavík → Longyearbyen is 30° out, and the arrow visibly leaves its
   // own line. `screenTangent.ts` carries the measurements.
-  const angleDeg = screenTangentDeg(path[segStart], path[segStart + 1]);
+  const angleDeg = screenTangentDeg(path[segStart], [x0 + dx, y1]);
   return { position, angleDeg };
 }
 
 function pairKey(fromPortId: number, toPortId: number): string {
   return `${fromPortId}→${toPortId}`;
-}
-
-interface CruiseLeg {
-  fromPortId: number;
-  toPortId: number;
-  routeGeometry: LegGeometry;
-}
-
-/**
- * The legs of one cruise, as drawn. Once the server's geometry is in, it IS the
- * leg list — one feature per leg, drawn as sent (manual and recorded lines are
- * protected from smoothing there). It used to be matched back onto the client's
- * own port sequence by `from→to` pair, and a leg whose pair the client ordered
- * differently from the server (stops sharing a day number come back in no fixed
- * order) lost its line and became a chord with an arrow — the Yangtze cruise on
- * the dashboard while its detail page showed the river (forgejo#435).
- * Without geometry (still loading, failed) each leg is the chord between ports;
- * a night in port (same port twice) is no leg.
- */
-function cruiseLegs(
-  cruise: Cruise,
-  geometry: CruiseRouteFeatureCollection | undefined
-): CruiseLeg[] {
-  if (geometry) {
-    return geometry.features
-      .filter((f) => f.geometry.coordinates.length >= 2)
-      .map((f) => ({
-        fromPortId: f.properties.fromPortId,
-        toPortId: f.properties.toPortId,
-        routeGeometry: {
-          coordinates: f.geometry.coordinates,
-          protectedPrefixCount: f.properties.protectedPrefixCount ?? 0,
-          protectedSuffixCount: f.properties.protectedSuffixCount ?? 0,
-        },
-      }));
-  }
-  const ports = effectivePortSequence(cruise);
-  const legs: CruiseLeg[] = [];
-  for (let i = 0; i < ports.length - 1; i++) {
-    const a = ports[i];
-    const b = ports[i + 1];
-    if (a.id === b.id) continue;
-    legs.push({
-      fromPortId: a.id,
-      toPortId: b.id,
-      routeGeometry: {
-        coordinates: [
-          [a.lon, a.lat],
-          [b.lon, b.lat],
-        ],
-        protectedPrefixCount: 0,
-        protectedSuffixCount: 0,
-      },
-    });
-  }
-  return legs;
-}
-
-function buildRenderableRoutePath(
-  geometry: LegGeometry,
-  options: CruiseArcBuildOptions
-): [number, number][] {
-  const { coordinates } = geometry;
-  if (coordinates.length <= 2) return coordinates.slice();
-  if (typeof options.zoom === "number" && options.zoom >= EXACT_ROUTE_ZOOM) {
-    return coordinates.slice();
-  }
-
-  const prefixCount = clampProtectedCount(geometry.protectedPrefixCount, coordinates.length);
-  const suffixCount = clampProtectedCount(
-    geometry.protectedSuffixCount,
-    coordinates.length - prefixCount
-  );
-  if (prefixCount + suffixCount >= coordinates.length) return coordinates.slice();
-  if (prefixCount === 0 && suffixCount === 0) return catmullRomSpline(coordinates);
-
-  const splineStart = prefixCount > 0 ? prefixCount - 1 : 0;
-  const splineEndExclusive =
-    suffixCount > 0 ? coordinates.length - suffixCount + 1 : coordinates.length;
-  const splineInput = coordinates.slice(splineStart, splineEndExclusive);
-  const smoothedMiddle = catmullRomSpline(splineInput);
-  const out: [number, number][] = [];
-
-  for (let i = 0; i < prefixCount; i++) appendPathPoint(out, coordinates[i]);
-  for (const point of smoothedMiddle) appendPathPoint(out, point);
-  for (let i = coordinates.length - suffixCount; i < coordinates.length; i++) {
-    appendPathPoint(out, coordinates[i]);
-  }
-  return out;
-}
-
-function clampProtectedCount(count: number, max: number): number {
-  if (!Number.isFinite(count)) return 0;
-  return Math.max(0, Math.min(max, Math.floor(count)));
-}
-
-function appendPathPoint(out: [number, number][], point: [number, number]): void {
-  const prev = out[out.length - 1];
-  if (!prev || prev[0] !== point[0] || prev[1] !== point[1]) out.push(point);
 }

@@ -12,6 +12,7 @@ const schema = z.object({
   protectedPrefixCount: z.number().int().nonnegative(),
   protectedSuffixCount: z.number().int().nonnegative(),
   routed: z.literal(true),
+  approximate: z.boolean().optional(),
   method: z.enum(["short_hop", "maritime_graph", "coarse_a_star", "local_fine", "direct"]),
 });
 const SCHEMATIC_HOT_ROUTES = 5_000;
@@ -30,11 +31,12 @@ export function createSchematicRouteStore(): RouteStore<SchematicRoute> {
 }
 
 /** Bump when the routing algorithm changes; data changes are hashed below. */
-const SCHEMATIC_ROUTE_POLICY = "schematic-v3";
+const SCHEMATIC_ROUTE_POLICY = "schematic-v5";
 const DATA_DIRECTORY = path.resolve(__dirname, "..", "..", "..", "data");
 const SCHEMATIC_DATA_FILES = [
   path.join(DATA_DIRECTORY, "marnet", "marnet.geojson"),
   path.join(DATA_DIRECTORY, "land-mask.bin"),
+  path.join(DATA_DIRECTORY, "countries", "countries-10m.geojson"),
 ];
 
 /** Content hash of the files a route was computed from. */

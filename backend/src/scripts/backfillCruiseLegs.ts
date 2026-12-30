@@ -21,6 +21,7 @@
 import { prisma } from "../db";
 import {
   recomputeLegsForCruise,
+  precomputeLegDistancesForCruise,
   ORCHESTRATOR_VERSION,
 } from "../services/cruiseDistance/cruiseLegService";
 import { buildEffectivePortSequence } from "../shared/cruise/portSequence";
@@ -74,7 +75,7 @@ export function expectedLegCount(cruise: ExpectedLegInput): number {
   return Math.max(0, sequence.length - 1);
 }
 
-async function backfill(apply: boolean): Promise<BackfillStats> {
+export async function backfill(apply: boolean): Promise<BackfillStats> {
   const stats: BackfillStats = {
     scanned: 0,
     upToDate: 0,
@@ -133,7 +134,13 @@ async function backfill(apply: boolean): Promise<BackfillStats> {
     }
 
     try {
-      await recomputeLegsForCruise(cruise.id);
+      // Keep routing outside the transaction. A failed insert must roll
+      // back the delete and leave the old version eligible on the next boot.
+      const cache = await precomputeLegDistancesForCruise(cruise.id, { failOnError: true });
+      await prisma.$transaction(
+        (tx) => recomputeLegsForCruise(cruise.id, tx, cache, { requirePrecomputed: true }),
+        { isolationLevel: "RepeatableRead" }
+      );
       stats.recomputed += 1;
     } catch (err) {
       stats.failed += 1;
@@ -154,6 +161,7 @@ async function main(): Promise<void> {
   );
   const stats = await backfill(apply);
   console.log("[backfill] result:", stats);
+  if (stats.failed) process.exitCode = 1;
   await prisma.$disconnect();
 }
 

@@ -88,14 +88,9 @@ router.get("/:id", async (req: AuthRequest, res: Response, next: NextFunction) =
  * GET /api/v1/cruises/:id/geometry
  *
  * Returns a GeoJSON FeatureCollection with one LineString per
- * consecutive port pair in the cruise itinerary. Each LineString is
- * the 3-8 waypoint output of the schematic coarse router, which the
- * frontend splines into a smooth continental-detour curve.
- *
- * Stops without a resolved port (sea-days, unplaced stops) are
- * skipped. `routed: false` (ports on disconnected seas) legs still
- * produce a 2-vertex direct-chord feature — the frontend renders it
- * identically to a routed one so the map is never visually broken.
+ * consecutive port pair in the cruise itinerary. Draw the final line
+ * as supplied, including a direct link when no water route was found.
+ * Stops without a resolved port (sea days, unplaced stops) are skipped.
  */
 /**
  * POST /api/v1/cruises/geometry/batch

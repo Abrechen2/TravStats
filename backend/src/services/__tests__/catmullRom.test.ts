@@ -1,5 +1,4 @@
-import { describe, it, expect } from "vitest";
-import { catmullRomSpline } from "./catmullRom";
+import { catmullRomSpline } from "../catmullRom";
 
 describe("catmullRomSpline", () => {
   it("returns the input unchanged when < 2 points", () => {

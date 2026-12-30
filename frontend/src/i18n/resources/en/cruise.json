@@ -206,8 +206,8 @@
   "map": {
     "layer": "Cruises",
     "fallbackTitle": "Cruise",
-    "geometryFailed_one": "The sea route of {{count}} cruise could not be loaded – it is shown as a straight line.",
-    "geometryFailed_other": "The sea routes of {{count}} cruises could not be loaded – they are shown as straight lines."
+    "geometryFailed_one": "The sea route of {{count}} cruise could not be loaded.",
+    "geometryFailed_other": "The sea routes of {{count}} cruises could not be loaded."
   },
   "routeEditor": {
     "edit": "Edit route",
@@ -222,7 +222,9 @@
     "removeHandle": "Remove waypoint",
     "editedBadge": "corrected by hand",
     "saveFailed": "Could not save. The line on the map is still yours — try again?",
-    "geometryFailed": "The route could not be loaded. The lines on the map are straight connections only.",
+    "approximate": "Some sea routes are estimates and may cross land.",
+    "unrouted": "Dashed lines show legs without a calculated water route.",
+    "geometryFailed": "The route could not be loaded.",
     "discardConfirm": "Discard the changes to this leg?",
     "tool": "Tool",
     "toolPan": "Move map",

@@ -28,8 +28,7 @@ interface CruiseOverlayAppearance {
  * on top of everything). Without the split, cruise paths drew over airport
  * dots at every crossing and visually clipped them.
  *
- * The arcs splines the coarse waypoints from /cruises/:id/geometry; until the
- * fetch resolves for a cruise, each leg falls back to a 2-vertex chord. They
+ * Arcs follow /cruises/:id/geometry as sent. They
  * are built once and shared by the arc and the arrow layer (PERF-23).
  */
 export function buildCruiseOverlays(

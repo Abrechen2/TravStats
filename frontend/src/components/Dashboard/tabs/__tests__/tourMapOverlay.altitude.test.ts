@@ -1,3 +1,4 @@
+import { geometryFor } from "../../../layers/cruiseGeometryFixture.testUtils";
 import { describe, it, expect } from "vitest";
 import type { PathLayerProps } from "@deck.gl/layers";
 import { buildTourDeckLayers, TOUR_PATH_GLOBE_ALTITUDE_M } from "../tourMapOverlay";
@@ -100,10 +101,10 @@ describe("the journey's cruise arrows ride with their path", () => {
       arrivalPort: { id: 2, name: "Oslo", lat: 59.9, lon: 10.7 },
     } as unknown as Parameters<typeof createCruiseArrowsLayer>[0][number];
 
-    const lifted = createCruiseArrowsLayer([cruise], undefined, null, {
+    const lifted = createCruiseArrowsLayer([cruise], geometryFor(cruise), null, {
       altitudeM: 5000,
     });
-    const flat = createCruiseArrowsLayer([cruise], undefined, null, {});
+    const flat = createCruiseArrowsLayer([cruise], geometryFor(cruise), null, {});
     if (!lifted || !flat) throw new Error("expected an arrows layer for a two-port cruise");
 
     type ArrowRow = { position: [number, number] };

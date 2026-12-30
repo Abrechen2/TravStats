@@ -1,105 +1,157 @@
-import logger from "../utils/logger";
-import { haversineKm } from "../shared/geo/haversine";
-import { routeLandStats, routeMaxLandRun } from "./schematicPolyline";
+import { catmullRomSpline } from "./catmullRom";
+import { seaPassage, km, type Passage, type Point } from "./schematicCoast";
+import { routeFineLocal } from "./schematicLocalRoute";
+import { routeLandStats } from "./schematicPolyline";
 import type { SchematicRoute } from "./schematicRouter";
-import type { SchematicRoutePort } from "./schematicPortApproaches";
 
-/** Longest land run (0.05 degree samples) a smooth part of a route may hold. */
-const MAX_LAND_RUN_SAMPLES = 1;
-/** A port's own raster cell is often land; samples this close are not judged.
- * Capped at a fifth of the leg: a flat 0.1 degrees hid every land hit of the
- * 21 km Ponta Delgada -> Vila Franca leg. */
-const PORT_NEAR_MAX_DEG = 0.1;
-const PORT_NEAR_CHORD_SHARE = 0.2;
-const KM_PER_DEGREE = 111;
-/** Below this chord an unrepairable land crossing is drawn as a plain chord. */
-const SHORT_LEG_KM = 150;
-/** Fine-grid visits one leg may spend over all its attempts, ~5 us each (measured):
- * a short leg needs at most ~46k (its widest box), a long one gets 100k because
- * a failed search is pure cost; at 640k a random 1000-leg cold batch took 26 s. */
-const SHORT_LEG_VISITS = 60_000;
-const LONG_LEG_VISITS = 100_000;
-/** Fine-grid padding tried in turn: 0.25, 1 and 2 degrees. */
-const LAND_GUARD_PAD_CELLS = [10, 40, 80];
+// Search only around the failed stretches. A long voyage can have several
+// unrelated coastal cuts separated by hundreds of km of good shipping lane.
+// One deterministic work allowance covers all stretches and box sizes.
+const VISITS = 30000;
+const MAX_ATTEMPTS = 24;
 
-type LocalFine = (
-  dep: SchematicRoutePort,
-  arr: SchematicRoutePort,
-  padCells?: number,
-  budget?: { visits: number }
-) => { route: SchematicRoute } | null;
+function repair(
+  line: Point[],
+  fine: Uint8Array,
+  clear: Passage,
+  budget: { visits: number; attempts: number }
+): Point[] | null {
+  const out = [line[0]];
+  for (let i = 1; i < line.length; i++) {
+    const a = out[out.length - 1];
+    if (clear(a, line[i])) {
+      out.push(line[i]);
+      continue;
+    }
+    // A resampled waypoint can itself be inland. Span the entire bad
+    // stretch, never snap to an inland intermediate point.
+    while (i + 1 < line.length && !clear(line[i], line[i + 1])) i++;
+    const b = line[i];
+    if (clear(a, b)) {
+      out.push(b);
+      continue;
+    }
+    let path: Point[] | null = null;
+    for (const [pad, scale] of [
+      [16, 1],
+      [48, 3],
+      [120, 1],
+      [96, 6],
+    ]) {
+      if (++budget.attempts > MAX_ATTEMPTS || budget.visits <= 0) return null;
+      // On a long cut reserve work for the wide detour instead of
+      // exhausting the budget looking for a narrow channel.
+      const limit = Math.min(budget.visits, scale === 3 && km(a, b) > 200 ? 4000 : VISITS);
+      const local = { visits: limit };
+      path = routeFineLocal(
+        fine,
+        { lon: a[0], lat: a[1] },
+        { lon: b[0], lat: b[1] },
+        pad,
+        local,
+        clear,
+        scale
+      );
+      budget.visits -= limit - local.visits;
+      if (path) break;
+    }
+    if (!path) return null;
+    out.push(...path.slice(1));
+  }
+  return out;
+}
 
-/**
- * A short leg must not claim `routed` for a line over land (companion#149:
- * Pointe-a-Pitre -> Roseau came back as a two-point chord over Dominica from
- * the 1 degree grid, the coast-buffer pass finding no offshore point). A
- * land-free fine local water path replaces it; failing that the leg is marked
- * `direct`, which the clients draw as an unrouted line.
- */
-export function guardLandCrossing(
-  dep: SchematicRoutePort,
-  arr: SchematicRoutePort,
+// Keep the familiar curve on open water. For each unsafe span keep the
+// checked straight segment instead. Only the resulting vertices go to the
+// store, distance calculator and map. Dense fine-grid tracks need no spline.
+function smooth(route: SchematicRoute, clear: Passage): SchematicRoute {
+  const { waypoints: line, protectedPrefixCount: prefix, protectedSuffixCount: suffix } = route;
+  const start = Math.max(0, prefix - 1);
+  const end = line.length - Math.max(0, suffix - 1);
+  const middle = line.slice(start, end);
+  if (middle.length < 3 || middle.length > 256 || route.method === "local_fine") return route;
+  const samples = 6;
+  const curve = catmullRomSpline(middle, samples);
+  const out = line.slice(0, start);
+  for (let i = 0; i < middle.length - 1; i++) {
+    out.push(middle[i]);
+    const span = curve.slice(i * samples, (i + 1) * samples + 1);
+    if (span.every((p, j) => j === 0 || (Math.abs(p[1]) <= 90 && clear(span[j - 1], p))))
+      out.push(...span.slice(1, -1));
+  }
+  out.push(...line.slice(end - 1));
+  return { ...route, waypoints: out };
+}
+
+export async function guardLandCrossing(
   route: SchematicRoute,
-  fine: Uint8Array | null,
-  localFine: LocalFine
-): SchematicRoute {
-  if (!route.routed || fine === null) return route;
-  const chordKm = haversineKm(dep, arr);
-  const nearDeg = Math.min(PORT_NEAR_MAX_DEG, (chordKm / KM_PER_DEGREE) * PORT_NEAR_CHORD_SHARE);
-  const crosses = (r: SchematicRoute) =>
-    routeMaxLandRun(fine, r.waypoints, r.protectedPrefixCount, r.protectedSuffixCount, nearDeg) >
-    MAX_LAND_RUN_SAMPLES;
-  if (!crosses(route)) return route;
-  // The default box (0.25 degrees round the ports) is too tight to go round an
-  // island such as Basse-Terre; widen it before giving up.
-  // One visit budget for all attempts of this leg, and a single box for a long
-  // leg, so a request (or a batch of uncached legs) stays bounded.
-  const budget = { visits: chordKm >= SHORT_LEG_KM ? LONG_LEG_VISITS : SHORT_LEG_VISITS };
-  const pads = chordKm >= SHORT_LEG_KM ? LAND_GUARD_PAD_CELLS.slice(0, 1) : LAND_GUARD_PAD_CELLS;
-  for (const pad of pads) {
-    const local = localFine(dep, arr, pad, budget);
-    if (local !== null && !crosses(local.route)) return local.route;
-  }
-  // A long leg that the fine grid cannot repair keeps its lane-graph route: the
-  // graph is the better evidence over hundreds of km (Kiel -> Oslo round Denmark,
-  // Genoa -> Venice round Italy), and the 2.7 km raster misses narrow straits.
-  if (chordKm >= SHORT_LEG_KM) return route;
-  // The Elbe and the Kiel Canal are water the raster calls land, so the lane route
-  // of Hamburg -> Kiel shows land on the fine mask. Drawing the chord there would
-  // cross Schleswig-Holstein: a multi-point lane route stays unless the chord has
-  // a smaller land share. A grid or two-point line has no such evidence and becomes the chord.
-  if (route.method === "maritime_graph" && route.waypoints.length > 2) {
-    const chord: [number, number][] = [
-      [dep.lon, dep.lat],
-      [arr.lon, arr.lat],
-    ];
-    const chordStats = routeLandStats(fine, chord, 0, 0, nearDeg);
-    const laneStats = routeLandStats(
-      fine,
-      route.waypoints,
-      route.protectedPrefixCount,
-      route.protectedSuffixCount,
-      nearDeg
-    );
-    // Compared as a share of the line: a lane route is far longer than the chord.
-    const share = (st: { landSamples: number; samples: number }) =>
-      st.samples === 0 ? 0 : st.landSamples / st.samples;
-    if (share(laneStats) <= share(chordStats)) return route;
-  }
-  logger.warn(
-    { operation: "schematic_router_land_crossing", method: route.method },
-    "short sea route crosses land and no water path was found; drawn as a plain chord"
-  );
-  // The plain chord: the old waypoints are the line that crosses land, and the
-  // map draws whatever it is given.
-  return {
-    waypoints: [
-      [dep.lon, dep.lat],
-      [arr.lon, arr.lat],
-    ],
+  fine: Uint8Array | null
+): Promise<SchematicRoute> {
+  const line = route.waypoints;
+  const dep = line[0],
+    arr = line[line.length - 1];
+  const direct: SchematicRoute = {
+    waypoints: [dep, arr],
     protectedPrefixCount: 0,
     protectedSuffixCount: 0,
     routed: false,
     method: "direct",
   };
+  if (!fine) return route; // Only the synthetic coarse-grid test fixture omits it.
+  const clear = await seaPassage(fine, dep, arr);
+  const clean = (points: Point[]) => points.every((p, i) => !i || clear(points[i - 1], p));
+  if (route.routed && clean(line)) return smooth(route, clear);
+  // Short grid detours may be longer than the whole crossing.
+  const short = km(dep, arr) < 150 && !route.protectedPrefixCount && !route.protectedSuffixCount;
+  const budget = { visits: VISITS, attempts: 0 };
+  let path = repair(short || !route.routed ? [dep, arr] : line, fine, clear, budget);
+  // An intermediate waypoint can sit in a disconnected bay. Try
+  // skipping the anchors with only the remaining work allowance.
+  const retry = !path && !short && route.routed && line.length > 2;
+  if (retry) path = repair([dep, arr], fine, clear, budget);
+  if (!path || !clean(path)) return direct;
+  return smooth(
+    {
+      waypoints: path,
+      protectedPrefixCount: 0,
+      protectedSuffixCount: 0,
+      routed: true,
+      method: retry || short || !route.routed ? "local_fine" : route.method,
+    },
+    clear
+  );
+}
+
+/**
+ * The pre-coast routing policy for a candidate that could not be verified.
+ * Country polygons fill canals, river approaches and narrow passages. Keep
+ * the original raster search bounds separate from the coast repair budget
+ * so exhausting the latter cannot make a previously routed pair disappear.
+ */
+export function rasterFallback(
+  route: SchematicRoute,
+  fine: Uint8Array,
+  local: (pad: number, budget: { visits: number }) => SchematicRoute | undefined
+): SchematicRoute | null {
+  const line = route.waypoints;
+  const chord: Point[] = [line[0], line[line.length - 1]];
+  const distance = km(chord[0], chord[1]);
+  const near = Math.min(0.1, (distance / 111) * 0.2);
+  const stats = (r: SchematicRoute) =>
+    routeLandStats(fine, r.waypoints, r.protectedPrefixCount, r.protectedSuffixCount, near);
+  const lane = stats(route);
+  if (lane.maxRun <= 1) return route;
+
+  const short = distance < 150;
+  const budget = { visits: short ? 60_000 : 100_000 };
+  for (const pad of short ? [10, 40, 80] : [10]) {
+    const alternative = local(pad, budget);
+    if (alternative && stats(alternative).maxRun <= 1) return alternative;
+  }
+  if (!short) return route;
+  // On a short crossing only keep a multi-point shipping lane when it
+  // has no larger a share of land samples than the direct connection.
+  if (route.method !== "maritime_graph" || line.length <= 2) return null;
+  const share = (s: ReturnType<typeof routeLandStats>) => s.landSamples / Math.max(1, s.samples);
+  return share(lane) <= share(routeLandStats(fine, chord, 0, 0, near)) ? route : null;
 }
