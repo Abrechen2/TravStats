@@ -59,6 +59,8 @@ interface Row {
   name: string | null;
   /** A `visit` photo finding with no place yet: "place exists, visit missing" fills it. */
   canPrefill: boolean;
+  /** The entry a `covered` row names. */
+  coveredById?: unknown;
   /** Taken back from `covered` by the user. */
   undone: boolean;
 }
@@ -67,16 +69,21 @@ interface Plan {
   close: Array<{ row: Row; covering: Covering }>;
   reopen: Row[];
   prefill: Array<{ row: Row; placeId: string }>;
+  /** Still covered, but by another entry than the one the row names. */
+  repoint: Array<{ row: Row; covering: Covering }>;
 }
 
 const empty = (): ReconcileCounts => ({ covered: 0, reopened: 0, prefilled: 0 });
 
 function plan(rows: readonly Row[], ctx: CoverContext): Plan {
-  const out: Plan = { close: [], reopen: [], prefill: [] };
+  const out: Plan = { close: [], reopen: [], prefill: [], repoint: [] };
   for (const row of rows) {
     const verdict = judgeCover(row, ctx);
     if (row.status === "covered") {
       if (!verdict.covered) out.reopen.push(row);
+      // A scoped run finds a row by the id it names, so that id must stay true.
+      else if (row.coveredById && row.coveredById !== verdict.covered.id)
+        out.repoint.push({ row, covering: verdict.covered });
       continue;
     }
     if (row.undone) continue;
@@ -150,6 +157,7 @@ export async function reconcilePhotoSuggestions(
     // A `place` finding already names its place; only a `visit` one is pre-filled.
     canPrefill: r.kind === "visit" && r.placeId === null,
     undone: "coverUndone" in asRecord(r.resolution),
+    coveredById: asRecord(asRecord(r.resolution).coveredBy).id,
   }));
   const span = windowOf(rows);
   if (!span) return empty();
@@ -181,6 +189,12 @@ export async function reconcilePhotoSuggestions(
       data: { status: "pending", resolvedAt: null, resolution: Prisma.DbNull },
     });
     counts.reopened += done.count;
+  }
+  for (const { row, covering } of todo.repoint) {
+    await prisma.photoJourney.updateMany({
+      where: { id: row.id, userId, status: "covered" },
+      data: { resolution: json(coveredResolution(covering, at)) },
+    });
   }
   for (const { row, placeId } of todo.prefill) {
     const done = await prisma.photoJourney.updateMany({
@@ -231,6 +245,7 @@ export async function reconcileStaySuggestions(
       name: null,
       canPrefill: false,
       undone: "coverUndone" in evidenceOf.get(r.id)!,
+      coveredById: asRecord(evidenceOf.get(r.id)!.coveredBy).id,
     }));
   const span = windowOf(rows);
   if (!span) return empty();
@@ -258,6 +273,12 @@ export async function reconcileStaySuggestions(
       data: { status: "pending", resolvedAt: null, evidence: json(rest) },
     });
     counts.reopened += done.count;
+  }
+  for (const { row, covering } of todo.repoint) {
+    await prisma.dawarichStay.updateMany({
+      where: { id: row.id, userId, status: "covered" },
+      data: { evidence: json({ ...evidenceOf.get(row.id), coveredBy: { ...covering } }) },
+    });
   }
   return counts;
 }

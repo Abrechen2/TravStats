@@ -20,7 +20,7 @@ export interface SuggestionWrite {
 
 export interface ReconcileScope {
   windows: { from: Date; to: Date }[];
-  points: { lat: number; lon: number }[];
+  points: { lat: number; lon: number; deg: number }[];
   tripIds: string[];
   entryIds: string[];
 }
@@ -30,6 +30,8 @@ const DAY_MS = 86_400_000;
 const MARGIN_MS = 3 * DAY_MS;
 /** About 1 km of latitude: wider than any venue radius, so it only preselects. */
 const POINT_DEG = 0.01;
+/** A lodging also covers by name, out to `NAME_RADIUS_M` (10 km). */
+const LODGING_DEG = 0.1;
 const ID_KEYS = ["id", "placeId", "lodgingId"] as const;
 
 export function mergeWrites(a: SuggestionWrite, b: SuggestionWrite): SuggestionWrite {
@@ -92,18 +94,21 @@ export async function scopeOfWrite(
   });
   return {
     windows: mergeWindows(windows),
-    points: [...places, ...lodgings].flatMap(({ lat, lon }) =>
-      lat === null || lon === null ? [] : [{ lat, lon }]
-    ),
+    points: [
+      ...places.map(({ lat, lon }) => ({ lat, lon, deg: POINT_DEG })),
+      ...lodgings.flatMap(({ lat, lon }) =>
+        lat === null || lon === null ? [] : [{ lat, lon, deg: LODGING_DEG }]
+      ),
+    ],
     tripIds: trips.map((t) => t.id),
     entryIds,
   };
 }
 
-const around = (p: { lat: number; lon: number }) => {
-  const lonDeg = POINT_DEG / Math.max(Math.cos((p.lat * Math.PI) / 180), 0.1);
+const around = (p: ReconcileScope["points"][number]) => {
+  const lonDeg = p.deg / Math.max(Math.cos((p.lat * Math.PI) / 180), 0.1);
   return {
-    lat: { gte: p.lat - POINT_DEG, lte: p.lat + POINT_DEG },
+    lat: { gte: p.lat - p.deg, lte: p.lat + p.deg },
     lon: { gte: p.lon - lonDeg, lte: p.lon + lonDeg },
   };
 };

@@ -23,6 +23,8 @@ const router = Router();
  * phantom endpoint.
  */
 export const WRITE_ROUTES = {
+  // Not the inbox's own accepts: two stops at one venue on one day are two
+  // questions, and answering the first must not take the second away.
   post: [
     "/places",
     "/places/:id/visits",
@@ -36,9 +38,9 @@ export const WRITE_ROUTES = {
     "/flights/bulk-edit",
     "/trips",
     "/trips/:id/stops",
-    // Accepting one suggestion writes the entry that answers its twins.
-    "/dawarich-stays/:id/accept",
-    "/inbox/bulk",
+    "/trips/:id/flights",
+    "/trips/merge",
+    "/trips/cleanup/dissolve",
   ],
   put: ["/flights/:id"],
   patch: [
@@ -48,7 +50,6 @@ export const WRITE_ROUTES = {
     "/lodging/:id/stays/:stayId",
     "/trips/:id",
     "/trips/:id/stops/:stopId",
-    "/photo-journeys/:id",
   ],
   delete: [
     "/places/:id",
@@ -65,6 +66,12 @@ export const WRITE_ROUTES = {
 /** Slack for an entry stamped while the request was still arriving. */
 const SINCE_SLACK_MS = 1000;
 const MAX_IDS = 500;
+/**
+ * Writes that take entries along with them (a trip its stops, an import batch
+ * its stays) name none of those, so every row of the account is judged.
+ */
+const UNSCOPED = /^\/(trips\/(merge|cleanup\/dissolve)|lodging-import\/batches\/[^/]+)\/?$/;
+const TRIP_ITSELF = /^\/trips\/[^/]+\/?$/;
 
 /** The ids a request names: path parameters, and a bulk request's `ids`. */
 function namedIds(params: unknown[], req: Request): string[] {
@@ -85,11 +92,13 @@ function afterWrite(req: Request, res: Response, next: NextFunction): void {
   // the body is parsed by the domain router later.
   const params = Object.values(req.params);
   const pins = PIN_WRITE.test(req.path);
+  const unscoped =
+    UNSCOPED.test(req.path) || (req.method === "DELETE" && TRIP_ITSELF.test(req.path));
   res.on("finish", () => {
     const userId = (req as AuthRequest).userId;
     if (userId && res.statusCode >= 200 && res.statusCode < 300) {
       const entryIds = namedIds(params, req);
-      void queueSuggestionReconcile(userId, { since, entryIds, pins });
+      void queueSuggestionReconcile(userId, unscoped ? undefined : { since, entryIds, pins });
     }
   });
   next();

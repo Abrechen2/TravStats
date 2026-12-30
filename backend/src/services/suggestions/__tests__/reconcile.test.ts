@@ -202,6 +202,23 @@ describe("suggestions reconcile — forgejo#439", () => {
     expect(await statusAfterWrite(row.id, "covered")).toBe("pending");
   });
 
+  it("re-opens once the last of two covering visits is deleted", async () => {
+    const row = await finding();
+    const first = await logVisitAndWait(row.id);
+    const second = await request(app)
+      .post(`/api/v1/places/${placeId}/visits`)
+      .set("Cookie", cookie)
+      .send({ tripId, visitedAt: { local: "2026-11-11T14:30" } });
+    expect(second.status).toBe(201);
+    await queueSuggestionReconcile(userId);
+
+    await request(app).delete(`/api/v1/places/visits/${first}`).set("Cookie", cookie);
+    await queueSuggestionReconcile(userId, { since: new Date(), entryIds: [first], pins: false });
+    await request(app).delete(`/api/v1/places/visits/${second.body.data.id}`).set("Cookie", cookie);
+
+    expect(await statusAfterWrite(row.id, "covered")).toBe("pending");
+  });
+
   it("logs a failed run and leaves the write successful", async () => {
     const row = await finding();
     const warn = jest.spyOn(logger, "warn").mockImplementation(() => {});
