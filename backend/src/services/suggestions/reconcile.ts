@@ -59,8 +59,8 @@ interface Row {
   name: string | null;
   /** A `visit` photo finding with no place yet: "place exists, visit missing" fills it. */
   canPrefill: boolean;
-  /** The entry a `covered` row names. */
-  coveredById?: unknown;
+  /** `refOf` the entry a `covered` row names; null when it names none. */
+  coveredByRef?: string | null;
   /** Taken back from `covered` by the user. */
   undone: boolean;
 }
@@ -75,6 +75,12 @@ interface Plan {
 
 const empty = (): ReconcileCounts => ({ covered: 0, reopened: 0, prefilled: 0 });
 
+/** Every id `coveredBy` records: a visit moved to another place keeps its own. */
+function refOf(coveredBy: unknown): string | null {
+  const c = asRecord(coveredBy);
+  return c.id ? [c.id, c.placeId, c.lodgingId].join("|") : null;
+}
+
 function plan(rows: readonly Row[], ctx: CoverContext): Plan {
   const out: Plan = { close: [], reopen: [], prefill: [], repoint: [] };
   for (const row of rows) {
@@ -82,7 +88,7 @@ function plan(rows: readonly Row[], ctx: CoverContext): Plan {
     if (row.status === "covered") {
       if (!verdict.covered) out.reopen.push(row);
       // A scoped run finds a row by the id it names, so that id must stay true.
-      else if (row.coveredById && row.coveredById !== verdict.covered.id)
+      else if (row.coveredByRef && row.coveredByRef !== refOf(verdict.covered))
         out.repoint.push({ row, covering: verdict.covered });
       continue;
     }
@@ -157,7 +163,7 @@ export async function reconcilePhotoSuggestions(
     // A `place` finding already names its place; only a `visit` one is pre-filled.
     canPrefill: r.kind === "visit" && r.placeId === null,
     undone: "coverUndone" in asRecord(r.resolution),
-    coveredById: asRecord(asRecord(r.resolution).coveredBy).id,
+    coveredByRef: refOf(asRecord(r.resolution).coveredBy),
   }));
   const span = windowOf(rows);
   if (!span) return empty();
@@ -245,7 +251,7 @@ export async function reconcileStaySuggestions(
       name: null,
       canPrefill: false,
       undone: "coverUndone" in evidenceOf.get(r.id)!,
-      coveredById: asRecord(evidenceOf.get(r.id)!.coveredBy).id,
+      coveredByRef: refOf(evidenceOf.get(r.id)!.coveredBy),
     }));
   const span = windowOf(rows);
   if (!span) return empty();

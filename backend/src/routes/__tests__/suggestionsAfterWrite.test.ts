@@ -45,7 +45,6 @@ describe("suggestion reconcile after a write (forgejo#439)", () => {
     ["delete", "/api/v1/trips/t1/stops/s1"],
     ["post", "/api/v1/flights/bulk-edit"],
     ["post", "/api/v1/lodging/stays/bulk-edit"],
-    ["post", "/api/v1/lodging-import/commit"],
     ["post", "/api/v1/places/p1/merge"],
     ["post", "/api/v1/trips/t1/flights"],
   ])("queues a run after %s %s", async (method, path) => {
@@ -69,10 +68,16 @@ describe("suggestion reconcile after a write (forgejo#439)", () => {
     expect(queueSuggestionReconcile).toHaveBeenCalledWith("u1", expect.objectContaining({ pins }));
   });
 
-  it.each<["post" | "delete", string]>([
+  it.each<["post" | "put" | "delete", string]>([
     ["delete", "/api/v1/trips/t1"],
     ["delete", "/api/v1/lodging-import/batches/b1"],
     ["post", "/api/v1/trips/merge"],
+    ["post", "/api/v1/lodging-import/commit"],
+    ["post", "/api/v1/place-import/commit"],
+    ["post", "/api/v1/flights/batch"],
+    ["delete", "/api/v1/import-batches/b1"],
+    ["put", "/api/v1/roadtrips/r1/stations"],
+    ["post", "/api/v1/trips/bookings/k1/flights"],
   ])("judges every row when a write takes entries along: %s %s", async (method, path) => {
     await request(makeApp(200))[method](path).send({});
     await settle();

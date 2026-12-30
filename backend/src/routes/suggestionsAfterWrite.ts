@@ -34,6 +34,11 @@ export const WRITE_ROUTES = {
     "/lodging/:id/stays",
     "/lodging/stays/bulk-edit",
     "/lodging-import/commit",
+    "/place-import/commit",
+    "/flights/batch",
+    "/roadtrips/:id/stations",
+    "/trips/bookings",
+    "/trips/bookings/:id/flights",
     "/flights",
     "/flights/bulk-edit",
     "/trips",
@@ -42,7 +47,7 @@ export const WRITE_ROUTES = {
     "/trips/merge",
     "/trips/cleanup/dissolve",
   ],
-  put: ["/flights/:id"],
+  put: ["/flights/:id", "/roadtrips/:id/stations", "/trips/bookings/:id/entries"],
   patch: [
     "/places/:id",
     "/places/visits/:visitId",
@@ -60,6 +65,7 @@ export const WRITE_ROUTES = {
     "/trips/:id",
     "/trips/:id/stops/:stopId",
     "/lodging-import/batches/:id",
+    "/import-batches/:id",
   ],
 } as const;
 
@@ -67,10 +73,12 @@ export const WRITE_ROUTES = {
 const SINCE_SLACK_MS = 1000;
 const MAX_IDS = 500;
 /**
- * Writes that take entries along with them (a trip its stops, an import batch
- * its stays) name none of those, so every row of the account is judged.
+ * Writes that take entries along (a trip its stops, an import batch its stays)
+ * or write many at once, matched ones included: they name too little, so every
+ * row of the account is judged.
  */
-const UNSCOPED = /^\/(trips\/(merge|cleanup\/dissolve)|lodging-import\/batches\/[^/]+)\/?$/;
+const UNSCOPED =
+  /^\/(trips\/(merge|cleanup\/dissolve|bookings(\/.*)?)|(lodging|place)-import\/(commit|batches\/[^/]+)|import-batches\/[^/]+|flights\/batch|roadtrips\/[^/]+\/stations)\/?$/;
 const TRIP_ITSELF = /^\/trips\/[^/]+\/?$/;
 
 /** The ids a request names: path parameters, and a bulk request's `ids`. */
@@ -84,7 +92,7 @@ function namedIds(params: unknown[], req: Request): string[] {
 
 /** A place or lodging written itself, not a visit or stay under it. */
 const PIN_WRITE =
-  /^\/(places(\/captures\/[^/]+\/resolve|\/[^/]+(\/merge)?)?|lodging(\/[^/]+)?|lodging-import\/commit)\/?$/;
+  /^\/(places(\/captures\/[^/]+\/resolve|\/[^/]+(\/merge)?)?|lodging(\/[^/]+)?)\/?$/;
 
 function afterWrite(req: Request, res: Response, next: NextFunction): void {
   const since = new Date(Date.now() - SINCE_SLACK_MS);
