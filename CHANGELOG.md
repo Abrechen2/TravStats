@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - Day cards show where you are staying and when the stay ends. The map and the next-night shortcut skip covered nights too.
 - Journey maps show roadtrip stops even when day tours are disabled or no track was recorded.
 - Flight statistics use both recorded clocks for confirmed TravPlan flights. Totals that include estimated flight times are labelled.
+- Companion statistics wait for the first actual entry before counting a TravPlan trip and its days.
 
 ## [2.9.3] - 2026-12-28
 

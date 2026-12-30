@@ -227,6 +227,33 @@ describe("companions — travelled together", () => {
     expect(ev.body.entries[0].id).toBe(full.stay.id);
   });
 
+  it("counts a started TravPlan trip only after its first actual entry", async () => {
+    const guest = await companion(anna.id, "Robin");
+    const start = new Date("2026-12-27T00:00:00Z");
+    const trip = await prisma.trip.create({
+      data: {
+        userId: anna.id,
+        name: "Lisbon",
+        startDay: start,
+        endDay: new Date("2026-12-31T00:00:00Z"),
+        companionLinks: { create: { companionId: guest.id, position: 0 } },
+        travelPlan: { create: { createRef: "lisbon", state: {} } },
+      },
+    });
+    const row = async () =>
+      (await together(anna)).body.companions.find((c: { id: string }) => c.id === guest.id);
+    setClockForTests("2026-12-30T12:00:00Z");
+    try {
+      expect(await row()).toBeUndefined();
+      await prisma.tripJournalEntry.create({
+        data: { tripId: trip.id, date: start, day: start, title: "Day one", body: "Arrived." },
+      });
+      expect(await row()).toMatchObject({ entries: 1, perKind: { trip: 1 }, days: 4 });
+    } finally {
+      setClockForTests(null);
+    }
+  });
+
   // Codex design note: "today" is the user's own day (ADR 0002), and days are
   // the union of the entries' intervals.
   it("ends an ongoing trip at today in the user's zone, and unions overlapping trips", async () => {
