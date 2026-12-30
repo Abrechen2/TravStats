@@ -22,6 +22,10 @@ export interface TravTrackDayCleanup {
   };
   /** `segments` with the low-scoring stretches smoothed; null while off or not eligible. */
   smoothed: Vertex[][] | null;
+  /** "Clean up" of a day at one place (forgejo#451); absent on an older server. */
+  collapse?: { eligible: boolean; on: boolean };
+  /** `segments` with every stay on one spot; null while off. */
+  collapsed?: Vertex[][] | null;
   matched: TravTrackRoadMatch[];
 }
 
@@ -36,17 +40,20 @@ export interface TravTrackRoadMatch {
 }
 
 /**
- * Swap in the smoothed stretches for drawing. They have the very shape of the
+ * Swap in the smoothed or cleaned-up stretches for drawing (`smoothed` is already built on
+ * `collapsed` where both are on). They have the very shape of the
  * raw ones (same segments, same vertex count), so point ids, details and leg
  * ranges stay aligned. A new object; the answer is not changed.
  */
 export function drawnDay(day: TravTrackDay): TravTrackDay {
   const smoothed = day.cleanup?.smoothed;
+  const drawn = smoothed ?? day.cleanup?.collapsed;
   const aligned =
-    smoothed &&
-    smoothed.length === day.segments.length &&
-    smoothed.every((s, i) => s.length === day.segments[i].length);
-  return aligned ? { ...day, segments: smoothed, smoothedShown: true } : day;
+    drawn &&
+    drawn.length === day.segments.length &&
+    drawn.every((s, i) => s.length === day.segments[i].length);
+  if (!aligned) return day;
+  return { ...day, segments: drawn, ...(smoothed ? { smoothedShown: true as const } : {}) };
 }
 
 export const travTrackCleanupApi = {
@@ -56,6 +63,9 @@ export const travTrackCleanupApi = {
     input: { scope: "global"; enabled: boolean } | { scope: "day"; date: string; enabled: boolean }
   ): Promise<void> => {
     await api.put("/travtrack/cleanup/smoothing", input);
+  },
+  setCollapse: async (date: string, enabled: boolean): Promise<void> => {
+    await api.put("/travtrack/cleanup/collapse", { date, enabled });
   },
   /** One stretch, at most a day; a first use answers 409 CONFIRMATION_REQUIRED (`withUseConsent`). */
   match: async (

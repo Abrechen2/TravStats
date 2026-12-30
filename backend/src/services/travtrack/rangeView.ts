@@ -2,6 +2,8 @@ import { ENTRY_WINDOW_ADAPTERS } from "../locationEvidence/journeys/entryWindows
 import { simplifyDegrees } from "../schematicRouter";
 import { privacySafeStretches } from "../tripRecording/privacySafe";
 import type { StoredPoint } from "../tripRecording/segments";
+import { collapsedRead } from "./cleanup/collapse";
+import { collapseIntervals } from "./cleanup/store";
 import { withoutBadVertices } from "./drawnFixes";
 import { pointDetailsOf, type PointDetail } from "./dayView";
 import { rangeAggregates, type RangeAggregates } from "./rangeAggregates";
@@ -106,13 +108,14 @@ export async function travTrackRange(
   caps: { read?: number; vertices?: number } = {}
 ): Promise<TravTrackRange> {
   const read = await readSafeTravTrack(userId, window, caps.read ?? RANGE_READ_CAP, after);
-  const fitted = simplifyStretchesWithin(
-    withoutBadVertices(read).segments,
-    caps.vertices ?? RANGE_VERTEX_CAP
-  );
+  // Cleaned-up days are drawn and counted collapsed here too (forgejo#451).
+  const chosen = await collapseIntervals(userId, window);
+  const drawn = collapsedRead(withoutBadVertices(read), chosen);
+  const counted = collapsedRead(read, chosen);
+  const fitted = simplifyStretchesWithin(drawn.segments, caps.vertices ?? RANGE_VERTEX_CAP);
   // The check that counts: on the geometry as it leaves.
   const segments = privacySafeStretches(fitted.lines, read.circles).filter((s) => s.length > 0);
-  const pointIds = segments.map((s) => s.map((p) => read.rowOf(p)?.id ?? ""));
+  const pointIds = segments.map((s) => s.map((p) => drawn.rowOf(p)?.id ?? ""));
   if (pointIds.some((ids) => ids.includes(""))) {
     // Every vertex is a tuple the read made; one without its row is a bug, not data.
     throw new Error("travtrack range: a vertex lost its point");
@@ -122,8 +125,12 @@ export async function travTrackRange(
     to: new Date(window.untilMs).toISOString(),
     segments,
     pointIds,
-    pointDetails: pointDetailsOf(segments, read.rowOf),
-    aggregates: rangeAggregates(read.segments, read.rowOf, await flightWindows(userId, window)),
+    pointDetails: pointDetailsOf(segments, drawn.rowOf),
+    aggregates: rangeAggregates(
+      counted.segments,
+      counted.rowOf,
+      await flightWindows(userId, window)
+    ),
     pointCount: vertexCount(segments),
     readCount: vertexCount(read.segments),
     simplified: fitted.simplified,

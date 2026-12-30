@@ -59,6 +59,8 @@ import { lookUpMonthCities } from "./lookup";
 import { monthWindow } from "./window";
 import { dateOfInstantFn, spanOfDays } from "../travelDay/read";
 import { addGroundKmByDay, groundKm, inFlightBy, spanDays, vertexDays, type DayOf } from "./values";
+import { collapsedRead } from "../cleanup/collapse";
+import { collapseIntervals } from "../cleanup/store";
 
 /** Raised when the figures' rules change, so a reader can tell an old row from a new one. */
 export const MONTHS_ALGORITHM = 1;
@@ -130,7 +132,10 @@ async function readMonth(
   pageSize: number,
   dayOf: DayOf
 ): Promise<MonthFigures> {
-  const flights = await flightWindowsIn(userId, window);
+  const [flights, chosen] = await Promise.all([
+    flightWindowsIn(userId, window),
+    collapseIntervals(userId, window),
+  ]);
   const figures: MonthFigures = {
     km: 0,
     days: new Set(),
@@ -145,8 +150,11 @@ async function readMonth(
     const inFlight = inFlightBy(flights, (p) => read.rowOf(p)?.purpose === "flight");
     // A page boundary ends each stretch: the one step across it is not
     // counted — an undercount of a step, never a hidden one.
-    figures.km += groundKm(read.segments, inFlight);
-    addGroundKmByDay(figures.dayKm, read.segments, inFlight, dayOf);
+    // Kilometres of a cleaned-up day are the collapsed line's (forgejo#451), as in the day view.
+    const cleaned = collapsedRead(read, chosen);
+    const flying = inFlightBy(flights, (p) => cleaned.rowOf(p)?.purpose === "flight");
+    figures.km += groundKm(cleaned.segments, flying);
+    addGroundKmByDay(figures.dayKm, cleaned.segments, flying, dayOf);
     for (const day of vertexDays(read.segments, dayOf)) figures.days.add(day);
     for (const span of read.paused) {
       for (const day of spanDays(span, window, dayOf)) figures.paused.add(day);

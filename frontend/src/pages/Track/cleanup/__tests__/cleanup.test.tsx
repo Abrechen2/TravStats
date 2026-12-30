@@ -35,6 +35,8 @@ const cleanup = (over: Partial<TravTrackDayCleanup> = {}): TravTrackDayCleanup =
   smoothing: { eligible: true, on: false, from: "global", global: false, threshold: 0.5 },
   smoothed: null,
   matched: [],
+  collapse: { eligible: false, on: false },
+  collapsed: null,
   ...over,
 });
 
@@ -60,6 +62,12 @@ describe("drawnDay", () => {
     const out = drawnDay(day(cleanup({ smoothed: smooth })));
     expect(out.segments).toBe(smooth);
     expect(out.smoothedShown).toBe(true);
+  });
+
+  it("draws a cleaned-up day's collapsed stays (forgejo#451)", () => {
+    const out = drawnDay(day(cleanup({ collapsed: smooth })));
+    expect(out.segments).toBe(smooth);
+    expect(out.smoothedShown).toBeUndefined();
   });
 
   it("draws the raw read otherwise, and never a misaligned smoothing", () => {
@@ -95,6 +103,31 @@ describe("TrackDayCleanup", () => {
     await userEvent.click(screen.getByLabelText("track:cleanup.smoothAll"));
     expect(set).toHaveBeenLastCalledWith({ scope: "global", enabled: true });
     await waitFor(() => expect(changed).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers to clean up a jittery day and to undo it; a failure is said (forgejo#451)", async () => {
+    const set = vi.spyOn(travTrackCleanupApi, "setCollapse").mockResolvedValue();
+    const noSmoothing = { ...cleanup().smoothing, eligible: false };
+    const show = (on: boolean) =>
+      render(
+        <TrackDayCleanup
+          day={{
+            date: "2026-10-12",
+            cleanup: cleanup({ smoothing: noSmoothing, collapse: { eligible: true, on } }),
+          }}
+          onChanged={vi.fn()}
+        />
+      );
+    const { unmount } = show(false);
+    await userEvent.click(screen.getByRole("button", { name: "track:cleanup.collapse" }));
+    expect(set).toHaveBeenLastCalledWith("2026-10-12", true);
+    unmount();
+
+    show(true);
+    set.mockRejectedValueOnce(new Error("down"));
+    await userEvent.click(screen.getByRole("button", { name: "track:cleanup.undo" }));
+    expect(set).toHaveBeenLastCalledWith("2026-10-12", false);
+    expect((await screen.findByRole("alert")).textContent).toBe("track:cleanup.error.undoFailed");
   });
 
   it("labels a matched stretch and undoes it; a failed undo is said", async () => {

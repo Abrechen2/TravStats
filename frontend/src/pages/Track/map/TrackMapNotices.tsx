@@ -33,6 +33,7 @@ export default function TrackMapNotices({
   const truncated = dayResults.filter((r): r is Loaded => r.kind === "loaded" && r.day.truncated);
   const loadedDays = dayResults.filter((r): r is Loaded => r.kind === "loaded");
   const smoothed = loadedDays.some((r) => r.day.smoothedShown);
+  const collapsed = loadedDays.some((r) => r.day.cleanup?.collapse?.on === true);
   const matched = loadedDays.some((r) => (r.day.cleanup?.matched.length ?? 0) > 0);
   const parts = range?.parts ?? [];
   const simplified = parts.some((p) => p.simplified);
@@ -40,9 +41,10 @@ export default function TrackMapNotices({
   const warn = { color: token("warn") };
   return (
     <>
-      {(smoothed || matched) && (
+      {(collapsed || smoothed || matched) && (
         <p className="t-caption" role="note" data-testid="track-cleanup-labels">
           {[
+            collapsed ? t("track:cleanup.collapsedLabel") : null,
             smoothed ? t("track:cleanup.smoothedLabel") : null,
             matched ? t("track:cleanup.matchedLabel") : null,
           ]

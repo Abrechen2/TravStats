@@ -15,7 +15,7 @@ import {
   matchStretch,
   type MatchGateFailure,
 } from "../../services/travtrack/cleanup/matchRun";
-import { deleteMatch, setSmoothing } from "../../services/travtrack/cleanup/store";
+import { deleteMatch, setCollapse, setSmoothing } from "../../services/travtrack/cleanup/store";
 import { resolveSpan } from "../../services/travtrack/range";
 import logger from "../../utils/logger";
 import { travTrackTier } from "./gate";
@@ -34,6 +34,7 @@ const smoothingBody = z.discriminatedUnion("scope", [
   z.object({ scope: z.literal("global"), enabled: z.boolean() }).strict(),
   z.object({ scope: z.literal("day"), date: day, enabled: z.boolean() }).strict(),
 ]);
+const collapseBody = z.object({ date: day, enabled: z.boolean() }).strict();
 const matchBody = z
   .object({
     fromMs: z.number().int().nonnegative(),
@@ -107,6 +108,30 @@ router.put(
         body.enabled
       );
       res.json({ scope: body.scope, enabled: body.enabled });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+/** Clean up one day at one place (forgejo#451); `enabled: false` is the undo. */
+router.put(
+  "/travtrack/cleanup/collapse",
+  authenticate,
+  travTrackTier("on"),
+  requireWriteScope,
+  rejectDemo,
+  travTrackLegModeLimiter,
+  async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { date, enabled } = collapseBody.parse(req.body);
+      const span = await resolveSpan(req.userId!, { fromDay: date, toDay: date });
+      await setCollapse(
+        req.userId!,
+        { fromMs: span.from.getTime(), untilMs: span.to.getTime(), holes: span.holes },
+        enabled
+      );
+      res.json({ date, enabled });
     } catch (error) {
       next(error);
     }

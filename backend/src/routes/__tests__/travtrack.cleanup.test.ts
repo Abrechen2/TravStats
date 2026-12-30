@@ -274,4 +274,53 @@ describe("TravTrack — cleanup", () => {
     day = await getDay();
     expect(day.body.cleanup.smoothing).toMatchObject({ on: false, global: true, from: "day" });
   });
+
+  it("cleans up a jittery day for display and distance, and undoes it (forgejo#451)", async () => {
+    await wipeTravTrack([userId]);
+    // Twenty minutes at one place, jumping 300 m and back.
+    const jumps = new Set([4, 9, 15]);
+    for (let m = 0; m <= 20; m++) {
+      const lat = jumps.has(m) ? 48.0027 : 48 + (m % 2) * 0.0003;
+      await storePoint(userId, { t: T0 + m * MIN, lat, lon: 7.8, accuracyM: 20 });
+    }
+    const put = (enabled: boolean) =>
+      request(app)
+        .put("/api/v1/travtrack/cleanup/collapse")
+        .set("Cookie", cookie)
+        .send({ date: "2026-10-12", enabled });
+    const metres = (body: { legs: Array<{ distanceM: number }> }) =>
+      body.legs.reduce((n, l) => n + l.distanceM, 0);
+    const stored = () => prisma.travTrackPoint.count({ where: { userId } });
+    const count = await stored();
+    const rangeM = async () =>
+      (
+        await request(app)
+          .get("/api/v1/travtrack/range")
+          .query({ fromDay: "2026-10-12", toDay: "2026-10-12" })
+          .set("Cookie", cookie)
+      ).body.aggregates.distanceM as number;
+    expect(await rangeM()).toBeGreaterThan(500);
+
+    const before = (await getDay()).body;
+    expect(before.cleanup.collapse).toEqual({ eligible: true, on: false });
+    expect(before.cleanup.collapsed).toBeNull();
+    expect(metres(before)).toBeGreaterThan(500);
+
+    expect((await put(true)).status).toBe(200);
+    const on = (await getDay()).body;
+    expect(on.cleanup.collapse).toEqual({ eligible: true, on: true });
+    expect(new Set(on.cleanup.collapsed.flat().map((p: number[]) => p[1])).size).toBe(1);
+    expect(metres(on)).toBe(0);
+    expect(on.stops).toHaveLength(1);
+    expect(await rangeM()).toBe(0);
+    // The raw read and the stored points are what they were.
+    expect(on.segments).toEqual(before.segments);
+    expect(on.pointIds).toEqual(before.pointIds);
+    expect(await stored()).toBe(count);
+
+    expect((await put(false)).status).toBe(200);
+    const after = (await getDay()).body;
+    expect(after.cleanup.collapsed).toBeNull();
+    expect(after.legs).toEqual(before.legs);
+  });
 });

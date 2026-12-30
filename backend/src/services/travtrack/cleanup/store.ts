@@ -1,5 +1,7 @@
 import { prisma } from "../../../db";
 import type { Prisma } from "../../../prisma";
+import { markMonthsDirty, utcDaysOf } from "../dirtyDays";
+import { takeTravTrackLock } from "../lock";
 import { intervalsOf } from "../spanHoles";
 import type { Span } from "../readSafe";
 
@@ -84,6 +86,51 @@ export async function setSmoothing(
       await tx.travTrackCleanup.deleteMany({ where });
       await tx.travTrackCleanup.create({ data: { ...where, enabled } });
     }
+  });
+}
+
+/** The chosen "clean up" stretches (forgejo#451) that reach into the span. */
+export async function collapseIntervals(
+  userId: string,
+  window: Span
+): Promise<Array<{ fromMs: number; untilMs: number }>> {
+  const rows = await prisma.travTrackCleanup.findMany({
+    where: {
+      userId,
+      kind: "collapse",
+      enabled: true,
+      fromMs: { lt: BigInt(window.untilMs) },
+      untilMs: { gt: BigInt(window.fromMs) },
+    },
+    select: { fromMs: true, untilMs: true },
+  });
+  return rows.map((r) => ({ fromMs: Number(r.fromMs), untilMs: Number(r.untilMs) }));
+}
+
+/**
+ * Clean up one day, or undo it (off removes the row). The month figures read the choice, so the
+ * days are owed to that projection again.
+ */
+export async function setCollapse(userId: string, span: Span, enabled: boolean): Promise<void> {
+  const intervals = intervalsOf(span);
+  await prisma.$transaction(async (tx) => {
+    // The month projection reads under the same lock: it sees the choice or is still owed.
+    await takeTravTrackLock(tx, userId);
+    for (const i of intervals) {
+      const where = {
+        userId,
+        kind: "collapse",
+        fromMs: BigInt(i.fromMs),
+        untilMs: BigInt(i.untilMs),
+      };
+      await tx.travTrackCleanup.deleteMany({ where });
+      if (enabled) await tx.travTrackCleanup.create({ data: { ...where, enabled } });
+    }
+    await markMonthsDirty(
+      tx,
+      userId,
+      utcDaysOf(intervals.flatMap((i) => [i.fromMs, i.untilMs - 1]))
+    );
   });
 }
 

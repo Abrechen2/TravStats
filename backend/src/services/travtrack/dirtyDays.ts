@@ -67,6 +67,18 @@ export function utcDaysOf(instants: Iterable<number>): string[] {
   return [...days].sort();
 }
 
+/** Owes these days to the month projection again, and to no other (a display choice changed). */
+export async function markMonthsDirty(
+  tx: DbTransaction,
+  userId: string,
+  days: readonly string[]
+): Promise<void> {
+  const valid = days.filter((d) => DAY.test(d));
+  await tx.$executeRaw`
+    UPDATE travtrack_dirty_days SET done = done & ~${MONTHS_BIT}::int
+     WHERE user_id = ${userId} AND day = ANY(${valid}::date[])`;
+}
+
 /** Marks days dirty for every projection: a new row at version 1, an existing one raised. */
 export async function markTravTrackDaysDirty(
   tx: DbTransaction,

@@ -39,12 +39,10 @@ import type { BrandMatch, BrandRuleInput } from "./brandMatch";
 import { osmCategory } from "./osmCategory";
 import { stopTimes } from "./stops";
 import { publish } from "./publish";
+import { CHAIN_MIN_MINUTES, CHAIN_RADIUS_M } from "./chainRadius";
 import type { ResolveDeps } from "./resolve";
 
-/** A shorter stop is a red light or a drive-through queue, not a visit worth a place. */
-export const CHAIN_MIN_MINUTES = 10;
-/** How far from the stop a branch may stand: a restaurant's door, not the next block. */
-export const CHAIN_RADIUS_M = 75;
+export { CHAIN_MIN_MINUTES, CHAIN_RADIUS_M };
 /** A stop whose lookup named no branch is not asked again for this long (a restart forgets). */
 const MISS_MEMORY_MS = 86_400_000;
 const MISS_MEMORY_MAX = 5000;

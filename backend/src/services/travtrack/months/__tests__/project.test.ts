@@ -7,6 +7,7 @@ import { createZone, updateZone } from "../../zones";
 import { COUNTRY_DAYS_BIT, MONTHS_BIT, markTravTrackDaysDirty } from "../../dirtyDays";
 import { makeFlight, makeUser, storePoint, wipeTravTrack } from "../../__tests__/fixtures";
 import { travTrackSwitches } from "../../__tests__/switches";
+import { setCollapse } from "../../cleanup/store";
 import { projectMonths } from "../project";
 
 /**
@@ -64,6 +65,7 @@ describe("projectMonths", () => {
     await prisma.countryDay.deleteMany({ where: { userId } });
     await prisma.travTrackMonthValue.deleteMany({ where: { userId } });
     await prisma.travTrackDirtyDay.deleteMany({ where: { userId } });
+    await prisma.travTrackCleanup.deleteMany({ where: { userId } });
   });
 
   afterAll(async () => {
@@ -86,6 +88,25 @@ describe("projectMonths", () => {
     expect(row!.kmGround).toBeCloseTo(km(BUSAN, BUSAN_EAST), 6);
     expect((await dirtyRow(D1)).done & MONTHS_BIT).toBe(MONTHS_BIT);
     expect(await projectMonths(userId)).toMatchObject({ projected: 0, days: 0 });
+  });
+
+  it("counts a cleaned-up day without its jitter kilometres, and owes the month again (forgejo#451)", async () => {
+    for (let m = 0; m <= 20; m++) {
+      const lat = m === 10 ? BUSAN.lat + 0.004 : BUSAN.lat + (m % 2) * 0.0003;
+      await store(at(D1, "06:00:00") + m * 60_000, { lat, lon: BUSAN.lon });
+    }
+    await dirty([D1]);
+    await countriesDone();
+    await projectMonths(userId);
+    expect((await month())!.kmGround).toBeGreaterThan(0.5);
+
+    const day = { fromMs: at(D1, "00:00:00"), untilMs: at(D2, "00:00:00") };
+    await setCollapse(userId, day, true);
+    expect((await dirtyRow(D1)).done & MONTHS_BIT).toBe(0);
+    expect((await dirtyRow(D1)).done & COUNTRY_DAYS_BIT).toBe(COUNTRY_DAYS_BIT);
+    await projectMonths(userId);
+
+    expect((await month())!.kmGround).toBe(0);
   });
 
   it("stores each recorded day's ground km for the calendar; a day without a step is 0", async () => {
