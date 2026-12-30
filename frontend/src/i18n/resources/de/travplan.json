@@ -342,8 +342,16 @@
   "noAutoCount": "Die Freigabe bestätigt keine Besuche. Auch vergangene Plantermine zählen nicht automatisch als erlebt.",
   "confirmVisit": "Als tatsächlich erlebt bestätigen",
   "unconfirmVisit": "Bestätigung zurücknehmen",
-  "listCountsRoute": "{{stations}} Orte · {{stages}} Fahrten",
-  "listCountsStay": "{{ideas}} Ideen · {{bookings}} Buchungen",
+  "counts": {
+    "stations_one": "{{count}} Ort",
+    "stations_other": "{{count}} Orte",
+    "stages_one": "{{count}} Fahrt",
+    "stages_other": "{{count}} Fahrten",
+    "ideas_one": "{{count}} Idee",
+    "ideas_other": "{{count}} Ideen",
+    "bookings_one": "{{count}} Buchung",
+    "bookings_other": "{{count}} Buchungen"
+  },
   "readyStatus": "Reisebereit",
   "planningStatus": "In Planung",
   "noPush": "Hinweise bleiben in der Oberfläche. Bewusst offene Punkte bleiben ruhig.",

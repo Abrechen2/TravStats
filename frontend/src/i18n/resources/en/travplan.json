@@ -342,8 +342,16 @@
   "noAutoCount": "Releasing a plan confirms no visits. Past plan dates do not automatically count as experiences.",
   "confirmVisit": "Confirm as actually experienced",
   "unconfirmVisit": "Withdraw confirmation",
-  "listCountsRoute": "{{stations}} stations · {{stages}} stages",
-  "listCountsStay": "{{ideas}} ideas · {{bookings}} bookings",
+  "counts": {
+    "stations_one": "{{count}} station",
+    "stations_other": "{{count}} stations",
+    "stages_one": "{{count}} stage",
+    "stages_other": "{{count}} stages",
+    "ideas_one": "{{count}} idea",
+    "ideas_other": "{{count}} ideas",
+    "bookings_one": "{{count}} booking",
+    "bookings_other": "{{count}} bookings"
+  },
   "readyStatus": "Ready to travel",
   "planningStatus": "Planning",
   "noPush": "Hints stay in the app. Intentionally open points stay quiet.",
