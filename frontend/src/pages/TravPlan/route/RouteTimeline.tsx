@@ -78,7 +78,7 @@ export function StationCard({
   onMove: (toIndex: number) => void;
   onRemove: () => void;
   onHandover: () => void;
-  onWithdraw: () => void;
+  onWithdraw?: () => void;
   onWrite: (op: PlanOperation) => void;
 }) {
   const { t } = useTranslation("travplan"),
@@ -188,7 +188,7 @@ export function StationCard({
             {t("route.handover.confirm")}
           </Button>
         )}
-        {wroteRecords(state, station.id) && (
+        {onWithdraw && wroteRecords(state, station.id) && (
           <Button disabled={busy} onClick={onWithdraw}>
             {t("route.handover.withdraw")}
           </Button>

@@ -746,8 +746,8 @@
   "assignToDay": "Put on {{day}}",
   "members": {
     "title": "Plan together",
-    "introOwner": "Invite co-planners. They may do anything but delete, manage members or AI.",
-    "introMember": "You co-plan — everything but delete, members and AI. Packing and note are private.",
+    "introOwner": "Co-planners can edit the plan. Only you manage members, AI and the logbook or delete the plan.",
+    "introMember": "You can edit the plan. The owner manages members, AI, the logbook and deletion. Personal packing and notes stay private.",
     "owner": "Owner",
     "status": {
       "invited": "Invited",
@@ -798,7 +798,9 @@
     "request": "Ask @{{name}} for permission to share trips",
     "inbox": "Open request in inbox",
     "switches": "Under Friends, both of you must confirm the connection and allow planning together.",
-    "friends": "Open Friends"
+    "friends": "Open Friends",
+    "ownerSteps": "Only the owner can release the plan, refresh bookings and confirm experiences.",
+    "fileNote": "The file is read only. To share it with the plan, upload it under Overview."
   },
   "conflictBy": "{{name}} has changed the plan in the meantime. Your input is still there - check the current state and save again.",
   "readAs": "Read as",

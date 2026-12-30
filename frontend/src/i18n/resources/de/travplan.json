@@ -746,8 +746,8 @@
   "assignToDay": "Auf {{day}} legen",
   "members": {
     "title": "Gemeinsam planen",
-    "introOwner": "Lade Mitplanende ein. Erlaubt ist alles außer löschen, Mitglieder und KI verwalten.",
-    "introMember": "Du planst mit — alles außer löschen, Mitglieder und KI. Gepäck und Notiz sind privat.",
+    "introOwner": "Mitplanende können den Plan bearbeiten. Nur du verwaltest Mitglieder, KI und Logbuch oder löschst den Plan.",
+    "introMember": "Du kannst mitplanen. Mitglieder, KI, Logbuch und Löschen bleiben beim Besitzer. Persönliche Packliste und Notiz sind privat.",
     "owner": "Besitzer:in",
     "status": {
       "invited": "Eingeladen",
@@ -798,7 +798,9 @@
     "request": "@{{name}} um Erlaubnis zum Teilen von Reisen bitten",
     "inbox": "Anfrage im Posteingang öffnen",
     "switches": "Unter Freunde müssen beide die Verbindung bestätigen und die gemeinsame Planung erlauben.",
-    "friends": "Freunde öffnen"
+    "friends": "Freunde öffnen",
+    "ownerSteps": "Nur der Besitzer kann den Plan freigeben, Buchungen abgleichen und Erlebnisse bestätigen.",
+    "fileNote": "Die Datei wird nur ausgelesen. Unter Übersicht kannst du sie mit dem Plan teilen."
   },
   "conflictBy": "{{name}} hat den Plan inzwischen geändert. Deine Eingabe ist noch da – prüfe den aktuellen Stand und speichere erneut.",
   "readAs": "Lesen als",

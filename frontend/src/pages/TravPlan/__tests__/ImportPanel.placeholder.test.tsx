@@ -69,6 +69,15 @@ describe("import review against placeholders (spec 5.2)", () => {
     expect(onDraft).not.toHaveBeenCalled();
   });
 
+  it("lets co-planners read a booking without offering to keep the file on the owner's trip", async () => {
+    const p = plan(false);
+    p.self = { kind: "local", memberId: "editor", isOwner: false };
+    const { onDraft } = await readCandidates(vi.fn(), vi.fn(), vi.fn(), p);
+    expect(onDraft).toHaveBeenCalledWith(draft);
+    expect(screen.queryByText("retain")).not.toBeInTheDocument();
+    expect(screen.getByText("members.fileNote")).toBeInTheDocument();
+  });
+
   it("adds the booking as a normal draft when there is no match", async () => {
     mocks.matches.mockResolvedValue([]);
     const { onDraft } = await readCandidates();

@@ -13,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - Companion statistics wait for the first actual entry before counting a TravPlan trip and its days.
 - Flight bookings now offer departure and arrival airport searches. Incomplete flights link back to the booking before confirmation.
 - TravPlan shows whose permission is missing and links to the request or friend. Each person can request sharing separately.
+- Co-planners can still edit bookings. Only owners see release, booking refresh and logbook controls.
 
 ## [2.9.3] - 2026-12-28
 

@@ -11,6 +11,7 @@ import { MAX_PASTE_CHARS, readBooking } from "./drop/readBooking";
 import { useEnabledDomains } from "../../hooks/useEnabledDomains";
 import { Button, Card, Field, Input, Select, TextArea } from "../../components/ui";
 import { PlanActions, PlanCardHead, PlanGrow, PlanRow } from "./planLayout";
+import { ownsPlan } from "./planContext";
 import { PlanCheck } from "./PlanParts";
 import { planDay } from "./format";
 
@@ -75,7 +76,14 @@ export default function ImportPanel({
     setBusy(true);
     try {
       setReadNote("");
-      const read = await readBooking({ file, text, domain, useAI, retain, plan });
+      const read = await readBooking({
+        file,
+        text,
+        domain,
+        useAI,
+        retain: retain && ownsPlan(plan),
+        plan,
+      });
       if (read.note)
         setReadNote(t("ferryNone." + read.note, { defaultValue: t("ferryNone.nothing") }));
       setDrafts(read.drafts);
@@ -123,9 +131,13 @@ export default function ImportPanel({
           }}
         />
       </Field>
-      <PlanCheck checked={retain} disabled={!file} onChange={setRetain}>
-        {t("retain")}
-      </PlanCheck>
+      {ownsPlan(plan) ? (
+        <PlanCheck checked={retain} disabled={!file} onChange={setRetain}>
+          {t("retain")}
+        </PlanCheck>
+      ) : (
+        <p className="t-caption">{t("members.fileNote")}</p>
+      )}
       <PlanCheck checked={useAI} onChange={setUseAI}>
         {t("parseAI")}
       </PlanCheck>

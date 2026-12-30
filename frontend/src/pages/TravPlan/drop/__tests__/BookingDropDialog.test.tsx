@@ -49,6 +49,28 @@ const setup = (hint = null) => {
 describe("BookingDropDialog", () => {
   beforeEach(() => mocks.read.mockReset());
 
+  it("never tries to file a co-planner's dropped PDF on the owner's trip", async () => {
+    mocks.read.mockResolvedValue({ drafts: [], note: null });
+    const editorPlan = routePlan({ self: { memberId: "editor", kind: "local", isOwner: false } });
+    const ctx = {
+      plan: editorPlan,
+      state: editorPlan.state,
+      busy: false,
+      onError: vi.fn(),
+    } as unknown as PlanCtx;
+    render(
+      <BookingDropDialog
+        ctx={ctx}
+        hint={null}
+        initialFile={new File(["%PDF"], "a.pdf")}
+        onClose={vi.fn()}
+      />
+    );
+    await screen.findByText("drop.nothing");
+    expect(mocks.read).toHaveBeenCalledWith(expect.objectContaining({ retain: false }));
+    expect(screen.getByText("members.fileNote")).toBeInTheDocument();
+  });
+
   it("compares the ferry and only assigns after confirmation", async () => {
     mocks.read.mockResolvedValue({
       drafts: [

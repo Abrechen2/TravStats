@@ -112,6 +112,18 @@ describe("RouteSection", () => {
     expect(mutate).toHaveBeenCalledWith({ type: "station_handover", stationId: "a" });
   });
 
+  it("hides both station handover and withdrawal from a co-planner", async () => {
+    const plan = routePlan({ self: { kind: "local", memberId: "editor", isOwner: false } });
+    plan.state.stationLinks = [
+      { stationId: "a", tripStopId: "x", created: [{ kind: "stop", id: "x", version: "v" }] },
+    ];
+    render(<RouteSection ctx={ctx(plan)} />);
+    await screen.findByTestId("map");
+    expect(screen.getByText("route.handover.inLogbook")).toBeInTheDocument();
+    expect(screen.queryAllByText("route.handover.confirm")).toHaveLength(0);
+    expect(screen.queryByText("route.handover.withdraw")).not.toBeInTheDocument();
+  });
+
   it("offers a withdrawal, not a second handover, for a station the plan wrote", async () => {
     const plan = routePlan();
     plan.state = {
