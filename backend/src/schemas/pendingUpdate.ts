@@ -36,6 +36,8 @@ export const pendingUpdateSnapshotSchema = z
   .object({
     airline: text,
     aircraft: text,
+    aircraftRegistration: text,
+    callsign: text,
     gate: text,
     terminal: text,
     depIata: text,

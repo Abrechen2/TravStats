@@ -12,6 +12,8 @@ import logger from "../utils/logger";
 import { getCachedAirports } from "./airportCache";
 import { TzUnresolvedError } from "../shared/time/errors";
 import { zoneOf } from "../shared/time/zoneOf";
+import { normalizeRegistration } from "../shared/aircraftRegistration";
+import { atcCallsign } from "./flightLookup/liveIdentity";
 import { isDeviceSource } from "./flightDevice/deviceSource";
 import {
   calculateStatisticsImpact,
@@ -309,6 +311,12 @@ export async function applyPendingUpdate(id: string, userId: string): Promise<Fl
       ...(dataToApply.status === "cancelled" ? { status: "cancelled" } : {}),
     };
 
+    const registration = normalizeRegistration(dataToApply.aircraftRegistration);
+    const callsign = atcCallsign(dataToApply.callsign);
+    if (!flight.aircraftRegistration?.trim() && registration)
+      updateData.aircraftRegistration = registration;
+    if (!flight.callsign?.trim() && callsign) updateData.callsign = callsign;
+
     // Update route data if present
     if (dataToApply.actualRoute !== undefined) {
       updateData.actualRoute = dataToApply.actualRoute as Prisma.InputJsonValue;
@@ -428,7 +436,17 @@ export async function applyPendingUpdate(id: string, userId: string): Promise<Fl
     const updatedFlight = await prisma.$transaction(
       async (tx) => {
         const before = await shareSnapshot(tx, "flight", flight.id);
-        const written = await tx.flight.update({ where: { id: flight.id }, data: updateData });
+        // An edit between reading the proposal and writing it must still win.
+        const written = await tx.flight.update({
+          where: {
+            id: flight.id,
+            ...(updateData.aircraftRegistration && {
+              aircraftRegistration: flight.aircraftRegistration,
+            }),
+            ...(updateData.callsign && { callsign: flight.callsign }),
+          },
+          data: updateData,
+        });
         await propagateWrite(tx, userId, "flight", flight.id, before);
         await tx.pendingFlightUpdate.update({
           where: { id },

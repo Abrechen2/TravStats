@@ -58,6 +58,8 @@ export function calculateChanges(
     "airline",
     "flightNumber",
     "aircraft",
+    "aircraftRegistration",
+    "callsign",
     "gate",
     "terminal",
     "depIata",
@@ -296,6 +298,10 @@ export async function createPendingUpdate(
     const originalData = {
       airline: flight.airline,
       aircraft: flight.aircraft,
+      ...(proposedData.aircraftRegistration && {
+        aircraftRegistration: flight.aircraftRegistration,
+      }),
+      ...(proposedData.callsign && { callsign: flight.callsign }),
       gate: flight.gate,
       terminal: flight.terminal,
       depIata: flight.depIata,

@@ -140,6 +140,31 @@ describe("GET /flights/:id/live-position", () => {
     ]);
   });
 
+  it("uses the stored ATC callsign before guessing from the ticket number", async () => {
+    const id = await flightAt(Date.now() - HOUR, Date.now() + HOUR, {
+      aircraftModeS: null,
+      aircraftRegistration: null,
+      callsign: " dlh7xy ",
+    });
+    respond = (url) => ({
+      status: 200,
+      data: { ac: url.endsWith("/DLH7XY") ? [aircraft({ flight: "DLH7XY" })] : [] },
+    });
+    expect((await get(id)).body.status).toBe("ok");
+    expect(urls).toEqual(["https://api.adsb.lol/v2/callsign/DLH7XY"]);
+  });
+
+  it("does not ask twice for the same callsign", async () => {
+    const id = await flightAt(Date.now() - HOUR, Date.now() + HOUR, {
+      aircraftModeS: null,
+      aircraftRegistration: null,
+      callsign: "dlh100",
+    });
+    respond = () => ({ status: 200, data: { ac: [] } });
+    expect((await get(id)).body.reason).toBe("no_hit");
+    expect(urls).toEqual(["https://api.adsb.lol/v2/callsign/DLH100"]);
+  });
+
   it("answers 404 for another user's flight", async () => {
     expect((await get(await live(), otherCookie)).status).toBe(404);
     expect(urls).toHaveLength(0);

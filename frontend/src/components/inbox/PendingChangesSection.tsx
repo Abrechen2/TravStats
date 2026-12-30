@@ -301,7 +301,7 @@ function PendingRowView({
           {away !== null && away > TRIP_LINK_REACH_DAYS && (
             <span
               className="block t-caption"
-              style={{ color: "var(--warning, #b45309)" }}
+              style={{ color: "var(--warning)" }}
               data-testid="share-pending-far"
             >
               {t("trips:farFromEntry", { days: TRIP_LINK_REACH_DAYS })}

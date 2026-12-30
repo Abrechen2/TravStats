@@ -9,6 +9,8 @@
 export interface FlightDataSnapshot {
   airline?: string | null;
   aircraft?: string | null;
+  aircraftRegistration?: string | null;
+  callsign?: string | null;
   gate?: string | null;
   terminal?: string | null;
   depIata?: string | null;
