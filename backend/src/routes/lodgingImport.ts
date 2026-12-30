@@ -22,6 +22,7 @@ import { suggestLodgingCsvMappingDetailed } from "../services/lodging/mappingSug
 import { prisma } from "../db";
 import { customCategoryKey } from "../shared/ratingCategories";
 import { triggerDataQualityChecks } from "../services/dataQualityTrigger";
+import { queueSuggestionReconcile } from "../services/suggestions/reconcile";
 
 // Mounted at /api/v1/lodging-import — deliberately NOT under
 // /api/v1/lodging/import: routes/lodging.ts has a `GET /:id` handler that
@@ -123,7 +124,9 @@ router.post("/commit", rejectDemo, async (req: AuthRequest, res: Response, next:
           trigger: "lodging_import",
           batchId: result.batchId,
         })
-      );
+      )
+      // Pins the backfill just set can cover a suggestion the commit could not.
+      .then(() => queueSuggestionReconcile(userId));
 
     let documentFiled: boolean | undefined;
     let documentNotFiledReason: "no_stay_created" | "link_failed" | undefined;

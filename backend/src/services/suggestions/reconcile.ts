@@ -3,6 +3,14 @@ import { Prisma } from "../../prisma";
 import { zoneOfCoordinates } from "../../shared/time/resolveInput";
 import logger from "../../utils/logger";
 import { judgeCover, loadCoverContext, type CoverContext, type Covering } from "./covered";
+import {
+  mergeWrites,
+  photoScope,
+  scopeOfWrite,
+  stayScope,
+  type ReconcileScope,
+  type SuggestionWrite,
+} from "./scope";
 
 /**
  * Re-judge every pending place-shaped suggestion against the logbook
@@ -15,6 +23,9 @@ import { judgeCover, loadCoverContext, type CoverContext, type Covering } from "
  *    pre-filled, so accepting adds a visit instead of a second place;
  *  - a `covered` row whose entry is gone and that nothing else holds → open
  *    again: the cover was the logbook's word, and the logbook took it back.
+ *
+ * After a write only the rows that write can concern are read (`scope.ts`);
+ * without a scope (scan, start, nightly) all of the account's are.
  *
  * A row the user took back from `covered` (`coverUndone`) is never closed by
  * this again. Every write is status-guarded, so an answer given meanwhile wins.
@@ -48,6 +59,8 @@ interface Row {
   name: string | null;
   /** A `visit` photo finding with no place yet: "place exists, visit missing" fills it. */
   canPrefill: boolean;
+  /** `refOf` the entry a `covered` row names; null when it names none. */
+  coveredByRef?: string | null;
   /** Taken back from `covered` by the user. */
   undone: boolean;
 }
@@ -56,16 +69,27 @@ interface Plan {
   close: Array<{ row: Row; covering: Covering }>;
   reopen: Row[];
   prefill: Array<{ row: Row; placeId: string }>;
+  /** Still covered, but by another entry than the one the row names. */
+  repoint: Array<{ row: Row; covering: Covering }>;
 }
 
 const empty = (): ReconcileCounts => ({ covered: 0, reopened: 0, prefilled: 0 });
 
+/** Every id `coveredBy` records: a visit moved to another place keeps its own. */
+function refOf(coveredBy: unknown): string | null {
+  const c = asRecord(coveredBy);
+  return c.id ? [c.id, c.placeId, c.lodgingId].join("|") : null;
+}
+
 function plan(rows: readonly Row[], ctx: CoverContext): Plan {
-  const out: Plan = { close: [], reopen: [], prefill: [] };
+  const out: Plan = { close: [], reopen: [], prefill: [], repoint: [] };
   for (const row of rows) {
     const verdict = judgeCover(row, ctx);
     if (row.status === "covered") {
       if (!verdict.covered) out.reopen.push(row);
+      // A scoped run finds a row by the id it names, so that id must stay true.
+      else if (row.coveredByRef && row.coveredByRef !== refOf(verdict.covered))
+        out.repoint.push({ row, covering: verdict.covered });
       continue;
     }
     if (row.undone) continue;
@@ -94,12 +118,23 @@ export function coveredResolution(covering: Covering, at: Date) {
   return { resolution: "covered", coveredBy: { ...covering }, at: at.toISOString() };
 }
 
+export interface ReconcileOptions {
+  dryRun?: boolean;
+  /** Only the rows one write can concern; absent reads all of the account's. */
+  scope?: ReconcileScope;
+}
+
 export async function reconcilePhotoSuggestions(
   userId: string,
-  { dryRun = false }: { dryRun?: boolean } = {}
+  { dryRun = false, scope }: ReconcileOptions = {}
 ): Promise<ReconcileCounts> {
   const found = await prisma.photoJourney.findMany({
-    where: { userId, kind: { in: PLACE_KINDS }, status: { in: ["pending", "covered"] } },
+    where: {
+      userId,
+      kind: { in: PLACE_KINDS },
+      status: { in: ["pending", "covered"] },
+      ...(scope && photoScope(scope)),
+    },
     select: {
       id: true,
       status: true,
@@ -128,6 +163,7 @@ export async function reconcilePhotoSuggestions(
     // A `place` finding already names its place; only a `visit` one is pre-filled.
     canPrefill: r.kind === "visit" && r.placeId === null,
     undone: "coverUndone" in asRecord(r.resolution),
+    coveredByRef: refOf(asRecord(r.resolution).coveredBy),
   }));
   const span = windowOf(rows);
   if (!span) return empty();
@@ -160,6 +196,12 @@ export async function reconcilePhotoSuggestions(
     });
     counts.reopened += done.count;
   }
+  for (const { row, covering } of todo.repoint) {
+    await prisma.photoJourney.updateMany({
+      where: { id: row.id, userId, status: "covered" },
+      data: { resolution: json(coveredResolution(covering, at)) },
+    });
+  }
   for (const { row, placeId } of todo.prefill) {
     const done = await prisma.photoJourney.updateMany({
       where: { id: row.id, userId, status: "pending", placeId: null },
@@ -172,10 +214,10 @@ export async function reconcilePhotoSuggestions(
 
 export async function reconcileStaySuggestions(
   userId: string,
-  { dryRun = false }: { dryRun?: boolean } = {}
+  { dryRun = false, scope }: ReconcileOptions = {}
 ): Promise<ReconcileCounts> {
   const found = await prisma.dawarichStay.findMany({
-    where: { userId, status: { in: ["pending", "covered"] } },
+    where: { userId, status: { in: ["pending", "covered"] }, ...(scope && stayScope(scope)) },
     select: {
       id: true,
       status: true,
@@ -209,6 +251,7 @@ export async function reconcileStaySuggestions(
       name: null,
       canPrefill: false,
       undone: "coverUndone" in evidenceOf.get(r.id)!,
+      coveredByRef: refOf(evidenceOf.get(r.id)!.coveredBy),
     }));
   const span = windowOf(rows);
   if (!span) return empty();
@@ -237,12 +280,18 @@ export async function reconcileStaySuggestions(
     });
     counts.reopened += done.count;
   }
+  for (const { row, covering } of todo.repoint) {
+    await prisma.dawarichStay.updateMany({
+      where: { id: row.id, userId, status: "covered" },
+      data: { evidence: json({ ...evidenceOf.get(row.id), coveredBy: { ...covering } }) },
+    });
+  }
   return counts;
 }
 
 export async function reconcileSuggestions(
   userId: string,
-  opts: { dryRun?: boolean } = {}
+  opts: ReconcileOptions = {}
 ): Promise<ReconcileSummary> {
   const photos = await reconcilePhotoSuggestions(userId, opts);
   const stays = await reconcileStaySuggestions(userId, opts);
@@ -293,25 +342,31 @@ export async function undoCovered(
   return done.count > 0;
 }
 
-/** Accounts with a reconcile queued that has not started yet. */
-const waiting = new Set<string>();
+/** Accounts with a run queued that has not started; `null` asks for all rows. */
+const waiting = new Map<string, SuggestionWrite | null>();
 const inFlight = new Map<string, Promise<void>>();
 
 /**
  * A reconcile after a write — detached and coalesced, the
- * `queueDataQualityChecks` pattern: while one run waits, another write adds
- * nothing, because that run reads the new row anyway. Never rejects: the
- * write is already committed, and a failed run is logged and retried by the
- * next write, scan or inbox read.
+ * `queueDataQualityChecks` pattern: while one run waits, another write only
+ * widens what that run will read. Never rejects: the write is already
+ * committed, and a failed run is logged and made up for by the next scan or
+ * the nightly pass.
  */
-export function queueSuggestionReconcile(userId: string): Promise<void> {
-  if (waiting.has(userId)) return inFlight.get(userId) ?? Promise.resolve();
-  waiting.add(userId);
+export function queueSuggestionReconcile(userId: string, write?: SuggestionWrite): Promise<void> {
+  const queued = waiting.get(userId);
+  if (queued !== undefined) {
+    waiting.set(userId, queued && write ? mergeWrites(queued, write) : null);
+    return inFlight.get(userId) ?? Promise.resolve();
+  }
+  waiting.set(userId, write ?? null);
   const previous = inFlight.get(userId) ?? Promise.resolve();
   const next = previous.then(async () => {
+    const asked = waiting.get(userId);
     waiting.delete(userId);
     try {
-      await reconcileSuggestions(userId);
+      const scope = asked ? await scopeOfWrite(userId, asked) : undefined;
+      await reconcileSuggestions(userId, { scope });
     } catch (error) {
       logger.warn({
         message: "suggestion_reconcile_failed",
