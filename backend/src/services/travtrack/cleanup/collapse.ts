@@ -1,6 +1,7 @@
 import type { StoredPoint } from "../../tripRecording/segments";
 import { privacySafeStretches } from "../../tripRecording/privacySafe";
 import { distanceM, type ZoneCircle } from "../classify";
+import { badVertexIn } from "../legs/stops";
 import type { SafeSpan } from "../readSafe";
 import { CHAIN_MIN_MINUTES, CHAIN_RADIUS_M } from "../visits/chainRadius";
 
@@ -12,7 +13,8 @@ import { CHAIN_MIN_MINUTES, CHAIN_RADIUS_M } from "../visits/chainRadius";
  *
  * A short jump out of the radius and back belongs to the stay only if it looks
  * like the receiver and not the person: at most `JITTER_MAX_FIXES` fixes within
- * `JITTER_MAX_MS`, reached faster than anyone walks or reported as coarse.
+ * `JITTER_MAX_MS`, and either reported as coarse, or left AND rejoined in one
+ * leap faster than anyone walks (a ride gets there step by step).
  * A walk, a drive or an errand stays exactly as recorded.
  *
  * Nothing is stored and no point is changed: a new array of the same shape comes
@@ -24,6 +26,8 @@ const JITTER_MAX_MS = 3 * 60_000;
 const JITTER_MAX_FIXES = 3;
 /** About 11 km/h. */
 const JITTER_SPEED_MPS = 3;
+/** The share of a jump's full reach its first and its last step must each cover. */
+const JITTER_LEAP_SHARE = 0.7;
 /** After a run that was no stay, the next anchor is at least this much later (bounds the work). */
 const RETRY_STEP_MS = 30_000;
 
@@ -51,10 +55,14 @@ function returnOfJump(
   for (let back = out + 1; back < end; back++) {
     if (!within(anchor, segment[back])) continue;
     if (segment[back][0] - segment[last][0] > JITTER_MAX_MS) return null;
+    const away = segment.slice(out, back);
+    const reach = Math.max(...away.map((p) => distanceM(anchor, spotOf(p))));
+    const leap = (a: StoredPoint, b: StoredPoint) =>
+      speedMps(a, b) > JITTER_SPEED_MPS &&
+      distanceM(spotOf(a), spotOf(b)) >= reach * JITTER_LEAP_SHARE;
     const jumped =
-      speedMps(segment[last], segment[out]) > JITTER_SPEED_MPS ||
-      speedMps(segment[back - 1], segment[back]) > JITTER_SPEED_MPS ||
-      segment.slice(out, back).some((p) => p[3] !== null && p[3] > CHAIN_RADIUS_M);
+      (leap(segment[last], segment[out]) && leap(segment[back - 1], segment[back])) ||
+      away.some((p) => p[3] !== null && p[3] > CHAIN_RADIUS_M);
     return jumped ? back : null;
   }
   return null;
@@ -78,10 +86,16 @@ function runFrom(
   return { last, inside };
 }
 
-const centreOf = (points: readonly StoredPoint[]): Spot => ({
-  lat: median(points.map((p) => p[1])),
-  lon: median(points.map((p) => p[2])),
-});
+const wrapLon = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
+
+/** The median spot; longitudes are taken relative to the first, so the date line is no seam. */
+const centreOf = (points: readonly StoredPoint[]): Spot => {
+  const ref = points[0][2];
+  return {
+    lat: median(points.map((p) => p[1])),
+    lon: wrapLon(ref + median(points.map((p) => wrapLon(p[2] - ref)))),
+  };
+};
 
 export function collapseSegment(
   segment: readonly StoredPoint[],
@@ -97,8 +111,11 @@ export function collapseSegment(
       if (centred.last > run.last) run = centred;
     }
     if (segment[run.last][0] - segment[i][0] < STAY_MS || run.inside.length < 3) {
-      const next = segment.findIndex((p, k) => k > i && p[0] >= segment[i][0] + RETRY_STEP_MS);
-      i = next < 0 ? segment.length : next;
+      // Forward from here only: a search from the start would make a large day quadratic.
+      const retryAt = segment[i][0] + RETRY_STEP_MS;
+      let next = i + 1;
+      while (next < segment.length && segment[next][0] < retryAt) next += 1;
+      i = next;
       continue;
     }
     const { lat, lon } = centreOf(run.inside);
@@ -110,31 +127,74 @@ export function collapseSegment(
       ...out.slice(run.last + 1, run.last + 2),
     ];
     const safe = privacySafeStretches([line], circles);
-    if (safe.length === 1 && safe[0].length === line.length) out.splice(i, moved.length, ...moved);
+    if (safe.length === 1 && safe[0].length === line.length) {
+      // Not `splice(...moved)`: a stay of weeks is too many arguments for the stack.
+      moved.forEach((p, k) => (out[i + k] = p));
+    }
     i = run.last + 1;
   }
   return out;
 }
 
+type Interval = { fromMs: number; untilMs: number };
+
+/** Stretches are in time order: their ends say whether a chosen interval touches them. */
+const touches = (segment: readonly StoredPoint[], intervals: readonly Interval[]) =>
+  segment.length > 0 &&
+  intervals.some((i) => segment[0][0] < i.untilMs && segment[segment.length - 1][0] >= i.fromMs);
+
 /**
  * The read with the stays of the chosen intervals collapsed: the same shape,
  * and a `rowOf` that knows the moved vertices as the stored points they are.
+ * Each interval's vertices are judged on their own, so a day comes out the same
+ * whether it is read alone or as part of a longer span.
  */
 export function collapsedRead<T extends Pick<SafeSpan, "segments" | "rowOf" | "circles">>(
   read: T,
-  intervals: ReadonlyArray<{ fromMs: number; untilMs: number }>
+  intervals: readonly Interval[]
+): T {
+  if (intervals.length === 0) return read;
+  const original = new Map<StoredPoint, StoredPoint>();
+  const segments = read.segments.map((segment) => {
+    if (!touches(segment, intervals)) return segment;
+    const out = [...segment];
+    const moved = new Map<StoredPoint, StoredPoint>();
+    for (const { fromMs, untilMs } of intervals) {
+      const from = segment.findIndex((p) => p[0] >= fromMs && p[0] < untilMs);
+      if (from < 0) continue;
+      let to = from;
+      while (to < segment.length && segment[to][0] < untilMs) to += 1;
+      collapseSegment(segment.slice(from, to), read.circles).forEach((p, k) => {
+        out[from + k] = p;
+        moved.set(p, segment[from + k]);
+      });
+    }
+    // The steps across an interval's edge were not judged above: fail closed on the whole.
+    const safe = privacySafeStretches([out], read.circles);
+    if (read.circles.length > 0 && (safe.length !== 1 || safe[0].length !== out.length))
+      return segment;
+    moved.forEach((from, to) => original.set(to, from));
+    return out;
+  });
+  return { ...read, segments, rowOf: (p) => read.rowOf(original.get(p) ?? p) };
+}
+
+/**
+ * For kilometres outside the day view: the chosen days lose their bad fixes first, as the day
+ * view's read does, then are collapsed. Vertices of other days stay as read.
+ */
+export function cleanedForFigures<T extends Pick<SafeSpan, "segments" | "rowOf" | "circles">>(
+  read: T,
+  intervals: readonly Interval[]
 ): T {
   if (intervals.length === 0) return read;
   const chosen = (t: number) => intervals.some((i) => t >= i.fromMs && t < i.untilMs);
-  const original = new Map<StoredPoint, StoredPoint>();
-  const segments = read.segments.map((segment) => {
-    const collapsed = collapseSegment(segment, read.circles);
-    return segment.map((p, k) => {
-      if (!chosen(p[0])) return p;
-      const moved = collapsed[k];
-      original.set(moved, p);
-      return moved;
-    });
+  const segments = read.segments.flatMap((segment) => {
+    if (!touches(segment, intervals)) return [segment];
+    const bad = badVertexIn(segment);
+    const kept = segment.filter((p) => !(chosen(p[0]) && bad(p)));
+    // Dropping a vertex makes a chord the points never had: the privacy cut once more.
+    return privacySafeStretches([kept], read.circles).filter((s) => s.length > 0);
   });
-  return { ...read, segments, rowOf: (p) => read.rowOf(original.get(p) ?? p) };
+  return collapsedRead({ ...read, segments }, intervals);
 }

@@ -136,6 +136,7 @@ describe("TravTrack gate", () => {
       "get /travtrack/cleanup/availability": "on",
       // rc46 extras A: "Als Roadtrip übernehmen" reads the span like the day view.
       "get /travtrack/roadtrip-preview": "on",
+      "put /travtrack/cleanup/collapse": "on",
       "put /travtrack/cleanup/smoothing": "on",
       "post /travtrack/cleanup/match": "on",
       "delete /travtrack/cleanup/match/:id": "held",

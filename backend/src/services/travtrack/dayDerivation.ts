@@ -3,6 +3,7 @@ import { collapseIntervals } from "./cleanup/store";
 import { withoutBadVertices } from "./drawnFixes";
 import { STAY_CONTEXT_MS, travTrackLegs, type Leg, type Stop } from "./legs";
 import { readSafeTravTrack, type SafeSpan, type Span } from "./readSafe";
+import { intervalsOf } from "./spanHoles";
 
 /**
  * The ONE derivation of a profile day's legs and stops: the day view reads it, and
@@ -56,7 +57,11 @@ export async function deriveDay(
     keepImplausible ? r : withoutBadVertices(r);
   const read = keep(raw);
   const context = wide.next === null ? collapsedRead(keep(wide), chosen) : undefined;
-  const cleaned = collapsedRead(read, chosen);
+  // Only this day's own choice: `chosen` also holds the neighbours' for the context read.
+  const own = chosen.filter((c) =>
+    intervalsOf(window).some((i) => c.fromMs < i.untilMs && c.untilMs > i.fromMs)
+  );
+  const cleaned = collapsedRead(read, own);
   const derived = await travTrackLegs(userId, window, cleaned, context, Date.now());
   return { window, raw, read, cleaned, ...derived };
 }

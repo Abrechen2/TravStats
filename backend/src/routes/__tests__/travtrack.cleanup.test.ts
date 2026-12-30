@@ -323,4 +323,32 @@ describe("TravTrack — cleanup", () => {
     expect(after.cleanup.collapsed).toBeNull();
     expect(after.legs).toEqual(before.legs);
   });
+
+  it("cleans up one day only, and undoes it after the day's borders moved (forgejo#451)", async () => {
+    const put = (date: string, enabled: boolean) =>
+      request(app)
+        .put("/api/v1/travtrack/cleanup/collapse")
+        .set("Cookie", cookie)
+        .send({ date, enabled });
+    await put("2026-10-11", true);
+    expect((await getDay()).body.cleanup.collapse.on).toBe(false);
+
+    // A choice made when the day began an hour later.
+    await prisma.travTrackCleanup.deleteMany({ where: { userId } });
+    const hour = 60 * MIN;
+    await prisma.travTrackCleanup.create({
+      data: {
+        userId,
+        kind: "collapse",
+        fromMs: BigInt(DAY_START + hour),
+        untilMs: BigInt(DAY_START + 25 * hour),
+      },
+    });
+    expect((await getDay()).body.cleanup.collapse.on).toBe(true);
+    // Switching this day on keeps the neighbour's shifted choice; the undo removes both.
+    await put("2026-10-12", true);
+    expect(await prisma.travTrackCleanup.count({ where: { userId, kind: "collapse" } })).toBe(2);
+    await put("2026-10-12", false);
+    expect((await getDay()).body.cleanup.collapse.on).toBe(false);
+  });
 });

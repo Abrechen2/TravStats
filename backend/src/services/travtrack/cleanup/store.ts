@@ -108,28 +108,43 @@ export async function collapseIntervals(
 }
 
 /**
- * Clean up one day, or undo it (off removes the row). The month figures read the choice, so the
- * days are owed to that projection again.
+ * Clean up one day, or undo it. The undo removes every choice that reaches into the day, not only
+ * an exact match: the day's borders can have moved since (a re-cut), and the old row would stay on.
+ * Switching on replaces only the exact row, so a neighbour's choice survives.
+ * The month figures read the choice, so the days are owed to that projection again.
  */
 export async function setCollapse(userId: string, span: Span, enabled: boolean): Promise<void> {
   const intervals = intervalsOf(span);
   await prisma.$transaction(async (tx) => {
     // The month projection reads under the same lock: it sees the choice or is still owed.
     await takeTravTrackLock(tx, userId);
+    const removed: number[] = [];
     for (const i of intervals) {
-      const where = {
+      const row = {
         userId,
         kind: "collapse",
         fromMs: BigInt(i.fromMs),
         untilMs: BigInt(i.untilMs),
       };
+      const reaching = {
+        userId,
+        kind: "collapse",
+        fromMs: { lt: row.untilMs },
+        untilMs: { gt: row.fromMs },
+      };
+      const where = enabled ? row : reaching;
+      const old = await tx.travTrackCleanup.findMany({
+        where,
+        select: { fromMs: true, untilMs: true },
+      });
+      removed.push(...old.flatMap((r) => [Number(r.fromMs), Number(r.untilMs) - 1]));
       await tx.travTrackCleanup.deleteMany({ where });
-      if (enabled) await tx.travTrackCleanup.create({ data: { ...where, enabled } });
+      if (enabled) await tx.travTrackCleanup.create({ data: { ...row, enabled } });
     }
     await markMonthsDirty(
       tx,
       userId,
-      utcDaysOf(intervals.flatMap((i) => [i.fromMs, i.untilMs - 1]))
+      utcDaysOf([...removed, ...intervals.flatMap((i) => [i.fromMs, i.untilMs - 1])])
     );
   });
 }

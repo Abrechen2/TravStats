@@ -2,7 +2,7 @@ import { ENTRY_WINDOW_ADAPTERS } from "../locationEvidence/journeys/entryWindows
 import { simplifyDegrees } from "../schematicRouter";
 import { privacySafeStretches } from "../tripRecording/privacySafe";
 import type { StoredPoint } from "../tripRecording/segments";
-import { collapsedRead } from "./cleanup/collapse";
+import { cleanedForFigures, collapsedRead } from "./cleanup/collapse";
 import { collapseIntervals } from "./cleanup/store";
 import { withoutBadVertices } from "./drawnFixes";
 import { pointDetailsOf, type PointDetail } from "./dayView";
@@ -111,7 +111,7 @@ export async function travTrackRange(
   // Cleaned-up days are drawn and counted collapsed here too (forgejo#451).
   const chosen = await collapseIntervals(userId, window);
   const drawn = collapsedRead(withoutBadVertices(read), chosen);
-  const counted = collapsedRead(read, chosen);
+  const counted = cleanedForFigures(read, chosen);
   const fitted = simplifyStretchesWithin(drawn.segments, caps.vertices ?? RANGE_VERTEX_CAP);
   // The check that counts: on the geometry as it leaves.
   const segments = privacySafeStretches(fitted.lines, read.circles).filter((s) => s.length > 0);

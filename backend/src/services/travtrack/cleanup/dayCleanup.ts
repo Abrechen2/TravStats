@@ -1,3 +1,4 @@
+import { privacySafeStretches } from "../../tripRecording/privacySafe";
 import type { StoredPoint } from "../../tripRecording/segments";
 import { LOW_SCORE, type DaySourceSummary } from "../bestSource/choices";
 import { distanceM } from "../classify";
@@ -73,14 +74,20 @@ export function lowSources(sources: Pick<DaySourceSummary, "sources">): Set<stri
  * exactly as read everywhere else. A new array; the read is not changed.
  */
 export function smoothedSegments(
-  read: Pick<SafeSpan, "segments" | "rowOf">,
+  read: Pick<SafeSpan, "segments" | "rowOf"> & Partial<Pick<SafeSpan, "circles">>,
   low: ReadonlySet<string>
 ): StoredPoint[][] {
+  const circles = read.circles ?? [];
   return read.segments.map((segment) => {
     const origin = segment.length > 0 ? read.rowOf(segment[0])?.origin : undefined;
-    return origin !== undefined && low.has(origin)
-      ? smoothSegment(segment)
-      : segment.map((p) => [...p] as StoredPoint);
+    const asRead = () => segment.map((p) => [...p] as StoredPoint);
+    if (origin === undefined || !low.has(origin)) return asRead();
+    const smooth = smoothSegment(segment);
+    // A median can land, or draw a step, inside a privacy zone: then the stretch stays as read.
+    const safe = privacySafeStretches([smooth], circles);
+    return circles.length === 0 || (safe.length === 1 && safe[0].length === smooth.length)
+      ? smooth
+      : asRead();
   });
 }
 

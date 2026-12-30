@@ -109,6 +109,34 @@ describe("projectMonths", () => {
     expect((await month())!.kmGround).toBe(0);
   });
 
+  it("keeps a cleaned-up stay whole across the page boundary of the month read", async () => {
+    for (let m = 0; m <= 12; m++) {
+      await store(at(D1, "06:00:00") + m * 60_000, {
+        lat: BUSAN.lat + (m % 2) * 0.0003,
+        lon: BUSAN.lon,
+      });
+    }
+    await dirty([D1]);
+    await countriesDone();
+    await setCollapse(userId, { fromMs: at(D1, "00:00:00"), untilMs: at(D2, "00:00:00") }, true);
+
+    await projectMonths(userId, { pageSize: 6 });
+
+    expect((await month())!.kmGround).toBe(0);
+  });
+
+  it("keeps the step across midnight when the next day is cleaned up", async () => {
+    await store(at(D1, "23:55:00"), BUSAN);
+    await store(at(D2, "00:00:00"), BUSAN_EAST);
+    await dirty([D1, D2]);
+    await countriesDone();
+    await setCollapse(userId, { fromMs: at(D2, "00:00:00"), untilMs: at(D2, "23:59:59") }, true);
+
+    await projectMonths(userId);
+
+    expect((await month())!.kmGround).toBeCloseTo(km(BUSAN, BUSAN_EAST), 6);
+  });
+
   it("stores each recorded day's ground km for the calendar; a day without a step is 0", async () => {
     await busanWalk(D1);
     await store(at(D2, "09:00:00"), SEOUL);
