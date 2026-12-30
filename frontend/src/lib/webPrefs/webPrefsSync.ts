@@ -92,7 +92,8 @@ export interface WebPrefsTransport {
   put: (sections: Record<string, WebPrefsWrite>) => Promise<WebPrefsPutResult>;
 }
 
-export type WebPrefsFailure = "retrying" | "tooLarge" | "rejected";
+/** `replaced`: merging was given up and the server's value now applies here too. */
+export type WebPrefsFailure = "retrying" | "tooLarge" | "rejected" | "replaced";
 
 export interface WebPrefsSyncOptions {
   sections: readonly WebPrefSectionDef[];
@@ -472,11 +473,9 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       return;
     }
     if (!base || rounds > MAX_MERGE_ROUNDS) {
-      if (base) {
-        warn(`web prefs: section ${name} kept changing, adopting the server's value`);
-        tell("rejected");
-      }
+      if (base) warn(`web prefs: section ${name} kept changing, giving up on the merge`);
       if (pending[name] === sentAt) {
+        if (base) tell("replaced");
         withoutPending(name);
         applyServer(name, server.value, server.updatedAt);
       } else {

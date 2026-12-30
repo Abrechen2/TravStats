@@ -439,6 +439,43 @@ describe("web prefs sync — a lost answer and an undo (forgejo#466)", () => {
 
     expect(server.sections.domainColors.value).toMatchObject({ rail: "#0000bb" });
   });
+
+  it("says the account's value now applies when it gives up merging, not that this device's stays (forgejo#466)", async () => {
+    const dev = device();
+    const server = seed();
+    const onFailure = vi.fn();
+    let round = 0;
+    // Another device writes before every attempt, so each one is stale.
+    server.transport.put.mockImplementation(async () => ({
+      sections: {
+        domainColors: {
+          value: { rail: `#00000${++round}` },
+          updatedAt: new Date(Date.parse(T0) + round).toISOString(),
+        },
+      },
+      updatedAt: null,
+      stale: ["domainColors"],
+      dropped: [],
+    }));
+    const sync = createWebPrefsSync({
+      sections: dev.sections,
+      transport: server.transport,
+      storage: dev.storage,
+      userId: "user-1",
+      debounceMs: 1000,
+      retryBaseMs: 2000,
+      onFailure,
+      warn: vi.fn(),
+    });
+    syncs.push(sync);
+    await sync.start();
+
+    dev.store.setState({ colors: { flight: "#111111" } });
+    await tick(120_000);
+
+    expect(dev.store.getState().colors).toEqual({ rail: `#00000${round}` });
+    expect(onFailure.mock.calls).toEqual([["replaced"]]);
+  });
 });
 
 describe("threeWayMerge", () => {

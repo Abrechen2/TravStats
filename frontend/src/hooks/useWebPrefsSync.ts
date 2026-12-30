@@ -13,6 +13,7 @@ const FAILURE_COPY: Record<WebPrefsFailure, string> = {
   retrying: "settings:errors.webPrefsRetrying",
   tooLarge: "settings:errors.webPrefsTooLarge",
   rejected: "settings:errors.webPrefsRejected",
+  replaced: "settings:errors.webPrefsReplaced",
 };
 
 /**
