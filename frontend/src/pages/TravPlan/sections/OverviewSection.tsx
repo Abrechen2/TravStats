@@ -4,7 +4,7 @@ import { daysBetween, todayIn } from "../../../shared/time";
 import { PlanCardHead, PlanGrid, PlanGrow, PlanLink, PlanRow, PlanStack } from "../planLayout";
 import { PlanMetrics } from "../PlanParts";
 import { FindingCards } from "./FindingCards";
-import type { PlanCtx } from "../planContext";
+import { ownsPlan, type PlanCtx } from "../planContext";
 import { planDay, planRange } from "../format";
 import { planReadiness } from "../readiness";
 
@@ -95,8 +95,15 @@ export function OverviewSection({ ctx }: { ctx: PlanCtx }) {
           </Card>
           <Card>
             <PlanCardHead title={t("sections.handover")} />
-            <p className="t-body">{t("overview.handoverBody")}</p>
-            <PlanLink to={prefix + "/handover"}>{t("overview.handoverOpen")}</PlanLink>
+            {ownsPlan(plan) ? (
+              <>
+                {" "}
+                <p className="t-body">{t("overview.handoverBody")}</p>
+                <PlanLink to={prefix + "/handover"}>{t("overview.handoverOpen")}</PlanLink>
+              </>
+            ) : (
+              <p className="t-body">{t("members.ownerSteps")}</p>
+            )}
           </Card>
         </PlanStack>
       </PlanGrid>

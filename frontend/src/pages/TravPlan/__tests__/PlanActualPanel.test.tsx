@@ -81,6 +81,17 @@ beforeEach(() => {
 });
 
 describe("PlanActualPanel", () => {
+  it("shows booked airports and explains the comparison needs stations", () => {
+    const c = ctx([]);
+    c.state.bookings = [
+      { id: "f", kind: "flight", details: { depIata: "FRA", arrIata: "LIS" } },
+    ] as unknown as typeof c.state.bookings;
+    render(<PlanActualPanel ctx={c} />);
+    expect(screen.getByText(/FRA → LIS/)).toBeInTheDocument();
+    expect(screen.getByText("airport.mapHint")).toBeInTheDocument();
+    expect(mocks.actual).not.toHaveBeenCalled();
+  });
+
   it("shows the four states, the origin and a stage without an actual length", async () => {
     mocks.actual.mockResolvedValue(answer());
     render(<PlanActualPanel ctx={ctx()} />);

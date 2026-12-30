@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+### Fixed
+- Day cards show where you are staying and when the stay ends. The map and the next-night shortcut skip covered nights too.
+- Journey maps show roadtrip stops even when day tours are disabled or no track was recorded.
+- Flight statistics use both recorded clocks for confirmed TravPlan flights. Totals that include estimated flight times are labelled.
+- Companion statistics wait for the first actual entry before counting a TravPlan trip and its days.
+- Flight bookings now offer departure and arrival airport searches. Incomplete flights link back to the booking before confirmation.
+- TravPlan shows whose permission is missing and links to the request or friend. Each person can request sharing separately.
+- Co-planners can still edit bookings. Only owners see release, booking refresh and logbook controls.
+- Trips in progress keep their current day and status in the list and details. A separate note shows when all recorded stages have ended.
+- Plan cards use the correct singular and plural for places, stages, ideas and bookings in English and German.
+- Shared trips counts local planning invitations and links to Plan to accept or decline them.
+- Plan cards show bookings even without route stops. Flight plans list the airports and explain how to add places to the map and comparison.
+- Long place names wrap inside journey and overnight buttons so both ends of a route stay visible on phones.
+
 ## [2.9.3] - 2026-12-28
 
 **Upgrading to 2.9.3-rc.2.** One new migration, additive: one column on the push registration of a phone. A phone that was registered for more than one account receives no push messages until the app has registered again, which it does by itself when it is opened. If you copy `docker-compose.prod.yml` from this repository: it now follows `stable` instead of `latest`, limits the app to 1 GB of memory (`APP_MEMORY_LIMIT`) and trusts only a proxy on the same host (`TRUST_PROXY`). Name your reverse proxy there if it runs elsewhere, otherwise all visitors share one login limit.

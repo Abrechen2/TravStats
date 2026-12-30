@@ -190,7 +190,9 @@ export async function prepareExecution(
     companions: [],
     price: b.amount ?? undefined,
     currency: b.currency,
-    status: "historical",
+    // Historical clocks are treated as placeholders in statistics. A complete
+    // pair belongs on the normal date-derived path, even for a past booking.
+    status: b.day && b.time && b.arrivalDay && b.arrivalTime ? "flown" : "historical",
     dataSource: "manual",
     notes: item.note,
   });

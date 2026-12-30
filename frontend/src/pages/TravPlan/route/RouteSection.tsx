@@ -1,3 +1,4 @@
+import { FlightOrientation } from "../FlightOrientation";
 import { lazy, Suspense, useState } from "react";
 import { Button, Card, EmptyState, Pill, StatTile } from "../../../components/ui";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -11,7 +12,7 @@ import {
   type PlanStage,
   type PlanStation,
 } from "../../../lib/api/travplan";
-import { entryRecord, writeAll, type PlanCtx } from "../planContext";
+import { entryRecord, ownsPlan, writeAll, type PlanCtx } from "../planContext";
 import { PlanCardHead, PlanStack } from "../planLayout";
 import { FindingCards } from "../sections/FindingCards";
 import { PlacePicker } from "./PlacePicker";
@@ -167,6 +168,7 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
         style={{ gap: "var(--ts-space-xl)" }}
       >
         <PlanStack>
+          <FlightOrientation state={state} />
           {state.stations.length === 0 && (
             <EmptyState
               title={t("route.empty.title")}
@@ -185,13 +187,17 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
                   index={i}
                   total={state.stations.length}
                   schedule={plan.schedule}
-                  canHandOver={canHandOver(state, s.id, plan.schedule, today)}
+                  canHandOver={ownsPlan(plan) && canHandOver(state, s.id, plan.schedule, today)}
                   busy={busy}
                   onEdit={() => setEditStation(s.id)}
                   onMove={(toIndex) => void mutate({ type: "move_station", id: s.id, toIndex })}
                   onRemove={() => void mutate({ type: "remove", collection: "stations", id: s.id })}
                   onHandover={() => void mutate({ type: "station_handover", stationId: s.id })}
-                  onWithdraw={() => void mutate({ type: "station_withdraw", stationId: s.id })}
+                  onWithdraw={
+                    ownsPlan(plan)
+                      ? () => void mutate({ type: "station_withdraw", stationId: s.id })
+                      : undefined
+                  }
                   onWrite={(op) => void mutate(op)}
                 />
                 {next &&

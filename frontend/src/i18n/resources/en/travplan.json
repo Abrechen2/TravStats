@@ -1,4 +1,11 @@
 {
+  "airport": {
+    "mapHint": "Add stops under “Places & journeys” for the map and route comparison.",
+    "from": "Departure airport (IATA)",
+    "to": "Arrival airport (IATA)",
+    "required": "Select both airports from the results to save this flight.",
+    "fix": "Choose missing airports"
+  },
   "camper": {
     "add": "Add to route",
     "edit": "Edit {{title}}",
@@ -225,8 +232,8 @@
     "PLAN_MEMBER_DUPLICATE": "That person is already invited or on the plan.",
     "PLAN_MEMBER_LIMIT": "At most ten people can plan along.",
     "PLAN_MEMBER_NOT_FOUND": "That invitation or member does not exist (any more).",
-    "PLAN_MEMBER_CONSENT_MINE": "You have not allowed sharing with this person yet. Accept their request under \"Share trip → Consents\".",
-    "PLAN_MEMBER_CONSENT_THEIRS": "This person has not allowed sharing with you yet. Ask them under \"Share trip → Consents\".",
+    "PLAN_MEMBER_CONSENT_MINE": "You still need to allow planning together.",
+    "PLAN_MEMBER_CONSENT_THEIRS": "The other person still needs to allow planning together.",
     "PLAN_MEMBER_CONSENT_WITHDRAWN": "The sharing consent with the plan's owner was withdrawn, so access has ended.",
     "PLAN_OWNER_CANNOT_LEAVE": "As the owner you delete the plan instead of leaving it.",
     "SHARE_USER_NOT_FOUND": "This person's account is no longer active.",
@@ -336,8 +343,16 @@
   "noAutoCount": "Releasing a plan confirms no visits. Past plan dates do not automatically count as experiences.",
   "confirmVisit": "Confirm as actually experienced",
   "unconfirmVisit": "Withdraw confirmation",
-  "listCountsRoute": "{{stations}} stations · {{stages}} stages",
-  "listCountsStay": "{{ideas}} ideas · {{bookings}} bookings",
+  "counts": {
+    "stations_one": "{{count}} station",
+    "stations_other": "{{count}} stations",
+    "stages_one": "{{count}} stage",
+    "stages_other": "{{count}} stages",
+    "ideas_one": "{{count}} idea",
+    "ideas_other": "{{count}} ideas",
+    "bookings_one": "{{count}} booking",
+    "bookings_other": "{{count}} bookings"
+  },
   "readyStatus": "Ready to travel",
   "planningStatus": "Planning",
   "noPush": "Hints stay in the app. Intentionally open points stay quiet.",
@@ -740,8 +755,8 @@
   "assignToDay": "Put on {{day}}",
   "members": {
     "title": "Plan together",
-    "introOwner": "Invite co-planners. They may do anything but delete, manage members or AI.",
-    "introMember": "You co-plan — everything but delete, members and AI. Packing and note are private.",
+    "introOwner": "Co-planners can edit the plan. Only you manage members, AI and the logbook or delete the plan.",
+    "introMember": "You can edit the plan. The owner manages members, AI, the logbook and deletion. Personal packing and notes stay private.",
     "owner": "Owner",
     "status": {
       "invited": "Invited",
@@ -756,7 +771,7 @@
     "withdraw": "Withdraw invitation",
     "remove": "Remove",
     "username": "Username",
-    "consentNote": "Both sides must have allowed sharing with each other (Share trip → Consents).",
+    "consentNote": "Both sides must agree to plan together.",
     "invite": "Invite",
     "invited": "Invitation sent.",
     "leave": "Leave the plan",
@@ -786,7 +801,15 @@
     "brings": "Who brings it?",
     "bringsNobody": "Nobody yet",
     "shareFailed": "The linked copy of the trip could not be given to {{names}}. You can retry in the co-planners dialog.",
-    "everyone": "everyone"
+    "everyone": "everyone",
+    "askBack": "Ask @{{name}} to send a return request in Inbox under Shared trips.",
+    "wait": "Waiting for @{{name}} to answer your request in their inbox.",
+    "request": "Ask @{{name}} for permission to share trips",
+    "inbox": "Open request in inbox",
+    "switches": "Under Friends, both of you must confirm the connection and allow planning together.",
+    "friends": "Open Friends",
+    "ownerSteps": "Only the owner can release the plan, refresh bookings and confirm experiences.",
+    "fileNote": "The file is read only. To share it with the plan, upload it under Overview."
   },
   "conflictBy": "{{name}} has changed the plan in the meantime. Your input is still there - check the current state and save again.",
   "readAs": "Read as",
@@ -892,6 +915,8 @@
     "nights": "Nights",
     "nightSearch": "Search a place or campsite",
     "nightOf": "Night {{index}} of {{of}}",
+    "bookedNight": "Night at {{place}} · until {{end}}",
+    "leftOpen": "Night left open by choice",
     "aboard": "Night on board ({{mode}})",
     "aboardShip": "Night on board",
     "seaDay": "Sea day",

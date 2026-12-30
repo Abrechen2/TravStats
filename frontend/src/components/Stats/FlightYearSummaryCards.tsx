@@ -52,6 +52,12 @@ export default function FlightYearSummaryCards({
     selectedYear === null ? null : comparisonWindow(selectedYear, compareYear).runningYear;
   const vsKey = runningYear !== null ? "stats:yearFilter.vsFullYear" : "stats:yearFilter.vs";
 
+  const flightTimeLabel =
+    (yearSummary?.flightTimeEstimatedCount ?? 0) > 0 ||
+    (compareSummary?.flightTimeEstimatedCount ?? 0) > 0
+      ? t("stats:overviewCard.kpi.flightTimeEstimated")
+      : t("stats:overview.totalFlightTime");
+
   return (
     <>
       {summaryLoading && yearSummary === null && (
@@ -168,12 +174,12 @@ export default function FlightYearSummaryCards({
               evidenceKey="yearFlightTimeMinutes"
               scope={yearScope}
               renderedValue={yearSummary.totalFlightTime}
-              label={t("stats:overview.totalFlightTime")}
+              label={flightTimeLabel}
               className="rounded-lg shadow-sm p-6"
               style={{ background: "var(--bg-surface)", border: "1px solid var(--color-border)" }}
             >
               <h3 className="text-sm font-medium" style={{ color: "var(--text-muted)" }}>
-                {t("stats:overview.totalFlightTime")}
+                {flightTimeLabel}
                 {compareSummary !== null && (
                   <span className="ml-1 text-xs" style={{ color: "var(--text-muted)" }}>
                     {t(vsKey, { year: compareYear })}

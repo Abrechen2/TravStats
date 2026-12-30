@@ -4,6 +4,7 @@ import type { DomainKey } from "../../shared/domains";
 import type { EvidenceEntry } from "../../schemas/evidence";
 import { loadCrossDomainPopulation } from "../evidence/crossDomainPopulations";
 import { tripEvidenceEntry } from "../evidence/entryMappersDomains";
+import { NOT_PLAN_SHELL } from "../travplan/planShell";
 import { userToday } from "../stats/userToday";
 import { COMPANION_JOINS, COMPANION_USE_KINDS, type CompanionUseKind } from "./companionJoins";
 import { loadStayLinks } from "./companionStays";
@@ -17,7 +18,7 @@ import { loadStayLinks } from "./companionStays";
  * "days together" is the same day key, on the same clock (ADR 0002: each
  * domain's local day), that the overview's "aktive Tage" counts. A planned
  * flight with someone is not yet a flight together. Trips, which are no domain,
- * count once they have started; their days are the trip's own local days
+ * count once started, excluding empty plan shells. Their days are the trip's local days
  * (`startDay`..`endDay`, cut at the user's today) — a trip with no dates
  * proves no day. A lodging stay names its companions as text
  * (`companionStays.ts`) and counts, like on the lodging tab, once its
@@ -116,7 +117,7 @@ async function loadTrips(userId: string, ids: ReadonlySet<string>) {
   if (ids.size === 0) return new Map<string, TogetherEntry>();
   const [rows, today] = await Promise.all([
     prisma.trip.findMany({
-      where: { userId, id: { in: [...ids] } },
+      where: { userId, id: { in: [...ids] }, AND: [NOT_PLAN_SHELL] },
       select: { id: true, name: true, status: true, startDate: true, startDay: true, endDay: true },
     }),
     userToday(userId),

@@ -185,6 +185,7 @@ export interface TimedFlightRow {
    * the row predates the column and was written as UTC.
    */
   depTimeSemantics?: string | null;
+  arrTimeSemantics?: string | null;
   depLat: number | null;
   depLon: number | null;
   arrLat: number | null;
@@ -202,7 +203,8 @@ export interface TimedFlightRow {
  * now, the frontend row's rule, so a row is one number on every screen.
  */
 export function measureFlightMinutes(row: TimedFlightRow): number | null {
-  if ((row.depTimeSemantics ?? "UTC") !== "UTC") return null;
+  if ((row.depTimeSemantics ?? "UTC") !== "UTC" || (row.arrTimeSemantics ?? "UTC") !== "UTC")
+    return null;
   if (!row.departureTime || !row.arrivalTime) return null;
   const minutes =
     (new Date(row.arrivalTime).getTime() - new Date(row.departureTime).getTime()) / 60000;

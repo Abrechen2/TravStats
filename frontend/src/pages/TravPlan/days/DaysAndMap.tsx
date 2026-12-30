@@ -1,3 +1,4 @@
+import { FlightOrientation } from "../FlightOrientation";
 import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { EmptyState } from "../../../components/ui";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -52,7 +53,7 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     !handed.has(s.id) &&
     !ports.has(s.id);
   // Days still without a place to sleep: not the last, not a night on board.
-  const open = rows.filter((r) => !r.night && r.day !== lastDay && !r.aboard);
+  const open = rows.filter((r) => r.needsNight);
   function pickOnMap(at: { lat: number; lon: number }) {
     const day = open.find((r) => r.day === selectedDay)?.day ?? open[0]?.day;
     if (!day) {
@@ -79,6 +80,7 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[11fr_9fr]" style={{ gap: "var(--ts-space-lg)" }}>
       <div className="min-w-0 lg:order-2 lg:sticky lg:top-20 lg:self-start">
+        <FlightOrientation state={state} />
         {days.length > 0 &&
           (probeWebGL2() ? (
             <Suspense fallback={<EmptyState kind="pending" title={t("loading")} />}>

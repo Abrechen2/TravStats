@@ -1,4 +1,11 @@
 {
+  "airport": {
+    "mapHint": "Füge unter „Orte & Fahrten“ Stationen für die Karte und den Vergleich hinzu.",
+    "from": "Abflughafen (IATA)",
+    "to": "Zielflughafen (IATA)",
+    "required": "Wähle beide Flughäfen aus der Trefferliste, um den Flug zu speichern.",
+    "fix": "Fehlende Flughäfen auswählen"
+  },
   "camper": {
     "add": "Route ergänzen",
     "edit": "{{title}} bearbeiten",
@@ -225,8 +232,8 @@
     "PLAN_MEMBER_DUPLICATE": "Diese Person ist schon eingeladen oder dabei.",
     "PLAN_MEMBER_LIMIT": "Es können höchstens zehn Personen mitplanen.",
     "PLAN_MEMBER_NOT_FOUND": "Diese Einladung oder dieses Mitglied gibt es nicht (mehr).",
-    "PLAN_MEMBER_CONSENT_MINE": "Du hast das Teilen mit dieser Person noch nicht zugelassen. Nimm ihre Anfrage unter „Reise teilen → Einwilligungen“ an.",
-    "PLAN_MEMBER_CONSENT_THEIRS": "Diese Person hat das Teilen mit dir noch nicht zugelassen. Frag sie unter „Reise teilen → Einwilligungen“ an.",
+    "PLAN_MEMBER_CONSENT_MINE": "Deine Zustimmung zur gemeinsamen Planung fehlt.",
+    "PLAN_MEMBER_CONSENT_THEIRS": "Die andere Person muss der gemeinsamen Planung noch zustimmen.",
     "PLAN_MEMBER_CONSENT_WITHDRAWN": "Die Einwilligung zum Teilen mit dem Plan-Besitzer wurde zurückgezogen, deshalb ist der Zugriff beendet.",
     "PLAN_OWNER_CANNOT_LEAVE": "Als Besitzer:in löschst du den Plan, statt ihn zu verlassen.",
     "SHARE_USER_NOT_FOUND": "Das Konto dieser Person ist nicht mehr aktiv.",
@@ -336,8 +343,16 @@
   "noAutoCount": "Die Freigabe bestätigt keine Besuche. Auch vergangene Plantermine zählen nicht automatisch als erlebt.",
   "confirmVisit": "Als tatsächlich erlebt bestätigen",
   "unconfirmVisit": "Bestätigung zurücknehmen",
-  "listCountsRoute": "{{stations}} Orte · {{stages}} Fahrten",
-  "listCountsStay": "{{ideas}} Ideen · {{bookings}} Buchungen",
+  "counts": {
+    "stations_one": "{{count}} Ort",
+    "stations_other": "{{count}} Orte",
+    "stages_one": "{{count}} Fahrt",
+    "stages_other": "{{count}} Fahrten",
+    "ideas_one": "{{count}} Idee",
+    "ideas_other": "{{count}} Ideen",
+    "bookings_one": "{{count}} Buchung",
+    "bookings_other": "{{count}} Buchungen"
+  },
   "readyStatus": "Reisebereit",
   "planningStatus": "In Planung",
   "noPush": "Hinweise bleiben in der Oberfläche. Bewusst offene Punkte bleiben ruhig.",
@@ -740,8 +755,8 @@
   "assignToDay": "Auf {{day}} legen",
   "members": {
     "title": "Gemeinsam planen",
-    "introOwner": "Lade Mitplanende ein. Erlaubt ist alles außer löschen, Mitglieder und KI verwalten.",
-    "introMember": "Du planst mit — alles außer löschen, Mitglieder und KI. Gepäck und Notiz sind privat.",
+    "introOwner": "Mitplanende können den Plan bearbeiten. Nur du verwaltest Mitglieder, KI und Logbuch oder löschst den Plan.",
+    "introMember": "Du kannst mitplanen. Mitglieder, KI, Logbuch und Löschen bleiben beim Besitzer. Persönliche Packliste und Notiz sind privat.",
     "owner": "Besitzer:in",
     "status": {
       "invited": "Eingeladen",
@@ -756,7 +771,7 @@
     "withdraw": "Einladung zurückziehen",
     "remove": "Entfernen",
     "username": "Benutzername",
-    "consentNote": "Beide Seiten müssen das Teilen miteinander zugelassen haben (Reise teilen → Einwilligungen).",
+    "consentNote": "Zum gemeinsamen Planen müssen beide Seiten zustimmen.",
     "invite": "Einladen",
     "invited": "Einladung verschickt.",
     "leave": "Plan verlassen",
@@ -786,7 +801,15 @@
     "brings": "Wer bringt es mit?",
     "bringsNobody": "Noch niemand",
     "shareFailed": "Die verknüpfte Kopie der Reise konnte nicht an {{names}} gehen. Im Mitplaner-Dialog kannst du es erneut versuchen.",
-    "everyone": "alle"
+    "everyone": "alle",
+    "askBack": "Bitte @{{name}}, im Posteingang unter „Geteilte Reisen“ die Gegenanfrage zu senden.",
+    "wait": "@{{name}} muss deine Anfrage im Posteingang beantworten.",
+    "request": "@{{name}} um Erlaubnis zum Teilen von Reisen bitten",
+    "inbox": "Anfrage im Posteingang öffnen",
+    "switches": "Unter Freunde müssen beide die Verbindung bestätigen und die gemeinsame Planung erlauben.",
+    "friends": "Freunde öffnen",
+    "ownerSteps": "Nur der Besitzer kann den Plan freigeben, Buchungen abgleichen und Erlebnisse bestätigen.",
+    "fileNote": "Die Datei wird nur ausgelesen. Unter Übersicht kannst du sie mit dem Plan teilen."
   },
   "conflictBy": "{{name}} hat den Plan inzwischen geändert. Deine Eingabe ist noch da – prüfe den aktuellen Stand und speichere erneut.",
   "readAs": "Lesen als",
@@ -892,6 +915,8 @@
     "nights": "Nächte",
     "nightSearch": "Ort oder Campingplatz suchen",
     "nightOf": "Nacht {{index}} von {{of}}",
+    "bookedNight": "Nacht in {{place}} · bis {{end}}",
+    "leftOpen": "Nacht bewusst offen",
     "aboard": "Nacht an Bord ({{mode}})",
     "aboardShip": "Nacht an Bord",
     "seaDay": "Seetag",

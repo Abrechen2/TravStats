@@ -6,7 +6,9 @@
       "title": "Requests",
       "body": "{{name}} (@{{username}}) wants to share trips as copies into your account.",
       "accept": "Agree",
-      "decline": "Decline"
+      "decline": "Decline",
+      "returnTitle": "Share trips in the other direction too",
+      "askBack": "Ask @{{name}} for permission to share trips"
     },
     "notices": {
       "title": "Notices",
@@ -153,6 +155,11 @@
       "modeSaved": "Saved.",
       "loadFailed": "Business visits could not be loaded.",
       "decideFailed": "That did not work. The visit stays held back."
+    },
+    "planning": {
+      "invited": "{{name}} invites you to plan “{{plan}}” together.",
+      "open": "Accept or decline in Plan",
+      "failed": "Planning invitations could not be loaded."
     }
   },
   "settings": {

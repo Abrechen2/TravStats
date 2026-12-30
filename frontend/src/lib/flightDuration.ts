@@ -40,6 +40,7 @@ export function getFlightDuration(flight: Flight): FlightDuration | null {
     departureTime: flight.departureTime,
     arrivalTime: flight.arrivalTime,
     depTimeSemantics: flight.depTimeSemantics,
+    arrTimeSemantics: flight.arrTimeSemantics,
     depLat: flight.depLat ?? null,
     depLon: flight.depLon ?? null,
     arrLat: flight.arrLat ?? null,

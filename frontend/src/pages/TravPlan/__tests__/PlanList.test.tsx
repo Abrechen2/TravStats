@@ -52,8 +52,27 @@ describe("plan list card counts", () => {
         <PlanList />
       </MemoryRouter>
     );
-    expect(await screen.findByText("listCountsRoute:5,4")).toBeInTheDocument();
-    expect(screen.getByText("listCountsStay:7,2")).toBeInTheDocument();
+    expect(
+      await screen.findByText("counts.stations:5 · counts.stages:4 · counts.bookings:2")
+    ).toBeInTheDocument();
+    expect(screen.getByText("counts.ideas:7 · counts.bookings:2")).toBeInTheDocument();
+  });
+
+  it("shows itinerary bookings even when a flight and hotel plan has no stations", async () => {
+    mocks.capabilities.mockResolvedValue({ enabled: true });
+    mocks.list.mockResolvedValue([
+      { ...base, shape: "route", stationsCount: 0, stagesCount: 0 },
+      { ...base, id: "q", shape: "route", stationsCount: 2, stagesCount: 1 },
+    ]);
+    render(
+      <MemoryRouter>
+        <PlanList />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText("counts.bookings:2")).toBeInTheDocument();
+    expect(
+      screen.getByText("counts.stations:2 · counts.stages:1 · counts.bookings:2")
+    ).toBeInTheDocument();
   });
 
   it("lists a plan on another server by whose it is and where, linking to the remote address", async () => {

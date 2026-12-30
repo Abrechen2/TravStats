@@ -86,6 +86,11 @@ describe("FlightYearSummaryCards — total cost", () => {
 // beta design-6 R09: the overview card and this tile must say the same thing
 // about one 90-minute flight, in the reader's language — "1,5" on a German page.
 describe("FlightYearSummaryCards — flight time", () => {
+  it("labels a year with estimated flight time", () => {
+    renderWith(summary({ totalFlightTime: 155, flightTimeEstimatedCount: 1 }));
+    expect(screen.getByText("stats:overviewCard.kpi.flightTimeEstimated")).toBeInTheDocument();
+  });
+
   it("prints hours with one localised decimal", () => {
     renderWith(summary({ totalFlightTime: 90 }));
 

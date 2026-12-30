@@ -12,7 +12,7 @@
 import { prisma } from "../../db";
 import { calculateDistance } from "../../utils/geo";
 import { type FlightTimeSemantics } from "../../utils/timezone";
-import { measuredDurationMinutes } from "../../utils/flightDurationColumn";
+import { measuredStatsMinutes } from "../../utils/flightDurationColumn";
 import { resolveFlightDuration } from "../../shared/flightDuration";
 import { countableFlightWhere } from "../../shared/flightCounting";
 import { countableCruiseWhere } from "../../shared/cruiseCounting";
@@ -65,6 +65,7 @@ export async function fetchFlightDatedRows(
       arrivalTime: true,
       arrTimeSemantics: true,
       durationMinutes: true,
+      externalRef: true,
       status: true,
     },
   });
@@ -72,7 +73,7 @@ export async function fetchFlightDatedRows(
   return rows.map((f) => {
     const depTz = flightEndZone(f.depTimezone, tzMap, f.depIata, f.depIcao);
     const arrTz = flightEndZone(f.arrTimezone, tzMap, f.arrIata, f.arrIcao);
-    const measuredMin = f.status === "flown" ? measuredDurationMinutes(f, depTz, arrTz) : null;
+    const measuredMin = measuredStatsMinutes(f, depTz, arrTz);
     // Same rule as `/stats/summary` and the overview card (#268): measured
     // where there are clocks, estimated from the coordinates where there are
     // not. This used to be a bare 0, which is why the scorecard tile and the

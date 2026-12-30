@@ -10,7 +10,7 @@ import { usePlan } from "./usePlan";
 import PlanEditor, { type EditorState } from "./PlanEditor";
 import { editors, newEntry, settingFields } from "./editorModel";
 import { PlanActions, PlanLink, PlanNotice } from "./planLayout";
-import { calendarDays, entryRecord, type PlanCtx } from "./planContext";
+import { calendarDays, entryRecord, ownsPlan, type PlanCtx } from "./planContext";
 import { OverviewSection } from "./sections/OverviewSection";
 import { WorkspaceSection } from "./sections/WorkspaceSection";
 import { ImportSection } from "./sections/ImportSection";
@@ -64,8 +64,7 @@ const MENU_SECTIONS = [
 ];
 /** Where a plan opens when the address names no section. */
 export const DEFAULT_SECTION = "days";
-/** What a member from another server is not offered: the parsers and the owner's logbook acts. */
-const REMOTE_HIDDEN = ["import", "ai", "handover", "actual"];
+const OWNER_SECTIONS = ["ai", "handover", "actual"];
 
 export default function PlanContent({
   tripId,
@@ -102,6 +101,7 @@ export default function PlanContent({
     [deleting, setDeleting] = useState(false),
     [members, setMembers] = useState(false),
     navigate = useNavigate();
+  const owner = !remote && plan !== null && ownsPlan(plan);
   useMutationUndoToast(
     plan?.lastMutationId,
     plan !== null,
@@ -123,7 +123,7 @@ export default function PlanContent({
   }, [tripId]);
   useEffect(() => {
     // The trip is the host's: the booking pickers get no documents of this account.
-    if (remote) return;
+    if (!owner) return;
     let live = true;
     documentsApi
       .listForEntry({ type: "trip", id: tripId })
@@ -134,7 +134,7 @@ export default function PlanContent({
     return () => {
       live = false;
     };
-  }, [tripId, plan?.revision, remote]);
+  }, [tripId, plan?.revision, owner]);
   useEffect(() => {
     if (plan && day === null && plan.state.startDay) setDay(plan.state.startDay);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- day/plan are read when the plan's start day first arrives
@@ -249,7 +249,9 @@ export default function PlanContent({
             )}
             <PlanMenu
               entries={[
-                ...MENU_SECTIONS.filter((s) => !remote || !REMOTE_HIDDEN.includes(s)).map((s) => ({
+                ...MENU_SECTIONS.filter(
+                  (s) => (owner || !OWNER_SECTIONS.includes(s)) && (!remote || s !== "import")
+                ).map((s) => ({
                   key: "section-" + s,
                   label: t(
                     s === "workspace" && state.shape === "route"
@@ -269,9 +271,11 @@ export default function PlanContent({
                   disabled: busy,
                   onSelect: () => void refresh(),
                 },
+                ...(owner
+                  ? [{ key: "stats", label: t("statsMode"), href: "/trips/" + tripId }]
+                  : []),
                 ...(!remote
                   ? [
-                      { key: "stats", label: t("statsMode"), href: "/trips/" + tripId },
                       {
                         key: "members",
                         label: t("members.open", {
@@ -282,7 +286,7 @@ export default function PlanContent({
                     ]
                   : []),
                 // The owner's alone (D3): a co-planner is not offered what the server refuses.
-                ...(!remote && (plan.self?.isOwner ?? true)
+                ...(owner
                   ? [
                       {
                         key: "delete",
@@ -337,15 +341,20 @@ export default function PlanContent({
         (state.shape === "route" ? <RouteSection ctx={ctx} /> : <WorkspaceSection ctx={ctx} />)}
       {section === "import" && !remote && <ImportSection ctx={ctx} />}
       {section === "transfer" && <TransferSection ctx={ctx} />}
-      {section === "ai" && !remote && (
+      {!owner && OWNER_SECTIONS.includes(section) && (
+        <PlanNotice>
+          {t(section === "handover" ? "members.ownerSteps" : "members.introMember")}
+        </PlanNotice>
+      )}
+      {section === "ai" && owner && (
         <PlanAI key={tripId} plan={plan} mutate={mutate} onError={onError} />
       )}
       {section === "packing" && <PackingSection ctx={ctx} />}
       {section === "budget" && <BudgetSection ctx={ctx} />}
-      {section === "handover" && !remote && (
-        <PlanHandover plan={plan} busy={busy} mutate={mutate} />
+      {section === "handover" && owner && (
+        <PlanHandover edit={edit} plan={plan} busy={busy} mutate={mutate} />
       )}
-      {deleting && (
+      {owner && deleting && (
         <PlanDeleteDialog
           tripId={tripId}
           name={plan.name}
@@ -353,7 +362,7 @@ export default function PlanContent({
           onDeleted={() => navigate("/plan")}
         />
       )}
-      {section === "actual" && !remote && <PlanActualPanel ctx={ctx} />}
+      {section === "actual" && owner && <PlanActualPanel ctx={ctx} />}
       {dropping && (
         <BookingDropDialog
           ctx={ctx}

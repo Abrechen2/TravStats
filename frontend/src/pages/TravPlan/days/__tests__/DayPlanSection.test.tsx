@@ -6,6 +6,7 @@ import { DayPlanSection } from "../DayPlanSection";
 import type { PlanCtx } from "../../planContext";
 import { calendarDays } from "../../planContext";
 import type { PlanView } from "../../../../lib/api/travplan";
+import { planFixture } from "../../__tests__/planFixture";
 import { routePlan } from "../../route/__tests__/routeFixture";
 
 vi.mock("../../../../hooks/useTranslation", () => ({
@@ -34,6 +35,58 @@ const show = (c: PlanCtx) =>
 const card = (day: string) => document.getElementById("day-" + day)!;
 
 describe("DayPlanSection", () => {
+  it.each(["unconfirmed", "confirmed", "cancelled", "skipped"] as const)(
+    "matches readiness for a %s hotel, leaving checkout night available",
+    (execution) => {
+      const plan = planFixture();
+      plan.state.bookings = [
+        {
+          id: "h",
+          kind: "hotel",
+          title: "Harbour",
+          day: "2026-05-01",
+          endDay: "2026-05-03",
+          overnight: true,
+        },
+      ] as PlanView["state"]["bookings"];
+      plan.state.items = [
+        { id: "i", bookingId: "h", day: "2026-05-01", title: "Harbour", kind: "hotel", execution },
+      ] as PlanView["state"]["items"];
+      show(ctx(plan));
+      for (const day of ["2026-05-01", "2026-05-02"]) {
+        const row = within(card(day));
+        if (execution === "cancelled" || execution === "skipped") {
+          expect(row.getByText("days.addNight")).toBeInTheDocument();
+        } else {
+          expect(row.queryByText("days.addNight")).toBeNull();
+          expect(row.getByText("days.bookedNight:Harbour,2026-05-03")).toBeInTheDocument();
+        }
+      }
+      expect(within(card("2026-05-03")).getByText("days.addNight")).toBeInTheDocument();
+    }
+  );
+
+  it("lets long route and overnight labels wrap and grow inside their day card", () => {
+    const plan = routePlan();
+    plan.state.stations[0].title = "Koblenz, Rheinland-Pfalz, Deutschland";
+    plan.state.stations[1].title = "Mainz, Rheinland-Pfalz, Deutschland";
+    plan.schedule!.stages = [{ stageId: "g1", departDay: "2026-05-03", arriveDay: "2026-05-03" }];
+    show(ctx(plan));
+    const day = within(card("2026-05-03"));
+    for (const button of [
+      day.getByRole("button", { name: /days.editLeg:Koblenz/ }),
+      day.getByRole("button", { name: /days.night:Mainz/ }),
+    ]) {
+      expect(button).toHaveStyle({
+        whiteSpace: "normal",
+        height: "auto",
+        overflowWrap: "anywhere",
+        maxWidth: "100%",
+      });
+      expect(button).toHaveTextContent("Mainz, Rheinland-Pfalz, Deutschland");
+    }
+  });
+
   it("shows every day on its own, with its night and the leg travelled on it", () => {
     const base = routePlan();
     show(

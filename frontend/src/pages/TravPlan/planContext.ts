@@ -43,6 +43,12 @@ export interface PlanCtx {
   dropBooking?: (hint: DropTarget | null, file?: File | null) => void;
 }
 
+// Only the owner can create a plan. That response predates the per-member
+// view and has no self field, while shared reads and writes include it.
+export function ownsPlan(plan: PlanView): boolean {
+  return plan.self?.isOwner ?? true;
+}
+
 const MAX_CALENDAR_DAYS = 366;
 const DAY_MS = 864e5;
 

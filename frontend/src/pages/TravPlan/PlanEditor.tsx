@@ -3,6 +3,8 @@ import { Button, Dialog, Field, Input, Select, TextArea } from "../../components
 import { useTranslation } from "../../hooks/useTranslation";
 import type { Field as FieldSpec } from "./editorModel";
 import { PlanActions } from "./planLayout";
+import { FlightAirport } from "./FlightAirport";
+import { flightCodes } from "./flightCodes";
 import { PlanCheck } from "./PlanParts";
 
 export interface EditorState {
@@ -37,9 +39,13 @@ export default function PlanEditor({
     uid = useId();
   const [value, setValue] = useState(editor.value),
     [reviewed, setReviewed] = useState(!editor.review);
+  const flight = editor.collection === "bookings" && value.kind === "flight";
+  const codes = flightCodes(value);
+  const [unpicked, setUnpicked] = useState<Record<string, boolean>>({});
+  const incomplete = flight && (!codes.complete || Object.values(unpicked).some(Boolean));
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (reviewed && (await onSave(value))) onClose();
+    if (reviewed && !incomplete && (await onSave(value))) onClose();
   }
   const visible = editor.fields.filter((f) => {
     if (editor.collection !== "bookings") return true;
@@ -47,6 +53,11 @@ export default function PlanEditor({
     if (JOURNEY_ONLY.includes(f.key)) return JOURNEY_KINDS.includes(String(value.kind));
     return true;
   });
+  if (flight) {
+    const from = visible.findIndex((f) => f.key === "originPlace");
+    const to = visible.findIndex((f) => f.key === "place");
+    if (from > to && to >= 0) [visible[from], visible[to]] = [visible[to], visible[from]];
+  }
   function control(f: FieldSpec, id: string) {
     const text = String(value[f.key] ?? "");
     if (f.options)
@@ -109,7 +120,29 @@ export default function PlanEditor({
       <form onSubmit={(e) => void submit(e)}>
         <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: "var(--ts-space-lg)" }}>
           {visible.map((f) =>
-            f.type === "checkbox" ? (
+            flight && (f.key === "originPlace" || f.key === "place") ? (
+              <FlightAirport
+                key={f.key}
+                departure={f.key === "originPlace"}
+                query={f.key === "originPlace" ? codes.from : codes.to}
+                onChange={(text, airport) => {
+                  const departure = f.key === "originPlace";
+                  const details = { ...(value.details as Record<string, unknown>) };
+                  const code = departure ? "depIata" : "arrIata";
+                  // Never let a stale parser value override the user's correction.
+                  if (code in details) details[code] = text;
+                  setUnpicked({ ...unpicked, [f.key]: !airport });
+                  setValue({
+                    ...value,
+                    [f.key]: text,
+                    details,
+                    ...(airport
+                      ? { [departure ? "timezone" : "arrivalTimezone"]: airport.timezone ?? null }
+                      : {}),
+                  });
+                }}
+              />
+            ) : f.type === "checkbox" ? (
               <PlanCheck
                 key={f.key}
                 checked={value[f.key] === true}
@@ -126,6 +159,11 @@ export default function PlanEditor({
             )
           )}
         </div>
+        {incomplete && (
+          <p className="t-body" role="status">
+            {t("airport.required")}
+          </p>
+        )}
         {editor.review && value.priceGroupId ? <p className="t-body">{t("groupPrice")}</p> : null}
         {editor.review && (
           <PlanCheck checked={reviewed} onChange={setReviewed}>
@@ -133,7 +171,7 @@ export default function PlanEditor({
           </PlanCheck>
         )}
         <PlanActions>
-          <Button type="submit" variant="primary" disabled={busy || !reviewed}>
+          <Button type="submit" variant="primary" disabled={busy || !reviewed || incomplete}>
             {busy ? t("saving") : t("save")}
           </Button>
         </PlanActions>

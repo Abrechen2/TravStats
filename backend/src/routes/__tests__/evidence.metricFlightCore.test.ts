@@ -193,6 +193,27 @@ describe("GET /api/v1/evidence/metric/... — the flight-core allTime family", (
     assertSumInvariant(res.body, Math.round);
   });
 
+  it("estimates a duration if the arrival clock is a date placeholder", async () => {
+    const row = await prisma.flight.create({
+      data: flightFixture(userBId, "2025-03-10", {
+        status: "historical",
+        depTimeSemantics: "UTC",
+        arrTimeSemantics: "DATE_ONLY",
+        arrivalTime: new Date("2025-03-11T00:00:00Z"),
+      }),
+    });
+    try {
+      const res = await request(app)
+        .get("/api/v1/evidence/metric/flightTimeMinutes")
+        .set("Cookie", userBCookie)
+        .expect(200);
+      // The measured 90-minute flight plus the FRA–LHR estimate, never 16 hours.
+      expect(res.body.measure.value).toBe(90 + Math.round((singleLegDistanceKm / 800) * 60) + 15);
+    } finally {
+      await prisma.flight.delete({ where: { id: row.id } });
+    }
+  });
+
   it("airlineCount: folds the airlineIata-only row and the name-only row into ONE distinct airline", async () => {
     const res = await request(app)
       .get("/api/v1/evidence/metric/airlineCount")

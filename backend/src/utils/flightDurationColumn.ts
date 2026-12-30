@@ -79,3 +79,20 @@ export function measuredDurationMinutes(
     flight.arrTimeSemantics as FlightTimeSemantics
   );
 }
+
+/** TravPlan originally marked even fully timed confirmations historical. Only
+ * trust those legacy rows with two explicit clocks, never old logbook fillers. */
+export function measuredStatsMinutes(
+  flight: FlightDurationRow & { status: string; externalRef: string | null },
+  depTz: string | null,
+  arrTz: string | null
+): number | null {
+  const timedConfirmation =
+    flight.status === "historical" &&
+    flight.externalRef?.startsWith("travplan:") &&
+    flight.depTimeSemantics === "UTC" &&
+    flight.arrTimeSemantics === "UTC";
+  return flight.status === "flown" || timedConfirmation
+    ? measuredDurationMinutes(flight, depTz, arrTz)
+    : null;
+}

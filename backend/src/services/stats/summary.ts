@@ -15,7 +15,7 @@ import { Prisma } from "../../prisma";
 import { prisma } from "../../db";
 import { calculateDistance } from "../../utils/geo";
 import { type FlightTimeSemantics } from "../../utils/timezone";
-import { measuredDurationMinutes } from "../../utils/flightDurationColumn";
+import { measuredStatsMinutes } from "../../utils/flightDurationColumn";
 import {
   addFlightDuration,
   averageDurationMinutes,
@@ -222,6 +222,7 @@ export async function computeSummary(
           // The stored measurement (forgejo#45). The semantics columns above
           // stay selected because they decide whether it can be trusted.
           durationMinutes: true,
+          externalRef: true,
           status: true,
           price: true,
           taxes: true,
@@ -278,11 +279,7 @@ export async function computeSummary(
       (flight.arrIata && tzMap.get(flight.arrIata)) ||
       (flight.arrIcao && tzMap.get(flight.arrIcao)) ||
       null;
-    // A `historical` row's clocks are placeholders, not evidence — see
-    // `businessStats.ts` for the same guard and the reason. It contributes a
-    // coordinate estimate below instead.
-    const flightTime =
-      flight.status === "flown" ? measuredDurationMinutes(flight, depTz, arrTz) : null;
+    const flightTime = measuredStatsMinutes(flight, depTz, arrTz);
     // #106A still holds: a DATE_ONLY row must never contribute its placeholder
     // times, so `flightTime` stays null for it and no fiction is measured. What
     // changed in #268 is what happens NEXT — instead of silently adding 0, the

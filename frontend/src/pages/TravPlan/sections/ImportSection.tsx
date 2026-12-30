@@ -4,7 +4,7 @@ import type { PlanBooking } from "../../../lib/api/travplan";
 import { PlanActions, PlanCardHead, PlanGrid, PlanGrow, PlanRow, PlanStack } from "../planLayout";
 import ImportPanel from "../ImportPanel";
 import { BookingPlanToggle } from "../BookingPlanToggle";
-import type { PlanCtx } from "../planContext";
+import { ownsPlan, type PlanCtx } from "../planContext";
 import { planRange } from "../format";
 
 export function ImportSection({ ctx }: { ctx: PlanCtx }) {
@@ -14,9 +14,13 @@ export function ImportSection({ ctx }: { ctx: PlanCtx }) {
     <>
       <p className="t-body">{t("bookingsIntro")}</p>
       <PlanActions>
-        <Button disabled={busy} onClick={() => void mutate({ type: "refresh_existing" })}>
-          {t("refreshExisting")}
-        </Button>
+        {ownsPlan(plan) ? (
+          <Button disabled={busy} onClick={() => void mutate({ type: "refresh_existing" })}>
+            {t("refreshExisting")}
+          </Button>
+        ) : (
+          <p className="t-caption">{t("members.ownerSteps")}</p>
+        )}
         <Button
           variant="primary"
           onClick={() => edit("bookings", undefined, { review: true, title: t("manualBooking") })}
@@ -65,21 +69,23 @@ export function ImportSection({ ctx }: { ctx: PlanCtx }) {
               </PlanRow>
             ))}
           </Card>
-          <Card>
-            <PlanCardHead title={t("documents")} />
-            {documents.map((d) => (
-              <PlanRow key={d.id}>
-                <a
-                  href={d.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: "var(--ts-info)" }}
-                >
-                  {d.displayName}
-                </a>
-              </PlanRow>
-            ))}
-          </Card>
+          {ownsPlan(plan) && (
+            <Card>
+              <PlanCardHead title={t("documents")} />
+              {documents.map((d) => (
+                <PlanRow key={d.id}>
+                  <a
+                    href={d.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: "var(--ts-info)" }}
+                  >
+                    {d.displayName}
+                  </a>
+                </PlanRow>
+              ))}
+            </Card>
+          )}
         </PlanStack>
       </PlanGrid>
     </>

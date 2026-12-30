@@ -4,6 +4,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { travplanApi, type PlanCollab, type PlanMember } from "../../lib/api/travplan";
 import { apiErrorMachineCode } from "../../lib/apiError";
 import { PlanActions, PlanGrow, PlanNotice, PlanRow } from "./planLayout";
+import { PlanConsentSteps } from "./PlanConsentSteps";
 import { PlanRemoteInvite } from "./PlanRemoteInvite";
 
 /**
@@ -27,15 +28,18 @@ export function PlanMembersDialog({
   const { t } = useTranslation("travplan"),
     [username, setUsername] = useState(""),
     [busy, setBusy] = useState(false),
+    [consent, setConsent] = useState(false),
     [error, setError] = useState(""),
     [info, setInfo] = useState(""),
     owner = collab.self.isOwner;
   const fail = (cause: unknown) => {
     const code = apiErrorMachineCode(cause);
+    setConsent(code === "PLAN_MEMBER_CONSENT_MINE" || code === "PLAN_MEMBER_CONSENT_THEIRS");
     setError(t("errors." + code, { defaultValue: t("errors.unknown") }));
   };
   async function run(task: () => Promise<void>) {
     setBusy(true);
+    setConsent(false);
     setError("");
     setInfo("");
     try {
@@ -111,7 +115,12 @@ export function PlanMembersDialog({
               id="plan-member-username"
               value={username}
               maxLength={100}
-              onChange={(e) => setUsername(e.target.value)}
+              disabled={busy}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                setConsent(false);
+                setError("");
+              }}
             />
           </Field>
           <p className="t-caption">{t("members.consentNote")}</p>
@@ -124,6 +133,7 @@ export function PlanMembersDialog({
       )}
       {owner && <PlanRemoteInvite tripId={tripId} onChanged={onChanged} />}
       {error && <PlanNotice tone="bad">{error}</PlanNotice>}
+      {owner && consent && <PlanConsentSteps username={username.trim()} busy={busy} />}
       {info && <PlanNotice>{info}</PlanNotice>}
       <PlanActions>
         {!owner && (

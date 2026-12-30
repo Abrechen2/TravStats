@@ -8,10 +8,12 @@ import { roadtripLineHex } from "../lib/roadtripColor";
 import { useRoadtripColorStore } from "../store/roadtripColorStore";
 import { logger } from "../lib/logger";
 import type { TourGeometry, TourRoute } from "../types/tour";
+import type { RoadtripStation } from "../types/roadtrip";
 import { useDomainColors } from "./useDomainColors";
 
 export interface TripTourGeometries {
   geometries: TourGeometryEntry[];
+  stations: RoadtripStation[];
   /** The tours could not be loaded — the map must say so, not look tourless. */
   failed: boolean;
 }
@@ -39,19 +41,19 @@ async function recordingGeometry(tripId: string, route: TourRoute): Promise<Tour
   };
 }
 
-/**
- * A roadtrip's legs by day. A failed read leaves the route without leg days —
- * it is then drawn in the all-days style, never as "another day" — and says so
- * in the log; the lines themselves still come from the geometry call.
- */
-async function roadtripLegDays(route: TourRoute): Promise<Record<string, string[]> | undefined> {
-  if (route.kind !== "roadtrip") return undefined;
+async function roadtripDetail(route: TourRoute) {
+  if (route.kind !== "roadtrip") return null;
   try {
     const detail = await roadtripsApi.get(route.id);
-    return Object.fromEntries(legDays(detail.stations, detail.legs));
+    return {
+      days: Object.fromEntries(legDays(detail.stations, detail.legs)),
+      stations: detail.stations.filter(
+        (s) => s.state !== "via" && Number.isFinite(s.lat) && Number.isFinite(s.lon)
+      ),
+    };
   } catch (err: unknown) {
-    logger.warn("useTripTourGeometries: could not read a roadtrip's days", err);
-    return undefined;
+    logger.warn("useTripTourGeometries: could not read roadtrip stations", err);
+    return null;
   }
 }
 
@@ -62,50 +64,60 @@ async function roadtripLegDays(route: TourRoute): Promise<Record<string, string[
  * (acceptance run, 2026-09-26).
  *
  * The planned/routed legs come from ONE batch call, the recordings per tour —
- * the same two sources the route editor draws. `enabled` gates the fetch
- * itself: behind the tours beta gate nothing is asked for.
+ * the same two sources the route editor draws. Each domain gates its own routes.
  */
-export function useTripTourGeometries(tripId: string, enabled: boolean): TripTourGeometries {
+export function useTripTourGeometries(
+  tripId: string,
+  tours: boolean,
+  roadtrips: boolean
+): TripTourGeometries {
   const { colorOf } = useDomainColors();
   const roadtripHex = colorOf("roadtrip");
   const roadtripMode = useRoadtripColorStore((st) => st.mode);
-  const [loaded, setLoaded] = useState<{ routes: TourRoute[]; lines: TourGeometryEntry[] }>({
-    routes: [],
-    lines: [],
-  });
-  const [failed, setFailed] = useState(false);
-
+  const key = JSON.stringify([tripId, tours, roadtrips]);
+  const [result, setLoaded] = useState<{
+    key: string;
+    routes: TourRoute[];
+    lines: TourGeometryEntry[];
+    stations: RoadtripStation[];
+    failed: boolean;
+  }>();
+  const loaded = result?.key === key ? result : undefined;
   useEffect(() => {
-    if (!enabled) {
-      setLoaded({ routes: [], lines: [] });
-      setFailed(false);
-      return;
-    }
+    if (!tours && !roadtrips) return;
     let cancelled = false;
-    setFailed(false);
+
     void (async (): Promise<void> => {
       try {
-        const routes = await toursApi.list(tripId);
+        const routes = (await toursApi.list(tripId)).filter((r) =>
+          r.kind === "roadtrip" ? roadtrips : tours
+        );
         if (routes.length === 0) {
-          if (!cancelled) setLoaded({ routes, lines: [] });
+          if (!cancelled) setLoaded({ key, routes, lines: [], stations: [], failed: false });
           return;
         }
-        const [planned, recorded, days] = await Promise.all([
-          tourIndexApi.geometryBatch(routes.map((r) => r.id)),
-          Promise.all(routes.map((r) => recordingGeometry(tripId, r))),
-          Promise.all(routes.map((r) => roadtripLegDays(r))),
+        let incomplete = false;
+        function missing(err: unknown) {
+          incomplete = true;
+          logger.warn("useTripTourGeometries: route layer unavailable", err);
+          return null;
+        }
+        const [planned, recorded, details] = await Promise.all([
+          tourIndexApi.geometryBatch(routes.map((r) => r.id)).catch(missing),
+          Promise.all(routes.map((r) => recordingGeometry(tripId, r).catch(missing))),
+          Promise.all(routes.map((r) => roadtripDetail(r))),
         ]);
         if (cancelled) return;
         const lines: TourGeometryEntry[] = [];
         routes.forEach((route, i) => {
-          const legs = planned.get(route.id);
+          const legs = planned?.get(route.id);
           if (legs)
             lines.push({
               routeId: route.id,
               name: route.name,
               geometry: legs,
               date: route.date,
-              legDays: days[i],
+              legDays: details[i]?.days,
             });
           const track = recorded[i];
           if (track)
@@ -116,24 +128,29 @@ export function useTripTourGeometries(tripId: string, enabled: boolean): TripTou
               date: route.date,
             });
         });
-        setLoaded({ routes, lines });
+        setLoaded({
+          key,
+          routes,
+          lines,
+          stations: details.flatMap((d) => d?.stations ?? []),
+          failed: incomplete || routes.some((r, i) => r.kind === "roadtrip" && !details[i]),
+        });
       } catch (err: unknown) {
         if (cancelled) return;
         logger.warn("useTripTourGeometries: failed to load the trip's tours", err);
-        setLoaded({ routes: [], lines: [] });
-        setFailed(true);
+        setLoaded({ key, routes: [], lines: [], stations: [], failed: true });
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [tripId, enabled]);
+  }, [tripId, tours, roadtrips, key]);
 
   // Coloured here, not in the fetch, so a new roadtrip hue recolours without a
   // refetch. A day tour keeps the one tour hue and the thinner line; a
   // roadtrip takes its domain colour and the heavier one (`buildTourPaths`).
   const geometries = useMemo(() => {
-    if (loaded.lines.length === 0) return NONE;
+    if (!loaded || loaded.lines.length === 0) return NONE;
     const roadtrips = new Map(
       loaded.routes.filter((r) => r.kind === "roadtrip").map((r) => [r.id, r])
     );
@@ -149,5 +166,5 @@ export function useTripTourGeometries(tripId: string, enabled: boolean): TripTou
     });
   }, [loaded, roadtripHex, roadtripMode]);
 
-  return { geometries, failed };
+  return { geometries, failed: loaded?.failed ?? false, stations: loaded?.stations ?? [] };
 }

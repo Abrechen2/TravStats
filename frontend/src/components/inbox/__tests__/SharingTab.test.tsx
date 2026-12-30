@@ -20,9 +20,14 @@ vi.mock("../../../lib/api/sharing", () => ({
     listPending: vi.fn(async () => []),
     listBusinessHolds: vi.fn(async () => []),
     answerConsent: vi.fn(),
+    requestConsent: vi.fn(),
     markNoticeRead: vi.fn(),
   },
 }));
+
+const plans = vi.hoisted(() => ({ visible: false, invitations: vi.fn() }));
+vi.mock("../../../hooks/useTravPlanVisible", () => ({ useTravPlanVisible: () => plans.visible }));
+vi.mock("../../../lib/api/travplan", () => ({ travplanApi: { invitations: plans.invitations } }));
 
 // Trips offered from other servers: off unless a test turns them on.
 const remote = vi.hoisted(() => ({
@@ -95,6 +100,8 @@ describe("SharingTab — loading", () => {
 describe("SharingTab", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    plans.visible = false;
+    plans.invitations.mockReset().mockResolvedValue([]);
     api.listConsents.mockResolvedValue({
       incoming: [request, { ...request, id: "c-old", status: "accepted" }],
       outgoing: [],
@@ -113,6 +120,41 @@ describe("SharingTab", () => {
       "href",
       expect.stringContaining("/trips/trip-of-reader")
     );
+  });
+
+  it("counts pending local planning invitations and links to Plan even without a trip copy", async () => {
+    plans.visible = true;
+    plans.invitations.mockResolvedValue([
+      { memberId: "member-1", ownerName: "Anna", planName: "Lisbon" },
+    ]);
+    api.listConsents.mockResolvedValue({ incoming: [], outgoing: [] });
+    api.listNotices.mockResolvedValue([]);
+    const count = renderTab();
+    expect(
+      await screen.findByRole("link", { name: "sharing:inbox.planning.open" })
+    ).toHaveAttribute("href", "/plan");
+    expect(screen.getByText("sharing:inbox.planning.invited")).toBeInTheDocument();
+    expect(screen.queryByText("sharing:inbox.empty.title")).not.toBeInTheDocument();
+    await waitFor(() => expect(count).toHaveBeenLastCalledWith(1));
+  });
+
+  it("keeps notices and consent requests available when invitations fail, then retries", async () => {
+    plans.visible = true;
+    plans.invitations
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([{ memberId: "1", ownerName: "Anna", planName: "Lisbon" }]);
+    const count = renderTab();
+    expect(await screen.findByText("sharing:inbox.planning.failed")).toBeInTheDocument();
+    expect(screen.getByTestId("share-request")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "sharing:inbox.errors.retry" }));
+    await waitFor(() => expect(count).toHaveBeenLastCalledWith(3));
+    expect(screen.queryByText("sharing:inbox.planning.failed")).not.toBeInTheDocument();
+  });
+
+  it("does not fetch planning invitations when TravPlan is unavailable", async () => {
+    const count = renderTab();
+    await waitFor(() => expect(count).toHaveBeenLastCalledWith(2));
+    expect(plans.invitations).not.toHaveBeenCalled();
   });
 
   it("lists trips offered from other servers in the inbox and counts them (2026-11-24)", async () => {
@@ -144,6 +186,46 @@ describe("SharingTab", () => {
     expect(api.answerConsent).toHaveBeenCalledWith("c1", "accept");
     await waitFor(() => expect(screen.queryByTestId("share-request")).toBeNull());
     expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.accepted");
+  });
+
+  it("offers a separate reciprocal request even after an accepted request has left the inbox", async () => {
+    api.listConsents.mockResolvedValue({
+      incoming: [{ ...request, status: "accepted" }],
+      outgoing: [],
+    });
+    api.listNotices.mockResolvedValue([]);
+    api.requestConsent.mockResolvedValue(request);
+    const count = renderTab();
+    await userEvent.click(await screen.findByText("sharing:inbox.requests.returnTitle"));
+    const ask = await screen.findByRole("button", { name: "sharing:inbox.requests.askBack" });
+    expect(api.requestConsent).not.toHaveBeenCalled();
+    api.listConsents.mockResolvedValue({
+      incoming: [{ ...request, status: "accepted" }],
+      outgoing: [request],
+    });
+    await userEvent.click(ask);
+    expect(api.requestConsent).toHaveBeenCalledExactlyOnceWith("anna");
+    await waitFor(() =>
+      expect(screen.queryByText("sharing:inbox.requests.askBack")).not.toBeInTheDocument()
+    );
+    expect(count).toHaveBeenLastCalledWith(0);
+  });
+
+  it("puts the linked request first", async () => {
+    api.listConsents.mockResolvedValue({
+      incoming: [request, { ...request, id: "second" }],
+      outgoing: [],
+    });
+    render(
+      <MemoryRouter initialEntries={["/pending-updates?tab=sharing&request=second"]}>
+        <SharingTab />
+      </MemoryRouter>
+    );
+    const first = (await screen.findAllByTestId("share-request"))[0];
+    await userEvent.click(
+      within(first).getByRole("button", { name: "sharing:inbox.requests.accept" })
+    );
+    expect(api.answerConsent).toHaveBeenCalledWith("second", "accept");
   });
 
   it("says why an answer failed, by the server's code", async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useDomainColors } from "../../hooks/useDomainColors";
+import { useEnabledDomains } from "../../hooks/useEnabledDomains";
 import { useToursVisible } from "../../hooks/useToursVisible";
 import { useTripTourGeometries } from "../../hooks/useTripTourGeometries";
 import TripMap from "./TripMap";
@@ -84,16 +85,31 @@ export default function TripMapWithTours({
 }): JSX.Element {
   const { t } = useTranslation(["trips"]);
   const toursVisible = useToursVisible();
-  const { geometries, failed } = useTripTourGeometries(trip.id, toursVisible);
+  const { isEnabled } = useEnabledDomains();
+  const { geometries, failed, stations } = useTripTourGeometries(
+    trip.id,
+    toursVisible,
+    isEnabled("roadtrip")
+  );
+  const mappedTrip = useMemo(() => {
+    if (!stations.length) return trip;
+    const stops = [...(trip.stops ?? [])];
+    const ids = new Set(stops.map((s) => s.id));
+    for (const { id, title, lat, lon, startDate, endDate } of stations) {
+      if (!ids.has(id)) stops.push({ id, title, lat, lon, startDate, endDate, domain: "roadtrip" });
+      ids.add(id);
+    }
+    return { ...trip, stops };
+  }, [trip, stations]);
   // The day filter: the chosen day's entries are drawn as ever, the rest of the
   // trip is built a second time and drawn faint.
   const days = useMemo(
     () =>
       tripDays(
-        trip,
+        mappedTrip,
         placeVisits.map((v) => v.visit)
       ),
-    [trip, placeVisits]
+    [mappedTrip, placeVisits]
   );
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const day = pickedDay !== null && days.includes(pickedDay) ? pickedDay : null;
@@ -282,7 +298,7 @@ export default function TripMapWithTours({
       {!(placesVisible && placesLoading) && (
         <WebGLGuard>
           <TripMap
-            trip={trip}
+            trip={mappedTrip}
             tourGeometries={geometries}
             extraLayers={extraLayers}
             extraPoints={extraPoints}

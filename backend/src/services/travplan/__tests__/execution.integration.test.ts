@@ -16,6 +16,9 @@ jest.mock("../availability", () => ({
   travPlanUserEnabled: async () => true,
   assertTravPlanForUser: async () => undefined,
 }));
+import { computeSummary } from "../../stats/summary";
+import { fetchFlightDatedRows } from "../../stats/timeseriesRows";
+import { flightDurationOf } from "../../../shared/flightDuration";
 import { bookingSchema } from "../schema";
 
 const app = express();
@@ -139,4 +142,80 @@ it("writes a confirmed hotel stay through the stay derivations, with real instan
   const lodging = await prisma.lodging.findUniqueOrThrow({ where: { id: stay.lodgingId } });
   expect(lodging.dataSource).toBe("manual");
   expect(lodging.visited).toBe(true);
+});
+
+it.each([true, false])(
+  "distinguishes confirmed flights with clocks (%s) from estimates",
+  async (timed) => {
+    for (const [iata, lat, lon, timezone] of [
+      ["FRA", 50.0379, 8.5622, "Europe/Berlin"],
+      ["LIS", 38.7742, -9.1342, "Europe/Lisbon"],
+    ] as const) {
+      if (!(await prisma.airport.findFirst({ where: { iata, isClosed: false } })))
+        await prisma.airport.create({ data: { iata, name: "Test airport", lat, lon, timezone } });
+    }
+    const plan = await create();
+    const booking = hotel({
+      kind: "flight",
+      title: "Flight to Lisbon",
+      originPlace: "FRA",
+      place: "LIS",
+      endDay: null,
+      time: timed ? "09:00" : null,
+      timezone: "Europe/Berlin",
+      arrivalDay: "2026-01-01",
+      arrivalTime: timed ? "11:15" : null,
+      arrivalTimezone: "Europe/Lisbon",
+      details: {},
+    });
+    const a = await write(plan, { type: "upsert", collection: "bookings", value: booking });
+    expect(a.status).toBe(200);
+    const b = await write(a.body, {
+      type: "execution",
+      id: a.body.state.items[0].id,
+      execution: "confirmed",
+    });
+    expect(b.status).toBe(200);
+    const flight = await prisma.flight.findFirstOrThrow({ where: { tripId: plan.tripId } });
+    const duration = flightDurationOf(flight);
+    expect(duration?.estimated).toBe(!timed);
+    if (timed) expect(duration?.minutes).toBe(195);
+    const { stats } = await computeSummary({ userId: owner, tripId: plan.tripId }, "EUR");
+    expect(stats).toMatchObject({
+      totalFlightTime: duration?.minutes,
+      flightTimeMeasured: timed ? 195 : 0,
+      flightTimeEstimatedCount: timed ? 0 : 1,
+    });
+    expect(flight.status).toBe(timed ? "flown" : "historical");
+  }
+);
+
+it("recognises previously confirmed timed TravPlan flights without trusting historical placeholders", async () => {
+  const flights = await Promise.all(
+    ["travplan:" + randomUUID(), null].map((externalRef) =>
+      prisma.flight.create({
+        data: {
+          userId: owner,
+          externalRef,
+          status: "historical",
+          departureTime: new Date("2025-12-27T08:00:00Z"),
+          arrivalTime: new Date("2025-12-27T11:15:00Z"),
+          depLat: 50.0379,
+          depLon: 8.5622,
+          arrLat: 38.7742,
+          arrLon: -9.1342,
+          depTimeSemantics: "UTC",
+          arrTimeSemantics: "UTC",
+        },
+      })
+    )
+  );
+  const { stats } = await computeSummary(
+    { userId: owner, id: { in: flights.map((f) => f.id) } },
+    "EUR"
+  );
+  expect(stats).toMatchObject({ flightTimeMeasured: 195, flightTimeEstimatedCount: 1 });
+  const rows = await fetchFlightDatedRows(owner, new Date("2025-12-26"), new Date("2025-12-28"));
+  expect(rows.find((r) => r.id === flights[0].id)?.durationMin).toBe(195);
+  expect(rows.find((r) => r.id === flights[1].id)?.durationMin).not.toBe(195);
 });

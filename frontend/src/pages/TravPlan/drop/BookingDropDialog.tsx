@@ -4,7 +4,7 @@ import { Icon } from "../../../components/ui/Icon";
 import { useEnabledDomains } from "../../../hooks/useEnabledDomains";
 import { useTranslation } from "../../../hooks/useTranslation";
 import type { PlanBooking } from "../../../lib/api/travplan";
-import type { PlanCtx } from "../planContext";
+import { ownsPlan, type PlanCtx } from "../planContext";
 import { planDay } from "../format";
 import { PlanActions, PlanNotice } from "../planLayout";
 import { PlanCheck } from "../PlanParts";
@@ -82,7 +82,7 @@ export function BookingDropDialog({
         text,
         domain: ferry && isEnabled("ferry") ? "ferry" : "auto",
         useAI,
-        retain: !!source,
+        retain: !!source && ownsPlan(plan),
         plan,
       });
       if (!out.drafts.length)
@@ -188,6 +188,7 @@ export function BookingDropDialog({
   return (
     <Dialog open onClose={onClose} busy={busy} title={t("drop.title")} maxWidth={640}>
       <div className="flex flex-col" style={{ gap: "var(--ts-space-lg)" }}>
+        {!ownsPlan(plan) && <p className="t-caption">{t("members.fileNote")}</p>}
         {queue === null ? (
           <>
             <div

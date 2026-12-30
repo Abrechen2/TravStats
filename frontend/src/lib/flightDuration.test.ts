@@ -45,6 +45,17 @@ describe("getFlightDuration", () => {
     expect(d?.minutes).toBeLessThan(10 * 60);
   });
 
+  it("estimates a departure with only a date for the following day's arrival", () => {
+    const flight: Flight = {
+      ...baseFlight,
+      departureTime: "2026-01-01T08:00:00Z",
+      arrivalTime: "2026-01-02T00:00:00Z",
+      depTimeSemantics: "UTC",
+      arrTimeSemantics: "DATE_ONLY",
+    };
+    expect(getFlightDuration(flight)?.estimated).toBe(true);
+  });
+
   it("estimates when arrival/departure are missing but coords are present", () => {
     const flight: Flight = {
       ...baseFlight,

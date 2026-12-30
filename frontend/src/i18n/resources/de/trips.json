@@ -1176,6 +1176,7 @@
     "label": "Reisen"
   },
   "travelDay": {
+    "stagesCompleted": "Erfasste Etappen beendet",
     "dayOf": "Tag {{n}} von {{m}}"
   },
   "menu": {

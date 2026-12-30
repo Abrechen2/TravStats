@@ -5,20 +5,12 @@ import RememberedMarker from "../provenance/RememberedMarker";
 import { useTranslation } from "../../hooks/useTranslation";
 import type { Trip } from "../../types";
 import { formatLocalDate } from "../../lib/format";
-import { statusPillStyle } from "../table/statusPillStyle";
 import { Table, TableRow, type TableColumn } from "../ui/Table";
 import { useTableHints } from "../ui/useTableHints";
 import { tripDays, tripSpan } from "./TripCard";
 import { CountryLabel } from "../../lib/countryFlag";
 
 type TripColumnId = "name" | "dates" | "days" | "countries" | "status" | "places";
-
-/** Trip status → the shared status palette (planned reads as scheduled). */
-const STATUS_TONE: Record<Trip["status"], string> = {
-  planned: "scheduled",
-  in_progress: "in_progress",
-  completed: "completed",
-};
 
 const LAYOUT: Record<TripColumnId, Omit<TableColumn, "key" | "label">> = {
   name: { min: 200, grow: 2, onNarrow: "title" },
@@ -91,9 +83,6 @@ export default function TripsTable({
           ),
           status: (
             <span className="inline-flex flex-col items-start gap-1">
-              <span className="ts-status-pill" style={statusPillStyle(STATUS_TONE[trip.status])}>
-                {t(`trips:status.${trip.status}`)}
-              </span>
               <TripDayBadge trip={trip} />
               <RememberedMarker entry={trip} />
             </span>

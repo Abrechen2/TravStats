@@ -130,8 +130,21 @@ export function PlanList() {
               </p>
               <p className="t-caption">
                 {p.shape === "route"
-                  ? t("listCountsRoute", { stations: p.stationsCount, stages: p.stagesCount })
-                  : t("listCountsStay", { ideas: p.ideasCount, bookings: p.bookingsCount })}
+                  ? [
+                      ...(p.stationsCount || p.stagesCount || !p.bookingsCount
+                        ? [
+                            t("counts.stations", { count: p.stationsCount }),
+                            t("counts.stages", { count: p.stagesCount }),
+                          ]
+                        : []),
+                      ...(p.bookingsCount
+                        ? [t("counts.bookings", { count: p.bookingsCount })]
+                        : []),
+                    ].join(" · ")
+                  : [
+                      t("counts.ideas", { count: p.ideasCount }),
+                      t("counts.bookings", { count: p.bookingsCount }),
+                    ].join(" · ")}
               </p>
               <div>
                 <PlanLink to={"/plan/" + p.tripId + "/days"}>{t("continue")}</PlanLink>
