@@ -482,6 +482,7 @@ export interface SummaryStats {
   totalFlights: number;
   totalDistance: number;
   totalFlightTime: number;
+  flightTimeEstimatedCount?: number;
   avgDistance: number;
   byStatus: Record<string, number>;
   byAirline: Record<string, number>;

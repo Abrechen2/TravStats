@@ -167,6 +167,7 @@
     "kpi": {
       "distance": "Distanz",
       "flightTime": "Flugzeit",
+      "flightTimeEstimated": "Flugzeit inkl. Schätzungen",
       "airlines": "Airlines",
       "seaDays": "Seetage",
       "ports": "Häfen",

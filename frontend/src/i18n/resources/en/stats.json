@@ -167,6 +167,7 @@
     "kpi": {
       "distance": "Distance",
       "flightTime": "Flight time",
+      "flightTimeEstimated": "Flight time incl. estimates",
       "airlines": "Airlines",
       "seaDays": "Sea days",
       "ports": "Ports",

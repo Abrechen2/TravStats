@@ -38,7 +38,13 @@ export function adaptFlight(input: FlightAdapterInput): DomainStats {
 
   let totalDistanceKm = 0;
   let totalDurationHours = 0;
-  const perYear = new Map<number, { flights: Flight[]; distanceKm: number; hours: number }>();
+  let includesEstimate = false;
+  const perYear = new Map<
+    number,
+    { flights: Flight[]; distanceKm: number; hours: number; estimated: boolean }
+  >();
+  const timeLabel = (estimated: boolean) =>
+    estimated ? "overviewCard.kpi.flightTimeEstimated" : "overviewCard.kpi.flightTime";
 
   for (const f of flights) {
     let flightYear: number | null = null;
@@ -71,20 +77,31 @@ export function adaptFlight(input: FlightAdapterInput): DomainStats {
     totalDistanceKm += distanceKm;
 
     let hours = 0;
+    let estimated = false;
     if (f.durationMinutes != null && f.durationMinutes > 0) {
       hours = f.durationMinutes / 60;
     } else {
       const dur = getFlightDuration(f);
-      if (dur && dur.minutes > 0) hours = dur.minutes / 60;
+      if (dur && dur.minutes > 0) {
+        hours = dur.minutes / 60;
+        estimated = dur.estimated;
+      }
     }
     totalDurationHours += hours;
+    includesEstimate ||= estimated;
 
     // An undated flight counts for all years and for no single one.
     if (flightYear !== null) {
-      const y = bucket(perYear, flightYear, () => ({ flights: [], distanceKm: 0, hours: 0 }));
+      const y = bucket(perYear, flightYear, () => ({
+        flights: [],
+        distanceKm: 0,
+        hours: 0,
+        estimated: false,
+      }));
       y.flights.push(f);
       y.distanceKm += distanceKm;
       y.hours += hours;
+      y.estimated ||= estimated;
     }
   }
 
@@ -97,7 +114,7 @@ export function adaptFlight(input: FlightAdapterInput): DomainStats {
     summaryByYear[year] = {
       headlineKpis: [
         { labelKey: "overviewCard.kpi.distance", value: Math.round(y.distanceKm), unit: "km" },
-        { labelKey: "overviewCard.kpi.flightTime", value: roundHours(y.hours), unit: "h" },
+        { labelKey: timeLabel(y.estimated), value: roundHours(y.hours), unit: "h" },
         { labelKey: "overviewCard.kpi.airlines", value: groups.length },
       ],
       topItems: {
@@ -128,7 +145,7 @@ export function adaptFlight(input: FlightAdapterInput): DomainStats {
       headlineKpis: [
         { labelKey: "overviewCard.kpi.distance", value: Math.round(totalDistanceKm), unit: "km" },
         {
-          labelKey: "overviewCard.kpi.flightTime",
+          labelKey: timeLabel(includesEstimate),
           value: roundHours(totalDurationHours),
           unit: "h",
         },

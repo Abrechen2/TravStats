@@ -67,6 +67,7 @@ async function loadFlightIdentityRows(userId: string): Promise<FlightIdentityRow
 /** `flightTimeMinutes` and `distanceKmTotal`: clocks and coordinates, no money. */
 interface FlightMeasurementRow extends FlightIdentityRow {
   arrivalTime: Date | null;
+  arrTimeSemantics: string;
   depLat: number;
   depLon: number;
   arrLat: number;
@@ -81,6 +82,7 @@ async function loadFlightMeasurementRows(userId: string): Promise<FlightMeasurem
       id: true,
       ...FLIGHT_DAY_SELECT,
       arrivalTime: true,
+      arrTimeSemantics: true,
       depLat: true,
       depLon: true,
       arrLat: true,

@@ -477,6 +477,25 @@ describe("summaryByYear", () => {
     ).toBe(23);
   });
 
+  it("labels only the flight totals containing an estimated arrival", () => {
+    const stats = adaptFlight({
+      flights: [
+        makeFlight({ durationMinutes: undefined, arrTimeSemantics: "DATE_ONLY" }),
+        makeFlight({ id: "timed", departureTime: "2026-01-01T08:00:00Z", durationMinutes: 195 }),
+      ],
+      countries: [],
+    });
+    if (!stats.hasData) throw new Error("expected data");
+    expect(stats.summaryByYear[2024].headlineKpis[1].labelKey).toBe(
+      "overviewCard.kpi.flightTimeEstimated"
+    );
+    expect(stats.summary.headlineKpis[1].labelKey).toBe("overviewCard.kpi.flightTimeEstimated");
+    expect(stats.summaryByYear[2026].headlineKpis[1]).toMatchObject({
+      labelKey: "overviewCard.kpi.flightTime",
+      value: 3.3,
+    });
+  });
+
   // beta design-6 R09: a 90-minute flight is 1.5 h, not "2 h".
   it("flights: flight time keeps its half hour", () => {
     const stats = adaptFlight({
