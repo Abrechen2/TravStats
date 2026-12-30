@@ -45,7 +45,7 @@ export function DayPlanSection({
     positions = nightPositions(dayPlan.days),
     [journeyDay, setJourneyDay] = useState<string | null>(null),
     camper = effectiveTripType(state) === "motorhome",
-    unplanned = dayPlan.days.slice(0, -1).filter((d) => !d.night && !d.aboard),
+    unplanned = dayPlan.days.filter((d) => d.needsNight),
     crossings = dayPlan.days.flatMap((d) => d.legs.filter((l) => l.stage.mode === "ferry")),
     pending = crossings.filter(
       (l) => !state.bookings.some((b) => b.id === l.stage.bookingId && !b.placeholder)

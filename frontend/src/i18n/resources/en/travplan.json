@@ -892,6 +892,8 @@
     "nights": "Nights",
     "nightSearch": "Search a place or campsite",
     "nightOf": "Night {{index}} of {{of}}",
+    "bookedNight": "Night at {{place}} · until {{end}}",
+    "leftOpen": "Night left open by choice",
     "aboard": "Night on board ({{mode}})",
     "aboardShip": "Night on board",
     "seaDay": "Sea day",

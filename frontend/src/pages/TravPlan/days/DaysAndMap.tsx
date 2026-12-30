@@ -52,7 +52,7 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
     !handed.has(s.id) &&
     !ports.has(s.id);
   // Days still without a place to sleep: not the last, not a night on board.
-  const open = rows.filter((r) => !r.night && r.day !== lastDay && !r.aboard);
+  const open = rows.filter((r) => r.needsNight);
   function pickOnMap(at: { lat: number; lon: number }) {
     const day = open.find((r) => r.day === selectedDay)?.day ?? open[0]?.day;
     if (!day) {

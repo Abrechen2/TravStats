@@ -28,6 +28,8 @@ export interface DayRow {
   aboard: DayLeg | null;
   /** On board from morning to night: the crossing left before this day and arrives after it. */
   seaDay: boolean;
+  bookedNight: PlanBooking | null;
+  needsNight: boolean;
   items: PlanItem[];
   /** Bookings on this day that no stage carries (a stage's booking shows with its leg). */
   bookings: PlanBooking[];
@@ -75,6 +77,11 @@ export function buildDayPlan(
   const carried = new Set(
     [...active.map((g) => g.bookingId), ...state.items.map((i) => i.bookingId)].filter(Boolean)
   );
+  // Same active entries and half-open stays as the server's nightGap check.
+  const bookingIds = new Set(state.items.filter(isActive).map((i) => i.bookingId));
+  const stays = state.bookings.filter(
+    (b) => bookingIds.has(b.id) && (b.kind === "hotel" || b.kind === "cruise" || b.overnight)
+  );
   const crossingTickets = new Set(
     active
       .filter(
@@ -118,10 +125,19 @@ export function buildDayPlan(
   return {
     days: days.map((day) => {
       const night = nightAt(day),
-        crossing = night ? null : aboardOn(day);
+        crossing = night ? null : aboardOn(day),
+        bookedNight =
+          stays.find((b) => b.day && b.endDay && b.day <= day && day < b.endDay) ?? null;
       return {
         day,
         night,
+        bookedNight,
+        needsNight:
+          !night &&
+          !crossing &&
+          !bookedNight &&
+          !state.openNights.includes(day) &&
+          day !== days[days.length - 1],
         aboard: crossing?.leg ?? null,
         seaDay: crossing?.sea ?? false,
         arrivals: rows

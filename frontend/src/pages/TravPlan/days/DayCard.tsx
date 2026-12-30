@@ -295,7 +295,14 @@ export function DayCard({
                 ? t("days.aboardShip")
                 : t("days.aboard", { mode: t("route.mode." + aboard.stage.mode) })}
             </span>
-          ) : (
+          ) : row.bookedNight ? (
+            <span className="t-body">
+              {t("days.bookedNight", {
+                place: row.bookedNight.title,
+                end: planDay(row.bookedNight.endDay!),
+              })}
+            </span>
+          ) : row.needsNight ? (
             <>
               <span className="t-body" style={{ color: "var(--ts-warn)" }}>
                 {t("days.open")}
@@ -304,6 +311,8 @@ export function DayCard({
                 {t("days.addNight")}
               </Button>
             </>
+          ) : (
+            <span className="t-body">{t("days.leftOpen")}</span>
           )}
           {!last && night && position?.index === 1 && (
             <NightStepper
