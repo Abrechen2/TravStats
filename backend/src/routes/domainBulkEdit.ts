@@ -35,6 +35,7 @@ for (const [domain, path] of Object.entries(BULK_EDIT_PATHS) as Array<[BulkDomai
         const edit = schema.parse(req.body) as DomainBulkEdit;
         const results = await bulkEditDomain(req.userId!, domain, edit);
         const count = (status: string) => results.filter((r) => r.status === status).length;
+        res.locals.wroteNothing = count("updated") === 0;
         res.json({
           success: true,
           data: {

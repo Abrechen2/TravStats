@@ -15,11 +15,12 @@ jest.mock("../../services/suggestions/reconcile", () => ({
 
 import afterWriteRouter from "../suggestionsAfterWrite";
 
-function makeApp(status: number): express.Express {
+function makeApp(status: number, locals: Record<string, unknown> = {}): express.Express {
   const app = express();
   app.use("/api/v1", afterWriteRouter);
   app.use("/api/v1", (req, res) => {
     (req as express.Request & { userId?: string }).userId = "u1";
+    Object.assign(res.locals, locals);
     res.status(status).json({});
   });
   return app;
@@ -33,6 +34,14 @@ beforeEach(() => {
 });
 
 describe("suggestion reconcile after a write (forgejo#439)", () => {
+  it("queues nothing when a bulk edit says it wrote nothing", async () => {
+    await request(makeApp(200, { wroteNothing: true }))
+      .post("/api/v1/flights/bulk-edit")
+      .send({});
+    await settle();
+    expect(queueSuggestionReconcile).not.toHaveBeenCalled();
+  });
+
   it.each<["post" | "patch" | "delete" | "put", string]>([
     ["post", "/api/v1/places/p1/visits"],
     ["patch", "/api/v1/places/visits/v1"],

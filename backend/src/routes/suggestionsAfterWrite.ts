@@ -104,7 +104,8 @@ function afterWrite(req: Request, res: Response, next: NextFunction): void {
     UNSCOPED.test(req.path) || (req.method === "DELETE" && TRIP_ITSELF.test(req.path));
   res.on("finish", () => {
     const userId = (req as AuthRequest).userId;
-    if (userId && res.statusCode >= 200 && res.statusCode < 300) {
+    const wrote = res.statusCode >= 200 && res.statusCode < 300 && !res.locals?.wroteNothing;
+    if (userId && wrote) {
       const entryIds = namedIds(params, req);
       void queueSuggestionReconcile(userId, unscoped ? undefined : { since, entryIds, pins });
     }

@@ -25,6 +25,8 @@ router.post(
       const edit = flightBulkEditSchema.parse(req.body);
       const results = await bulkEditFlights(req.userId!, edit);
       const count = (status: string) => results.filter((r) => r.status === status).length;
+      // A repeat that changed nothing re-judges no suggestion (suggestionsAfterWrite).
+      res.locals.wroteNothing = count("updated") === 0;
       res.json({
         results,
         summary: {
