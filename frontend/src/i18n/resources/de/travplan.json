@@ -1,5 +1,6 @@
 {
   "airport": {
+    "mapHint": "Füge unter „Orte & Fahrten“ Stationen für die Karte und den Vergleich hinzu.",
     "from": "Abflughafen (IATA)",
     "to": "Zielflughafen (IATA)",
     "required": "Wähle beide Flughäfen aus der Trefferliste, um den Flug zu speichern.",

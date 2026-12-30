@@ -1,3 +1,4 @@
+import { FlightOrientation } from "../FlightOrientation";
 import { lazy, Suspense, useState, useSyncExternalStore } from "react";
 import { EmptyState } from "../../../components/ui";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -79,6 +80,7 @@ export function DaysAndMap({ ctx }: { ctx: PlanCtx }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[11fr_9fr]" style={{ gap: "var(--ts-space-lg)" }}>
       <div className="min-w-0 lg:order-2 lg:sticky lg:top-20 lg:self-start">
+        <FlightOrientation state={state} />
         {days.length > 0 &&
           (probeWebGL2() ? (
             <Suspense fallback={<EmptyState kind="pending" title={t("loading")} />}>

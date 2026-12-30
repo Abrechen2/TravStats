@@ -131,8 +131,15 @@ export function PlanList() {
               <p className="t-caption">
                 {p.shape === "route"
                   ? [
-                      t("counts.stations", { count: p.stationsCount }),
-                      t("counts.stages", { count: p.stagesCount }),
+                      ...(p.stationsCount || p.stagesCount || !p.bookingsCount
+                        ? [
+                            t("counts.stations", { count: p.stationsCount }),
+                            t("counts.stages", { count: p.stagesCount }),
+                          ]
+                        : []),
+                      ...(p.bookingsCount
+                        ? [t("counts.bookings", { count: p.bookingsCount })]
+                        : []),
                     ].join(" · ")
                   : [
                       t("counts.ideas", { count: p.ideasCount }),

@@ -1,5 +1,6 @@
 {
   "airport": {
+    "mapHint": "Add stops under “Places & journeys” for the map and route comparison.",
     "from": "Departure airport (IATA)",
     "to": "Arrival airport (IATA)",
     "required": "Select both airports from the results to save this flight.",

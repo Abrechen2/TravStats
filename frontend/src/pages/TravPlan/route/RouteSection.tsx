@@ -1,3 +1,4 @@
+import { FlightOrientation } from "../FlightOrientation";
 import { lazy, Suspense, useState } from "react";
 import { Button, Card, EmptyState, Pill, StatTile } from "../../../components/ui";
 import { useTranslation } from "../../../hooks/useTranslation";
@@ -167,6 +168,7 @@ export function RouteSection({ ctx }: { ctx: PlanCtx }) {
         style={{ gap: "var(--ts-space-xl)" }}
       >
         <PlanStack>
+          <FlightOrientation state={state} />
           {state.stations.length === 0 && (
             <EmptyState
               title={t("route.empty.title")}

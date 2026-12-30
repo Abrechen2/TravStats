@@ -17,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - Trips in progress keep their current day and status in the list and details. A separate note shows when all recorded stages have ended.
 - Plan cards use the correct singular and plural for places, stages, ideas and bookings in English and German.
 - Shared trips counts local planning invitations and links to Plan to accept or decline them.
+- Plan cards show bookings even without route stops. Flight plans list the airports and explain how to add places to the map and comparison.
 
 ## [2.9.3] - 2026-12-28
 

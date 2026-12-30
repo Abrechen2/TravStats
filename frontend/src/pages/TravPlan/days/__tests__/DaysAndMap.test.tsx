@@ -34,6 +34,28 @@ vi.mock("../../route/RouteMap", () => ({
 }));
 
 describe("DaysAndMap", () => {
+  it("names the booked flight and explains how to add map points without inventing stations", async () => {
+    const plan = routePlan();
+    plan.state.stations = [];
+    plan.state.stages = [];
+    plan.state.bookings = [
+      { ...plan.state.bookings[0], kind: "flight", originPlace: "FRA", place: "LIS" },
+    ];
+    const ctx = {
+      plan,
+      state: plan.state,
+      days: ["2026-05-01"],
+      prefix: "/plan/t",
+    } as unknown as PlanCtx;
+    render(
+      <MemoryRouter>
+        <DaysAndMap ctx={ctx} />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText(/FRA → LIS/)).toBeInTheDocument();
+    expect(screen.getByText("airport.mapHint")).toBeInTheDocument();
+  });
+
   it("rings the night of the picked day on the map, and a marker picks its first day", async () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
     const plan = routePlan();

@@ -1,3 +1,4 @@
+import { FlightOrientation } from "../FlightOrientation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "../../../hooks/useTranslation";
 import { Button, Card, EmptyState, StatusPill } from "../../../components/ui";
@@ -71,7 +72,12 @@ export function PlanActualPanel({ ctx }: { ctx: PlanCtx }) {
   }, [key, reloads]);
 
   if (state.stations.length === 0)
-    return <EmptyState title={t("actual.noRoute")} description={t("actual.noRouteHint")} />;
+    return (
+      <>
+        <FlightOrientation state={state} />
+        <EmptyState title={t("actual.noRoute")} description={t("actual.noRouteHint")} />
+      </>
+    );
   if (load.state === "loading") return <EmptyState kind="pending" title={t("loading")} />;
   if (load.state === "failed")
     return (
