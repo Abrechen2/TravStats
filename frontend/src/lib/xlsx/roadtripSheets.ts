@@ -58,6 +58,8 @@ export interface TourPointRow {
   lat: number | null;
   lon: number | null;
   notes: string | null;
+  /** A route correction: bends the line, needs no name. */
+  via: boolean;
 }
 
 /** Flatten every tour's points into sheet rows, numbered 1..n per tour. */
@@ -72,6 +74,7 @@ export function tourPointRows(tours: readonly TourWithPoints[]): TourPointRow[] 
       lat: p.lat,
       lon: p.lon,
       notes: p.notes ?? null,
+      via: p.viaPoint === true,
     }))
   );
 }
@@ -435,6 +438,13 @@ export function tourPointSheet(t: T): SheetSpec<TourPointRow> {
         kind: "text",
         width: 40,
         value: (p) => p.notes,
+      },
+      {
+        key: "via",
+        header: t("xlsx:columns.routeCorrection"),
+        kind: "boolean",
+        width: 18,
+        value: (p) => p.via,
       },
     ],
   };

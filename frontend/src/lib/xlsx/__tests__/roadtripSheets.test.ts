@@ -6,6 +6,7 @@ import { buildSheets } from "../exportAll";
 import {
   roadtripSheet,
   roadtripStationSheet,
+  tourPointRows,
   tourPointSheet,
   tourSheet,
   type TourWithPoints,
@@ -194,5 +195,22 @@ describe("roadtrip sheets", () => {
     expect(roadtrips.rows[0].tags).toBe("Familie, Sommer");
     const [tours] = await parseWorkbook(buffer as ArrayBuffer, [tourSheet(t)] as never[]);
     expect(tours.rows[0].tags).toBe("Gipfel");
+  });
+});
+
+describe("tour points sheet — route corrections", () => {
+  it("carries which point is a route correction (forgejo#460)", () => {
+    const rows = tourPointRows([
+      {
+        id: "t1",
+        name: "Tour",
+        points: [
+          { id: "p1", title: "", lat: 1, lon: 2, notes: null, viaPoint: true },
+          { id: "p2", title: "Ziel", lat: 1, lon: 2, notes: null },
+        ],
+      } as never,
+    ]);
+    const column = tourPointSheet(t).columns.find((c) => c.key === "via");
+    expect(column && rows.map((r) => column.value(r))).toEqual([true, false]);
   });
 });

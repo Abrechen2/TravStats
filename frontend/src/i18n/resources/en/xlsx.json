@@ -41,7 +41,7 @@
     "roadtrips": "One roadtrip per row. A row with the ID of one of your roadtrips changes it; without an ID — or with an ID from another account — a new one is created, unless one with the same name and start is already here. Vehicle: motorhome, campervan, caravan, car, motorcycle, bicycle or other. Columns in grey are derived and not imported.",
     "roadtripStations": "One station per row. The Roadtrip column points to the Roadtrips sheet by the ID in square brackets – without an ID, the name before it counts. The Order column sets the sequence — 2.5 inserts a station between 2 and 3. Night: stay (with the accommodation in the Stay column), free (no accommodation), pass (pass-through) or via (route correction: no name or date, it only shapes the line). A station missing here is kept — except when replacing. Moved into another account, a station keeps its night but not its link to the stay.",
     "tours": "One tour per row. A row with the ID of one of your tours changes it; without an ID — or with an ID from another account — a new standalone tour is created, unless one with the same name and start is already here. Activity: hike, walk, run, bike, mtb, ski, paddle, climb or other. Travel mode: foot, bike, road, rail or ferry — left empty, a new ride (bike, mtb) gets bike and any other tour foot. Start station points to a roadtrip station by the ID in square brackets; without an ID, the name counts when only one station has it. Columns in grey are derived and not imported.",
-    "tourPoints": "One point per row. The Tour column points to the Tours sheet by the ID in square brackets – without an ID, the name before it counts. The Order column sets the sequence — 2.5 inserts a point between 2 and 3. A point missing here is kept — except when replacing. When a tour belongs to a trip, its points are the trip's stops: they are listed here for reading and are edited at the trip, not through this sheet.",
+    "tourPoints": "One point per row. The Tour column points to the Tours sheet by the ID in square brackets – without an ID, the name before it counts. The Order column sets the sequence — 2.5 inserts a point between 2 and 3. A point missing here is kept — except when replacing. When a tour belongs to a trip, its points are the trip's stops: they are listed here for reading and are edited at the trip, not through this sheet. “Route correction” yes: the point only bends the line and needs no name.",
     "rail": "One row per train ride. A row with the ID of one of your rides changes it; without an ID — or with an ID from another account — a new one is created, unless one with the same train number, stations and departure day is already here. Times are on each station's local clock. A station is found by its UIC code, else by latitude and longitude, else by its name in the station catalogue. Class: first, second, sleeper or couchette; status: only cancelled is set, the rest follows from the times. The distance is measured again — unless \"Source\" says user, the figure from the ticket.",
     "roadtripExpenses": "One cost per row. The Roadtrip column points to the Roadtrips sheet by the ID in square brackets — without an ID, the name before it counts. Kind: ferry, toll, pitch, fuel, charging, parking, transport, food, groceries, activity, shopping, fees or other. Amount and currency (an ISO code such as EUR, NOK) are required; amounts in different currencies are never added together. Station OR leg from/to — never both; a station that cannot be found is left out, the cost stays. An empty cell keeps the stored value.",
     "rental": "One row per rental. Do not change the id in column A – it ties the row back to its rental on import; without an id a rental is recognised by provider and booking number (else pickup station and day) instead of duplicated. Times in the station's local time; precision \"day\" means only the day is known. Empty cells stay unknown, never 0. The deposit never counts as a cost.",
@@ -54,6 +54,7 @@
     "documents": "One row per stored document – details only (name, kind, size, linked entry), never the file itself. Read-only – this sheet is skipped when the file is imported again."
   },
   "columns": {
+    "routeCorrection": "Route correction",
     "id": "ID",
     "name": "Name",
     "type": "Type",
@@ -289,6 +290,7 @@
     "hasErrors": "Some rows have problems. Nothing is applied while they are in there.",
     "counts": "{{created}} new, {{updated}} changed, {{skipped}} unchanged, {{errors}} with problems",
     "rowError": "Row {{row}} ({{label}}): {{message}}",
+    "sheetRowError": "{{sheet}}, row {{row}} ({{label}}): {{message}}",
     "errors": {
       "invalid_coordinates": "Latitude or longitude is not a number.",
       "invalid_number": "A number in this row is not a number.",
@@ -314,6 +316,7 @@
       "tour_point_needs_point": "A tour point needs latitude and longitude as numbers.",
       "tour_point_needs_title": "A tour point needs a name.",
       "tour_point_needs_tour": "The point names no tour.",
+      "tour_point_twice": "This ID appears twice. For a second point, clear the ID cell.",
       "tour_points_refused": "This tour's points could not be applied.",
       "unknown_tour": "The tour named here is neither in your account nor on the Tours sheet.",
       "ambiguous_tour": "Several tours have this name — please give the ID in square brackets.",

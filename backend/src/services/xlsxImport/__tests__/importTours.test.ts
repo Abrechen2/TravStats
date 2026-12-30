@@ -352,4 +352,68 @@ describe("spreadsheet import — tours", () => {
     expect(outcome.rows[0]).toMatchObject({ action: "error", message: "unknown_tour" });
     expect(await prisma.tripStop.count({ where: { routeId: victimTourId } })).toBe(0);
   });
+
+  it("re-reads a route correction without a name instead of refusing the whole tour (forgejo#460)", async () => {
+    const tour = await tourWith(["Start", "", "Ziel"]);
+    const via = tour.pointIds[1];
+    await prisma.tripStop.update({ where: { id: via }, data: { viaPoint: true } });
+
+    const rows = [
+      point(`Besseggen [${tour.id}]`, "1", "Start", "61", tour.pointIds[0]),
+      { ...point(`Besseggen [${tour.id}]`, "2", "", "61.1", via), via: "true" },
+      point(`Besseggen [${tour.id}]`, "3", "Ziel", "61.2", tour.pointIds[2]),
+    ];
+    const out = await importSheets([{ key: "tourPoints", rows }], ctx());
+
+    expect(out[0].errors).toBe(0);
+    expect(out[0].skipped).toBe(3);
+  });
+
+  it("keeps a route correction a correction when a moved file creates it (forgejo#460)", async () => {
+    const tour = await tourWith([]);
+    const rows = [
+      point(`Besseggen [${tour.id}]`, "1", "Start", "61"),
+      { ...point(`Besseggen [${tour.id}]`, "2", "", "61.1"), via: "true" },
+      point(`Besseggen [${tour.id}]`, "3", "Ziel", "61.2"),
+    ];
+    const out = await importSheets([{ key: "tourPoints", rows }], ctx());
+
+    expect(out[0].errors).toBe(0);
+    const stops = await prisma.tripStop.findMany({
+      where: { routeId: tour.id },
+      orderBy: { routeOrderIdx: "asc" },
+    });
+    expect(stops.map((s) => s.viaPoint)).toEqual([false, true, false]);
+  });
+
+  it("re-reads a file without the correction column, leaving the stored flag (forgejo#460)", async () => {
+    const tour = await tourWith(["Start", ""]);
+    const via = tour.pointIds[1];
+    await prisma.tripStop.update({ where: { id: via }, data: { viaPoint: true } });
+
+    const rows = [
+      point(`Besseggen [${tour.id}]`, "1", "Anfang", "61", tour.pointIds[0]),
+      point(`Besseggen [${tour.id}]`, "2", "", "61.1", via),
+    ];
+    const out = await importSheets([{ key: "tourPoints", rows }], ctx());
+
+    expect(out[0].errors).toBe(0);
+    expect((await prisma.tripStop.findUniqueOrThrow({ where: { id: via } })).viaPoint).toBe(true);
+    expect(await titlesOf(tour.id)).toEqual(["Anfang", ""]);
+  });
+
+  it("refuses a copied row that repeats a point's id in the preview, not only at apply (forgejo#460)", async () => {
+    const tour = await tourWith(["A", "B"]);
+    const ref = `Besseggen [${tour.id}]`;
+    const rows = [
+      point(ref, "1", "A", "61", tour.pointIds[0]),
+      point(ref, "2", "B", "61.1", tour.pointIds[1]),
+      point(ref, "3", "A", "61", tour.pointIds[0]),
+    ];
+    const [preview] = await importSheets([{ key: "tourPoints", rows }], ctx("merge", true));
+
+    expect(preview.errors).toBe(1);
+    expect(preview.rows.find((r) => r.action === "error")?.message).toBe("tour_point_twice");
+    expect(await titlesOf(tour.id)).toEqual(["A", "B"]);
+  });
 });
