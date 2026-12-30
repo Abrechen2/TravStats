@@ -15,6 +15,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
 import {
+  TrackArchiveRefused,
   TrackArchiveTooLarge,
   trackArchiveApi,
   type TrackArchiveChoice,
@@ -29,7 +30,14 @@ import { useDependency, useRowCopy } from "./rowCopy";
 
 type ExportStatus = "idle" | "running" | "failed";
 type ImportStatus =
-  "idle" | "checking" | "previewed" | "applying" | "applied" | "failed" | "tooLarge";
+  | "idle"
+  | "checking"
+  | "previewed"
+  | "applying"
+  | "applied"
+  | "failed"
+  | "tooLarge"
+  | TrackArchiveRefused["kind"];
 
 /** How many file lines the preview lists before it only counts. */
 const LISTED_FILES = 20;
@@ -78,7 +86,8 @@ export default function TrackArchiveSection({
         const options = { vehicle: vehicle || null, choices: given };
         return await trackArchiveApi.importFiles(files, dryRun, options);
       } catch (err) {
-        setImportStatus(err instanceof TrackArchiveTooLarge ? "tooLarge" : "failed");
+        if (err instanceof TrackArchiveRefused) setImportStatus(err.kind);
+        else setImportStatus(err instanceof TrackArchiveTooLarge ? "tooLarge" : "failed");
         return null;
       }
     },
@@ -298,8 +307,10 @@ export default function TrackArchiveSection({
           )}
 
           {importStatus === "failed" && <ErrorLine>{t("roadtrips:trackArchive.failed")}</ErrorLine>}
-          {importStatus === "tooLarge" && (
-            <ErrorLine>{t("roadtrips:trackArchive.tooLarge")}</ErrorLine>
+          {(["tooLarge", "damaged", "tooMany", "rateLimited"] as const).map((state) =>
+            importStatus === state ? (
+              <ErrorLine key={state}>{t(`roadtrips:trackArchive.${state}`)}</ErrorLine>
+            ) : null
           )}
         </SettingItem>
       )}

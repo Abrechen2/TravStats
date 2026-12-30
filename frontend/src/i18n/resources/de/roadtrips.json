@@ -762,7 +762,7 @@
     "checking": "Wird geprüft …",
     "preview": "Vorschau – noch nichts gespeichert:",
     "applied": "Übernommen:",
-    "counts": "{{attach}} an bestehende Touren, {{createTour}} neue Touren, {{duplicate}} schon vorhanden, {{error}} nicht lesbar",
+    "counts": "Bestehende Touren: {{attach}} · Neue Touren: {{createTour}} · Schon vorhanden: {{duplicate}} · Nicht übernehmbar: {{error}}",
     "actions": {
       "attach": "kommt zu „{{name}}“",
       "createTour": "wird neue Tour „{{name}}“",
@@ -787,6 +787,9 @@
     "more": "… und {{count}} weitere",
     "apply": "{{count}} übernehmen",
     "failed": "Die Dateien konnten nicht eingelesen werden.",
+    "damaged": "Das ZIP ist beschädigt und ließ sich nicht öffnen.",
+    "tooMany": "Höchstens 50 Dateien auf einmal – oder pack sie in ein ZIP.",
+    "rateLimited": "Zu viele Versuche hintereinander. Bitte in ein paar Minuten erneut.",
     "tooLarge": "Das ZIP ist zu groß (höchstens 500 Dateien, 200 MB entpackt, 15 MB je Aufzeichnung)."
   },
   "map": {

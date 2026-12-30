@@ -54,6 +54,14 @@ export class TrackArchiveTooLarge extends Error {
   }
 }
 
+/** The other refusals the dialog can name; anything else stays a general failure. */
+export class TrackArchiveRefused extends Error {
+  constructor(public readonly kind: "damaged" | "tooMany" | "rateLimited") {
+    super(kind);
+    this.name = "TrackArchiveRefused";
+  }
+}
+
 export interface DownloadedFile {
   blob: Blob;
   filename: string;
@@ -114,8 +122,14 @@ export const trackArchiveApi = {
       });
       return data;
     } catch (err) {
-      const status = (err as { response?: { status?: number } }).response?.status;
-      if (status === 413) throw new TrackArchiveTooLarge();
+      const response = (err as { response?: { status?: number; data?: { code?: string } } })
+        .response;
+      if (response?.status === 413) throw new TrackArchiveTooLarge();
+      if (response?.status === 429) throw new TrackArchiveRefused("rateLimited");
+      if (response?.data?.code === "ARCHIVE_DAMAGED") throw new TrackArchiveRefused("damaged");
+      if (response?.data?.code === "ARCHIVE_TOO_MANY_FILES") {
+        throw new TrackArchiveRefused("tooMany");
+      }
       throw err;
     }
   },

@@ -30,7 +30,12 @@ import {
   SHARE_TX_TIMEOUT_MS,
 } from "../../services/sharing/propagate";
 import { prefillTourDateFromTrack } from "../../services/tour/tourDay";
-import { DAY_PATTERN, TIME_PATTERN, untimedInstant } from "../../services/tour/tracks/untimedTrack";
+import {
+  DAY_PATTERN,
+  TIME_PATTERN,
+  recordingFileRef,
+  untimedInstant,
+} from "../../services/tour/tracks/untimedTrack";
 import { filterParsedTrack } from "../../services/tracks/recordingJitter";
 import { jitterModeOfRoute } from "../../services/tracks/tourJitterMode";
 
@@ -314,7 +319,9 @@ router.post(
                 source,
                 name: workoutName ?? file.track.name,
                 ...ingestedTrackColumns(ingested),
-                externalRef: fields.data.externalRef ?? null,
+                externalRef:
+                  fields.data.externalRef ??
+                  recordingFileRef(req.file!.buffer, file.track.points, ingested.timesKnown),
                 // A file upload refuses an oversized file outright (see
                 // `handleGpxUpload` above) rather than ever storing a shortened
                 // one — always false here, unlike the Dawarich pull below.

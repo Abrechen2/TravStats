@@ -128,6 +128,23 @@ describe("Tour tracks — upload and CRUD", () => {
     await prisma.tripRouteTrack.delete({ where: { id: res.body.track.id } });
   });
 
+  it("refuses the same file a second time instead of doubling the tour (forgejo#460)", async () => {
+    const route = await request(app)
+      .post(`/api/v1/trips/${tripId}/routes`)
+      .set("Cookie", cookie)
+      .send({ name: "Zweimal", mode: "road" });
+    const upload = () =>
+      request(app)
+        .post(`/api/v1/trips/${tripId}/routes/${route.body.route.id}/tracks`)
+        .set("Cookie", cookie)
+        .attach("file", Buffer.from(VALID_GPX), "loop.gpx");
+
+    expect((await upload()).status).toBe(201);
+    const again = await upload();
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe("TRACK_ALREADY_IMPORTED");
+  });
+
   it("refuses a malformed GPX with 400 ('could not be read as GPX')", async () => {
     const res = await request(app)
       .post(`/api/v1/trips/${tripId}/routes/${routeId}/tracks`)
@@ -178,7 +195,8 @@ describe("Tour tracks — upload and CRUD", () => {
       const res = await request(app)
         .post(`/api/v1/trips/${tripId}/routes/${routeId}/tracks`)
         .set("Cookie", cookie)
-        .attach("file", Buffer.from(VALID_GPX), "loop2.gpx");
+        // Not VALID_GPX again: the same file on one tour is one recording.
+        .attach("file", Buffer.from(VALID_GPX.replace("Fjord Loop", "Second Loop")), "loop2.gpx");
       trackId = res.body.track.id as string;
     });
 

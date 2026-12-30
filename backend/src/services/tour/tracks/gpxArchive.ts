@@ -263,6 +263,8 @@ export function restoredTrackColumns(parsed: ParsedTrack, block: ArchiveBlock) {
 /** A file name no filesystem objects to, readable enough to find a tour by. */
 export function gpxFileName(tourName: string, startedAt: Date, suffix = ""): string {
   const safe = tourName
+    // NFKD splits an umlaut into letter and mark, but leaves ß whole.
+    .replace(/ß/g, "ss")
     .normalize("NFKD")
     .replace(/[^\w\s.-]/g, "")
     .trim()

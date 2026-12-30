@@ -156,6 +156,17 @@ describe("TrackArchiveSection", () => {
     expect(await screen.findByText("roadtrips:trackArchive.tooLarge")).toBeInTheDocument();
   });
 
+  it.each(["damaged", "tooMany", "rateLimited"] as const)(
+    "names why the import was refused: %s (forgejo#460)",
+    async (kind) => {
+      const { TrackArchiveRefused } = await import("../../../lib/api/trackArchive");
+      importFiles.mockRejectedValueOnce(new TrackArchiveRefused(kind));
+      render(<TrackArchiveSection />);
+      choose([new File(["x"], "a.zip")]);
+      expect(await screen.findByText(`roadtrips:trackArchive.${kind}`)).toBeInTheDocument();
+    }
+  );
+
   it("saves the ZIP under the name the server gave it", async () => {
     const blob = new Blob(["zip"]);
     downloadAll.mockResolvedValueOnce({
