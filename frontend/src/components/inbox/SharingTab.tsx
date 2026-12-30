@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "../../hooks/useTranslation";
 import { sharingApi } from "../../lib/api/sharing";
 import { sharingRemoteApi } from "../../lib/api/sharingRemote";
@@ -36,6 +37,9 @@ export default function SharingTab({
   const { t } = useTranslation(["sharing", "common"]);
   const addToast = useToastStore((state) => state.addToast);
   const [requests, setRequests] = useState<ShareConsent[] | null>(null);
+  const [params] = useSearchParams();
+  const requested = params.get("request");
+  const [reciprocal, setReciprocal] = useState<ShareConsent[]>([]);
   const [notices, setNotices] = useState<ShareNotice[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,6 +84,14 @@ export default function SharingTab({
       ]);
       const pending = consents.incoming.filter((c) => c.status === "pending");
       setRequests(pending);
+      const asked = new Set(
+        consents.outgoing
+          .filter((c) => c.status === "pending" || c.status === "accepted")
+          .map((c) => c.person.id)
+      );
+      setReciprocal(
+        consents.incoming.filter((c) => c.status === "accepted" && !asked.has(c.person.id))
+      );
       setNotices(list);
       setLoadFailed(false);
       setLocalCount(pending.length + list.filter((n) => n.readAt === null).length);
@@ -108,6 +120,20 @@ export default function SharingTab({
       logger.error("Failed to answer consent:", error);
       reportPageError(t(sharingErrorKey(error, `${NS}.errors.answerFailed`)));
       await load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const askBack = async (consent: ShareConsent) => {
+    setBusy(consent.id);
+    try {
+      const sent = await sharingApi.requestConsent(consent.person.username);
+      addToast("success", t("sharing:settings.request.sent", { name: sent.person.displayName }));
+      await load();
+    } catch (error) {
+      logger.warn("Failed to request sharing in return", error);
+      reportPageError(t(sharingErrorKey(error, "sharing:settings.errors.requestFailed")));
     } finally {
       setBusy(null);
     }
@@ -255,6 +281,16 @@ export default function SharingTab({
 
   const offers = (
     <>
+      {reciprocal.length > 0 && (
+        <details>
+          <summary>{t(`${NS}.requests.returnTitle`)}</summary>
+          {reciprocal.map((c) => (
+            <Button key={c.id} disabled={busy !== null} onClick={() => void askBack(c)}>
+              {t(`${NS}.requests.askBack`, { name: c.person.username })}
+            </Button>
+          ))}
+        </details>
+      )}
       <BusinessHoldsSection onCount={setBusinessCount} />
       <PendingChangesSection onCount={setPendingCount} />
       <ReceivedLinkProposals onCount={setProposalCount} />
@@ -300,31 +336,33 @@ export default function SharingTab({
       {requests.length > 0 && (
         <section aria-label={t(`${NS}.requests.title`)} className="space-y-3">
           <h2 className="t-label-mono">{t(`${NS}.requests.title`)}</h2>
-          {requests.map((consent) => (
-            <Card key={consent.id} data-testid="share-request">
-              <p className="mb-3 text-sm">
-                {t(`${NS}.requests.body`, {
-                  name: consent.person.displayName,
-                  username: consent.person.username,
-                })}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="primary"
-                  disabled={busy === consent.id}
-                  onClick={() => void answer(consent, "accept")}
-                >
-                  {t(`${NS}.requests.accept`)}
-                </Button>
-                <Button
-                  disabled={busy === consent.id}
-                  onClick={() => void answer(consent, "decline")}
-                >
-                  {t(`${NS}.requests.decline`)}
-                </Button>
-              </div>
-            </Card>
-          ))}
+          {[...requests]
+            .sort((a, b) => Number(b.id === requested) - Number(a.id === requested))
+            .map((consent) => (
+              <Card key={consent.id} data-testid="share-request">
+                <p className="mb-3 text-sm">
+                  {t(`${NS}.requests.body`, {
+                    name: consent.person.displayName,
+                    username: consent.person.username,
+                  })}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="primary"
+                    disabled={busy === consent.id}
+                    onClick={() => void answer(consent, "accept")}
+                  >
+                    {t(`${NS}.requests.accept`)}
+                  </Button>
+                  <Button
+                    disabled={busy === consent.id}
+                    onClick={() => void answer(consent, "decline")}
+                  >
+                    {t(`${NS}.requests.decline`)}
+                  </Button>
+                </div>
+              </Card>
+            ))}
         </section>
       )}
       {notices.length > 0 && (

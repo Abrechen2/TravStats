@@ -20,6 +20,7 @@ vi.mock("../../../lib/api/sharing", () => ({
     listPending: vi.fn(async () => []),
     listBusinessHolds: vi.fn(async () => []),
     answerConsent: vi.fn(),
+    requestConsent: vi.fn(),
     markNoticeRead: vi.fn(),
   },
 }));
@@ -144,6 +145,46 @@ describe("SharingTab", () => {
     expect(api.answerConsent).toHaveBeenCalledWith("c1", "accept");
     await waitFor(() => expect(screen.queryByTestId("share-request")).toBeNull());
     expect(addToast).toHaveBeenCalledWith("success", "sharing:inbox.messages.accepted");
+  });
+
+  it("offers a separate reciprocal request even after an accepted request has left the inbox", async () => {
+    api.listConsents.mockResolvedValue({
+      incoming: [{ ...request, status: "accepted" }],
+      outgoing: [],
+    });
+    api.listNotices.mockResolvedValue([]);
+    api.requestConsent.mockResolvedValue(request);
+    const count = renderTab();
+    await userEvent.click(await screen.findByText("sharing:inbox.requests.returnTitle"));
+    const ask = await screen.findByRole("button", { name: "sharing:inbox.requests.askBack" });
+    expect(api.requestConsent).not.toHaveBeenCalled();
+    api.listConsents.mockResolvedValue({
+      incoming: [{ ...request, status: "accepted" }],
+      outgoing: [request],
+    });
+    await userEvent.click(ask);
+    expect(api.requestConsent).toHaveBeenCalledExactlyOnceWith("anna");
+    await waitFor(() =>
+      expect(screen.queryByText("sharing:inbox.requests.askBack")).not.toBeInTheDocument()
+    );
+    expect(count).toHaveBeenLastCalledWith(0);
+  });
+
+  it("puts the linked request first", async () => {
+    api.listConsents.mockResolvedValue({
+      incoming: [request, { ...request, id: "second" }],
+      outgoing: [],
+    });
+    render(
+      <MemoryRouter initialEntries={["/pending-updates?tab=sharing&request=second"]}>
+        <SharingTab />
+      </MemoryRouter>
+    );
+    const first = (await screen.findAllByTestId("share-request"))[0];
+    await userEvent.click(
+      within(first).getByRole("button", { name: "sharing:inbox.requests.accept" })
+    );
+    expect(api.answerConsent).toHaveBeenCalledWith("second", "accept");
   });
 
   it("says why an answer failed, by the server's code", async () => {

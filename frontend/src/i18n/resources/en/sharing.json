@@ -6,7 +6,9 @@
       "title": "Requests",
       "body": "{{name}} (@{{username}}) wants to share trips as copies into your account.",
       "accept": "Agree",
-      "decline": "Decline"
+      "decline": "Decline",
+      "returnTitle": "Share trips in the other direction too",
+      "askBack": "Ask @{{name}} for permission to share trips"
     },
     "notices": {
       "title": "Notices",

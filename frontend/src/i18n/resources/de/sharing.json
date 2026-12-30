@@ -6,7 +6,9 @@
       "title": "Anfragen",
       "body": "{{name}} (@{{username}}) möchte Reisen als Kopien in dein Konto teilen.",
       "accept": "Zustimmen",
-      "decline": "Ablehnen"
+      "decline": "Ablehnen",
+      "returnTitle": "Reisen auch in Gegenrichtung teilen",
+      "askBack": "@{{name}} um Erlaubnis zum Teilen von Reisen bitten"
     },
     "notices": {
       "title": "Mitteilungen",
