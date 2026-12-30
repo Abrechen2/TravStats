@@ -7,6 +7,7 @@
 
 import { PrismaClient, Flight } from "../prisma";
 import { lookupFlightDetails, FlightLookupResult } from "./flightLookup";
+import { observePreDepartureIdentity } from "./flightLookup/liveIdentity";
 import { LookupOutcomeLog } from "./flightLookup/providerOutcome";
 import { prisma } from "../db";
 import logger from "../utils/logger";
@@ -68,8 +69,9 @@ type UserSettingsRow = NonNullable<
 async function localDepartureDay(flight: Flight): Promise<{
   realDeparture: Date | null;
   dateStr: string | null;
+  depTz: string | null;
 }> {
-  const depTz = await getAirportTimezone(flight.depIata ?? flight.depIcao);
+  const depTz = flight.depTimezone ?? (await getAirportTimezone(flight.depIata ?? flight.depIcao));
   const realDeparture =
     normalizeFlightTimeUtc(
       flight.departureTime,
@@ -77,7 +79,7 @@ async function localDepartureDay(flight: Flight): Promise<{
       depTz
     ) ?? flight.departureTime;
   const dateStr = realDeparture ? toLocalDateString(realDeparture, depTz) : null;
-  return { realDeparture, dateStr };
+  return { realDeparture, dateStr, depTz };
 }
 
 /**
@@ -236,10 +238,11 @@ async function applyOrAnnounce(
 async function proposeChanges(
   flight: Flight,
   apiData: FlightLookupResult,
+  identity: Pick<FlightDataSnapshot, "aircraftRegistration" | "callsign">,
   userId: string,
   userSettings: UserSettingsRow
 ): Promise<{ created: boolean; significant: boolean }> {
-  const proposedData = convertApiDataToProposed(apiData, flight);
+  const proposedData = { ...convertApiDataToProposed(apiData, flight), ...identity };
   const changes = calculateChanges(snapshotOf(flight), proposedData);
 
   // Only create update if there are significant changes
@@ -291,8 +294,8 @@ async function checkOneFlight(
   userId: string,
   userSettings: UserSettingsRow
 ): Promise<number | null> {
-  const { realDeparture, dateStr } = await localDepartureDay(flight);
-  if (!dateStr) {
+  const { realDeparture, dateStr, depTz } = await localDepartureDay(flight);
+  if (!dateStr || !realDeparture) {
     logger.info(
       { flightId: flight.id, operation: "skip_no_departure_time" },
       "Skipping flight — no departure time"
@@ -330,7 +333,14 @@ async function checkOneFlight(
   // A reported touchdown ends "scheduled" now (flightLandedStatus.ts).
   await markFlownOnReportedLanding(flight, apiData.actualArrival);
 
-  const { created, significant } = await proposeChanges(flight, apiData, userId, userSettings);
+  const identity = observePreDepartureIdentity(flight, apiData, realDeparture, depTz, new Date());
+  const { created, significant } = await proposeChanges(
+    flight,
+    apiData,
+    identity,
+    userId,
+    userSettings
+  );
   if (!significant) return null;
   return created ? 1 : 0;
 }

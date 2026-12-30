@@ -102,6 +102,8 @@
     "preview": "Vorschau",
     "airline": "Airline",
     "aircraft": "Flugzeug",
+    "aircraftRegistration": "Kennzeichen",
+    "callsign": "Rufzeichen",
     "gate": "Gate",
     "terminal": "Terminal",
     "depIata": "Abflughafen (IATA)",

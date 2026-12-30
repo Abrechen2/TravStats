@@ -27,6 +27,8 @@ router.get(
         where: { id: req.params.id, userId },
         select: {
           ...FLIGHT_WINDOW_SELECT,
+          id: true,
+          callsign: true,
           status: true,
           flightNumber: true,
           aircraftModeS: true,

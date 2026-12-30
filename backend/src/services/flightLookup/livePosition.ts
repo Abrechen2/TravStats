@@ -7,6 +7,7 @@
  * Politeness (≤ 1 request/s per provider, 60 s cache) lives in `lookupAdsbV2`.
  */
 
+import { atcCallsign, liveIdentity } from "./liveIdentity";
 import { toIcaoCallsign } from "./adsbChain";
 import { lookupAdsbV2, resolveAdsbEndpoints, type AdsbQuery } from "./adsbV2";
 import type { ProviderFailure } from "./providerOutcome";
@@ -55,20 +56,25 @@ const AFTER_ARRIVAL_MS = 3 * 60 * 60_000;
 const HEX = /^[0-9a-f]{6}$/i;
 
 export interface LiveFlight extends FlightWindowColumns {
+  id: string;
+  callsign: string | null;
   status: string;
   flightNumber: string | null;
   aircraftModeS: string | null;
   aircraftRegistration: string | null;
 }
 
-function queriesFor(flight: LiveFlight): AdsbQuery[] {
+function queriesFor(flight: LiveFlight, userId: string): AdsbQuery[] {
+  const identity = liveIdentity(flight, userId);
   const queries: AdsbQuery[] = [];
-  const hex = flight.aircraftModeS?.trim();
+  const hex = identity.aircraftModeS?.trim();
   if (hex && HEX.test(hex)) queries.push({ kind: "hex", value: hex.toLowerCase() });
-  const reg = flight.aircraftRegistration?.trim();
+  const reg = identity.aircraftRegistration?.trim();
   if (reg) queries.push({ kind: "reg", value: reg });
-  const callsign = flight.flightNumber ? toIcaoCallsign(flight.flightNumber) : null;
+  const callsign = atcCallsign(identity.callsign);
   if (callsign) queries.push({ kind: "callsign", value: callsign });
+  const derived = flight.flightNumber ? toIcaoCallsign(flight.flightNumber) : null;
+  if (derived && derived !== callsign) queries.push({ kind: "callsign", value: derived });
   return queries;
 }
 
@@ -88,7 +94,7 @@ export async function liveFlightPosition(
   }
   const endpoints = await resolveAdsbEndpoints(userId);
   if (endpoints.length === 0) return { status: "unavailable", reason: "no_provider" };
-  const queries = queriesFor(flight);
+  const queries = queriesFor(flight, userId);
   if (queries.length === 0) return { status: "unavailable", reason: "no_identifier" };
 
   const failures = new Map<string, ProviderFailure>();
