@@ -14,6 +14,8 @@ export interface EditorState {
   collection?: string;
   ideaId?: string;
   review?: boolean;
+  /** A new entry, not a stored one being edited. */
+  added?: boolean;
 }
 
 const DIALOG_WIDTH = 740;
@@ -42,7 +44,11 @@ export default function PlanEditor({
   const flight = editor.collection === "bookings" && value.kind === "flight";
   const codes = flightCodes(value);
   const [unpicked, setUnpicked] = useState<Record<string, boolean>>({});
-  const incomplete = flight && (!codes.complete || Object.values(unpicked).some(Boolean));
+  // A stored booking may predate the codes (ICAO only, taken over from the log);
+  // its price or note stays editable. The handover still asks for them.
+  const needsCodes = editor.added || editor.review || editor.value.kind !== "flight";
+  const incomplete =
+    flight && ((needsCodes && !codes.complete) || Object.values(unpicked).some(Boolean));
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (reviewed && !incomplete && (await onSave(value))) onClose();

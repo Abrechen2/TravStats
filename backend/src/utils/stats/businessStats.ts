@@ -8,6 +8,7 @@ import {
   flightDurationOf,
   measureFlightMinutes,
 } from "../../shared/flightDuration";
+import { hasEvidentClocks } from "../flightDurationColumn";
 import { isCountableFlight } from "../../shared/flightCounting";
 import { packageEntryShare } from "../../shared/packageBooking";
 
@@ -273,7 +274,7 @@ export function calculateBusinessStats(
     // it still holds. What changed is that such a row now contributes a
     // COORDINATE estimate, counted and labelled as one, instead of contributing
     // nothing at all while the overview card on the same screen estimated it.
-    const measuredMinutes = f.status === "flown" ? measureFlightMinutes(f) : null;
+    const measuredMinutes = hasEvidentClocks(f) ? measureFlightMinutes(f) : null;
     durationTotals = addFlightDuration(durationTotals, {
       measuredMinutes,
       depLat: f.depLat,

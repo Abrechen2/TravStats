@@ -37,3 +37,23 @@ describe("calculateBusinessStats — abstention", () => {
     expect(stats.costPerKm).toBeGreaterThan(0);
   });
 });
+
+describe("calculateBusinessStats — TravPlan confirmations stored as historical", () => {
+  // Two hours of clocks over one degree of longitude; the estimate would be far shorter.
+  const timed = {
+    ...unpriced,
+    status: "historical",
+    arrivalTime: new Date("2026-06-01T12:00:00Z"),
+    depTimeSemantics: "UTC",
+    arrTimeSemantics: "UTC",
+  } as Flight;
+
+  it("measures a timed TravPlan row like the summary does", () => {
+    const flight = { ...timed, externalRef: "travplan:item-1" } as Flight;
+    expect(calculateBusinessStats([flight], "EUR").avgFlightDuration).toBe(2);
+  });
+
+  it("still estimates any other historical row", () => {
+    expect(calculateBusinessStats([timed], "EUR").avgFlightDuration).not.toBe(2);
+  });
+});

@@ -127,6 +127,8 @@ router.get(
           arrLat: true,
           arrLon: true,
           ...FLIGHT_CLOCK_SELECT,
+          arrTimeSemantics: true,
+          externalRef: true,
           airline: true,
           aircraft: true,
           departureTime: true,

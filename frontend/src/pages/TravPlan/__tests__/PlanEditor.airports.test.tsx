@@ -22,7 +22,7 @@ const booking = {
   place: "Lissabon",
   details: { flightNumber: "AB123" },
 };
-function open() {
+function open(options: { added?: boolean; review?: boolean } = { review: true }) {
   const save = vi.fn().mockResolvedValue(true);
   render(
     <PlanEditor
@@ -31,7 +31,7 @@ function open() {
         fields: editors.bookings,
         title: "Flight",
         value: booking,
-        review: true,
+        ...options,
       }}
       busy={false}
       onClose={vi.fn()}
@@ -78,6 +78,15 @@ describe("flight airport codes", () => {
     await userEvent.click(await screen.findByText("common:ui.picker.retry"));
     expect(await screen.findByRole("button", { name: /FRA/ })).toBeInTheDocument();
     expect(from).toHaveValue("Frankfurt");
+  });
+  it("saves a stored booking whose airports are untouched and have no code", async () => {
+    const save = open({});
+    await userEvent.click(screen.getByRole("button", { name: "save" }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ originPlace: "Frankfurt" }));
+  });
+  it("still asks for both codes on a new booking", () => {
+    open({ added: true });
+    expect(screen.getByRole("button", { name: "save" })).toBeDisabled();
   });
   it("points back to the exact incomplete booking before confirmation", async () => {
     const plan = planFixture();

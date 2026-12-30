@@ -172,6 +172,7 @@ export default function PlanContent({
       collection: key,
       fields: editors[key],
       value: row ? entryRecord(row) : newEntry(key, state.timezone, state.currency, day),
+      added: !row,
       ...extras,
     });
   }

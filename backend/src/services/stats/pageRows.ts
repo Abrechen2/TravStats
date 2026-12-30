@@ -71,6 +71,9 @@ const pageRowSelect = {
   category: true,
   seatClass: true,
   seatNumber: true,
+  // `/stats/business` asks whether a historical row's clocks are evidence.
+  arrTimeSemantics: true,
+  externalRef: true,
   delayMinutes: true,
   createdAt: true,
   bookingId: true,

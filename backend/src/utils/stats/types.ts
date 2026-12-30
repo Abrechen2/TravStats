@@ -17,6 +17,9 @@ export interface FlightData {
   depTimezone?: string | null;
   /** Storage semantics of `departureTime` — decides how its clock is read. */
   depTimeSemantics?: FlightTimeSemantics;
+  arrTimeSemantics?: string;
+  /** Which import wrote the row; see `hasEvidentClocks`. */
+  externalRef?: string | null;
   depLat: number;
   depLon: number;
   arrLat: number;
