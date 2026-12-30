@@ -23,7 +23,7 @@ export default function TripDistanceNote({ trip, day }: TripDistanceNoteProps): 
     <p
       data-testid="trip-distance-note"
       className="text-xs mt-1"
-      style={{ color: "var(--warning, #b45309)" }}
+      style={{ color: "var(--warning)" }}
     >
       {t("trips:farFromEntry", { days: TRIP_LINK_REACH_DAYS })}
     </p>
