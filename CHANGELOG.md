@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Fixed
 - Day cards show where you are staying and when the stay ends. The map and the next-night shortcut skip covered nights too.
+- Journey maps show roadtrip stops even when day tours are disabled or no track was recorded.
 
 ## [2.9.3] - 2026-12-28
 
