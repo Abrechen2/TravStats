@@ -167,6 +167,28 @@ describe("TrackArchiveSection", () => {
     }
   );
 
+  it("keeps the refusal when the second preview fails, offering nothing to apply (forgejo#460)", async () => {
+    const { TrackArchiveRefused } = await import("../../../lib/api/trackArchive");
+    importFiles
+      .mockResolvedValueOnce({
+        dryRun: true,
+        files: [
+          {
+            file: "a.gpx",
+            action: "createTour",
+            tourId: null,
+            tourName: "Runde",
+            suggestedVehicle: "motorcycle",
+          },
+        ],
+      })
+      .mockRejectedValueOnce(new TrackArchiveRefused("rateLimited"));
+    render(<TrackArchiveSection />);
+    choose([new File(["<gpx/>"], "a.gpx")]);
+    expect(await screen.findByText("roadtrips:trackArchive.rateLimited")).toBeInTheDocument();
+    expect(screen.queryByText(/trackArchive\.apply/)).not.toBeInTheDocument();
+  });
+
   it("saves the ZIP under the name the server gave it", async () => {
     const blob = new Blob(["zip"]);
     downloadAll.mockResolvedValueOnce({

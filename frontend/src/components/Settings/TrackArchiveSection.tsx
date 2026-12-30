@@ -107,7 +107,9 @@ export default function TrackArchiveSection({
         const defaults = defaultChoices(outcome.files, files);
         if (Object.keys(defaults).length > 0) {
           setChoices(defaults);
-          outcome = (await run(files, true, defaults, vehicle)) ?? outcome;
+          // A refused second preview keeps its error: the first one no longer
+          // says what applying with these defaults would do.
+          outcome = await run(files, true, defaults, vehicle);
         }
       }
       if (outcome) {

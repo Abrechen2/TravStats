@@ -47,7 +47,10 @@ function parsePointRow(
   stored: ReadonlyMap<string, StoredPoint>,
   ctx: Ctx
 ): PointParse {
-  const title = cell.text(raw.title);
+  // A file without the column says nothing about the name: the stored one stays.
+  const title =
+    cell.text(raw.title) ??
+    (raw.title === undefined ? stored.get(cell.text(raw.id) ?? "")?.title : undefined);
   const label = title ?? `#${rowNo}`;
   // An id this tour does not hold — another account's, or a typo — is a new
   // point, not a refused one: that is what a moved file carries.
@@ -85,15 +88,18 @@ function parsePointRow(
         title: title ?? "",
         lat,
         lon,
-        notes: cell.text(raw.notes) ?? null,
+        ...(raw.notes !== undefined ? { notes: cell.text(raw.notes) ?? null } : {}),
         ...(via !== undefined ? { via } : {}),
       },
     },
   };
 }
 
+/** Without a name (a route correction) only the exact place says it is the same point. */
 const pointKey = (title: string, lat: number | null, lon: number | null): string =>
-  [norm(title), coordKey(lat), coordKey(lon)].join("|");
+  title
+    ? [norm(title), coordKey(lat), coordKey(lon)].join("|")
+    : ["", lat?.toFixed(5), lon?.toFixed(5)].join("|");
 
 type Group = Array<{ raw: Record<string, string>; rowNo: number }>;
 

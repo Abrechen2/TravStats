@@ -416,4 +416,30 @@ describe("spreadsheet import — tours", () => {
     expect(preview.rows.find((r) => r.action === "error")?.message).toBe("tour_point_twice");
     expect(await titlesOf(tour.id)).toEqual(["A", "B"]);
   });
+
+  it("keeps a correction's stored name and note when the file has no such columns (forgejo#460)", async () => {
+    const tour = await tourWith(["Start", "Kurve"]);
+    const via = tour.pointIds[1];
+    await prisma.tripStop.update({ where: { id: via }, data: { viaPoint: true, notes: "eng" } });
+    const rows = [
+      { id: via, tourId: `Besseggen [${tour.id}]`, order: "2", lat: "61.2", lon: "8.8" },
+    ];
+
+    const [outcome] = await importSheets([{ key: "tourPoints", rows }], ctx());
+
+    expect(outcome.errors).toBe(0);
+    const stored = await prisma.tripStop.findUniqueOrThrow({ where: { id: via } });
+    expect([stored.title, stored.notes, stored.lat]).toEqual(["Kurve", "eng", 61.2]);
+  });
+
+  it("does not take a nearby unnamed correction for another one (forgejo#460)", async () => {
+    const tour = await tourWith([""]);
+    await prisma.tripStop.update({ where: { id: tour.pointIds[0] }, data: { viaPoint: true } });
+    const rows = [{ ...point(`Besseggen [${tour.id}]`, "2", "", "61.0003"), via: "true" }];
+
+    const [outcome] = await importSheets([{ key: "tourPoints", rows }], ctx());
+
+    expect(outcome).toMatchObject({ created: 1, updated: 0, errors: 0 });
+    expect(await titlesOf(tour.id)).toEqual(["", ""]);
+  });
 });
