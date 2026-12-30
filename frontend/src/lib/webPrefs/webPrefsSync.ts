@@ -92,7 +92,8 @@ export interface WebPrefsTransport {
   put: (sections: Record<string, WebPrefsWrite>) => Promise<WebPrefsPutResult>;
 }
 
-export type WebPrefsFailure = "retrying" | "tooLarge" | "rejected";
+/** `replaced`: merging was given up and the server's value now applies here too. */
+export type WebPrefsFailure = "retrying" | "tooLarge" | "rejected" | "replaced";
 
 export interface WebPrefsSyncOptions {
   sections: readonly WebPrefSectionDef[];
@@ -342,20 +343,26 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
     else knownStamps.delete(name);
   }
 
-  function applyServer(name: string, value: unknown, stamp?: string): void {
+  /** False when this device could not take the value. */
+  function applyServer(name: string, value: unknown, stamp?: string): boolean {
     const section = byName.get(name);
-    if (!section) return;
+    if (!section) return false;
+    let applied = true;
     if (stableStringify(section.read()) !== stableStringify(value)) {
       applying = true;
       try {
         section.apply(value);
       } catch (error) {
+        applied = false;
         warn(`web prefs: could not apply section ${name}`, error);
       } finally {
         applying = false;
       }
     }
+    // A section may swallow a failed write of its own: what it reads now is the proof.
+    applied &&= stableStringify(section.read()) === stableStringify(value);
     agree(name, section.read(), stamp);
+    return applied;
   }
 
   function withoutPending(name: string): void {
@@ -472,13 +479,12 @@ export function createWebPrefsSync(options: WebPrefsSyncOptions): WebPrefsSync {
       return;
     }
     if (!base || rounds > MAX_MERGE_ROUNDS) {
-      if (base) {
-        warn(`web prefs: section ${name} kept changing, adopting the server's value`);
-        tell("rejected");
-      }
+      if (base) warn(`web prefs: section ${name} kept changing, giving up on the merge`);
       if (pending[name] === sentAt) {
         withoutPending(name);
-        applyServer(name, server.value, server.updatedAt);
+        const applied = applyServer(name, server.value, server.updatedAt);
+        // Say which value holds here now: the account's, or (not applicable) still this device's.
+        if (base) tell(applied ? "replaced" : "rejected");
       } else {
         agree(name, server.value, server.updatedAt);
       }

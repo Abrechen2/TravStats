@@ -209,12 +209,12 @@ export async function travTrackDay(
   // `holes` a repeated date leaves between its windows, which belong to the neighbouring date.
   const window = { fromMs: travel.fromMs, untilMs: travel.untilMs, holes: travel.holes };
   await ensureDayResolved(userId, date);
-  const { raw, read, legs, stops } = await deriveDay(
+  const { raw, read, cleaned, legs, stops } = await deriveDay(
     userId,
     window,
     options.includeImplausible === true
   );
-  const dayContextEntries = await dayContext(userId, window, read, stops);
+  const dayContextEntries = await dayContext(userId, window, cleaned, stops);
   // A silence a logbook entry covers reads as that entry; one spent standing at a known place as
   // that place (inferred, never points); everything else stays "no data" and says why.
   const withEntries = fillWithEntries(
@@ -223,7 +223,7 @@ export async function travTrackDay(
   );
   const stationary = await explainStationary(userId, window, date, withEntries);
   const extras = await daySourceExtras(userId, date, read);
-  const cleanup = await dayCleanup(userId, window, read, extras.sources);
+  const cleanup = await dayCleanup(userId, window, read, extras.sources, cleaned);
   return {
     ...extras,
     date,

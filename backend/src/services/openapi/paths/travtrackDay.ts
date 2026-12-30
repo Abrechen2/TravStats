@@ -228,6 +228,22 @@ const day = z.object({
         .describe(
           "Drawing-only: `segments` with the low-scoring stretches through a speed-gated moving median, labelled 'geglättet'; null while off or not eligible. `segments` stay the raw read"
         ),
+      collapse: z
+        .object({
+          eligible: z
+            .boolean()
+            .describe(
+              "Cleaning up this day would shorten its line noticeably (or it is cleaned up)"
+            ),
+          on: z.boolean(),
+        })
+        .describe("'Clean up' of a day at one place; PUT /travtrack/cleanup/collapse"),
+      collapsed: z
+        .array(z.array(z.tuple([z.number(), z.number(), z.number(), z.number().nullable()])))
+        .nullable()
+        .describe(
+          "`segments` with every stay (chain rule radius and duration) drawn on one spot, same shape; null while off. While on, `legs`, `stops`, `smoothed` and the month and range kilometres are built on it. `segments` stay the raw read"
+        ),
       matched: z
         .array(
           z.object({

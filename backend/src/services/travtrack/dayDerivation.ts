@@ -1,6 +1,9 @@
+import { collapsedRead } from "./cleanup/collapse";
+import { collapseIntervals } from "./cleanup/store";
 import { withoutBadVertices } from "./drawnFixes";
 import { STAY_CONTEXT_MS, travTrackLegs, type Leg, type Stop } from "./legs";
 import { readSafeTravTrack, type SafeSpan, type Span } from "./readSafe";
+import { intervalsOf } from "./spanHoles";
 
 /**
  * The ONE derivation of a profile day's legs and stops: the day view reads it, and
@@ -18,6 +21,11 @@ export type DerivedDay = {
   raw: SafeSpan;
   /** The day's own read without bad fixes: what is drawn. */
   read: SafeSpan;
+  /**
+   * `read` with the stays collapsed where the owner cleaned the day up (forgejo#451), the very
+   * same object where not. Same shape; legs and stops are derived from it.
+   */
+  cleaned: SafeSpan;
   legs: Leg[];
   /** The stops that touch the day, clipped to it and flagged where a stay goes on past an edge. */
   stops: Stop[];
@@ -31,7 +39,11 @@ export async function deriveDay(
   /** Keep the fixes `drawnFixes` would leave out (coarse, null island); the privacy cut still holds. */
   keepImplausible = false
 ): Promise<DerivedDay> {
-  const [raw, wide] = await Promise.all([
+  const [chosen, raw, wide] = await Promise.all([
+    collapseIntervals(userId, {
+      fromMs: window.fromMs - STAY_CONTEXT_MS,
+      untilMs: window.untilMs + STAY_CONTEXT_MS,
+    }),
     readSafeTravTrack(userId, window, DAY_POINT_CAP),
     // The evidence a stay across midnight rests on; a read cut short by its cap is not used.
     readSafeTravTrack(
@@ -44,7 +56,12 @@ export async function deriveDay(
   const keep = <T extends Parameters<typeof withoutBadVertices>[0]>(r: T): T =>
     keepImplausible ? r : withoutBadVertices(r);
   const read = keep(raw);
-  const context = wide.next === null ? keep(wide) : undefined;
-  const derived = await travTrackLegs(userId, window, read, context, Date.now());
-  return { window, raw, read, ...derived };
+  const context = wide.next === null ? collapsedRead(keep(wide), chosen) : undefined;
+  // Only this day's own choice: `chosen` also holds the neighbours' for the context read.
+  const own = chosen.filter((c) =>
+    intervalsOf(window).some((i) => c.fromMs < i.untilMs && c.untilMs > i.fromMs)
+  );
+  const cleaned = collapsedRead(read, own);
+  const derived = await travTrackLegs(userId, window, cleaned, context, Date.now());
+  return { window, raw, read, cleaned, ...derived };
 }

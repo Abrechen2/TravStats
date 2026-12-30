@@ -1119,6 +1119,9 @@
     }
   },
   "cleanup": {
+    "collapse": "Clean up jitter at one place",
+    "collapseHint": "Draws each stay as one spot; the recorded points are kept.",
+    "collapsedLabel": "stays collapsed",
     "smoothDay": "Smooth this day (display only)",
     "smoothAll": "Smooth sparse tracks on all days",
     "smoothHint": "Only low-quality sources are smoothed; the stored points stay unchanged.",

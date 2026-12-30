@@ -47,7 +47,7 @@ import {
 } from "../dirtyDays";
 import { noPace, type Pace } from "../imports/importPacing";
 import { takeTravTrackLock } from "../lock";
-import { readSafeTravTrack, type SafeCursor } from "../readSafe";
+import { readSafeTravTrack, type SafeSpan, type Span, type SafeCursor } from "../readSafe";
 import {
   citiesFromCache,
   dwellCells,
@@ -59,6 +59,11 @@ import { lookUpMonthCities } from "./lookup";
 import { monthWindow } from "./window";
 import { dateOfInstantFn, spanOfDays } from "../travelDay/read";
 import { addGroundKmByDay, groundKm, inFlightBy, spanDays, vertexDays, type DayOf } from "./values";
+import type { StoredPoint } from "../../tripRecording/segments";
+import { cleanedForFigures } from "../cleanup/collapse";
+import { intervalsOf } from "../spanHoles";
+import { DAY_POINT_CAP } from "../dayDerivation";
+import { collapseIntervals } from "../cleanup/store";
 
 /** Raised when the figures' rules change, so a reader can tell an old row from a new one. */
 export const MONTHS_ALGORITHM = 1;
@@ -122,15 +127,66 @@ type MonthFigures = {
   cells: CityCell[];
 };
 
+/**
+ * The stretches less every step that lies wholly inside one of these intervals (those are
+ * counted from the interval's own read). A step into, out of or between chosen days stays.
+ */
+function stretchesOutside(
+  segments: readonly StoredPoint[][],
+  intervals: ReadonlyArray<{ fromMs: number; untilMs: number }>
+): StoredPoint[][] {
+  if (intervals.length === 0) return [...segments];
+  const chosenAt = (p: StoredPoint) =>
+    intervals.findIndex((i) => p[0] >= i.fromMs && p[0] < i.untilMs);
+  return segments.flatMap((segment) => {
+    const runs: StoredPoint[][] = [];
+    let run: StoredPoint[] = [];
+    for (let k = 0; k < segment.length; k++) {
+      const own = chosenAt(segment[k]);
+      const next = k + 1 < segment.length ? chosenAt(segment[k + 1]) : null;
+      const within = own >= 0 && own === next;
+      if (run.length > 0 || own < 0 || !within) run.push(segment[k]);
+      if (within) {
+        if (run.length > 1 || (run.length === 1 && own < 0)) runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length > 1 || (run.length === 1 && chosenAt(run[0]) < 0)) runs.push(run);
+    return runs;
+  });
+}
+
 /** The month read whole, page by page, every figure from the privacy-safe stretches. */
 async function readMonth(
   userId: string,
-  window: { fromMs: number; untilMs: number },
+  window: Span,
   withCities: boolean,
   pageSize: number,
   dayOf: DayOf
 ): Promise<MonthFigures> {
-  const flights = await flightWindowsIn(userId, window);
+  const [flights, chosen] = await Promise.all([
+    flightWindowsIn(userId, window),
+    collapseIntervals(userId, window),
+  ]);
+  // Kilometres of a cleaned-up day are the collapsed line's (forgejo#451), as in the day view.
+  const cleanedDays: Array<{ fromMs: number; untilMs: number }> = [];
+  const cleanedReads: SafeSpan[] = [];
+  // Only instants the month holds: a repeated date's gap belongs to another date.
+  const parts = chosen.flatMap((c) =>
+    intervalsOf(window)
+      .map((i) => ({
+        fromMs: Math.max(c.fromMs, i.fromMs),
+        untilMs: Math.min(c.untilMs, i.untilMs),
+      }))
+      .filter((part) => part.untilMs > part.fromMs)
+  );
+  for (const day of parts) {
+    const read = await readSafeTravTrack(userId, day, DAY_POINT_CAP);
+    // More than one read holds (the day view is cut there too): counted as recorded.
+    if (read.next) continue;
+    cleanedDays.push(day);
+    cleanedReads.push(cleanedForFigures(read, [day]));
+  }
   const figures: MonthFigures = {
     km: 0,
     days: new Set(),
@@ -139,14 +195,21 @@ async function readMonth(
     cells: [],
   };
   const cells = new Map<string, CityCell>();
+  for (const cleaned of cleanedReads) {
+    const flying = inFlightBy(flights, (p) => cleaned.rowOf(p)?.purpose === "flight");
+    figures.km += groundKm(cleaned.segments, flying);
+    addGroundKmByDay(figures.dayKm, cleaned.segments, flying, dayOf);
+  }
   let cursor: SafeCursor | null = null;
   for (let page = 0; page < MAX_PAGES_PER_MONTH; page++) {
     const read = await readSafeTravTrack(userId, window, pageSize, cursor);
     const inFlight = inFlightBy(flights, (p) => read.rowOf(p)?.purpose === "flight");
     // A page boundary ends each stretch: the one step across it is not
     // counted — an undercount of a step, never a hidden one.
-    figures.km += groundKm(read.segments, inFlight);
-    addGroundKmByDay(figures.dayKm, read.segments, inFlight, dayOf);
+    // Chosen days are left to their own whole read below: a page boundary would cut a stay.
+    const outside = stretchesOutside(read.segments, cleanedDays);
+    figures.km += groundKm(outside, inFlight);
+    addGroundKmByDay(figures.dayKm, outside, inFlight, dayOf);
     for (const day of vertexDays(read.segments, dayOf)) figures.days.add(day);
     for (const span of read.paused) {
       for (const day of spanDays(span, window, dayOf)) figures.paused.add(day);

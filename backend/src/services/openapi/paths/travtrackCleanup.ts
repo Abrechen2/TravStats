@@ -80,6 +80,22 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "put",
+  path: "/travtrack/cleanup/collapse",
+  summary: "Clean up one day at one place, or undo it",
+  description:
+    "Draws every stay of the day (at least 10 minutes within 75 m, short GPS jumps included) on one spot, for the day view and its distances. Real movement is untouched, no point is changed, `enabled: false` is the undo.",
+  tags,
+  request: { body: { content: json(z.object({ date: z.string(), enabled: z.boolean() })) } },
+  responses: {
+    200: {
+      description: "The stored choice",
+      content: json(z.object({ date: z.string(), enabled: z.boolean() })),
+    },
+  },
+});
+
+registry.registerPath({
   method: "post",
   path: "/travtrack/cleanup/match",
   summary: "Match one stretch (at most a day) to roads through the admin's router",

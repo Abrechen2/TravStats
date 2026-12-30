@@ -48,4 +48,16 @@ describe("smoothedSegments", () => {
     smoothedSegments(read, low);
     expect(google[2][1]).toBe(50.02);
   });
+
+  it("leaves a stretch as read where smoothing would draw into a privacy zone", () => {
+    const zone = { lat: 50.003, lon: 8, radiusM: 50 };
+    const raw = [p(0, 50), p(1, 50.003), p(2, 50.02), p(3, 50.001), p(4, 50.004)];
+    const origins = new Map(raw.map((q) => [q, "gpx:google"]));
+    const span = {
+      segments: [raw],
+      rowOf: (q: StoredPoint) => ({ origin: origins.get(q)! }) as never,
+    };
+    expect(smoothedSegments(span, low)[0][2][1]).toBe(50.003);
+    expect(smoothedSegments({ ...span, circles: [zone] }, low)[0]).toEqual(raw);
+  });
 });

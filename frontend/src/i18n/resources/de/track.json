@@ -1119,6 +1119,9 @@
     }
   },
   "cleanup": {
+    "collapse": "Zittern am Ort bereinigen",
+    "collapseHint": "Fasst Aufenthalte zu einem Punkt zusammen; die aufgezeichneten Punkte bleiben.",
+    "collapsedLabel": "Aufenthalte zusammengefasst",
     "smoothDay": "Diesen Tag glätten (nur Anzeige)",
     "smoothAll": "Dünne Spuren an allen Tagen glätten",
     "smoothHint": "Nur Quellen mit niedriger Qualität werden geglättet; die gespeicherten Punkte bleiben unverändert.",
