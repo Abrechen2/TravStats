@@ -66,6 +66,27 @@ describe("DayPlanSection", () => {
     }
   );
 
+  it("lets long route and overnight labels wrap and grow inside their day card", () => {
+    const plan = routePlan();
+    plan.state.stations[0].title = "Koblenz, Rheinland-Pfalz, Deutschland";
+    plan.state.stations[1].title = "Mainz, Rheinland-Pfalz, Deutschland";
+    plan.schedule!.stages = [{ stageId: "g1", departDay: "2026-05-03", arriveDay: "2026-05-03" }];
+    show(ctx(plan));
+    const day = within(card("2026-05-03"));
+    for (const button of [
+      day.getByRole("button", { name: /days.editLeg:Koblenz/ }),
+      day.getByRole("button", { name: /days.night:Mainz/ }),
+    ]) {
+      expect(button).toHaveStyle({
+        whiteSpace: "normal",
+        height: "auto",
+        overflowWrap: "anywhere",
+        maxWidth: "100%",
+      });
+      expect(button).toHaveTextContent("Mainz, Rheinland-Pfalz, Deutschland");
+    }
+  });
+
   it("shows every day on its own, with its night and the leg travelled on it", () => {
     const base = routePlan();
     show(

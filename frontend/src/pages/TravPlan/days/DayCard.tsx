@@ -18,6 +18,16 @@ import { IdeaPicker, unplannedIdeas } from "./IdeaPicker";
 import { ItemLine } from "./ItemLine";
 import { QuickStop } from "./QuickStop";
 
+// Place search returns full addresses. Keep both endpoints readable on narrow cards.
+const placeButton = {
+  maxWidth: "100%",
+  minHeight: "var(--ts-size-button-secondary)",
+  height: "auto",
+  paddingBlock: "var(--ts-space-sm)",
+  whiteSpace: "normal",
+  overflowWrap: "anywhere",
+} as const;
+
 type Lookup = Pick<
   ReturnType<typeof import("../route/useStageRouting").useStageRouting>,
   "routing" | "recalc"
@@ -47,6 +57,7 @@ function LegLine({
     <li className="flex flex-wrap items-center" style={{ gap: "var(--ts-space-sm)" }}>
       <Button
         disabled={ctx.busy}
+        style={placeButton}
         aria-label={t("days.editLeg", { from: leg.from.title, to: leg.to.title })}
         onClick={onEdit}
       >
@@ -271,7 +282,7 @@ export function DayCard({
             <span className="t-body">{t("days.home")}</span>
           ) : night ? (
             <>
-              <Button aria-pressed={selected} onClick={() => onSelect(row.day)}>
+              <Button style={placeButton} aria-pressed={selected} onClick={() => onSelect(row.day)}>
                 {t("days.night", { place: night.title })}
               </Button>
               <Pill

@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - Plan cards use the correct singular and plural for places, stages, ideas and bookings in English and German.
 - Shared trips counts local planning invitations and links to Plan to accept or decline them.
 - Plan cards show bookings even without route stops. Flight plans list the airports and explain how to add places to the map and comparison.
+- Long place names wrap inside journey and overnight buttons so both ends of a route stay visible on phones.
 
 ## [2.9.3] - 2026-12-28
 
