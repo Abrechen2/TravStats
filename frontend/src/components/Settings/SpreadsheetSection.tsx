@@ -438,7 +438,8 @@ export default function SpreadsheetSection({
                   <p>{t("xlsx:import.hasErrors")}</p>
                   {errorRows.slice(0, 10).map((r) => (
                     <p key={`${r.sheet}-${r.row}`}>
-                      {t("xlsx:import.rowError", {
+                      {t("xlsx:import.sheetRowError", {
+                        sheet: t(`xlsx:sheets.${r.sheet}`),
                         row: r.row,
                         label: r.label,
                         message: t(`xlsx:import.errors.${r.message}`, {

@@ -463,6 +463,10 @@ export type ApiErrorCode =
   | "TIME_SHAPE_REQUIRED"
   /** A tour's points are its trip's timeline stops — assigned at the trip, not replaced. */
   | "TOUR_POINTS_FROM_TRIP"
+  /** Recording import: a ZIP that cannot be read. */
+  | "ARCHIVE_DAMAGED"
+  /** Recording import: more files in one upload than the server takes. */
+  | "ARCHIVE_TOO_MANY_FILES"
   /** A trip's timeline stop was sent as a route correction (via point). */
   | "VIA_POINT_ON_TIMELINE"
   /** A full station list was written against a station set that has changed

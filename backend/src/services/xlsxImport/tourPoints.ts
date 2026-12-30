@@ -35,6 +35,7 @@ type StoredPoint = {
   lat: number | null;
   lon: number | null;
   notes: string | null;
+  viaPoint: boolean;
 };
 
 type PointParse = { ok: Listed<TourPoint> } | { error: RowOutcome } | { skip: RowOutcome };
@@ -43,15 +44,18 @@ function parsePointRow(
   raw: Record<string, string>,
   rowNo: number,
   fallbackOrder: number,
-  knownIds: ReadonlySet<string>,
+  stored: ReadonlyMap<string, StoredPoint>,
   ctx: Ctx
 ): PointParse {
-  const title = cell.text(raw.title);
+  // A file without the column says nothing about the name: the stored one stays.
+  const title =
+    cell.text(raw.title) ??
+    (raw.title === undefined ? stored.get(cell.text(raw.id) ?? "")?.title : undefined);
   const label = title ?? `#${rowNo}`;
   // An id this tour does not hold — another account's, or a typo — is a new
   // point, not a refused one: that is what a moved file carries.
   const rawId = cell.text(raw.id);
-  const id = rawId && knownIds.has(rawId) ? rawId : undefined;
+  const id = rawId && stored.has(rawId) ? rawId : undefined;
   if (id && ctx.mode === "add") {
     return { skip: { row: rowNo, action: "skip", id, label, message: "exists" } };
   }
@@ -68,20 +72,34 @@ function parsePointRow(
   ) {
     return { error: errorRow(rowNo, label, "tour_point_needs_point") };
   }
-  if (!title) return { error: errorRow(rowNo, label, "tour_point_needs_title") };
+  // A route correction only bends the line and needs no name. A file without
+  // the column (or an unreadable cell) leaves a stored point as it is.
+  const via = cell.bool(raw.via);
+  const isVia = via ?? (id !== undefined && stored.get(id)?.viaPoint === true);
+  if (!title && !isVia) return { error: errorRow(rowNo, label, "tour_point_needs_title") };
   return {
     ok: {
       rowNo,
       label,
       order: order ?? fallbackOrder,
       fileId: rawId,
-      item: { ...(id ? { id } : {}), title, lat, lon, notes: cell.text(raw.notes) ?? null },
+      item: {
+        ...(id ? { id } : {}),
+        title: title ?? "",
+        lat,
+        lon,
+        ...(raw.notes !== undefined ? { notes: cell.text(raw.notes) ?? null } : {}),
+        ...(via !== undefined ? { via } : {}),
+      },
     },
   };
 }
 
+/** Without a name (a route correction) only the exact place says it is the same point. */
 const pointKey = (title: string, lat: number | null, lon: number | null): string =>
-  [norm(title), coordKey(lat), coordKey(lon)].join("|");
+  title
+    ? [norm(title), coordKey(lat), coordKey(lon)].join("|")
+    : ["", lat?.toFixed(5), lon?.toFixed(5)].join("|");
 
 type Group = Array<{ raw: Record<string, string>; rowNo: number }>;
 
@@ -146,17 +164,25 @@ async function applyGroup(
     : await prisma.tripStop.findMany({
         where: { routeId: tourId },
         orderBy: { routeOrderIdx: "asc" },
-        select: { id: true, title: true, lat: true, lon: true, notes: true },
+        select: { id: true, title: true, lat: true, lon: true, notes: true, viaPoint: true },
       });
   const byId = new Map(stops.map((s) => [s.id, s]));
 
   let parsed: Listed<TourPoint>[] = [];
   const groupOut: RowOutcome[] = [];
+  const named = new Set<string>();
   for (const [i, r] of rows.entries()) {
-    const result = parsePointRow(r.raw, r.rowNo, stops.length + i + 1, new Set(byId.keys()), ctx);
+    const result = parsePointRow(r.raw, r.rowNo, stops.length + i + 1, byId, ctx);
     if ("skip" in result) groupOut.push(result.skip);
     else if ("error" in result) groupOut.push(result.error);
-    else parsed.push(result.ok);
+    else if (result.ok.item.id && named.has(result.ok.item.id)) {
+      // A copied row keeps the id. The writer refuses one point twice, so the
+      // preview has to say so rather than promise a change it cannot make.
+      groupOut.push(errorRow(r.rowNo, result.ok.label, "tour_point_twice"));
+    } else {
+      if (result.ok.item.id) named.add(result.ok.item.id);
+      parsed.push(result.ok);
+    }
   }
 
   // A row with no usable id may still mean a point already here: same name,
@@ -191,6 +217,7 @@ async function applyGroup(
       title: l.item.title,
       lat: l.item.lat,
       lon: l.item.lon,
+      via: l.item.via ?? (l.item.id ? byId.get(l.item.id)?.viaPoint : undefined),
     })),
   }).success;
   if (groupOut.some((o) => o.action === "error") || parsed.length === 0 || !valid) {
@@ -220,6 +247,7 @@ async function applyGroup(
         s.title === item.title &&
         s.lat === item.lat &&
         s.lon === item.lon &&
+        (item.via === undefined || s.viaPoint === item.via) &&
         (item.notes === undefined || (s.notes ?? null) === (item.notes ?? null))
       );
     }

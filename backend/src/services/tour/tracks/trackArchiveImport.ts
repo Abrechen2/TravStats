@@ -1,5 +1,3 @@
-import { createHash } from "crypto";
-
 import { prisma } from "../../../db";
 import { Prisma } from "../../../prisma";
 import { parseTrackFile } from "./parseTrackFile";
@@ -14,8 +12,8 @@ import { ROADTRIP_VEHICLES } from "../../../shared/tour/roadtrip";
 import {
   detectSourceApp,
   findNearDuplicate,
-  geometryHash,
   minuteOfTime,
+  recordingFileRef,
   suggestedDay,
   untimedInstant,
 } from "./untimedTrack";
@@ -236,9 +234,7 @@ export async function importTrackArchive(
         name: parsedFile.track.name,
         truncated: false,
       };
-      externalRef = ingested.timesKnown
-        ? `sha256:${createHash("sha256").update(file.content).digest("hex")}`
-        : geometryHash(parsedFile.track.points);
+      externalRef = recordingFileRef(file.content, parsedFile.track.points, ingested.timesKnown);
       extra = { ...extra, ...info };
 
       if (!ingested.timesKnown) {

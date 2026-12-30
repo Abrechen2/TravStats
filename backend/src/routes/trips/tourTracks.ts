@@ -30,7 +30,12 @@ import {
   SHARE_TX_TIMEOUT_MS,
 } from "../../services/sharing/propagate";
 import { prefillTourDateFromTrack } from "../../services/tour/tourDay";
-import { DAY_PATTERN, TIME_PATTERN, untimedInstant } from "../../services/tour/tracks/untimedTrack";
+import {
+  DAY_PATTERN,
+  TIME_PATTERN,
+  recordingFileRef,
+  untimedInstant,
+} from "../../services/tour/tracks/untimedTrack";
 import { filterParsedTrack } from "../../services/tracks/recordingJitter";
 import { jitterModeOfRoute } from "../../services/tracks/tourJitterMode";
 
@@ -235,6 +240,13 @@ export async function resolveTrack(routeId: string, trackId: string): Promise<Tr
   return track;
 }
 
+const alreadyImported = (): AppError =>
+  new AppError(
+    "This recording has already been imported into this tour",
+    409,
+    "TRACK_ALREADY_IMPORTED"
+  );
+
 /**
  * POST /trips/:id/routes/:routeId/tracks
  *
@@ -314,7 +326,9 @@ router.post(
                 source,
                 name: workoutName ?? file.track.name,
                 ...ingestedTrackColumns(ingested),
-                externalRef: fields.data.externalRef ?? null,
+                externalRef:
+                  fields.data.externalRef ??
+                  recordingFileRef(req.file!.buffer, file.track.points, ingested.timesKnown),
                 // A file upload refuses an oversized file outright (see
                 // `handleGpxUpload` above) rather than ever storing a shortened
                 // one — always false here, unlike the Dawarich pull below.
@@ -338,11 +352,7 @@ router.post(
         );
       } catch (error) {
         if (isDuplicateExternalRef(error)) {
-          throw new AppError(
-            "This recording has already been imported into this tour",
-            409,
-            "TRACK_ALREADY_IMPORTED"
-          );
+          throw alreadyImported();
         }
         throw error;
       }

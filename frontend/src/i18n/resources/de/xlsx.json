@@ -41,7 +41,7 @@
     "roadtrips": "Ein Roadtrip pro Zeile. Eine Zeile mit der ID eines deiner Roadtrips ändert ihn; ohne ID — oder mit einer ID aus einem anderen Konto — wird ein neuer angelegt, außer es gibt schon einen mit gleichem Namen und Beginn. Fahrzeug: motorhome, campervan, caravan, car, motorcycle, bicycle oder other. Grau geschriebene Spalten sind abgeleitet und werden nicht übernommen.",
     "roadtripStations": "Eine Station pro Zeile. Die Spalte „Roadtrip“ verweist über die ID in eckigen Klammern auf das Blatt „Roadtrips“ – fehlt die ID, zählt der Name davor. Die Spalte Reihenfolge bestimmt die Abfolge — 2,5 fügt eine Station zwischen 2 und 3 ein. Nacht: stay (mit Unterkunft in der Spalte Unterkunft), free (ohne Unterkunft), pass (Durchfahrt) oder via (Streckenkorrektur: ohne Namen und Datum, nur für die Linienführung). Eine Station, die hier fehlt, bleibt erhalten — außer beim Ersetzen. In ein anderes Konto übertragen, behält eine Station ihre Nacht, aber nicht die Verknüpfung zur Unterkunft.",
     "tours": "Eine Tour pro Zeile. Eine Zeile mit der ID einer deiner Touren ändert sie; ohne ID — oder mit einer ID aus einem anderen Konto — wird eine neue, eigenständige Tour angelegt, außer es gibt schon eine mit gleichem Namen und Beginn. Aktivität: hike, walk, run, bike, mtb, ski, paddle, climb oder other. Fortbewegung: foot, bike, road, rail oder ferry — leer lässt eine neue Rad-Tour (bike, mtb) mit bike, jede andere zu Fuß (foot) anlegen. Startstation verweist über die ID in eckigen Klammern auf eine Roadtrip-Station; fehlt die ID, zählt der Name, wenn nur eine Station so heißt. Grau geschriebene Spalten sind abgeleitet und werden nicht übernommen.",
-    "tourPoints": "Ein Punkt pro Zeile. Die Spalte „Tour“ verweist über die ID in eckigen Klammern auf das Blatt „Touren“ – fehlt die ID, zählt der Name davor. Die Spalte Reihenfolge bestimmt die Abfolge — 2,5 fügt einen Punkt zwischen 2 und 3 ein. Ein Punkt, der hier fehlt, bleibt erhalten — außer beim Ersetzen. Gehört eine Tour zu einer Reise, sind ihre Punkte die Stopps der Reise — hier nur zum Lesen, bearbeitet werden sie bei der Reise.",
+    "tourPoints": "Ein Punkt pro Zeile. Die Spalte „Tour“ verweist über die ID in eckigen Klammern auf das Blatt „Touren“ – fehlt die ID, zählt der Name davor. Die Spalte Reihenfolge bestimmt die Abfolge — 2,5 fügt einen Punkt zwischen 2 und 3 ein. Ein Punkt, der hier fehlt, bleibt erhalten — außer beim Ersetzen. Gehört eine Tour zu einer Reise, sind ihre Punkte die Stopps der Reise — hier nur zum Lesen, bearbeitet werden sie bei der Reise. „Streckenkorrektur“ ja: der Punkt biegt nur die Linie und braucht keinen Namen.",
     "rail": "Eine Zeile je Zugfahrt. Eine Zeile mit der ID einer deiner Fahrten ändert sie; ohne ID — oder mit einer ID aus einem anderen Konto — wird eine neue angelegt, außer es gibt schon eine mit gleicher Zugnummer, gleichen Bahnhöfen und gleichem Abfahrtstag. Zeiten stehen in Ortszeit des jeweiligen Bahnhofs. Ein Bahnhof wird über seinen UIC-Code gefunden, sonst über Breite und Länge, sonst über seinen Namen im Bahnhofskatalog. Klasse: first, second, sleeper oder couchette; Status: nur cancelled wird gesetzt, der Rest ergibt sich aus den Zeiten. Die Entfernung wird neu gemessen — außer in „Quelle“ steht user, die Angabe vom Ticket. Quelle: great_circle = Luftlinie, route = berechnete Straße, user = laut Ticket. Eine berechnete Straße bleibt bei der Fahrt, solange sich ihre Haltestellen nicht ändern; wer eine Haltestelle ändert, bekommt die Luftlinie zurück und berechnet die Straße im Logbuch neu.",
     "roadtripExpenses": "Eine Ausgabe pro Zeile. Die Spalte „Roadtrip“ verweist über die ID in eckigen Klammern auf das Blatt „Roadtrips“ – fehlt die ID, zählt der Name davor. Art: ferry (Fähre), toll (Maut), pitch (Stellplatz), fuel (Tanken), charging (Laden), parking (Parken), transport (Nahverkehr & Taxi), food (Essen & Trinken), groceries (Lebensmittel), activity (Eintritt & Aktivitäten), shopping (Einkäufe), fees (Gebühren) oder other (Sonstiges). Betrag und Währung (ISO-Code wie EUR, NOK) sind Pflicht; Beträge in verschiedenen Währungen werden nie zusammengerechnet. Station ODER Strecke von/bis – nie beides; eine Station, die nicht gefunden wird, entfällt, die Ausgabe bleibt. Eine leere Zelle lässt den gespeicherten Wert stehen.",
     "rental": "Eine Zeile je Miete. Die ID in Spalte A nicht ändern – sie ordnet die Zeile beim Import wieder ihrer Miete zu; ohne ID wird über Anbieter und Buchungsnummer (sonst Abholstation und -tag) wiedererkannt statt verdoppelt. Zeiten in der Ortszeit der Station; Genauigkeit „day“ heißt: nur der Tag ist bekannt. Leere Zellen bleiben unbekannt, nie 0. Die Kaution zählt nie als Kosten.",
@@ -54,6 +54,7 @@
     "documents": "Eine Zeile je abgelegtem Dokument – nur die Angaben (Name, Art, Größe, verknüpfter Eintrag), nie die Datei selbst. Nur zum Lesen – beim Wiedereinlesen wird dieses Blatt übersprungen."
   },
   "columns": {
+    "routeCorrection": "Streckenkorrektur",
     "id": "ID",
     "name": "Name",
     "type": "Art",
@@ -289,6 +290,7 @@
     "hasErrors": "Es gibt fehlerhafte Zeilen. Solange die drin sind, wird nichts übernommen.",
     "counts": "{{created}} neu, {{updated}} geändert, {{skipped}} unverändert, {{errors}} fehlerhaft",
     "rowError": "Zeile {{row}} ({{label}}): {{message}}",
+    "sheetRowError": "{{sheet}}, Zeile {{row}} ({{label}}): {{message}}",
     "errors": {
       "invalid_coordinates": "Breite oder Länge ist keine Zahl.",
       "invalid_number": "Eine Zahl in dieser Zeile ist keine Zahl.",
@@ -314,6 +316,7 @@
       "tour_point_needs_point": "Ein Tourpunkt braucht Breiten- und Längengrad als Zahlen.",
       "tour_point_needs_title": "Ein Tourpunkt braucht einen Namen.",
       "tour_point_needs_tour": "Der Punkt nennt keine Tour.",
+      "tour_point_twice": "Diese ID steht doppelt. Für einen zweiten Punkt die ID-Zelle leeren.",
       "tour_points_refused": "Die Punkte dieser Tour konnten nicht übernommen werden.",
       "unknown_tour": "Die angegebene Tour gibt es weder in deinem Konto noch im Blatt „Touren“.",
       "ambiguous_tour": "Mehrere Touren heißen so — bitte die ID in eckigen Klammern angeben.",

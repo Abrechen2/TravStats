@@ -1,7 +1,7 @@
 import { Router, Response, NextFunction } from "express";
 import archiver from "archiver";
-import multer from "multer";
-import { unzipSync } from "fflate";
+import multer, { MulterError } from "multer";
+import { unzipSync, type UnzipOptions, type Unzipped } from "fflate";
 import { z } from "zod";
 
 import { prisma } from "../../db";
@@ -37,7 +37,28 @@ const TRACK_FILE = /\.(gpx|tcx|fit)$/i;
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 50 },
+  // Part headers are UTF-8 as browsers send them; multer's latin1 default
+  // turns "Über.gpx" into mojibake that no longer matches the per-file choices.
+  defParamCharset: "utf8",
 });
+
+/** The files of one import; past multer's count limit, a code the client can name. */
+function uploadFiles(req: AuthRequest, res: Response, next: NextFunction): void {
+  upload.array("files")(req, res, (error: unknown) => {
+    if (error instanceof MulterError && error.code === "LIMIT_FILE_COUNT") {
+      next(new AppError("Too many files", 400, "ARCHIVE_TOO_MANY_FILES"));
+    } else next(error);
+  });
+}
+
+/** `unzipSync`, with a broken archive reported as the user's, not as a server fault. */
+function readZip(buffer: Buffer, options: UnzipOptions): Unzipped {
+  try {
+    return unzipSync(new Uint8Array(buffer), options);
+  } catch {
+    throw new AppError("archive_damaged", 400, "ARCHIVE_DAMAGED");
+  }
+}
 
 /** One uploaded file, or the track files inside an uploaded ZIP. */
 function unpack(file: Express.Multer.File): ArchiveFile[] {
@@ -47,7 +68,7 @@ function unpack(file: Express.Multer.File): ArchiveFile[] {
   let count = 0;
   let total = 0;
   let refused = false;
-  const entries = unzipSync(new Uint8Array(file.buffer), {
+  const entries = readZip(file.buffer, {
     filter: (entry) => {
       if (!TRACK_FILE.test(entry.name) || entry.name.startsWith("__MACOSX/")) return false;
       count += 1;
@@ -193,7 +214,7 @@ router.post(
   requireWriteScope,
   rejectDemo,
   trackArchiveLimiter,
-  upload.array("files"),
+  uploadFiles,
   async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const fields = importFieldsSchema.safeParse(req.body ?? {});

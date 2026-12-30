@@ -2,6 +2,7 @@ import request from "supertest";
 import { unzipSync, zipSync, strToU8 } from "fflate";
 
 import app from "../../index";
+import { gpxFileName } from "../../services/tour/tracks/gpxArchive";
 import { prisma } from "../../db";
 import { generateToken } from "../../utils/jwt";
 
@@ -226,5 +227,44 @@ describe("track archive", () => {
     const zip = Buffer.from(zipSync({ "big.gpx": big, "ok.gpx": strToU8("<gpx/>") }));
     const res = await importFiles(target.cookie, [["bomb.zip", zip]], true);
     expect(res.status).toBe(413);
+  });
+
+  const GPX = (name: string) =>
+    Buffer.from(
+      `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${name}</name><trkseg><trkpt lat="47.1" lon="11.1"/><trkpt lat="47.2" lon="11.2"/></trkseg></trk></gpx>`
+    );
+
+  it("keeps an umlaut in the file name, so the day chosen for it is applied (forgejo#460)", async () => {
+    const res = await importFiles(target.cookie, [["Über die Höhen.gpx", GPX("x")]], true).field(
+      "choices",
+      JSON.stringify({ "Über die Höhen.gpx": { date: "2026-05-03" } })
+    );
+    expect(res.body.files[0]).toMatchObject({
+      file: "Über die Höhen.gpx",
+      action: "createTour",
+    });
+  });
+
+  it("says a damaged ZIP is damaged instead of failing with a server error (forgejo#460)", async () => {
+    const res = await importFiles(
+      target.cookie,
+      [["kaputt.zip", Buffer.from("PK\u0003\u0004not really a zip")]],
+      true
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("ARCHIVE_DAMAGED");
+  });
+
+  it("names the file-count limit when too many files are sent at once (forgejo#460)", async () => {
+    const files = Array.from({ length: 51 }, (_, i): [string, Buffer] => [`${i}.gpx`, GPX("y")]);
+    const res = await importFiles(target.cookie, files, true);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("ARCHIVE_TOO_MANY_FILES");
+  });
+
+  it("writes ß as ss in a file name instead of dropping the letter (forgejo#460)", () => {
+    expect(gpxFileName("Großer Ötscher", new Date("2026-05-03T00:00:00Z"))).toBe(
+      "2026-05-03_Grosser-Otscher.gpx"
+    );
   });
 });

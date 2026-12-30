@@ -85,6 +85,21 @@ export function geometryHash(points: ReadonlyArray<[number, number]>): string {
   return `geo:${h.digest("hex")}`;
 }
 
+/**
+ * The reference a recording file is stored under, so that the same file is one
+ * recording whichever way it came in (tour editor or archive import). A file
+ * with no times of its own is known by its line, a timed one by its bytes.
+ */
+export function recordingFileRef(
+  content: Buffer,
+  points: ReadonlyArray<[number, number]>,
+  timesKnown: boolean
+): string {
+  return timesKnown
+    ? `sha256:${createHash("sha256").update(content).digest("hex")}`
+    : geometryHash(points);
+}
+
 /** Start and end within this many km, and length within `NEAR_LENGTH_RATIO`, is the same ride. */
 const NEAR_ENDPOINT_KM = 0.15;
 const NEAR_LENGTH_RATIO = 0.02;

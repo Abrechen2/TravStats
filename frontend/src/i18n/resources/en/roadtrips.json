@@ -762,7 +762,7 @@
     "checking": "Checking …",
     "preview": "Preview – nothing saved yet:",
     "applied": "Applied:",
-    "counts": "{{attach}} to existing tours, {{createTour}} new tours, {{duplicate}} already there, {{error}} unreadable",
+    "counts": "Existing tours: {{attach}} · New tours: {{createTour}} · Already there: {{duplicate}} · Cannot be imported: {{error}}",
     "actions": {
       "attach": "joins “{{name}}”",
       "createTour": "becomes new tour “{{name}}”",
@@ -787,6 +787,9 @@
     "more": "… and {{count}} more",
     "apply": "Apply {{count}}",
     "failed": "The files could not be read.",
+    "damaged": "The ZIP is damaged and could not be opened.",
+    "tooMany": "No more than 50 files at once – or put them in a ZIP.",
+    "rateLimited": "Too many attempts in a row. Please try again in a few minutes.",
     "tooLarge": "The ZIP is too large (at most 500 files, 200 MB unpacked, 15 MB per recording)."
   },
   "map": {
