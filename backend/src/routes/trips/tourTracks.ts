@@ -13,7 +13,6 @@ import { TRACK_SOURCES, pullDawarichTrackSchema } from "../../schemas/tour";
 import { parseTrackFile } from "../../services/tour/tracks/parseTrackFile";
 import { ingestedTrackColumns, isDuplicateExternalRef } from "../../services/tour/tracks/trackRow";
 import { relocalizedTrackName } from "../../services/tour/tracks/workoutName";
-import { readArchiveBlock } from "../../services/tour/tracks/gpxArchive";
 import { ingestTrack } from "../../services/tour/tracks/ingestTrack";
 import {
   EmptyDawarichWindowError,
@@ -308,20 +307,6 @@ router.post(
         );
       }
 
-      // Our own export says which recording it is, as the archive import reads it.
-      const own = file.format === "gpx" ? readArchiveBlock(req.file.buffer.toString("utf8")) : null;
-      if (
-        own &&
-        (await prisma.tripRouteTrack.findFirst({ where: { routeId, id: own.track.id } }))
-      ) {
-        throw alreadyImported();
-      }
-      const externalRef =
-        fields.data.externalRef ??
-        (own
-          ? (own.track.externalRef ?? `travstats:${own.track.id}`)
-          : recordingFileRef(req.file.buffer, file.track.points, ingested.timesKnown));
-
       const source = trackSource.parse(fields.data.origin ?? file.format);
       // A Companion workout is named on the phone in the phone's zone; its
       // clock is re-read at the track's first point (`workoutName.ts`).
@@ -341,7 +326,9 @@ router.post(
                 source,
                 name: workoutName ?? file.track.name,
                 ...ingestedTrackColumns(ingested),
-                externalRef,
+                externalRef:
+                  fields.data.externalRef ??
+                  recordingFileRef(req.file!.buffer, file.track.points, ingested.timesKnown),
                 // A file upload refuses an oversized file outright (see
                 // `handleGpxUpload` above) rather than ever storing a shortened
                 // one — always false here, unlike the Dawarich pull below.

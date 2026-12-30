@@ -262,22 +262,6 @@ describe("track archive", () => {
     expect(res.body.code).toBe("ARCHIVE_TOO_MANY_FILES");
   });
 
-  it("knows its own export uploaded in the tour editor as the recording it is (forgejo#460)", async () => {
-    const gpx = (
-      await request(app)
-        .get(`/api/v1/tours/${tourId}/tracks/${trackId}/gpx`)
-        .set("Cookie", source.cookie)
-        .buffer(true)
-        .parse(binary)
-    ).body as Buffer;
-    const res = await request(app)
-      .post(`/api/v1/tours/${tourId}/tracks`)
-      .set("Cookie", source.cookie)
-      .attach("file", gpx, "own.gpx");
-    expect(res.status).toBe(409);
-    expect(res.body.code).toBe("TRACK_ALREADY_IMPORTED");
-  });
-
   it("writes ß as ss in a file name instead of dropping the letter (forgejo#460)", () => {
     expect(gpxFileName("Großer Ötscher", new Date("2026-05-03T00:00:00Z"))).toBe(
       "2026-05-03_Grosser-Otscher.gpx"
