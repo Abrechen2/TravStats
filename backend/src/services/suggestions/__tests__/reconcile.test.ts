@@ -2,6 +2,7 @@ import request from "supertest";
 import app from "../../../index";
 import { prisma } from "../../../db";
 import { generateToken } from "../../../utils/jwt";
+import logger from "../../../utils/logger";
 import { queueSuggestionReconcile, reconcileAllAccounts, reconcileSuggestions } from "../reconcile";
 
 jest.mock("../../../utils/achievements", () => ({ recheckAchievements: jest.fn(async () => {}) }));
@@ -83,6 +84,27 @@ beforeEach(async () => {
   ).id;
 });
 
+/** The row's status once the detached run has moved it off `from` (or after 2.5 s). */
+async function statusAfterWrite(id: string, from: string): Promise<string> {
+  let status = from;
+  for (let i = 0; i < 50 && status === from; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    status = (await prisma.photoJourney.findUniqueOrThrow({ where: { id } })).status;
+  }
+  return status;
+}
+
+/** A visit logged over the API, then only the listener's own run. */
+async function logVisitAndWait(rowId: string): Promise<string> {
+  const res = await request(app)
+    .post(`/api/v1/places/${placeId}/visits`)
+    .set("Cookie", cookie)
+    .send({ tripId, visitedAt: { local: "2026-11-11T09:30" } });
+  expect(res.status).toBe(201);
+  expect(await statusAfterWrite(rowId, "pending")).toBe("covered");
+  return res.body.data.id;
+}
+
 describe("suggestions reconcile — forgejo#439", () => {
   it("closes a pending photo suggestion as covered once the covering visit is logged, and re-opens it on undo", async () => {
     const row = await finding();
@@ -132,6 +154,68 @@ describe("suggestions reconcile — forgejo#439", () => {
       status = (await prisma.photoJourney.findUniqueOrThrow({ where: { id: row.id } })).status;
     }
     expect(status).toBe("covered");
+  });
+
+  it("a write re-judges only the suggestions near its day, not the account's whole inbox", async () => {
+    const near = await finding();
+    const far = await finding({
+      startDate: new Date("2025-05-01T12:10:00Z"),
+      endDate: new Date("2025-05-01T12:55:00Z"),
+      tripId: null,
+    });
+    // Would cover `far`, but was written long before the request under test.
+    // So was the place.
+    await prisma.place.update({
+      where: { id: placeId },
+      data: { updatedAt: new Date("2025-05-02T00:00:00Z") },
+    });
+    await prisma.placeVisit.create({
+      data: {
+        userId,
+        placeId,
+        visitedAt: new Date("2025-05-01T12:30:00Z"),
+        updatedAt: new Date("2025-05-02T00:00:00Z"),
+      },
+    });
+
+    await logVisitAndWait(near.id);
+
+    const untouched = await prisma.photoJourney.findUniqueOrThrow({ where: { id: far.id } });
+    expect(untouched.status).toBe("pending");
+  });
+
+  it("closes a suggestion a new trip stop holds, from the write alone", async () => {
+    const row = await finding();
+    const res = await request(app)
+      .post(`/api/v1/trips/${tripId}/stops`)
+      .set("Cookie", cookie)
+      .send({ title: "Rathaus", startDate: "2026-11-11", ...PHOTOS });
+    expect(res.status).toBe(201);
+    expect(await statusAfterWrite(row.id, "pending")).toBe("covered");
+  });
+
+  it("re-opens through the delete request alone", async () => {
+    const row = await finding();
+    const visitId = await logVisitAndWait(row.id);
+    const res = await request(app).delete(`/api/v1/places/visits/${visitId}`).set("Cookie", cookie);
+    expect(res.status).toBeLessThan(300);
+    expect(await statusAfterWrite(row.id, "covered")).toBe("pending");
+  });
+
+  it("logs a failed run and leaves the write successful", async () => {
+    const row = await finding();
+    const warn = jest.spyOn(logger, "warn").mockImplementation(() => {});
+    const broken = jest
+      .spyOn(prisma.trip, "findMany")
+      .mockRejectedValueOnce(new Error("synthetic") as never);
+    await expect(
+      queueSuggestionReconcile(userId, { since: new Date(), entryIds: [row.id], pins: false })
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "suggestion_reconcile_failed" })
+    );
+    broken.mockRestore();
+    warn.mockRestore();
   });
 
   it("re-opens a covered suggestion when its covering visit is deleted", async () => {
