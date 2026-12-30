@@ -12,7 +12,7 @@ describe("entryDayOf — the day a pending create lands on (forgejo#469)", () =>
     expect(entryDayOf("document", { issuedOn: new Date("2026-01-05T00:00:00Z") })).toBeNull();
   });
 
-  it.each([
+  it.each<Parameters<typeof entryDayOf>>([
     ["flight", { departureTime: new Date("2026-03-04T08:00:00Z"), arrivalTime: "2026-03-05" }],
     ["rail", { departureTime: "2026-03-04T08:00:00.000Z" }],
     ["bus", { departureTime: "2026-03-04T08:00:00.000Z" }],
@@ -23,7 +23,7 @@ describe("entryDayOf — the day a pending create lands on (forgejo#469)", () =>
     ["placeVisit", { visitedAt: "2026-03-04T10:00:00.000Z" }],
     ["tour", { tourDate: "2026-03-04" }],
     ["stop", { startDate: "2026-03-04", endDate: "2026-03-06" }],
-  ] as const)("%s gives its own start day, not a later fact", (entity, facts) => {
+  ])("%s gives its own start day, not a later fact", (entity, facts) => {
     expect(entryDayOf(entity, facts)).toBe("2026-03-04");
   });
 
