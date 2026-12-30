@@ -1,24 +1,37 @@
 import type { JSX } from "react";
 import { useTranslation } from "../../hooks/useTranslation";
+import { useEnabledDomains } from "../../hooks/useEnabledDomains";
+import { tripEntryCounts, tripEntryTotal } from "../../lib/tripEntryCount";
 import type { Trip } from "../../types";
+import { statusPillProps } from "../table/statusPillStyle";
 
 /**
- * "Tag N von M" from the server's travel-local day (ADR 0004): the date on the wall where the
- * traveller is, so a trip crossing the date line neither repeats nor drops a day. Absent — null
- * when the trip is not under way, missing on an older server — nothing renders and the list
- * keeps today's status pill.
+ * The server's travel-local day describes the whole trip (ADR 0004).
+ * A partial handover can already have completed every recorded stage.
+ * Keep those facts separate without changing the saved record or its dates.
  */
-export default function TripDayBadge({
-  trip,
-}: {
-  trip: Pick<Trip, "travelDay">;
-}): JSX.Element | null {
+export default function TripDayBadge({ trip }: { trip: Trip }): JSX.Element {
   const { t } = useTranslation(["trips"]);
+  const { isEnabled } = useEnabledDomains();
   const day = trip.travelDay;
-  if (!day) return null;
+  const status = day ? "in_progress" : trip.status;
+  const stagesCompleted =
+    day &&
+    trip.status === "completed" &&
+    tripEntryTotal(tripEntryCounts(trip, (domain) => domain === "flight" || isEnabled(domain))) > 0;
   return (
-    <span className="t-caption tabular-nums" data-testid="trip-travel-day">
-      {t("trips:travelDay.dayOf", { n: day.n, m: day.m })}
-    </span>
+    <>
+      <span {...statusPillProps(status === "planned" ? "scheduled" : status)}>
+        {t(`trips:status.${status}`)}
+      </span>
+      {day && (
+        <span className="t-caption tabular-nums" data-testid="trip-travel-day">
+          {t("trips:travelDay.dayOf", { n: day.n, m: day.m })}
+        </span>
+      )}
+      {stagesCompleted && (
+        <span className="t-caption whitespace-normal">{t("trips:travelDay.stagesCompleted")}</span>
+      )}
+    </>
   );
 }

@@ -16,19 +16,11 @@ import { buildTimelineEvents } from "../../lib/tripTimelineEvents";
 import { findTimelineInconsistencies } from "../../lib/tripTimelinePlausibility";
 import { FlagImg } from "../../lib/countryFlag";
 import { countryName } from "../../shared/geo/countryCode";
-import { statusPillStyle } from "../table/statusPillStyle";
 import Button from "../ui/Button";
 import CoverSuggestPrompt from "./CoverSuggestPrompt";
 import TripDayBadge from "./TripDayBadge";
 import TripMoreMenu from "./TripMoreMenu";
 import TripTravellers from "./TripTravellers";
-
-/** Trip status → the shared status palette (planned reads as scheduled). */
-const STATUS_TONE: Record<Trip["status"], string> = {
-  planned: "scheduled",
-  in_progress: "in_progress",
-  completed: "completed",
-};
 
 interface TripHeadProps {
   trip: Trip;
@@ -129,9 +121,6 @@ export default function TripHead({
         <div className="relative flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="flex min-w-0 flex-col" style={{ gap: "var(--ts-space-sm)" }}>
             <div className="flex flex-wrap items-center" style={{ gap: "var(--ts-space-sm)" }}>
-              <span className="ts-status-pill" style={statusPillStyle(STATUS_TONE[trip.status])}>
-                {t(`trips:status.${trip.status}`)}
-              </span>
               <TripDayBadge trip={trip} />
               <RememberedMarker entry={trip} />
               {meta.length > 0 && (

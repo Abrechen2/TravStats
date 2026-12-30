@@ -1176,6 +1176,7 @@
     "label": "Trips"
   },
   "travelDay": {
+    "stagesCompleted": "Recorded stages complete",
     "dayOf": "Day {{n}} of {{m}}"
   },
   "menu": {

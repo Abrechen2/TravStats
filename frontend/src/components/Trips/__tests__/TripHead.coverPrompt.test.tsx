@@ -38,6 +38,17 @@ const renderHead = (trip: Trip) =>
     </MemoryRouter>
   );
 
+it("keeps day four of a five-day shared trip ongoing after a partial handover", () => {
+  renderHead({
+    ...base,
+    travelDay: { n: 4, m: 5, today: "2026-12-30", zone: "Europe/Lisbon" },
+    _count: { flights: 1, cruises: 0 },
+  });
+  expect(screen.getByText("trips:status.in_progress")).toBeInTheDocument();
+  expect(screen.getByText("trips:travelDay.stagesCompleted")).toBeInTheDocument();
+  expect(screen.queryByText("trips:status.completed")).toBeNull();
+});
+
 describe("trip head cover prompt", () => {
   it("does not nag on a trip without a cover: the suggestion lives in Bearbeiten", () => {
     renderHead({ ...base, coverImageUrl: null });

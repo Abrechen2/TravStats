@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 - Flight bookings now offer departure and arrival airport searches. Incomplete flights link back to the booking before confirmation.
 - TravPlan shows whose permission is missing and links to the request or friend. Each person can request sharing separately.
 - Co-planners can still edit bookings. Only owners see release, booking refresh and logbook controls.
+- Trips in progress keep their current day and status in the list and details. A separate note shows when all recorded stages have ended.
 
 ## [2.9.3] - 2026-12-28
 

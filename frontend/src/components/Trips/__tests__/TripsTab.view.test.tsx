@@ -43,10 +43,10 @@ function Where(): JSX.Element {
   return <span data-testid="where">{useLocation().search}</span>;
 }
 
-function renderTab(url = "/trips"): void {
+function renderTab(url = "/trips", rows = trips): void {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <TripsTab trips={trips} filters={filters} onFiltersChange={vi.fn()} onTripsChange={vi.fn()} />
+      <TripsTab trips={rows} filters={filters} onFiltersChange={vi.fn()} onTripsChange={vi.fn()} />
       <Where />
     </MemoryRouter>
   );
@@ -73,6 +73,22 @@ describe("TripsTab — tiles or list", () => {
     expect(row).toHaveTextContent("trips:status.completed");
     expect(row).toHaveTextContent("7"); // places from the trip-places counts
     expect(screen.getByTestId("trip-row-b")).toHaveTextContent("—");
+  });
+
+  it.each(["tiles", "list"])("separates finished stages from the ongoing trip in %s", (view) => {
+    renderTab(`/trips?view=${view}`, [
+      {
+        ...trips[0],
+        travelDay: { n: 4, m: 5, today: "2026-12-30", zone: "Europe/Lisbon" },
+        startDate: "2026-12-27",
+        endDate: "2026-12-31",
+        _count: { flights: 1, cruises: 0 },
+      },
+    ]);
+    expect(screen.getByTestId("trip-travel-day")).toHaveTextContent("trips:travelDay.dayOf");
+    expect(screen.getByText("trips:status.in_progress")).toBeInTheDocument();
+    expect(screen.getByText("trips:travelDay.stagesCompleted")).toBeInTheDocument();
+    expect(screen.queryByText("trips:status.completed")).toBeNull();
   });
 
   it("a click on the toggle switches the view, writes ?view= and remembers it", () => {

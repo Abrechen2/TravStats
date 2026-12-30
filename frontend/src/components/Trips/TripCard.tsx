@@ -10,7 +10,6 @@ import { tripCostTotals } from "../../lib/tripCost";
 import { formatKm, formatLocalDate } from "../../lib/format";
 import { flightArrival, flightDeparture, tripEnd, tripStart } from "../../lib/entityTimes";
 import { dayOf } from "../../shared/time";
-import { statusPillStyle } from "../table/statusPillStyle";
 import { Icon, type IconName } from "../ui/Icon";
 
 interface TripCardProps {
@@ -19,13 +18,6 @@ interface TripCardProps {
   /** Distinct places visited on the trip (`countPlacesByTrip`); shown only when above 0. */
   placeCount?: number;
 }
-
-/** Trip status → the shared status palette (planned reads as scheduled). */
-const STATUS_TONE: Record<Trip["status"], string> = {
-  planned: "scheduled",
-  in_progress: "in_progress",
-  completed: "completed",
-};
 
 /**
  * When a trip starts and ends, as `YYYY-MM-DD` days at the places (ADR 0002):
@@ -133,9 +125,6 @@ export default function TripCard({ trip, onOpen, placeCount = 0 }: TripCardProps
           <CoverImage url={trip.coverImageUrl} crop={trip.coverCrop} opacity={0.35} />
         )}
         <span className="absolute right-3 top-3 flex flex-col items-end gap-1">
-          <span className="ts-status-pill" style={statusPillStyle(STATUS_TONE[trip.status])}>
-            {t(`trips:status.${trip.status}`)}
-          </span>
           <TripDayBadge trip={trip} />
           <RememberedMarker entry={trip} />
         </span>
