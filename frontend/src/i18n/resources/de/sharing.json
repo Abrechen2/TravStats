@@ -155,6 +155,11 @@
       "modeSaved": "Gespeichert.",
       "loadFailed": "Geschäftliche Besuche konnten nicht geladen werden.",
       "decideFailed": "Das hat nicht geklappt. Der Besuch bleibt zurückgehalten."
+    },
+    "planning": {
+      "invited": "{{name}} lädt dich ein, „{{plan}}“ gemeinsam zu planen.",
+      "open": "In Plan annehmen oder ablehnen",
+      "failed": "Die Einladungen zum Mitplanen konnten nicht geladen werden."
     }
   },
   "settings": {

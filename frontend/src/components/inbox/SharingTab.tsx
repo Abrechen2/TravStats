@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "../../hooks/useTranslation";
+import { useTravPlanVisible } from "../../hooks/useTravPlanVisible";
+import { travplanApi, type PlanInvitation } from "../../lib/api/travplan";
 import { sharingApi } from "../../lib/api/sharing";
 import { sharingRemoteApi } from "../../lib/api/sharingRemote";
 import { logger } from "../../lib/logger";
@@ -10,7 +12,7 @@ import type { ShareConsent, ShareNotice } from "../../types/sharing";
 import { shareFieldLabel } from "../sharing/noticeValues";
 import { sharingErrorKey, staleUndoFields } from "../sharing/sharingCopy";
 import { GlobeLoader } from "../GlobeLoader";
-import { Button, Card, EmptyState } from "../ui";
+import { Button, Card, EmptyState, InlineError } from "../ui";
 import ShareNoticeCard from "./ShareNoticeCard";
 import { ShareNoticeDoneBox } from "./ShareNoticeDoneBox";
 import { isNoticeOpen } from "./noticeDone";
@@ -56,10 +58,35 @@ export default function SharingTab({
   // Business visits held back for the reader's release (2026-12-04): one per trip.
   const [businessCount, setBusinessCount] = useState(0);
 
-  const loaded = requests !== null;
+  // Local plan membership is independent of trip copies. A failed invitations
+  // request must leave ordinary sharing requests answerable.
+  const planning = useTravPlanVisible();
+  const [invites, setInvites] = useState<PlanInvitation[] | "failed" | null>(null);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (loaded) onCount?.(localCount + offerCount + proposalCount + pendingCount + businessCount);
-  }, [onCount, loaded, localCount, offerCount, proposalCount, pendingCount, businessCount]);
+    let live = true;
+    setInvites(null);
+    if (!planning) return;
+    travplanApi.invitations().then(
+      (rows) => {
+        if (live) setInvites(rows);
+      },
+      (error) => {
+        logger.warn("Failed to load local planning invitations", error);
+        if (live) setInvites("failed");
+      }
+    );
+    return () => {
+      live = false;
+    };
+  }, [planning, retry]);
+  const planCount = planning && Array.isArray(invites) ? invites.length : 0;
+  const loaded = requests !== null && (!planning || invites !== null);
+  const openCount =
+    localCount + offerCount + proposalCount + pendingCount + businessCount + planCount;
+  useEffect(() => {
+    if (loaded) onCount?.(openCount);
+  }, [onCount, loaded, openCount]);
 
   useEffect(() => {
     let cancelled = false;
@@ -281,6 +308,22 @@ export default function SharingTab({
 
   const offers = (
     <>
+      {planning && invites === "failed" && (
+        <InlineError>
+          {t(`${NS}.planning.failed`)}{" "}
+          <Button onClick={() => setRetry((n) => n + 1)}>{t(`${NS}.errors.retry`)}</Button>
+        </InlineError>
+      )}
+      {planCount > 0 && Array.isArray(invites) && (
+        <Card>
+          {invites.map((i) => (
+            <p key={i.memberId} className="t-body">
+              {t(`${NS}.planning.invited`, { name: i.ownerName, plan: i.planName })}
+            </p>
+          ))}
+          <Link to="/plan">{t(`${NS}.planning.open`)}</Link>
+        </Card>
+      )}
       {reciprocal.length > 0 && (
         <details>
           <summary>{t(`${NS}.requests.returnTitle`)}</summary>
@@ -318,7 +361,7 @@ export default function SharingTab({
     return (
       <>
         {offers}
-        {offerCount === 0 && proposalCount === 0 && pendingCount === 0 && (
+        {loaded && invites !== "failed" && openCount === 0 && (
           <EmptyState
             kind="nothing"
             title={t(`${NS}.empty.title`)}
