@@ -1,6 +1,7 @@
 import { Router, Response, NextFunction } from "express";
 import archiver from "archiver";
 import multer from "multer";
+import { createMulter } from "../../utils/createMulter";
 import { unzipSync } from "fflate";
 import { z } from "zod";
 
@@ -34,7 +35,7 @@ const MAX_FILES = 500;
 const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
 const TRACK_FILE = /\.(gpx|tcx|fit)$/i;
 
-const upload = multer({
+const upload = createMulter({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 50 },
 });

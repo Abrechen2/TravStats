@@ -12,6 +12,7 @@
 import { lanPeersEnabled } from "../../services/federation/peerAddressPolicy";
 import { Router, type Response, type NextFunction } from "express";
 import multer, { MulterError } from "multer";
+import { createMulter } from "../../utils/createMulter";
 import { prisma } from "../../db";
 import { peerPinLimiter } from "../../middleware/peerPinLimiter";
 import type { AuthRequest } from "../../middleware/auth";
@@ -227,7 +228,7 @@ router.post(
 );
 
 /** The upload of `POST /connection-file/inspect`: one small file in the multipart field `file`. */
-const upload = multer({
+const upload = createMulter({
   storage: multer.memoryStorage(),
   limits: { fileSize: CONNECTION_FILE_MAX_BYTES, files: 1, fields: 0 },
 });

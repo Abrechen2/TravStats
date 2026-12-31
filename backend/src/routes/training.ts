@@ -7,6 +7,7 @@
 import path from "path";
 import fs from "fs";
 import multer from "multer";
+import { createMulter } from "../utils/createMulter";
 import crypto from "crypto";
 import { Router, Response, NextFunction } from "express";
 import { z } from "zod";
@@ -114,7 +115,7 @@ const trainingStorage = multer.diskStorage({
   },
 });
 
-const trainingUpload = multer({
+const trainingUpload = createMulter({
   storage: trainingStorage,
   limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB
   fileFilter: (_req, file, cb) => {

@@ -1,6 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { trackStartZones, workoutTimes } from "../../services/trips/workoutTimes";
 import multer from "multer";
+import { createMulter } from "../../utils/createMulter";
 import { Prisma } from "../../prisma";
 import { z } from "zod";
 
@@ -64,7 +65,7 @@ const router = Router();
  * backup) and would leave raw location history on disk with a cleanup path
  * nobody asked for.
  */
-const gpxUpload = multer({
+const gpxUpload = createMulter({
   storage: multer.memoryStorage(),
   limits: { fileSize: FILE_LIMITS.GPX_TRACK_MAX_SIZE },
 });

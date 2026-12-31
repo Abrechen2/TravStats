@@ -1,4 +1,5 @@
 import multer from "multer";
+import { createMulter } from "../utils/createMulter";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
@@ -125,7 +126,7 @@ const fileFilter = (
 };
 
 // Configure multer
-export const uploadReceipt = multer({
+export const uploadReceipt = createMulter({
   storage,
   fileFilter,
   limits: {
@@ -204,7 +205,7 @@ const emailFileFilter = (
 };
 
 // Configure multer for email uploads
-export const uploadEmailFile = multer({
+export const uploadEmailFile = createMulter({
   storage: emailStorage,
   fileFilter: emailFileFilter,
   limits: {
@@ -274,7 +275,7 @@ export const tripPhotoFilter = (
   cb(null, true);
 };
 
-export const uploadTripPhotos = multer({
+export const uploadTripPhotos = createMulter({
   storage: tripPhotoStorage,
   fileFilter: tripPhotoFilter,
   limits: {
@@ -283,7 +284,7 @@ export const uploadTripPhotos = multer({
   },
 });
 
-export const uploadTripCover = multer({
+export const uploadTripCover = createMulter({
   storage: tripPhotoStorage,
   fileFilter: tripPhotoFilter,
   limits: {
@@ -348,7 +349,7 @@ const placePhotoStorage = multer.diskStorage({
   },
 });
 
-export const uploadPlacePhotos = multer({
+export const uploadPlacePhotos = createMulter({
   storage: placePhotoStorage,
   fileFilter: tripPhotoFilter,
   limits: {
@@ -417,7 +418,7 @@ const lodgingPhotoStorage = multer.diskStorage({
   },
 });
 
-export const uploadLodgingPhotos = multer({
+export const uploadLodgingPhotos = createMulter({
   storage: lodgingPhotoStorage,
   fileFilter: tripPhotoFilter,
   limits: {
@@ -492,7 +493,7 @@ const profilePictureFilter = (
   cb(null, true);
 };
 
-export const uploadProfilePicture = multer({
+export const uploadProfilePicture = createMulter({
   storage: profilePictureStorage,
   fileFilter: profilePictureFilter,
   limits: {
@@ -561,7 +562,7 @@ const loginBackgroundStorage = multer.diskStorage({
   },
 });
 
-export const uploadLoginBackgrounds = multer({
+export const uploadLoginBackgrounds = createMulter({
   storage: loginBackgroundStorage,
   fileFilter: profilePictureFilter,
   limits: {

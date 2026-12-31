@@ -1,9 +1,10 @@
 import multer from "multer";
+import { createMulter } from "../utils/createMulter";
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "./errorHandler";
 import { PLAN_DOCUMENT_MAX_BYTES } from "../services/travplan/planDocuments";
 
-const upload = multer({
+const upload = createMulter({
   storage: multer.memoryStorage(),
   limits: { fileSize: PLAN_DOCUMENT_MAX_BYTES, files: 1 },
 });

@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
+import { createMulter } from "../../utils/createMulter";
 
 import { prisma } from "../../db";
 import { authenticate, requireWriteScope, type AuthRequest } from "../../middleware/auth";
@@ -56,7 +57,7 @@ function route(fn: (req: AuthRequest, res: Response) => Promise<void>) {
   };
 }
 
-const fileUpload = multer({
+const fileUpload = createMulter({
   storage: spoolStorage(),
   limits: { fileSize: TRACK_IMPORT_MAX_BYTES, files: 1, fields: 5, fieldSize: 1024, parts: 8 },
 });
