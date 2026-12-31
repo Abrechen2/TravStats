@@ -380,6 +380,9 @@ describe("TravTrack — file imports take turns across accounts", () => {
 
   afterAll(async () => {
     await wipeTravTrack([a, b]);
+    // The users too: left behind, they fill the instance and a later suite in the
+    // same process that registers an account is refused (forgejo#486).
+    await prisma.user.deleteMany({ where: { id: { in: [a, b] } } });
   });
 
   const rowFor = (userId: string) =>

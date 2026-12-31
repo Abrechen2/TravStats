@@ -73,6 +73,11 @@ describe("the whole-history re-cut", () => {
     userId = await makeUser(`${PREFIX}a`);
   });
 
+  afterAll(async () => {
+    await wipeTravTrack([userId]);
+    await prisma.user.deleteMany({ where: { id: userId } });
+  });
+
   beforeEach(async () => {
     await switches.set({ beta: true, config: true });
     await setLocationProvider(userId, "travtrack");

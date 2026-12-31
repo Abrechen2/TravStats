@@ -1,6 +1,8 @@
 import request from "supertest";
 import app from "../../index";
 import { prisma } from "../../db";
+import { hashPassword } from "../../utils/password";
+import { generateToken } from "../../utils/jwt";
 
 /**
  * The inbox suggestion switches on `/settings` (forgejo#306): flat columns,
@@ -20,14 +22,14 @@ describe("settings — inbox suggestion switches", () => {
 
   beforeEach(async () => {
     await prisma.user.deleteMany({ where: { username } });
-    const registration = await request(app)
-      .post("/api/v1/auth/register")
-      .send({ username, password: "password123" });
-    // The instance's first account may be told to change its password; either
-    // answer carries the session cookie this test needs.
-    expect([200, 201]).toContain(registration.status);
-    cookie = [registration.headers["set-cookie"]].flat();
-    userId = (await prisma.user.findUniqueOrThrow({ where: { username } })).id;
+    // Created directly: registering goes through the instance's user limit, and
+    // accounts that earlier suites of the same process left behind made it answer
+    // 409 (forgejo#486).
+    const user = await prisma.user.create({
+      data: { username, passwordHash: await hashPassword("password123") },
+    });
+    userId = user.id;
+    cookie = [`auth_token=${generateToken(user.id)}`];
   });
 
   afterAll(async () => {
