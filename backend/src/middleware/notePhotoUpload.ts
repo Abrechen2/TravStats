@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import multer from "multer";
+import { createMulter } from "../utils/createMulter";
 
 import { FILE_LIMITS } from "../config/constants";
 import { removeDisplayRendition } from "../services/photos/displayRendition";
@@ -44,7 +45,7 @@ const storage = multer.diskStorage({
   },
 });
 
-export const uploadNotePhoto = multer({
+export const uploadNotePhoto = createMulter({
   storage,
   fileFilter: tripPhotoFilter,
   limits: { fileSize: FILE_LIMITS.TRIP_PHOTO_MAX_SIZE, files: 1 },

@@ -14,6 +14,7 @@
  */
 import { Router, Response, NextFunction, RequestHandler } from "express";
 import multer, { MulterError } from "multer";
+import { createMulter } from "../../utils/createMulter";
 import { z } from "zod";
 import { authenticate, requireWriteScope, AuthRequest } from "../../middleware/auth";
 import { rejectDemo } from "../../middleware/demoGuard";
@@ -44,7 +45,7 @@ export const exportQuerySchema = z.object({
   private: flag,
 });
 
-const upload = multer({
+const upload = createMulter({
   storage: multer.memoryStorage(),
   limits: { fileSize: TRIP_FILE_LIMITS.maxUploadBytes, files: 1, fields: 5 },
 });

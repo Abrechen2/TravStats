@@ -11,6 +11,7 @@
  */
 import { Router, Response, NextFunction } from "express";
 import multer from "multer";
+import { createMulter } from "../utils/createMulter";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 
@@ -37,7 +38,7 @@ import { archiveMaxBytes } from "../services/accountArchive/format";
 
 const router = Router();
 
-const upload = multer({
+const upload = createMulter({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => {
       ensureWorkDir().then(

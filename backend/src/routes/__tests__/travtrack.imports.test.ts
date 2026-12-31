@@ -203,6 +203,15 @@ describe("TravTrack — /travtrack/imports", () => {
     }
   });
 
+  it("keeps an umlaut in the uploaded file name (forgejo#485: arrived as latin1 mojibake)", async () => {
+    const { importId } = await importDone(
+      gpxFile([minuteFixes("2026-10-12T01:00:00Z", 3)]),
+      "Fähre Größe.gpx"
+    );
+    const row = await prisma.travTrackImport.findUniqueOrThrow({ where: { id: importId } });
+    expect(row.fileName).toBe("Fähre Größe.gpx");
+  });
+
   it("refuses a request without a file, and a file over the limit", async () => {
     const none = await request(app)
       .post("/api/v1/travtrack/imports")

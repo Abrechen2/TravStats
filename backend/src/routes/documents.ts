@@ -2,6 +2,7 @@ import fs from "fs";
 import fsp from "fs/promises";
 import { Router, Request, Response, NextFunction } from "express";
 import multer from "multer";
+import { createMulter } from "../utils/createMulter";
 import { z } from "zod";
 
 import { authenticate, requireWriteScope, AuthRequest } from "../middleware/auth";
@@ -76,7 +77,7 @@ const ENTRY_LIST_PATHS: Record<EntryType, string> = {
 const toDate = (value: string | null | undefined): Date | null | undefined =>
   value === undefined ? undefined : value === null ? null : new Date(`${value}T00:00:00Z`);
 
-const upload = multer({
+const upload = createMulter({
   storage: multer.memoryStorage(),
   // The largest per-format limit; the per-format check happens once the bytes
   // say what the file is.
