@@ -56,7 +56,8 @@ export function catmullRomSpline(
     const t2 = t1 + Math.sqrt(Math.max(1e-6, distance(p1, p2)));
     const t3 = t2 + Math.sqrt(Math.max(1e-6, distance(p2, p3)));
 
-    for (let s = 0; s < samplesPerSegment; s++) {
+    out.push(p1);
+    for (let s = 1; s < samplesPerSegment; s++) {
       const t = t1 + (t2 - t1) * (s / samplesPerSegment);
       const sample = catmullPoint(p0, p1, p2, p3, t0, t1, t2, t3, t);
       out.push([wrapLon(sample[0]), sample[1]]);

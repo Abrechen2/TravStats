@@ -1,3 +1,4 @@
+import { geometryFor } from "../../../../layers/cruiseGeometryFixture.testUtils";
 import { describe, expect, it } from "vitest";
 import type { PickingInfo } from "@deck.gl/core";
 import deMap from "../../../../../i18n/resources/de/map.json";
@@ -181,7 +182,7 @@ describe("withCruiseLegHover", () => {
 });
 
 describe("the hover a cruise leg shows", () => {
-  const arcs = createCruiseArcsLayer([SAILED, BOOKED]);
+  const arcs = createCruiseArcsLayer([SAILED, BOOKED], geometryFor(SAILED, BOOKED));
   const data = (arcs?.props.data ?? []) as Array<Record<string, unknown>>;
   const kielOslo = data.find(
     (d) => (d.fromPortId === 1 && d.toPortId === 2) || (d.fromPortId === 2 && d.toPortId === 1)

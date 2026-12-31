@@ -15,6 +15,7 @@ import { prisma } from "../../db";
 import type { DbTransaction } from "../../db";
 import { buildEffectivePortSequence } from "../../shared/cruise/portSequence";
 import { buildLegRouteOverrideMap, portLegRouteKey } from "../../shared/cruise/legRouteKey";
+import { isInlandLeg } from "./inlandLeg";
 import { computeLegDistance } from "./index";
 import { polylineDistanceKm } from "./polylineDistance";
 import { CRUISE_TRACK_COVERAGE_SELECT, resolveRecordedLegs } from "./recordedLegs";
@@ -33,8 +34,10 @@ import { CRUISE_STOP_ORDER_BY } from "../../shared/cruise/stopOrder";
  * lies on a known river is a river port, and the Yangtze file carries the
  * Three Gorges anchors — legs stored as chords are re-measured. A hand-drawn
  * line is untouched (the override lookup runs before the router).
+ * 1.4.0 (forgejo#463): remeasure the final map line. A failed sea route
+ * retains its previous measurement and version so a later boot can retry.
  */
-export const ORCHESTRATOR_VERSION = "1.3.0";
+export const ORCHESTRATOR_VERSION = "1.4.0";
 
 /** `cruise_legs.method` of a leg measured along a recording (2.7). */
 export const RECORDED_TRACK_METHOD = "recorded_track";
@@ -54,8 +57,8 @@ export const RECORDED_TRACK_METHOD = "recorded_track";
  */
 export type LegDistanceCache = Map<string, ComputedLeg>;
 
-const legCacheKey = (fromId: number, toId: number, kind: string | undefined) =>
-  `${fromId}>${toId}|${kind ?? ""}`;
+const legCacheKey = (from: PortPoint, to: PortPoint, kind: string | undefined) =>
+  JSON.stringify([from, to, kind]);
 
 const toPortPoint = (p: {
   id: number;
@@ -84,6 +87,7 @@ export async function precomputeLegDistances(input: {
   arrivalPortId: number | null | undefined;
   /** Port calls in itinerary order; sea days and unresolved stops left out. */
   stopPortIds: number[];
+  failOnError?: boolean;
   /** Which legs of the sequence a drawn line or a recording already decides. */
   coveredLegs?: (sequence: PortPoint[]) => boolean[];
 }): Promise<LegDistanceCache> {
@@ -113,18 +117,24 @@ export async function precomputeLegDistances(input: {
     // A leg a recording or a manual line decides is never routed (see
     // `recomputeLegsForCruise`), so measuring it here would be wasted work.
     if (covered[i - 1]) continue;
-    const key = legCacheKey(sequence[i - 1].id, sequence[i].id, input.kind);
+    const key = legCacheKey(sequence[i - 1], sequence[i], input.kind);
     if (cache.has(key)) continue;
     cache.set(
       key,
-      await computeLegDistance(sequence[i - 1], sequence[i], { cruiseKind: input.kind })
+      await computeLegDistance(sequence[i - 1], sequence[i], {
+        cruiseKind: input.kind,
+        failOnError: input.failOnError,
+      })
     );
   }
   return cache;
 }
 
 /** Same, for a cruise's itinerary as it is stored now (writes that leave stops alone). */
-export async function precomputeLegDistancesForCruise(cruiseId: string): Promise<LegDistanceCache> {
+export async function precomputeLegDistancesForCruise(
+  cruiseId: string,
+  options: { failOnError?: boolean } = {}
+): Promise<LegDistanceCache> {
   const [cruise, stops, overrides, tracks] = await Promise.all([
     prisma.cruise.findUnique({
       where: { id: cruiseId },
@@ -144,6 +154,7 @@ export async function precomputeLegDistancesForCruise(cruiseId: string): Promise
   if (!cruise) return new Map();
   const overrideByLeg = buildLegRouteOverrideMap(overrides);
   return precomputeLegDistances({
+    failOnError: options.failOnError,
     kind: cruise.kind,
     departurePortId: cruise.departurePortId,
     arrivalPortId: cruise.arrivalPortId,
@@ -161,7 +172,8 @@ export async function precomputeLegDistancesForCruise(cruiseId: string): Promise
 export async function recomputeLegsForCruise(
   cruiseId: string,
   tx?: DbTransaction,
-  precomputed?: LegDistanceCache
+  precomputed?: LegDistanceCache,
+  options: { requirePrecomputed?: boolean } = {}
 ): Promise<number> {
   const client = tx ?? prisma;
 
@@ -195,11 +207,6 @@ export async function recomputeLegsForCruise(
     portCallPorts,
     cruise?.arrivalPort ? toPortPoint(cruise.arrivalPort) : null
   );
-
-  // share-exempt: legs recomputed inside the cruise writes, which propagate after it
-  await client.cruiseLeg.deleteMany({ where: { cruiseId } });
-
-  if (sequence.length < 2) return 0;
 
   // A hand-corrected line wins over the router, and keeps winning: this lookup
   // is why a routerVersion bump cannot silently reset the user's kilometres
@@ -254,9 +261,10 @@ export async function recomputeLegsForCruise(
       continue;
     }
 
-    const computed =
-      precomputed?.get(legCacheKey(from.id, to.id, cruise?.kind)) ??
-      (await computeLegDistance(from, to, { cruiseKind: cruise?.kind }));
+    const cached = precomputed?.get(legCacheKey(from, to, cruise?.kind));
+    if (!cached && options.requirePrecomputed)
+      throw new Error("Cruise legs changed during refresh");
+    const computed = cached ?? (await computeLegDistance(from, to, { cruiseKind: cruise?.kind }));
     rows.push({
       cruiseId,
       ordinal: i - 1,
@@ -273,6 +281,41 @@ export async function recomputeLegsForCruise(
     });
   }
 
+  // Routing can decline normally (or fail during an ordinary edit) and
+  // fall through to haversine. Only reuse a sea measurement for the same
+  // directed pair. Stops can move, and a removed manual line or recording
+  // must never be resurrected. Keep the old version eligible for refresh.
+  const estimates = rows.filter(
+    (row) =>
+      row.method === "haversine" &&
+      !isInlandLeg(sequence[row.ordinal], sequence[row.ordinal + 1], cruise?.kind)
+  );
+  if (estimates.length) {
+    const previous = await client.cruiseLeg.findMany({
+      where: { cruiseId, method: "eurostat" },
+      select: {
+        fromPortId: true,
+        toPortId: true,
+        distanceKm: true,
+        method: true,
+        routerVersion: true,
+        dataVersion: true,
+        confidence: true,
+        notes: true,
+        computedAt: true,
+      },
+    });
+    const byPair = new Map(
+      previous.map((leg) => [portLegRouteKey(leg.fromPortId, leg.toPortId), leg])
+    );
+    for (const row of estimates) {
+      const old = byPair.get(portLegRouteKey(row.fromPortId, row.toPortId));
+      if (old) Object.assign(row, old);
+    }
+  }
+
+  // share-exempt: legs recomputed inside the cruise writes, which propagate after it
+  await client.cruiseLeg.deleteMany({ where: { cruiseId } });
   if (rows.length > 0) {
     // share-exempt: legs recomputed inside the cruise writes, which propagate after it
     await client.cruiseLeg.createMany({ data: rows });

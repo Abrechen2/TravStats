@@ -15,8 +15,7 @@
  *
  * So a leg the router could route is measured along exactly that route, and
  * a leg it could not route ("direct") declines here and falls through to the
- * chord — which is then also what the map draws. Label, distance and picture
- * come from one result.
+ * chord for a distance estimate. The map draws that link without smoothing.
  */
 
 import { polylineLengthKm } from "../../shared/geo/haversine";
@@ -48,13 +47,15 @@ export const seaRouteCalculator: DistanceCalculator = {
 
   async compute(from: PortPoint, to: PortPoint): Promise<ComputedLeg | null> {
     const route = await computeSchematicRoute(from, to);
-    if (!route.routed || route.waypoints.length < 2) return null;
+    // A verified open-water short hop can have just two vertices. If
+    // verification failed, two vertices are only a straight-line estimate.
+    if (!route.routed || route.waypoints.length < (route.approximate ? 3 : 2)) return null;
     return {
       distanceKm: polylineLengthKm(route.waypoints.map(([lon, lat]) => ({ lat, lon }))),
       method: "eurostat",
       routerVersion: ROUTER_VERSION,
       dataVersion: null,
-      confidence: confidenceOf(route.method),
+      confidence: route.approximate ? "low" : confidenceOf(route.method),
       notes: route.method,
     };
   },

@@ -1,14 +1,7 @@
 import { haversineKm } from "../shared/geo/haversine";
 import { BinaryHeap } from "../shared/geo/binaryHeap";
-import {
-  MASK_COLS,
-  MASK_ROWS,
-  cellCenter,
-  cellIndex,
-  getBit,
-  latToRow,
-  lonToCol,
-} from "../shared/geo/landMaskGrid";
+import { MASK_COLS, MASK_ROWS, MASK_CELL_DEG, cellIndex, getBit } from "../shared/geo/landMaskGrid";
+import type { Passage, Point } from "./schematicCoast";
 import { segmentAllWater, simplifyDegrees } from "./schematicPolyline";
 
 /**
@@ -50,15 +43,24 @@ function isWaterCell(bytes: Uint8Array, row: number, col: number): boolean {
 function snapToWater(
   bytes: Uint8Array,
   row: number,
-  col: number
+  col: number,
+  port: Point,
+  centerAt: (r: number, c: number) => { lat: number; lon: number },
+  clear?: Passage
 ): { row: number; col: number } | null {
-  if (isWaterCell(bytes, row, col)) return { row, col };
+  const reachable = (r: number, c: number) => {
+    if (!clear && !isWaterCell(bytes, r, c)) return false;
+    const center = centerAt(r, c);
+    if (Math.abs(center.lon) > 180 || Math.abs(center.lat) > 90) return false;
+    return !clear || clear(port, [center.lon, center.lat]);
+  };
+  if (reachable(row, col)) return { row, col };
   for (let r = 1; r <= SNAP_CELLS; r++) {
     let best: { row: number; col: number; d: number } | null = null;
     for (let dr = -r; dr <= r; dr++) {
       for (let dc = -r; dc <= r; dc++) {
         if (Math.max(Math.abs(dr), Math.abs(dc)) !== r) continue;
-        if (!isWaterCell(bytes, row + dr, col + dc)) continue;
+        if (!reachable(row + dr, col + dc)) continue;
         const d = Math.hypot(dr, dc);
         if (best === null || d < best.d) best = { row: row + dr, col: col + dc, d };
       }
@@ -78,29 +80,36 @@ export function routeFineLocal(
   dep: { lat: number; lon: number },
   arr: { lat: number; lon: number },
   padCells: number = PAD_CELLS,
-  budget: { visits: number } = { visits: LOCAL_SEARCH_CELL_BUDGET }
+  budget: { visits: number } = { visits: LOCAL_SEARCH_CELL_BUDGET },
+  clear?: Passage,
+  scale = 1
 ): [number, number][] | null {
-  const dr0 = latToRow(dep.lat);
-  const dc0 = lonToCol(dep.lon);
-  const ar0 = latToRow(arr.lat);
-  const ac0 = lonToCol(arr.lon);
+  const step = MASK_CELL_DEG / scale;
+  const centerAt = (row: number, col: number) => ({
+    lat: -90 + (row + 0.5) * step,
+    lon: -180 + (col + 0.5) * step,
+  });
+  const dr0 = Math.floor((dep.lat + 90) / step);
+  const dc0 = Math.floor((dep.lon + 180) / step);
+  const ar0 = Math.floor((arr.lat + 90) / step);
+  const ac0 = Math.floor((arr.lon + 180) / step);
   const minRow = Math.max(0, Math.min(dr0, ar0) - padCells);
-  const maxRow = Math.min(MASK_ROWS - 1, Math.max(dr0, ar0) + padCells);
+  const maxRow = Math.min(MASK_ROWS * scale - 1, Math.max(dr0, ar0) + padCells);
   const minCol = Math.max(0, Math.min(dc0, ac0) - padCells);
-  const maxCol = Math.min(MASK_COLS - 1, Math.max(dc0, ac0) + padCells);
+  const maxCol = Math.min(MASK_COLS * scale - 1, Math.max(dc0, ac0) + padCells);
   const width = maxCol - minCol + 1;
   const height = maxRow - minRow + 1;
   if (width * height > LOCAL_SEARCH_CELL_BUDGET) return null;
 
-  const start = snapToWater(fineBytes, dr0, dc0);
-  const goal = snapToWater(fineBytes, ar0, ac0);
+  const start = snapToWater(fineBytes, dr0, dc0, [dep.lon, dep.lat], centerAt, clear);
+  const goal = snapToWater(fineBytes, ar0, ac0, [arr.lon, arr.lat], centerAt, clear);
   if (!start || !goal) return null;
   const inBox = (c: { row: number; col: number }) =>
     c.row >= minRow && c.row <= maxRow && c.col >= minCol && c.col <= maxCol;
   if (!inBox(start) || !inBox(goal)) return null;
 
   const local = (row: number, col: number) => (row - minRow) * width + (col - minCol);
-  const goalCenter = cellCenter(goal.row, goal.col);
+  const goalCenter = centerAt(goal.row, goal.col);
   const gScore = new Float64Array(width * height).fill(Infinity);
   const parent = new Int32Array(width * height).fill(-1);
   const closed = new Uint8Array(width * height);
@@ -109,7 +118,7 @@ export function routeFineLocal(
   gScore[local(start.row, start.col)] = 0;
   heap.push({
     ...start,
-    f: haversineKm(cellCenter(start.row, start.col), goalCenter),
+    f: haversineKm(centerAt(start.row, start.col), goalCenter),
   });
 
   let found = false;
@@ -123,14 +132,14 @@ export function routeFineLocal(
       found = true;
       break;
     }
-    const here = cellCenter(cur.row, cur.col);
+    const here = centerAt(cur.row, cur.col);
     for (const [dr, dc] of STEPS) {
       const nr = cur.row + dr;
       const nc = cur.col + dc;
       if (nr < minRow || nr > maxRow || nc < minCol || nc > maxCol) continue;
-      if (!isWaterCell(fineBytes, nr, nc)) continue;
+      if (!clear && !isWaterCell(fineBytes, nr, nc)) continue;
       // No diagonal squeeze between two land corners.
-      if (dr !== 0 && dc !== 0) {
+      if (!clear && dr !== 0 && dc !== 0) {
         if (
           !isWaterCell(fineBytes, cur.row + dr, cur.col) &&
           !isWaterCell(fineBytes, cur.row, cur.col + dc)
@@ -139,12 +148,13 @@ export function routeFineLocal(
       }
       const ni = local(nr, nc);
       if (closed[ni]) continue;
-      const nCenter = cellCenter(nr, nc);
+      const nCenter = centerAt(nr, nc);
       const g = gScore[ci] + haversineKm(here, nCenter);
       if (g >= gScore[ni]) continue;
+      if (clear && !clear([here.lon, here.lat], [nCenter.lon, nCenter.lat], true)) continue;
       gScore[ni] = g;
       parent[ni] = ci;
-      heap.push({ row: nr, col: nc, f: g + haversineKm(nCenter, goalCenter) });
+      heap.push({ row: nr, col: nc, f: g + (clear ? 1.35 : 1) * haversineKm(nCenter, goalCenter) });
     }
   }
   if (!found) return null;
@@ -153,11 +163,23 @@ export function routeFineLocal(
   for (let i = local(goal.row, goal.col); i !== -1; i = parent[i]) {
     const row = minRow + Math.floor(i / width);
     const col = minCol + (i % width);
-    const c = cellCenter(row, col);
+    const c = centerAt(row, col);
     cells.push([c.lon, c.lat]);
   }
   cells.reverse();
   const path: [number, number][] = [[dep.lon, dep.lat], ...cells, [arr.lon, arr.lat]];
+  if (clear) {
+    // Pull the path taut without losing a headland. A fixed lookahead
+    // bounds line-of-sight checks even on a winding coastal path.
+    const out = [path[0]];
+    for (let i = 0; i < path.length - 1;) {
+      let j = Math.min(i + 24, path.length - 1);
+      while (j > i + 1 && !clear(path[i], path[j])) j--;
+      out.push(path[j]);
+      i = j;
+    }
+    return out;
+  }
   const simplified = simplifyDegrees(path, SIMPLIFY_TOLERANCE_DEG);
   // Simplification may cut a corner of land; keep the cell path when it does.
   const clean = simplified.every(

@@ -34,6 +34,8 @@ export interface ComputedLeg {
 
 /** What a calculator may know about the leg beyond its two ports. */
 export interface LegContext {
+  /** Abort the refresh on exceptions. Normal declines still reach the chord calculator. */
+  failOnError?: boolean;
   /** The cruise's kind (`shared/cruiseKind.ts`); absent reads as ocean. */
   cruiseKind?: string | null;
 }

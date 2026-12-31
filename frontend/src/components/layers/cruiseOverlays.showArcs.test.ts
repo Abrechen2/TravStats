@@ -1,3 +1,4 @@
+import { geometryFor } from "./cruiseGeometryFixture.testUtils";
 import { describe, it, expect } from "vitest";
 import { buildCruiseOverlays } from "./cruiseOverlays";
 import { DEFAULT_CRUISE_COLOR_CONFIG } from "../../lib/cruiseColor";
@@ -22,13 +23,19 @@ const appearance = {
 
 describe("buildCruiseOverlays showArcs (forgejo#389: showCruiseArcs changed nothing)", () => {
   it("draws the route lines by default", () => {
-    const { below } = buildCruiseOverlays([cruise], new Map(), null, () => {}, appearance);
+    const { below } = buildCruiseOverlays(
+      [cruise],
+      geometryFor(cruise),
+      null,
+      () => {},
+      appearance
+    );
     expect(below.length).toBeGreaterThan(0);
   });
 
   it("draws no route lines when the setting is off, but keeps the ports", () => {
-    const on = buildCruiseOverlays([cruise], new Map(), null, () => {}, appearance);
-    const off = buildCruiseOverlays([cruise], new Map(), null, () => {}, {
+    const on = buildCruiseOverlays([cruise], geometryFor(cruise), null, () => {}, appearance);
+    const off = buildCruiseOverlays([cruise], geometryFor(cruise), null, () => {}, {
       ...appearance,
       showArcs: false,
     });

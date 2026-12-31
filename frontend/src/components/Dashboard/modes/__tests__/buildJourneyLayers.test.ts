@@ -120,10 +120,10 @@ describe("buildJourneyLayers cruise geometry (forgejo#435)", () => {
     expect(pathsOf(layers)).toContainEqual(river);
   });
 
-  it("falls back to the chord without geometry", () => {
+  it("waits for the geometry before drawing legs", () => {
     const layers = buildJourneyLayers([], [trip], "t1");
     expect(pathsOf(layers)).not.toContainEqual(river);
-    expect(pathsOf(layers)).toContainEqual([
+    expect(pathsOf(layers)).not.toContainEqual([
       [106.5, 29.5],
       [107.7, 29.9],
     ]);

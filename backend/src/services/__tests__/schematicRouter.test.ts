@@ -100,39 +100,32 @@ describe("schematicRouter — computeSchematicRoute", () => {
     // Port pair ~80 km apart on an all-water coarse + fine mask. With
     // a clear fine-mask chord the bypass keeps the route to 2 points.
     setCoarseMaskForTesting(allWaterMask(), allWaterFineMask());
-    const r = await computeSchematicRoute(
-      { lat: 51.95, lon: 4.07 }, // ~Rotterdam Europoort
-      { lat: 51.5, lon: 3.6 } // ~Vlissingen / Middelburg approach
-    );
+    const r = await computeSchematicRoute({ lat: 51.95, lon: -34.07 }, { lat: 51.5, lon: -33.6 });
     expect(r.routed).toBe(true);
     expect(r.waypoints).toEqual([
-      [4.07, 51.95],
-      [3.6, 51.5],
+      [-34.07, 51.95],
+      [-33.6, 51.5],
     ]);
   });
 
   it("falls through to A* for short hops (< 150 km) when the chord clips land", async () => {
     // Two ports <150 km apart, but the fine-mask chord midpoint is
-    // marked as land — simulates Bergen → Flåm crossing Norwegian
-    // mountains. The bypass guard must reject the chord and let A*
+    // marked as land — simulates a barrier in open Atlantic water. The bypass guard must reject the chord and let A*
     // route around the obstacle. Coarse mask is otherwise all water
     // so A* finds an unobstructed cell path between them.
     const fine = allWaterFineMask();
     // Mark a land block on the fine mask covering the chord midpoint
-    // (~lat 60.6, lon 6.2).
-    for (let lat = 60.4; lat <= 60.85; lat += 0.05) {
-      for (let lon = 5.5; lon <= 7.0; lon += 0.05) {
+    // (~lat 60.6, lon -29.8).
+    for (let lat = 60.4; lat <= 60.85; lat += 0.02) {
+      for (let lon = -30.5; lon <= -29; lon += 0.02) {
         const r = latToRow(lat);
         const c = ((lonToCol(lon) % MASK_COLS) + MASK_COLS) % MASK_COLS;
         const idx = cellIndex(r, c);
-        fine[idx >> 3] |= 1 << (idx & 7);
+        fine[idx >> 3] |= 1 << (7 - (idx & 7));
       }
     }
     setCoarseMaskForTesting(allWaterMask(), fine);
-    const r = await computeSchematicRoute(
-      { lat: 60.39, lon: 5.32 }, // Bergen
-      { lat: 60.86, lon: 7.11 } // Flåm
-    );
+    const r = await computeSchematicRoute({ lat: 60.39, lon: -30.68 }, { lat: 60.86, lon: -28.89 });
     expect(r.routed).toBe(true);
     // A* on the all-water coarse grid still snaps to cell centres; the
     // critical assertion is "more than the bypass would have produced".

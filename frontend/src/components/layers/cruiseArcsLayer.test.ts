@@ -1,3 +1,4 @@
+import { geometryFor } from "./cruiseGeometryFixture.testUtils";
 import { describe, it, expect } from "vitest";
 import { buildCruiseArcs, createCruiseArcsLayer, createCruiseArrowsLayer } from "./cruiseArcsLayer";
 import type { Cruise } from "../../types";
@@ -72,28 +73,19 @@ function makeCruise(stops: Cruise["stops"]): Cruise {
 describe("createCruiseArcsLayer", () => {
   it("returns null when no cruises have ≥ 2 qualifying stops", () => {
     const cruise = makeCruise([makeStop(1, 1, { id: 1, lat: 0, lon: 0 })]);
-    expect(createCruiseArcsLayer([cruise])).toBeNull();
+    expect(createCruiseArcsLayer([cruise], geometryFor(cruise))).toBeNull();
   });
 
-  it("falls back to a 2-point chord when no geometry is provided", () => {
-    const cruise = makeCruise([
-      makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
-      makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
+  it("waits for geometry instead of drawing a chord", () => {
+    const loading = makeCruise([
+      makeStop(1, 1, { id: 1, lat: 41, lon: 2 }),
+      makeStop(2, 2, { id: 2, lat: 42, lon: 12 }),
     ]);
-    const layer = createCruiseArcsLayer([cruise]);
-    expect(layer).not.toBeNull();
-    const data = (layer as { props: { data: unknown } }).props.data as Array<{
-      path: [number, number][];
-    }>;
-    expect(data).toHaveLength(1);
-    // 2 waypoints → spline returns them unchanged (direct chord).
-    expect(data[0].path).toEqual([
-      [2.17, 41.38],
-      [11.8, 42.1],
-    ]);
+    expect(createCruiseArcsLayer([loading])).toBeNull();
+    expect(createCruiseArrowsLayer([loading])).toBeNull();
   });
 
-  it("splines the backend waypoints into a smooth curve", () => {
+  it("keeps the checked path exactly at overview zoom (forgejo#464)", () => {
     const cruise = makeCruise([
       makeStop(1, 1, { id: 1, lat: 44.42, lon: 12.2 }),
       makeStop(2, 2, { id: 2, lat: 36.39, lon: 25.46 }),
@@ -125,11 +117,10 @@ describe("createCruiseArcsLayer", () => {
     // Spline first + last match waypoints exactly.
     expect(data[0].path[0]).toEqual([12.2, 44.42]);
     expect(data[0].path[data[0].path.length - 1]).toEqual([25.46, 36.39]);
-    // Far more vertices than the 4 waypoints — curve densified.
-    expect(data[0].path.length).toBeGreaterThan(20);
+    expect(data[0].path).toEqual(geometry.features[0].geometry.coordinates);
   });
 
-  it("keeps protected harbor approaches exact before smoothing the open-sea section", () => {
+  it("keeps the protected approaches and the checked open sea section exact", () => {
     const cruise = makeCruise([
       makeStop(1, 1, { id: 1, lat: 53.55, lon: 9.97 }),
       makeStop(2, 2, { id: 2, lat: 60.39, lon: 5.32 }),
@@ -165,7 +156,7 @@ describe("createCruiseArcsLayer", () => {
     }>;
 
     expect(data[0].path.slice(0, 3)).toEqual(coordinates.slice(0, 3));
-    expect(data[0].path.length).toBeGreaterThan(coordinates.length);
+    expect(data[0].path).toEqual(coordinates);
   });
 
   it("renders backend geometry directly at close zoom levels", () => {
@@ -256,7 +247,7 @@ describe("createCruiseArcsLayer", () => {
       at("0-wushan", 3, 5, "14:00"),
       at("f-fengjie", 3, 4, "08:00"),
     ]);
-    const arcs = buildCruiseArcs([cruise]);
+    const arcs = buildCruiseArcs([cruise], geometryFor(cruise));
     expect(arcs.map((a) => [a.fromPortId, a.toPortId])).toEqual([
       [2, 3],
       [3, 4],
@@ -303,7 +294,7 @@ describe("createCruiseArcsLayer", () => {
 
   it("renders no arrow layer when there are no qualifying legs", () => {
     const cruise = makeCruise([makeStop(1, 1, { id: 1, lat: 0, lon: 0 })]);
-    expect(createCruiseArrowsLayer([cruise])).toBeNull();
+    expect(createCruiseArrowsLayer([cruise], geometryFor(cruise))).toBeNull();
   });
 
   it("emits one arrow per cruise leg, oriented along the leg", () => {
@@ -311,7 +302,7 @@ describe("createCruiseArcsLayer", () => {
       makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
       makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     expect(arrows).not.toBeNull();
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
@@ -337,7 +328,7 @@ describe("createCruiseArcsLayer", () => {
       makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
       makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    const layer = createCruiseArrowsLayer([cruise]) as unknown as {
+    const layer = createCruiseArrowsLayer([cruise], geometryFor(cruise)) as unknown as {
       props: {
         data: unknown[];
         getIcon: (d: unknown) => { url: string; width: number; height: number };
@@ -355,7 +346,7 @@ describe("createCruiseArcsLayer", () => {
       makeStop(2, null, null, true),
       makeStop(3, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    const layer = createCruiseArcsLayer([cruise]);
+    const layer = createCruiseArcsLayer([cruise], geometryFor(cruise));
     const data = (layer as { props: { data: unknown } }).props.data as unknown[];
     expect(data).toHaveLength(1);
   });
@@ -365,7 +356,9 @@ describe("createCruiseArcsLayer", () => {
       makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
       makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    const layer = createCruiseArrowsLayer([cruise], new Map(), null, { arrowSizeScale: 2 });
+    const layer = createCruiseArrowsLayer([cruise], geometryFor(cruise), null, {
+      arrowSizeScale: 2,
+    });
     expect((layer as unknown as { props: { getSize: number } }).props.getSize).toBe(20);
   });
 
@@ -374,7 +367,7 @@ describe("createCruiseArcsLayer", () => {
       makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
       makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    const layer = createCruiseArrowsLayer([cruise]);
+    const layer = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     expect((layer as unknown as { props: { getSize: number } }).props.getSize).toBe(10);
   });
 
@@ -383,7 +376,9 @@ describe("createCruiseArcsLayer", () => {
       makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
       makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    expect(createCruiseArrowsLayer([cruise], new Map(), null, { arrowSizeScale: 0 })).toBeNull();
+    expect(
+      createCruiseArrowsLayer([cruise], geometryFor(cruise), null, { arrowSizeScale: 0 })
+    ).toBeNull();
   });
 });
 
@@ -457,7 +452,7 @@ describe("cruise arrow placement — arc length, not vertex index (2.3.1 fix)", 
       makeStop(1, 1, { id: 1, lat: 0, lon: 0 }),
       makeStop(2, 2, { id: 2, lat: 0, lon: 1 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     expect(arrows).not.toBeNull();
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
@@ -474,7 +469,7 @@ describe("cruise arrow placement — arc length, not vertex index (2.3.1 fix)", 
       makeStop(1, 1, { id: 1, lat: 0, lon: 0 }),
       makeStop(2, 2, { id: 2, lat: 0, lon: 40 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     expect(arrows).not.toBeNull();
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
@@ -499,7 +494,7 @@ describe("cruise arrow placement — arc length, not vertex index (2.3.1 fix)", 
       makeStop(1, 1, { id: 1, lat: 0, lon: 0 }),
       makeStop(2, 2, { id: 2, lat: 0, lon: 0.05 }),
     ]);
-    expect(createCruiseArrowsLayer([cruise])).toBeNull();
+    expect(createCruiseArrowsLayer([cruise], geometryFor(cruise))).toBeNull();
   });
 
   it("still points a west→east leg east under the existing rotation convention", () => {
@@ -507,7 +502,7 @@ describe("cruise arrow placement — arc length, not vertex index (2.3.1 fix)", 
       makeStop(1, 1, { id: 1, lat: 0, lon: 0 }),
       makeStop(2, 2, { id: 2, lat: 0, lon: 10 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       angleDeg: number;
     }>;
@@ -526,7 +521,7 @@ describe("cruise arrow placement — arc length, not vertex index (2.3.1 fix)", 
       makeStop(1, 1, { id: 1, lat: 64.15, lon: -21.94 }),
       makeStop(2, 2, { id: 2, lat: 78.22, lon: 15.63 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       angleDeg: number;
     }>;
@@ -541,7 +536,7 @@ describe("cruise arrow placement — arc length, not vertex index (2.3.1 fix)", 
       makeStop(1, 1, { id: 1, lat: 10, lon: 0 }),
       makeStop(2, 2, { id: 2, lat: 0, lon: 0 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       angleDeg: number;
     }>;
@@ -566,7 +561,7 @@ describe("cruise arrow placement — opposing legs don't overlap (out-and-back)"
     ]);
 
   it("separates the two arrows of an out-and-back cruise along the shared path", () => {
-    const arrows = createCruiseArrowsLayer([outAndBack()]);
+    const arrows = createCruiseArrowsLayer([outAndBack()], geometryFor(outAndBack()));
     expect(arrows).not.toBeNull();
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
@@ -581,7 +576,7 @@ describe("cruise arrow placement — opposing legs don't overlap (out-and-back)"
   });
 
   it("keeps each arrow pointing in its own travel direction", () => {
-    const arrows = createCruiseArrowsLayer([outAndBack()]);
+    const arrows = createCruiseArrowsLayer([outAndBack()], geometryFor(outAndBack()));
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
       angleDeg: number;
@@ -608,7 +603,7 @@ describe("cruise arrow placement — opposing legs don't overlap (out-and-back)"
       ]),
       id: "c2",
     };
-    const arrows = createCruiseArrowsLayer([forward, backward]);
+    const arrows = createCruiseArrowsLayer([forward, backward], geometryFor(forward, backward));
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
     }>;
@@ -622,7 +617,7 @@ describe("cruise arrow placement — opposing legs don't overlap (out-and-back)"
       makeStop(1, 1, { id: 1, lat: 0, lon: 0 }),
       makeStop(2, 2, { id: 2, lat: 0, lon: 10 }),
     ]);
-    const arrows = createCruiseArrowsLayer([cruise]);
+    const arrows = createCruiseArrowsLayer([cruise], geometryFor(cruise));
     const data = (arrows as { props: { data: unknown } }).props.data as Array<{
       position: [number, number];
     }>;
@@ -644,7 +639,8 @@ describe("cruise arrows — screen-space decluttering on shared corridors", () =
     ]);
 
   it("mounts a CollisionFilterExtension with an enlarged collision footprint", () => {
-    const layer = createCruiseArrowsLayer([cruise()]) as unknown as {
+    const sample = cruise();
+    const layer = createCruiseArrowsLayer([sample], geometryFor(sample)) as unknown as {
       props: {
         extensions: Array<{ constructor: { extensionName?: string } }>;
         collisionGroup: string;
@@ -662,7 +658,11 @@ describe("cruise arrows — screen-space decluttering on shared corridors", () =
   it("prioritises the selected cruise over flown, and flown over planned", () => {
     const flown = { ...cruise(), id: "c-flown", status: "completed" as const };
     const planned = { ...cruise(), id: "c-planned" };
-    const layer = createCruiseArrowsLayer([flown, planned], new Map(), "c-flown") as unknown as {
+    const layer = createCruiseArrowsLayer(
+      [flown, planned],
+      geometryFor(flown, planned),
+      "c-flown"
+    ) as unknown as {
       props: {
         data: Array<{ cruiseId: string; planned: boolean }>;
         getCollisionPriority: (d: { cruiseId: string; planned: boolean }) => number;
@@ -676,7 +676,10 @@ describe("cruise arrows — screen-space decluttering on shared corridors", () =
     expect(selectedPriority).toBeGreaterThan(plannedPriority);
 
     // Without a selection, flown still outranks planned.
-    const unselected = createCruiseArrowsLayer([flown, planned]) as unknown as {
+    const unselected = createCruiseArrowsLayer(
+      [flown, planned],
+      geometryFor(flown, planned)
+    ) as unknown as {
       props: {
         data: Array<{ cruiseId: string; planned: boolean }>;
         getCollisionPriority: (d: { cruiseId: string; planned: boolean }) => number;
@@ -701,7 +704,7 @@ describe("cruise arrow icon — rasterised above display resolution (sharp when 
       makeStop(1, 1, { id: 1, lat: 41.38, lon: 2.17 }),
       makeStop(2, 2, { id: 2, lat: 42.1, lon: 11.8 }),
     ]);
-    const layer = createCruiseArrowsLayer([cruise]) as unknown as {
+    const layer = createCruiseArrowsLayer([cruise], geometryFor(cruise)) as unknown as {
       props: {
         data: unknown[];
         getSize: number;
@@ -727,7 +730,7 @@ it("groups ten repeated cruise legs and highlights a selected member, not only t
     makeStop(2, 2, { id: 2, lat: 42, lon: 3 }),
   ]);
   const cruises = Array.from({ length: 10 }, (_, i) => ({ ...cruise, id: `c${i}` }));
-  const layer = createCruiseArcsLayer(cruises, new Map(), "c9")!;
+  const layer = createCruiseArcsLayer(cruises, geometryFor(...cruises), "c9")!;
   const props = layer.props as unknown as {
     data: { memberIds: string[]; count: number }[];
     getColor: (d: unknown) => number[];
@@ -738,8 +741,8 @@ it("groups ten repeated cruise legs and highlights a selected member, not only t
   expect(props.data[0].count).toBe(10);
   expect(props.getColor(props.data[0])).toEqual([253, 224, 71, 220]);
   expect(props.getWidth(props.data[0])).toBe(3);
-  const arrows = createCruiseArrowsLayer(cruises, new Map(), "c9")!;
-  const single = createCruiseArrowsLayer([cruise])!;
+  const arrows = createCruiseArrowsLayer(cruises, geometryFor(...cruises), "c9")!;
+  const single = createCruiseArrowsLayer([cruise], geometryFor(cruise))!;
   expect((arrows.props.data as unknown[]).length).toBe((single.props.data as unknown[]).length);
 });
 
@@ -752,7 +755,7 @@ describe("a night in port is no leg (Nile cruise, prod 2026-10-16)", () => {
   const nile = makeCruise([makeStop(1, 10, LUXOR), makeStop(2, 10, LUXOR), makeStop(3, 11, EDFU)]);
 
   it("draws only the leg that goes somewhere", () => {
-    const arcs = buildCruiseArcs([nile]);
+    const arcs = buildCruiseArcs([nile], geometryFor(nile));
     expect(arcs.map((a) => [a.fromPortId, a.toPortId])).toEqual([[10, 11]]);
   });
 
@@ -790,14 +793,18 @@ describe("prebuilt arcs are shared by the arc and the arrow layer (forgejo#383, 
   it("does not build the arcs again when the caller hands them in", () => {
     // An empty list stands in for 'already built': nothing is left to draw. A
     // layer that rebuilt would still find the cruise's leg.
-    expect(createCruiseArcsLayer([cruise], new Map(), null, undefined, { arcs: [] })).toBeNull();
-    expect(createCruiseArrowsLayer([cruise], new Map(), null, { arcs: [] })).toBeNull();
+    expect(
+      createCruiseArcsLayer([cruise], geometryFor(cruise), null, undefined, { arcs: [] })
+    ).toBeNull();
+    expect(createCruiseArrowsLayer([cruise], geometryFor(cruise), null, { arcs: [] })).toBeNull();
   });
 
   it("draws the same legs from handed-in arcs as from its own build", () => {
-    const arcs = buildCruiseArcs([cruise]);
-    const own = createCruiseArrowsLayer([cruise]) as { props: { data: unknown } };
-    const shared = createCruiseArrowsLayer([cruise], new Map(), null, { arcs }) as {
+    const arcs = buildCruiseArcs([cruise], geometryFor(cruise));
+    const own = createCruiseArrowsLayer([cruise], geometryFor(cruise)) as {
+      props: { data: unknown };
+    };
+    const shared = createCruiseArrowsLayer([cruise], geometryFor(cruise), null, { arcs }) as {
       props: { data: unknown };
     };
     expect(shared.props.data).toEqual(own.props.data);

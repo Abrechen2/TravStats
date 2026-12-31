@@ -8,7 +8,7 @@
 import type { Map as MapLibreMap, GeoJSONSource, LayerSpecification } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { logger } from "../../../lib/logger";
-import type { NativeGlobeSpec } from "./nativeGlobeLayers";
+import { NATIVE_IDS, type NativeGlobeSpec } from "./nativeGlobeLayers";
 
 export interface NativeSyncState {
   /** Source id → the collection last handed to MapLibre. */
@@ -73,7 +73,12 @@ export function syncNativeGlobe(
     for (const [id, fc] of Object.entries(spec.sources)) {
       const existing = map.getSource(id) as GeoJSONSource | undefined;
       if (!existing) {
-        map.addSource(id, { type: "geojson", data: fc });
+        // Do not let tile simplification cut corners off checked sea legs.
+        map.addSource(id, {
+          type: "geojson",
+          data: fc,
+          ...(id === NATIVE_IDS.cruise ? { tolerance: 0 } : {}),
+        });
         state.data.set(id, fc);
       } else if (state.data.get(id) !== fc) {
         existing.setData(fc);
