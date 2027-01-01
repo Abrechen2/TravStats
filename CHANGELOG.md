@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ## [Unreleased]
 
+## [2.9.4] - 2027-01-01
+
+### Fixed
+
+- **Cruise legs stay off the land.** A leg's final line is now checked against the land mask. A failed coast repair keeps the stored route and sea distance instead of dropping to a straight chord, and the map draws the route the server checked without bending it over land.
+- **File names with umlauts survive an upload.** `Fähre.pdf` no longer arrives as `FÃ¤hre.pdf` in documents, receipts, photos, tour files, backups and imports.
+
 ## [2.9.3] - 2026-12-28
 
 **Upgrading to 2.9.3-rc.2.** One new migration, additive: one column on the push registration of a phone. A phone that was registered for more than one account receives no push messages until the app has registered again, which it does by itself when it is opened. If you copy `docker-compose.prod.yml` from this repository: it now follows `stable` instead of `latest`, limits the app to 1 GB of memory (`APP_MEMORY_LIMIT`) and trusts only a proxy on the same host (`TRUST_PROXY`). Name your reverse proxy there if it runs elsewhere, otherwise all visitors share one login limit.
